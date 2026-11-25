@@ -152,6 +152,7 @@ export function evidenceFor(p: TrialProfile): Evidence[] {
   if (p.cause && p.cause.count > 1) add("cause", `${p.cause.count} of ${plural(p.cause.of, "setback")}: ${p.cause.name}`, p.cause.name.split(" ").filter(w => w.length > 3));
   else if (p.cause) add("cause", `Struck by ${p.cause.name}`, p.cause.name.split(" ").filter(w => w.length > 3));
   if (p.place && p.place.count > 1) add("place", `${p.place.count} of ${p.place.of} in ${p.place.name.replace(/^in /, "")}`, p.place.name.split(/[\s,]+/).filter(w => w.length > 3));
+  if (p.lastSeconds !== null && p.lastOutcome) add("last", `Latest round: ${p.lastOutcome === "won" ? "a victory" : "a defeat"} in ${p.lastSeconds} seconds`, ["last", "latest", "second", p.lastOutcome === "won" ? "victor" : "defeat"]);
   if (p.endings[0] && p.endings[0].count > 1) add("ending", `${plural(p.endings[0].count, "defeat")} to ${p.endings[0].name}`, p.endings[0].name.split(" ").filter(w => w.length > 3));
   switch (p.trial) {
     case "cyclops":
@@ -297,7 +298,7 @@ export function changesSince(trial: TrialId, attempts: TrialAttempt[], since: nu
     if (a === null || b === null) continue;
     const was = Math.round(a * 10) / 10, now = Math.round(b * 10) / 10;
     if (Math.abs(now - was) < Math.max(key === "axesPerArrow" ? 0.4 : 1, Math.abs(was) * 0.1)) continue;
-    out.push({ trial, better: (now - was) * sign > 0, text: `${name}: ${NAMES[key] ?? key} ${Math.round(now)}${unit}, was ${Math.round(was)}${unit}` });
+    out.push({ trial, better: (now - was) * sign > 0, text: `${name}: ${NAMES[key] ?? key} now ${Math.round(now)}${unit}, before ${Math.round(was)}${unit}` });
   }
   return out;
 }
@@ -322,6 +323,9 @@ export function notablesOf(attempt: Omit<TrialAttempt, "notables">, earlier: Tri
   if (rounds.length && attempt.score > Math.max(...rounds.map(a => a.score))) out.push(`Best score yet at ${name}: ${attempt.score}`);
   return out;
 }
+
+/** A change as a fact the Oracle may draw on, with the words that would show she had. */
+export const changeEvidence = (c: Change, i: number): Evidence => ({ id: `change.${i}`, trial: c.trial, text: c.text, cues: [...new Set((c.text.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !["before", "earlier", "cave", "cyclops", "lotus", "eaters", "round"].includes(w)))].slice(0, 8) });
 
 /** The trial that has cost the player most, from recorded rounds only. */
 export function hardestTrial(profiles: TrialProfile[]): TrialProfile | null {

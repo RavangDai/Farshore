@@ -62,7 +62,7 @@ test("improvement is only claimed against real earlier rounds", () => {
   const changes = changesSince("cyclops", [...before, after], NOW - 2 * DAY);
   assert.ok(changes.some(c => c.better && /cleared, after 2 earlier failures/.test(c.text)));
   assert.ok(changes.some(c => c.better && /last round 75 seconds and cleared, earlier defeats averaged 40 seconds/.test(c.text)));
-  assert.ok(changes.some(c => c.better && /hits taken 1, was 3/.test(c.text)));
+  assert.ok(changes.some(c => c.better && /hits taken now 1, before 3/.test(c.text)));
   const worse = changesSince("cyclops", [...before, attempt({ at: NOW - DAY, seconds: 12 })], NOW - 2 * DAY);
   assert.ok(worse.some(c => !c.better && /12 seconds/.test(c.text)));
 });

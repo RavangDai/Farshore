@@ -46,14 +46,13 @@ export function ProphecyJournal({ prophecies, attempts, verdicts, sync, onClose,
   prophecies: Prophecy[]; attempts: TrialAttempt[]; verdicts: Record<string, ProphecyVerdict>; sync: SyncState; onClose: () => void; onForget: (what: "conversation" | "everything") => Promise<boolean>;
 }) {
   const [filter, setFilter] = useState<Filter>("all"), [open, setOpen] = useState<string | null>(null), [forget, setForget] = useState<"ask" | "failed" | null>(null);
-  const root = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null), lastRow = useRef<string | null>(null), state = useRef({ open, onClose });
+  const root = useRef<HTMLElement>(null), lastRow = useRef<string | null>(null), state = useRef({ open, onClose });
   state.current = { open, onClose };
   const rows = useMemo(() => [...prophecies].sort((a, b) => b.at - a.at).map(p => ({ p, v: verdictFor(p, attempts, verdicts) })), [prophecies, attempts, verdicts]);
   const shown = rows.filter(r => filter === "all" || r.v.status === filter), count = (f: Filter) => (f === "all" ? rows.length : rows.filter(r => r.v.status === f).length);
   const selected = rows.find(r => r.p.id === open) ?? null;
 
   useEffect(() => {
-    opener.current = document.activeElement as HTMLElement;
     root.current?.querySelector<HTMLElement>(".dl-book-close")?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (state.current.open) setOpen(null); else state.current.onClose(); return; }
@@ -63,7 +62,7 @@ export function ProphecyJournal({ prophecies, attempts, verdicts, sync, onClose,
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
     };
     document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("keydown", key); opener.current?.focus?.({ preventScroll: true }); };
+    return () => document.removeEventListener("keydown", key);
   }, []);
   // Closing a leaf returns to the row it came from.
   useEffect(() => { if (!open && lastRow.current) root.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(lastRow.current)}"]`)?.focus({ preventScroll: true }); else if (open) lastRow.current = open; }, [open]);

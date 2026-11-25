@@ -47,7 +47,7 @@ export function ProphecyCard({ prophecy: p, verdict, tilt = false, action }: { p
  * turns over. Skippable with any of its own buttons; instant in still mode.
  */
 export function ProphecyReveal({ prophecy, saved, still, onSave, onClose, onSound }: { prophecy: Prophecy; saved: boolean; still: boolean; onSave: () => void; onClose: () => void; onSound: (moment: "rise" | "turn") => void }) {
-  const root = useRef<HTMLDivElement>(null), opener = useRef<HTMLElement | null>(null), sound = useRef(onSound), close = useRef(onClose);
+  const root = useRef<HTMLDivElement>(null), sound = useRef(onSound), close = useRef(onClose);
   sound.current = onSound; close.current = onClose;
   useLayoutEffect(() => {
     if (still || !root.current) { sound.current("turn"); return; }
@@ -69,9 +69,8 @@ export function ProphecyReveal({ prophecy, saved, still, onSave, onClose, onSoun
     return () => ctx.revert();
   }, [still, prophecy.id]);
 
-  // A dialog like the game's others: focus inside, Escape closes, focus returns.
+  // A dialog like the game's others: focus inside, Escape closes. The screen that opened it returns the focus.
   useEffect(() => {
-    opener.current = document.activeElement as HTMLElement;
     root.current?.querySelector<HTMLButtonElement>(".dl-reveal-actions button")?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close.current(); return; }
@@ -81,7 +80,7 @@ export function ProphecyReveal({ prophecy, saved, still, onSave, onClose, onSoun
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
     };
     document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("keydown", key); opener.current?.focus?.({ preventScroll: true }); };
+    return () => document.removeEventListener("keydown", key);
   }, []);
 
   return <div ref={root} className="dl-reveal" role="dialog" aria-modal="true" aria-label={`Prophecy: ${prophecy.title}`}>

@@ -28,7 +28,7 @@ const input = z.object({
     player: z.object({ name: z.string().max(40), signedIn: z.boolean() }).strict(),
     voyage: lines, trials: lines,
     focus: z.object({ trial: TRIAL, facts: z.array(line).max(24), counsel: z.array(z.string().max(160)).max(6) }).strict().nullable(),
-    changes: z.array(line).max(6), memory: z.array(line).max(10),
+    changes: z.array(z.object({ better: z.boolean(), text: line }).strict()).max(6), memory: z.array(line).max(10),
     evidence: z.array(z.object({ id: z.string().max(40), text: z.string().max(200), cues: z.array(z.string().max(40)).max(12) }).strict()).max(12),
     cleared: z.array(TRIAL).max(8), attempted: z.array(TRIAL).max(8),
   }).strict(),
@@ -92,7 +92,8 @@ export function pythiaPrompt(data: PythiaInput): { system: string; record: strin
     c.player.name ? `The player is called ${c.player.name}, and sails as Odysseus.` : "The player has given no name, and sails as Odysseus.",
     section("The voyage:", c.voyage),
     section("The eight trials:", c.trials),
-    section("Changed since they last came to you:", c.changes),
+    section("Better since they last came to you:", c.changes.filter(x => x.better).map(x => x.text)),
+    section("Worse since they last came to you:", c.changes.filter(x => !x.better).map(x => x.text)),
     c.focus ? section(`What you saw at ${name}:`, c.focus.facts) : "",
     section("What you remember of them:", c.memory),
     c.focus ? `THE TRIAL\n${trialNotes(c.focus.trial)}` : "",
@@ -109,7 +110,7 @@ export function pythiaPrompt(data: PythiaInput): { system: string; record: strin
 export function admit(sentence: string, allowed: Set<number>, data: Pick<PythiaInput, "context">): { ok: true } | { ok: false; why: string } {
   const stray = strayNumber(sentence, allowed);
   if (stray !== null) return { ok: false, why: `a number the record does not hold (${stray})` };
-  const c = data.context, misplaced = misplacedFigure(sentence, [...(c.focus?.facts ?? []), ...c.evidence.map(e => e.text), ...c.changes, ...c.memory, ...c.voyage]);
+  const c = data.context, misplaced = misplacedFigure(sentence, [...(c.focus?.facts ?? []), ...c.evidence.map(e => e.text), ...c.changes.map(x => x.text), ...c.memory, ...c.voyage]);
   if (misplaced !== null) return { ok: false, why: `a figure the record gives for something else (${misplaced})` };
   if (COMPUTED.test(sentence)) return { ok: false, why: "a comparison the record does not make" };
   const claim = falseProgress(sentence, data.context.cleared, data.context.attempted);

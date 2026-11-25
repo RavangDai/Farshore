@@ -46,11 +46,13 @@ test("numbers about the player must be in the record, in digits or in words", ()
 });
 
 test("a true figure may not be said of the wrong thing, and no sums are done", () => {
-  const record = ["68% left-lane usage", "62% of the way to daylight, on average", "Latest round, yesterday: a defeat in 46 seconds on Medium.", "Better. Cyclops' Cave: time in one lane 38%, was 68%"];
+  const record = ["68% left-lane usage", "62% of the way to daylight, on average", "Latest round, yesterday: a defeat in 46 seconds on Medium.", "Cyclops' Cave: time in one lane now 38%, before 68%"];
   assert.equal(misplacedFigure("You have spent sixty-two percent of your time in the left lane.", record), 62);
   assert.equal(misplacedFigure("You keep to the left lane 68% of the time.", record), null);
   assert.equal(misplacedFigure("You came 62% of the way to daylight.", record), null);
-  assert.equal(misplacedFigure("The left lane holds you less now, 38% where it was 68%.", record), null);
+  assert.equal(misplacedFigure("You hold one lane less now, 38% where it was 68%.", record), null);
+  assert.equal(misplacedFigure("The left lane now holds 62% of your way.", record), 62);
+  assert.equal(misplacedFigure("You keep the left lane 68% of the run and come 62% of the way to daylight.", record), null);
   assert.equal(misplacedFigure("In the latest defeat the dark closed at forty-six seconds.", record), null);
   assert.equal(misplacedFigure("The boulder found you after 46 seconds.", record), 46);
   assert.equal(misplacedFigure("Three times you fell.", record), null, "counts are checked by strayNumber alone");
@@ -103,6 +105,9 @@ test("the prompt gives the record and the rules, and nothing of the player's acc
   assert.match(text, /The player asks: Why do I keep failing the Cyclops\?/);
   assert.match(pythiaPrompt(ask({ question: "Explain in detail how to beat the Cyclops" })).ask, /up to six sentences/);
   assert.match(pythiaPrompt({ ...ask(), kind: "greeting", question: undefined }).ask, /has just entered/);
+  const changed = pythiaPrompt(ask({ context: context({ changes: [{ better: true, text: "Cyclops' Cave: hits taken now 1, before 3" }, { better: false, text: "Lotus-Eaters: route efficiency now 50%, before 71%" }] }) })).record;
+  assert.match(changed, /Better since they last came to you:\n- Cyclops' Cave: hits taken now 1/);
+  assert.match(changed, /Worse since they last came to you:\n- Lotus-Eaters/);
   assert.equal(pythiaModel(undefined, { FARSHORE_MODEL_NAME: "a", FARSHORE_PYTHIA_MODEL: "b" }), "b");
   assert.equal(pythiaModel({ url: "https://mine", model: "mine" }, { FARSHORE_MODEL_URL: "https://server", FARSHORE_PYTHIA_MODEL: "b" }), "mine", "a player's own connection keeps its own model");
 });

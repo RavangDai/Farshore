@@ -4,7 +4,7 @@
 // said and prophesied before, and the evidence lines the interface may show.
 
 import { clearedCount, trials, type ArcadeSave, type TrialId } from "../arcade/arcade.ts";
-import { TRIAL_IDS, changesSince, counselFor, evidenceFor, exhibitionEvidence, hardestTrial, profileFor, trialName, type Change, type Evidence, type TrialProfile } from "./analysis.ts";
+import { TRIAL_IDS, changeEvidence, changesSince, counselFor, evidenceFor, exhibitionEvidence, hardestTrial, profileFor, trialName, type Change, type Evidence, type TrialProfile } from "./analysis.ts";
 import { STATUS_LABELS, conditionsFor, prophecyTrial, verdictFor } from "./prophecy.ts";
 import type { MemoryData, OracleTurn, ProphecyCondition } from "./types.ts";
 
@@ -17,7 +17,7 @@ export type OracleContext = {
   trials: string[];
   /** The trial the exchange is about: what the player did there, and advice the game has checked against its own rules. */
   focus: { trial: TrialId; facts: string[]; counsel: string[] } | null;
-  changes: string[];
+  changes: { better: boolean; text: string }[];
   memory: string[];
   evidence: { id: string; text: string; cues: string[] }[];
   /** Trials cleared and trials ever attempted, for checking claims of progress. */
@@ -132,7 +132,7 @@ function focusFacts(p: TrialProfile, evidence: Evidence[], now: number): string[
     out.push(p.attempts ? `${p.attempts} attempt${p.attempts === 1 ? "" : "s"} counted, but none was recorded in detail, so how they went is unknown.` : "The player has never attempted this trial. Nothing is known of how they play it.");
     return out;
   }
-  for (const e of evidence) out.push(e.text);
+  for (const e of evidence) if (!e.id.endsWith(".last")) out.push(e.text);
   if (p.losingRun > 1) out.push(`Last ${p.losingRun} rounds were all defeats`);
   const last = p.lastOutcome === "won" ? "a victory" : "a defeat";
   out.push(`Latest round, ${when(p.lastAt, now)}: ${last} in ${p.lastSeconds} seconds on ${p.lastDifficulty}. ${clip(p.lastReason, 120)}`);
@@ -174,7 +174,8 @@ export function buildOracleContext(input: {
   if (a.hardest) voyage.push(`Most costly trial so far: ${a.hardest.name}, ${a.hardest.losses} recorded defeat${a.hardest.losses === 1 ? "" : "s"}.`);
 
   const changeList: Change[] = a.since ? TRIAL_IDS.flatMap(id => changesSince(id, memory.attempts, a.since)) : [];
-  const changes = changeList.sort((x, y) => Number(y.trial === focus) - Number(x.trial === focus)).slice(0, 4).map(c => `${c.better ? "Better" : "Worse"}. ${c.text}`);
+  changeList.sort((x, y) => Number(y.trial === focus) - Number(x.trial === focus));
+  const changes = changeList.slice(0, 4).map(({ better, text }) => ({ better, text }));
   const notables = memory.attempts.filter(x => x.notables.length && (!a.since || x.at > a.since)).slice(-3).flatMap(x => x.notables).slice(-3);
 
   const remembered: string[] = [];
@@ -196,7 +197,7 @@ export function buildOracleContext(input: {
       voyage, trials: TRIAL_IDS.map(id => trialLine(a.profiles[id])),
       focus: p ? { trial: p.trial, facts: focusFacts(p, evidence.filter(e => e.trial === p.trial), now), counsel: counselFor(p) } : null,
       changes, memory: remembered.slice(0, 7),
-      evidence: evidence.slice(0, 10).map(e => ({ id: e.id, text: e.text, cues: e.cues.slice(0, 10) })),
+      evidence: [...evidence.slice(0, 9), ...changeList.slice(0, 3).map(changeEvidence)].map(e => ({ id: e.id, text: e.text, cues: e.cues.slice(0, 10) })),
       cleared: a.cleared, attempted: a.attempted,
     },
     history: kind === "greeting" ? [] : recent.map(t => ({ role: t.role, text: clip(t.text, 320) })),

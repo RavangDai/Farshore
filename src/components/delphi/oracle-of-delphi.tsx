@@ -134,6 +134,7 @@ export function OracleOfDelphi(p: Props) {
       if (kind === "prophecy" && offered) {
         const prophecy: Prophecy = { ...(offered as Prophecy), model: done.model, ...mock };
         memory.addTurn({ role: "oracle", kind: "prophecy", text: `${prophecy.title}. ${prophecy.text}`, ...(focus ? { trial: focus } : {}), evidence: prophecy.evidence, model: done.model, ...mock });
+        returnTo.current = input.current;
         setCard({ prophecy, saved: false });
         say(`${prophecy.text} ${prophecy.advice}`);
       } else {
@@ -206,6 +207,9 @@ export function OracleOfDelphi(p: Props) {
     return focus ? evidenceFor(focus).slice(0, 4).map(e => `${focus.name}: ${e.text}`) : [];
   }, [a, p.model.status]);
   const blocked = journal || !!card;
+  // Opening an overlay makes the interface inert, which drops its focus: where it was is noted first and given back after.
+  const returnTo = useRef<HTMLElement | null>(null);
+  useEffect(() => { if (blocked || !returnTo.current) return; returnTo.current.focus({ preventScroll: true }); returnTo.current = null; }, [blocked]);
 
   return <main ref={root} className="dl-screen" data-open={open || undefined} data-skipped={skipped || undefined} data-naming={naming || undefined} data-expanded={expanded || undefined} data-stage={stage ?? undefined} aria-labelledby="dl-title">
     <OracleTemple still={still} quality={p.quality} stage={stage} speaking={p.speaking} done={a.cleared.length ? Object.keys(a.profiles).map(id => a.cleared.includes(id as never)) : Array(8).fill(false)} origin={origin} entrance={entrance} onRevealed={arrived} />
@@ -223,7 +227,7 @@ export function OracleOfDelphi(p: Props) {
         heading={<h1 id="dl-title" ref={p.headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1}>Pythia{testMode && <small className="dl-test-badge">Test mode</small>}</h1>}
         voice={<OracleVoiceControls speak={speakAloud} speaking={p.speaking} subtitles={p.subtitles} canReplay={data.turns.some(t => t.role === "oracle")}
           onSpeak={on => { memory.setPrefs({ speak: on }); if (on && !p.voiceOn) p.onVoice(true); if (!on) p.onSilence(); }} onReplay={replay} onStop={p.onSilence} onSubtitles={p.onSubtitles} />}
-        onExpand={setExpanded} onAsk={ask} onProphecy={() => ask("Give me a prophecy.")} onJournal={() => setJournal(true)} onCancel={withdraw}
+        onExpand={setExpanded} onAsk={ask} onProphecy={() => ask("Give me a prophecy.")} onJournal={() => { returnTo.current = document.activeElement as HTMLElement; setJournal(true); }} onCancel={withdraw}
         onRetry={() => { const again = pending.current; if (again) void consultOracle(again); else setError(null); }} onCheck={p.onCheck} onSettings={p.onSettings}
         onListening={on => { if (on) p.onSilence(); }} />
 

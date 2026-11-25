@@ -41,7 +41,7 @@ function VisionSource({ turn }: { turn: OracleTurn }) {
   const facts = turn.evidence ?? [];
   if (!facts.length && !turn.withheld) return null;
   return <details className="dl-source">
-    <summary><span>Vision source</span><em>{facts.slice(0, 2).join(", ") || "Nothing recorded"}</em><ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" /></summary>
+    <summary><span>Vision source</span><em>{facts.slice(0, 2).join(", ") || `${turn.withheld === 1 ? "A sentence" : `${turn.withheld} sentences`} set aside`}</em><ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" /></summary>
     <ul>{facts.map(f => <li key={f}>{f}</li>)}</ul>
     {!!turn.withheld && <p>{turn.withheld === 1 ? "One sentence was" : `${turn.withheld} sentences were`} set aside: the record did not support {turn.withheld === 1 ? "it" : "them"}.</p>}
     {turn.model && !turn.mock && <p>Spoken by {turn.model}, from your recorded rounds.</p>}

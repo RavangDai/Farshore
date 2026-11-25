@@ -46,14 +46,19 @@ function figures(text: string): { unit: "%" | "s"; n: number }[] {
 
 /**
  * A real figure spoken of the wrong thing: 62% of the way to daylight is not
- * 62% of the run in the left lane. A percentage or a number of seconds must come
- * from a line of the record that is about the same thing as the sentence.
+ * 62% of the run in the left lane. Among the record's lines in the same unit,
+ * the one closest to what the clause is about must be one that holds the figure.
  */
 export function misplacedFigure(sentence: string, record: readonly string[]): number | null {
-  const about = gist(sentence);
-  for (const f of figures(sentence)) {
-    const lines = record.filter(l => figures(l).some(x => x.unit === f.unit && x.n === f.n));
-    if (lines.length && !lines.some(l => [...gist(l)].some(w => about.has(w)))) return f.n;
+  const whole = gist(sentence), lines = record.map(l => ({ figures: figures(l), gist: gist(l) }));
+  for (const clause of sentence.split(/[,;:]\s+|\s+(?:and|but|while|yet)\s+/)) for (const f of figures(clause)) {
+    const pool = lines.filter(l => l.figures.some(x => x.unit === f.unit)), holds = (l: (typeof lines)[number]) => l.figures.some(x => x.unit === f.unit && x.n === f.n);
+    // A figure the record does not hold at all is strayNumber's to refuse.
+    if (!pool.some(holds)) continue;
+    const nearest = (about: Set<string>) => { const score = (l: (typeof lines)[number]) => [...l.gist].filter(w => about.has(w)).length; return { mine: Math.max(0, ...pool.filter(holds).map(score)), best: Math.max(0, ...pool.map(score)) }; };
+    let { mine, best } = nearest(gist(clause));
+    if (best === 0) ({ mine, best } = nearest(whole));
+    if (mine === 0 || mine < best) return f.n;
   }
   return null;
 }

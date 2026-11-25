@@ -3,7 +3,7 @@
    its own is the moon. Desktop never scrolls (designed at 1366x633); phones hold
    the temple above a conversation that expands over it. */
 
-.cn-app .dl-screen { --dl-moon: #a9c1e6; --dl-flame: #ffb35c; --dl-ink: rgba(6, 10, 18, 0.86); --dl-top: clamp(46px, 7vh, 58px); position: fixed; inset: 0; z-index: 2; overflow: hidden; background: #04070d; color: var(--cn-ivory); font-family: var(--cn-font-ui); }
+.cn-app .dl-screen { --dl-moon: #a9c1e6; --dl-flame: #ffb35c; --dl-ink: rgba(6, 10, 18, 0.86); --dl-top: clamp(46px, 7vh, 58px); position: fixed; inset: 0; z-index: 2; overflow: hidden; background: #04070d; color: var(--cn-ivory); font-family: var(--cn-font-ui); font-variant-numeric: lining-nums; }
 .cn-app .dl-screen :is(h1, h2, h3, p, ul, ol, dl, dd, blockquote) { margin: 0; padding: 0; }
 .cn-app .dl-screen :is(ul, ol) { list-style: none; }
 .cn-app .dl-interface, .cn-app .dl-layer { position: absolute; inset: 0; z-index: 4; }
@@ -91,6 +91,8 @@
 .cn-app .dl-intro b { font: 500 clamp(52px, min(7vw, 14vh), 104px)/1 var(--cn-font-title); letter-spacing: 0.14em; background: linear-gradient(180deg, #fdf0cf, #e2b571 70%, #a8763a); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .cn-app .dl-intro span { color: var(--cn-ivory-2); font: italic 500 clamp(20px, 1.9vw, 28px)/1.2 var(--cn-font-serif); }
 .cn-app .dl-screen[data-skipped] .dl-intro { display: none; }
+/* Her name has the scene to itself before any ritual is shown. */
+.cn-app .dl-screen[data-naming] .dl-ritual-scene { visibility: hidden; }
 .cn-app .dl-skip { position: absolute; right: 26px; bottom: 22px; z-index: 6; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--cn-ivory-3); font: 500 14px/1 var(--cn-font-ui); cursor: pointer; }
 .cn-app .dl-skip:hover { color: var(--cn-ivory); }
 
@@ -109,7 +111,7 @@
 .cn-app .dl-return:hover svg { transform: translateX(4px); }
 
 /* =========================================================== conversation == */
-.cn-app .dl-panel { position: absolute; top: calc(var(--dl-top) + clamp(12px, 3.4vh, 34px)); right: clamp(14px, 1.7vw, 30px); bottom: clamp(12px, 3.4vh, 40px); z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: clamp(392px, 37.6vw, 660px); border: 1px solid rgba(214, 170, 100, 0.72); background: linear-gradient(160deg, rgba(13, 20, 32, 0.9), rgba(5, 9, 16, 0.93)); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), inset 0 0 60px rgba(0, 0, 0, 0.35); }
+.cn-app .dl-panel { position: absolute; top: calc(var(--dl-top) + clamp(12px, 3.4vh, 34px)); right: clamp(14px, 1.7vw, 30px); bottom: clamp(12px, 3.4vh, 40px); z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; width: clamp(392px, 37.6vw, 660px); border: 1px solid rgba(214, 170, 100, 0.72); background: linear-gradient(160deg, rgba(13, 20, 32, 0.9), rgba(5, 9, 16, 0.93)); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), inset 0 0 60px rgba(0, 0, 0, 0.35); }
 .cn-app .dl-corner { position: absolute; width: 18px; height: 18px; color: #e9c487; }
 .cn-app .dl-corner:nth-of-type(1) { left: 3px; top: 3px; } .cn-app .dl-corner:nth-of-type(2) { right: 3px; top: 3px; transform: scaleX(-1); }
 .cn-app .dl-corner:nth-of-type(3) { left: 3px; bottom: 3px; transform: scaleY(-1); } .cn-app .dl-corner:nth-of-type(4) { right: 3px; bottom: 3px; transform: scale(-1); }
@@ -136,7 +138,7 @@
 .cn-app .dl-asked { align-self: flex-end; max-width: 82%; padding: clamp(9px, 1.5vh, 14px) clamp(14px, 1.3vw, 22px); border: 1px solid rgba(214, 190, 150, 0.4); border-radius: 18px; background: rgba(126, 144, 172, 0.15); font: 400 clamp(15px, 1.12vw, 18px)/1.4 var(--cn-font-ui); overflow-wrap: anywhere; }
 .cn-app .dl-told { position: relative; padding-left: clamp(16px, 1.3vw, 22px); }
 .cn-app .dl-told::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: linear-gradient(180deg, #f0cd8e, #8d6431); }
-.cn-app .dl-told > p:not(.dl-test) { color: #fbf1dd; font: 500 clamp(19px, min(1.62vw, 3.5vh), 25px)/1.38 var(--cn-font-serif); letter-spacing: 0.003em; text-wrap: pretty; font-variant-numeric: lining-nums; }
+.cn-app .dl-told > p:not(.dl-test) { color: #fbf1dd; font: 500 clamp(19px, min(1.62vw, 3.5vh), 25px)/1.38 var(--cn-font-serif); letter-spacing: 0.003em; text-wrap: pretty; }
 .cn-app .dl-told[data-kind="prophecy"] > p:not(.dl-test) { font-style: italic; color: var(--cn-gold); }
 .cn-app .dl-told[data-live]::before { box-shadow: 0 0 12px rgba(240, 190, 100, 0.8); }
 .cn-app .dl-word { display: inline-block; white-space: pre; animation: dl-word 0.62s var(--cn-ease) var(--at, 0ms) both; }
@@ -277,7 +279,7 @@
 .cn-app .dl-book-foot .dl-link { font-size: 13px; }
 .cn-app .dl-forget { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; }
 .cn-app .dl-lamp { position: absolute; right: 0; bottom: 0; z-index: 3; width: clamp(130px, 15vw, 190px); border-radius: 0 0 20px 0; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
-.cn-app .dl-lamp-glow { position: absolute; right: -60px; bottom: -40px; z-index: 1; width: 380px; height: 340px; pointer-events: none; background: radial-gradient(circle at 60% 50%, rgba(255, 168, 78, 0.34), transparent 64%); mix-blend-mode: screen; }
+.cn-app .dl-lamp-glow { position: absolute; right: -60px; bottom: -40px; z-index: 1; width: 380px; height: 340px; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 168, 78, 0.34), transparent); mix-blend-mode: screen; }
 .cn-app[data-motion="full"] .dl-lamp-glow { animation: dl-lamp 3.4s ease-in-out infinite; }
 
 .cn-app .dl-leaf { display: grid; grid-template-columns: minmax(200px, 0.82fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 4px clamp(16px, 2.4vw, 36px); min-height: 0; flex: 1; }
@@ -309,7 +311,7 @@
 
 /* ================================================================= phones == */
 @media (max-width: 760px), (max-height: 480px) {
-  .cn-app .dl-screen { --dl-top: 50px; --dl-scene: 41svh; }
+  .cn-app .dl-screen { --dl-top: 50px; --dl-scene: 38svh; }
   .cn-app .dl-screen[data-expanded] { --dl-scene: 15svh; }
   .cn-app .dl-temple { inset: 0 0 auto; height: calc(var(--dl-scene) + 34px); transition: height 0.6s var(--cn-ease); }
   .cn-app .dl-stage { --sh: max(100cqh, 100cqw * 941 / 1672 * 2.05); --sw: calc(var(--sh) * 1672 / 941); left: calc((100cqw - var(--sw)) * 0.02); top: calc((100cqh - var(--sh)) * 0.16); }
@@ -380,3 +382,6 @@
 .cn-app[data-motion="reduced"] .dl-word { animation: none; }
 .cn-app[data-motion="reduced"] :is(.dl-panel, .dl-temple, .dl-carved-light, .dl-figure-light, .dl-card) { transition: none; }
 .cn-app[data-motion="reduced"] .dl-passage { animation: none; }
+
+/* Cormorant's default figures are old-style, which make a 0 read as an o; the `font` shorthands above reset this, so it is set last. */
+.cn-app .dl-screen :is(p, b, em, time, small, span, h2, h3, dt, button, blockquote) { font-variant-numeric: lining-nums; }

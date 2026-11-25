@@ -61,10 +61,12 @@ function Turn({ turn }: { turn: OracleTurn }) {
 const dayOf = (at: number) => new Date(at).toDateString();
 const dayLabel = (at: number) => (dayOf(at) === dayOf(Date.now()) ? "Today" : new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "long" }));
 
-export function OracleConversation({ turns, live, stage, error, state, suggestions, still, heading, voice, expanded, recorded, onExpand, onAsk, onProphecy, onJournal, onRetry, onCancel, onCheck, onSettings, onListening, inputRef }: {
+export function OracleConversation({ turns, live, stage, greeting, error, state, suggestions, still, heading, voice, expanded, recorded, onExpand, onAsk, onProphecy, onJournal, onRetry, onCancel, onCheck, onSettings, onListening, inputRef }: {
   turns: OracleTurn[];
   live: LiveAnswer | null;
   stage: OracleStage | null;
+  /** What is under way is her own greeting, which a question may interrupt. */
+  greeting: boolean;
   error: { text: string; retry: boolean } | null;
   state: OracleState;
   suggestions: string[];
@@ -88,7 +90,7 @@ export function OracleConversation({ turns, live, stage, error, state, suggestio
 }) {
   const [question, setQuestion] = useState(""), [issue, setIssue] = useState("");
   const log = useRef<HTMLOListElement>(null), stuck = useRef(true);
-  const ready = state.status === "ready", busy = stage !== null;
+  const ready = state.status === "ready", busy = stage !== null, held = busy && !greeting;
   const spoken = useSpokenQuestion(text => setQuestion(q => `${q} ${text}`.trim().slice(0, QUESTION_MAX)), setIssue);
   const listening = spoken.state === "starting" || spoken.state === "listening";
   useEffect(() => { onListening(listening); }, [listening]);
@@ -102,13 +104,14 @@ export function OracleConversation({ turns, live, stage, error, state, suggestio
   useLayoutEffect(() => {
     const el = inputRef.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 92)}px`;
+    // Empty, it is one line whatever the placeholder does while the fonts load.
+    el.style.height = question ? "auto" : "";
+    if (question) el.style.height = `${Math.min(el.scrollHeight, 92)}px`;
   }, [question, inputRef]);
 
   function send(text: string) {
     const q = text.trim();
-    if (q.length < 2 || busy || !ready) return;
+    if (q.length < 2 || held || !ready) return;
     spoken.cancel();
     setQuestion(""); setIssue(""); stuck.current = true;
     onAsk(q.slice(0, QUESTION_MAX));
@@ -149,13 +152,13 @@ export function OracleConversation({ turns, live, stage, error, state, suggestio
         <label className="sr-only" htmlFor="dl-question">Your question for Pythia</label>
         <textarea id="dl-question" ref={inputRef} rows={1} value={question} maxLength={QUESTION_MAX} disabled={!ready} placeholder={ready ? (listening ? "Listening…" : "Ask about your voyage…") : "The Oracle cannot answer now"}
           onChange={e => setQuestion(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(question); } }} />
-        <MicButton state={spoken.state} method={spoken.method} disabled={!ready || busy} onClick={() => { setIssue(""); spoken.toggle(); }} />
+        <MicButton state={spoken.state} method={spoken.method} disabled={!ready || held} onClick={() => { setIssue(""); spoken.toggle(); }} />
         <i className="dl-composer-rule" aria-hidden="true" />
-        {busy ? <button type="button" className="dl-send" aria-label="Withdraw the question" title="Withdraw the question" onClick={onCancel}><span className="dl-send-stop" /></button>
+        {busy && !(greeting && question.trim().length > 1) ? <button type="button" className="dl-send" aria-label="Withdraw the question" title="Withdraw the question" onClick={onCancel}><span className="dl-send-stop" /></button>
           : <button type="submit" className="dl-send" aria-label="Ask Pythia" disabled={!ready || question.trim().length < 2}><ArrowRight size={22} strokeWidth={1.6} /></button>}
       </form>
       <div className="dl-actions">
-        <button type="button" className="dl-btn" disabled={!ready || busy} onClick={onProphecy}>Ask for a prophecy</button>
+        <button type="button" className="dl-btn" disabled={!ready || held} onClick={onProphecy}>Ask for a prophecy</button>
         <button type="button" className="dl-btn" onClick={onJournal}>Consult journal</button>
       </div>
     </footer>

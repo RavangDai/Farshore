@@ -61,11 +61,12 @@ export function OracleOfDelphi(p: Props) {
   const data = useSyncExternalStore(memory.subscribe, memory.snapshot, memory.snapshot);
   const [stage, setStage] = useState<OracleStage | null>(null), [live, setLive] = useState<LiveAnswer | null>(null), [holding, setHolding] = useState<string | null>(null);
   const [error, setError] = useState<{ text: string; retry: boolean } | null>(null), [card, setCard] = useState<{ prophecy: Prophecy; saved: boolean } | null>(null);
-  const [journal, setJournal] = useState(false), [expanded, setExpanded] = useState(false), [open, setOpen] = useState(false), [skipped, setSkipped] = useState(false), [subtitle, setSubtitle] = useState("");
+  const [journal, setJournal] = useState(false), [expanded, setExpanded] = useState(false), [open, setOpen] = useState(false), [skipped, setSkipped] = useState(false), [naming, setNaming] = useState(false), [subtitle, setSubtitle] = useState("");
   // The first arrival is a scene of its own; later ones are brief.
   const [entrance] = useState<"full" | "brief">(() => (memory.snapshot().prefs.introSeen ? "brief" : "full"));
   // "Since you last came" is measured from the visit before this one, fixed as the player walks in.
   const [arrivedAt] = useState(() => Date.now());
+  const [greeting, setGreeting] = useState(false);
   const request = useRef<AbortController | null>(null), pending = useRef<Pending | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), greeted = useRef(false), root = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement | null>(null), origin = useRef({ x: 62, y: 82 }), props = useRef(p);
   props.current = p;
@@ -107,7 +108,7 @@ export function OracleOfDelphi(p: Props) {
     latest.onSilence();
     aim();
     // The record is being read from this moment: that is what the first stage says.
-    setStage("consulting");
+    setStage("consulting"); setGreeting(kind === "greeting");
     latest.onSound(kind === "greeting" ? [{ sound: "vapour", gain: 0.5 }] : [{ sound: "vapour", gain: 0.85 }, { sound: "temple-bowl", gain: 0.34, rate: 1.12, delay: 0.15 }]);
     const { request: body, focus, conditions } = buildOracleContext({ kind, question, save: latest.save, memory: memory.snapshot(), player: latest.player, now: arrivedAt });
     const sentences: string[] = [];
@@ -144,8 +145,9 @@ export function OracleOfDelphi(p: Props) {
       }
       pending.current = null;
     } catch (e) {
-      setStage(null); setLive(null);
+      // Withdrawn, or another question has taken its place: the screen is no longer this one's to change.
       if (controller.signal.aborted) return;
+      setStage(null); setLive(null);
       // What she had already said before the vision broke is kept: it was checked before it was shown.
       if (sentences.length && kind !== "prophecy") memory.addTurn({ role: "oracle", kind: kind === "greeting" ? "greeting" : "answer", text: sentences.join(" "), ...(focus ? { trial: focus } : {}) });
       const silence = e instanceof OracleSilence ? e : new OracleSilence("The Oracle could not be reached. Ask again.");
@@ -155,11 +157,12 @@ export function OracleOfDelphi(p: Props) {
   }, [aim, arrivedAt, memory, say, still]);
 
   function ask(question: string) {
-    if (request.current) return;
+    // A player who speaks first is not made to wait for the greeting.
+    if (request.current) { if (!greeting) return; withdraw(); }
     memory.addTurn({ role: "player", kind: "question", text: question, ...(trialNamed(question) ? { trial: trialNamed(question)! } : {}) });
     void consultOracle({ kind: asksForProphecy(question) ? "prophecy" : "question", question });
   }
-  function withdraw() { request.current?.abort(); request.current = null; setStage(null); setLive(null); p.onSilence(); }
+  function withdraw() { request.current?.abort(); request.current = null; pending.current = null; setStage(null); setLive(null); p.onSilence(); }
   function replay() {
     const last = [...data.turns].reverse().find(t => t.role === "oracle");
     if (!last) return;
@@ -185,8 +188,8 @@ export function OracleOfDelphi(p: Props) {
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
       const named = entrance === "full" && !root.current?.hasAttribute("data-skipped");
-      if (named) tl.fromTo(".dl-intro > *", { opacity: 0, y: 14, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.1, stagger: 0.28 })
-        .to(".dl-intro", { opacity: 0, duration: 0.8, ease: "sine.in" }, "+=1.1");
+      if (named) { setNaming(true); tl.fromTo(".dl-intro > *", { opacity: 0, y: 14, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.1, stagger: 0.28 })
+        .to(".dl-intro", { opacity: 0, duration: 0.8, ease: "sine.in" }, "+=1.1").call(() => setNaming(false)); }
       tl.fromTo(".dl-topbar", { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.8, clearProps: "opacity,transform" }, named ? "-=0.5" : 0)
         .fromTo(".dl-panel", { opacity: 0, x: 34 }, { opacity: 1, x: 0, duration: 1, clearProps: "opacity,transform" }, "<0.1");
     }, root);
@@ -204,7 +207,7 @@ export function OracleOfDelphi(p: Props) {
   }, [a, p.model.status]);
   const blocked = journal || !!card;
 
-  return <main ref={root} className="dl-screen" data-open={open || undefined} data-skipped={skipped || undefined} data-expanded={expanded || undefined} data-stage={stage ?? undefined} aria-labelledby="dl-title">
+  return <main ref={root} className="dl-screen" data-open={open || undefined} data-skipped={skipped || undefined} data-naming={naming || undefined} data-expanded={expanded || undefined} data-stage={stage ?? undefined} aria-labelledby="dl-title">
     <OracleTemple still={still} quality={p.quality} stage={stage} speaking={p.speaking} done={a.cleared.length ? Object.keys(a.profiles).map(id => a.cleared.includes(id as never)) : Array(8).fill(false)} origin={origin} entrance={entrance} onRevealed={arrived} />
     {entrance === "full" && !still && <div className="dl-intro" aria-hidden="true"><b>Pythia</b><span>The voice of fate</span></div>}
     {!open && !still && <button type="button" className="dl-skip" onClick={() => { setSkipped(true); setOpen(true); }}>Skip</button>}
@@ -216,7 +219,7 @@ export function OracleOfDelphi(p: Props) {
         <div className="dl-topbar-right">{p.corner}<button type="button" className="dl-return" onClick={p.onLeave}><span>Return to voyage</span><ChevronRight size={17} strokeWidth={1.6} aria-hidden="true" /></button></div>
       </header>
 
-      <OracleConversation turns={shown} live={live} stage={stage} error={error} state={state} suggestions={stage || live ? [] : asks} still={still} expanded={expanded} recorded={recorded} inputRef={input}
+      <OracleConversation turns={shown} live={live} stage={stage} greeting={greeting} error={error} state={state} suggestions={stage || live ? [] : asks} still={still} expanded={expanded} recorded={recorded} inputRef={input}
         heading={<h1 id="dl-title" ref={p.headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1}>Pythia{testMode && <small className="dl-test-badge">Test mode</small>}</h1>}
         voice={<OracleVoiceControls speak={speakAloud} speaking={p.speaking} subtitles={p.subtitles} canReplay={data.turns.some(t => t.role === "oracle")}
           onSpeak={on => { memory.setPrefs({ speak: on }); if (on && !p.voiceOn) p.onVoice(true); if (!on) p.onSilence(); }} onReplay={replay} onStop={p.onSilence} onSubtitles={p.onSubtitles} />}

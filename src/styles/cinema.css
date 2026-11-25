@@ -261,7 +261,7 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
 .cn-app .cn-map-panel-body { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 0.9vh, 8px); padding: 2px 4px 2px clamp(10px, 1.1vw, 18px); border-left: 1px solid rgba(228, 191, 121, 0.28); text-align: center; }
 .cn-app .cn-map-panel h2 { margin: 0; color: var(--cn-ivory); font: 500 clamp(17px, min(1.6vw, 3.8vh), 30px)/1.1 var(--cn-font-title); letter-spacing: 0; }
 .cn-app .cn-map-panel .cn-ceremonial { width: 100%; font-size: clamp(9.5px, 0.75vw, 11.5px); white-space: nowrap; }
-.cn-app .cn-map-panel-status { margin: 0; color: var(--cn-ivory-2); font: italic 500 clamp(13.5px, 1.05vw, 16px)/1.2 var(--cn-font-serif); }
+.cn-app .cn-map-panel-status { margin: 0; color: var(--cn-ivory-2); font: italic 500 clamp(13.5px, 1.05vw, 16px)/1.2 var(--cn-font-serif); font-variant-numeric: lining-nums; }
 .cn-app .cn-map-panel .cn-cta { min-height: clamp(38px, 6.8vh, 52px); margin-top: clamp(2px, 0.6vh, 6px); padding-inline: 12px; font-size: clamp(15px, 1.25vw, 20px); }
 @media (max-aspect-ratio: 1672/941) and (min-aspect-ratio: 1/1) {
   .cn-app .cn-map-stage { --sw: 100cqw; top: calc((100cqh - var(--sh)) / 2); }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ThinkFilter, cleanSentence, evidenceUsed, falseProgress, numbersOf, strayNumber, takeSentences } from "../src/lib/delphi/grounding.ts";
+import { COMPUTED, ThinkFilter, cleanSentence, evidenceUsed, falseProgress, misplacedFigure, numbersOf, strayNumber, takeSentences } from "../src/lib/delphi/grounding.ts";
 import { OracleSilence, consult, readEvents } from "../src/lib/delphi/client.ts";
 import { POST, PYTHIA_PROMPT, prophecySchema, pythiaModel, pythiaPrompt, rejectProphecy } from "../server/delphi/pythia.ts";
 import { streamChat } from "../server/delphi/stream.ts";
@@ -43,6 +43,19 @@ test("numbers about the player must be in the record, in digits or in words", ()
   // Ordinary poetry is not a statistic.
   assert.equal(strayNumber("Two roads leave every temple, and one is dark.", allowed), null);
   assert.equal(strayNumber("The one who listens is seldom lost.", allowed), null);
+});
+
+test("a true figure may not be said of the wrong thing, and no sums are done", () => {
+  const record = ["68% left-lane usage", "62% of the way to daylight, on average", "Latest round, yesterday: a defeat in 46 seconds on Medium.", "Better. Cyclops' Cave: time in one lane 38%, was 68%"];
+  assert.equal(misplacedFigure("You have spent sixty-two percent of your time in the left lane.", record), 62);
+  assert.equal(misplacedFigure("You keep to the left lane 68% of the time.", record), null);
+  assert.equal(misplacedFigure("You came 62% of the way to daylight.", record), null);
+  assert.equal(misplacedFigure("The left lane holds you less now, 38% where it was 68%.", record), null);
+  assert.equal(misplacedFigure("In the latest defeat the dark closed at forty-six seconds.", record), null);
+  assert.equal(misplacedFigure("The boulder found you after 46 seconds.", record), 46);
+  assert.equal(misplacedFigure("Three times you fell.", record), null, "counts are checked by strayNumber alone");
+  for (const s of ["Less than half of what it once was.", "You lasted twice as long.", "Your reach has doubled."]) assert.ok(COMPUTED.test(s), s);
+  for (const s of ["Half the sea lies behind you.", "Twice you fell."]) assert.ok(!COMPUTED.test(s), s);
 });
 
 test("a trial the save does not show as cleared cannot be claimed as won", () => {

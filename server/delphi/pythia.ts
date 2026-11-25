@@ -2,7 +2,7 @@ import { z } from "zod/v3";
 import { trialFor, trials, type TrialId } from "../../src/lib/arcade/arcade.ts";
 import { wantsDetail, type OracleRequest } from "../../src/lib/delphi/context.ts";
 import type { OracleEvent } from "../../src/lib/delphi/client.ts";
-import { cleanSentence, evidenceUsed, falseProgress, numbersOf, strayNumber, takeSentences } from "../../src/lib/delphi/grounding.ts";
+import { COMPUTED, cleanSentence, evidenceUsed, falseProgress, misplacedFigure, numbersOf, strayNumber, takeSentences } from "../../src/lib/delphi/grounding.ts";
 import { chatJson, ModelError } from "../lib/chat.ts";
 import type { ModelConnection } from "../turn.ts";
 import { streamChat, type ChatMessage } from "./stream.ts";
@@ -60,7 +60,7 @@ You know Greek myth and may speak of its gods and stories.
 
 TRUTH
 THE RECORD is everything you have seen of this player. Speak of their rounds, defeats, victories, habits and times only from it.
-Never state a number about the player that THE RECORD does not state. Never say they cleared, failed or tried what THE RECORD does not show.
+Never state a number about the player that THE RECORD does not state, and never do sums with those it does: no halves, doubles or differences. Never say they cleared, failed or tried what THE RECORD does not show.
 Answer from THE RECORD whenever it holds the answer. Only when it does not, admit in your own words that you have not seen it, and offer what you have seen instead. Do not guess.
 When you advise, give THE COUNSEL in your own words. Never advise against it, and never invent controls, enemies or rules.
 The future is never certain. Use may, if or unless. Promise neither victory nor defeat.
@@ -100,8 +100,8 @@ export function pythiaPrompt(data: PythiaInput): { system: string; record: strin
   ].filter(Boolean).join("\n\n");
   const detail = !!data.question && wantsDetail(data.question);
   const ask = data.kind === "greeting"
-    ? `The player has just entered and has said nothing. Greet them in two sentences${c.changes.length ? ", noticing what has changed since they last came" : c.memory.some(m => /first visit/.test(m)) ? ", as one you have watched but never met" : ""}. Name one specific thing from THE RECORD. Do not offer help or ask a question.`
-    : data.kind === "question" ? `The player asks: ${data.question}\n\nAnswer them as Pythia${detail ? ", in up to six sentences, since they ask for detail" : " in two or three sentences"}.` : "";
+    ? `The player has just entered and has said nothing. Greet them in two sentences${c.changes.length ? ", noticing what has changed since they last came" : c.memory.some(m => /first visit/.test(m)) ? ", as one you have watched but never met" : ""}. They stand in your temple at Delphi, not at a trial. Name one specific thing from THE RECORD. Do not offer help or ask a question.`
+    : data.kind === "question" ? `The player asks: ${data.question}${name ? `\n(This concerns ${name}.)` : ""}\n\nAnswer them as Pythia${detail ? ", in up to six sentences, since they ask for detail" : " in two or three sentences"}.` : "";
   return { system: PYTHIA_PROMPT, record, ask, recordTexts: [record, data.question ?? "", ...data.history.map(h => h.text)] };
 }
 
@@ -109,6 +109,9 @@ export function pythiaPrompt(data: PythiaInput): { system: string; record: strin
 export function admit(sentence: string, allowed: Set<number>, data: Pick<PythiaInput, "context">): { ok: true } | { ok: false; why: string } {
   const stray = strayNumber(sentence, allowed);
   if (stray !== null) return { ok: false, why: `a number the record does not hold (${stray})` };
+  const c = data.context, misplaced = misplacedFigure(sentence, [...(c.focus?.facts ?? []), ...c.evidence.map(e => e.text), ...c.changes, ...c.memory, ...c.voyage]);
+  if (misplaced !== null) return { ok: false, why: `a figure the record gives for something else (${misplaced})` };
+  if (COMPUTED.test(sentence)) return { ok: false, why: "a comparison the record does not make" };
   const claim = falseProgress(sentence, data.context.cleared, data.context.attempted);
   if (claim) return { ok: false, why: `a claim about ${trialFor(claim).title} the record does not show` };
   return { ok: true };

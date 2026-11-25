@@ -35,6 +35,32 @@ export function strayNumber(sentence: string, allowed: Set<number>): number | nu
   return null;
 }
 
+const STOP = new Set(["your", "with", "that", "this", "have", "from", "average", "time", "times", "recorded", "record", "when", "were", "they", "them", "their", "than", "into", "only", "each", "round", "rounds", "more", "less", "most", "until", "after", "before", "still", "there", "where", "percent", "cent", "seconds", "second"]);
+/** The words that carry a line's meaning, cut to their stems so "defeated" meets "defeat". */
+const gist = (text: string) => new Set((text.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !STOP.has(w)).map(w => w.slice(0, 5)));
+/** The figures in a text that carry a unit: "68%", "forty-two seconds". */
+function figures(text: string): { unit: "%" | "s"; n: number }[] {
+  const spelled = text.replace(WORDS, (w, ten, one, single) => String(ten ? TENS[ten.toLowerCase()] + WORD[one.toLowerCase()] : WORD[single.toLowerCase()] ?? w));
+  return [...spelled.matchAll(/(\d+(?:\.\d+)?)\s*(%|per ?cent|seconds?\b)/gi)].map(m => ({ unit: /^s/i.test(m[2]) ? "s" as const : "%" as const, n: Number(m[1]) }));
+}
+
+/**
+ * A real figure spoken of the wrong thing: 62% of the way to daylight is not
+ * 62% of the run in the left lane. A percentage or a number of seconds must come
+ * from a line of the record that is about the same thing as the sentence.
+ */
+export function misplacedFigure(sentence: string, record: readonly string[]): number | null {
+  const about = gist(sentence);
+  for (const f of figures(sentence)) {
+    const lines = record.filter(l => figures(l).some(x => x.unit === f.unit && x.n === f.n));
+    if (lines.length && !lines.some(l => [...gist(l)].some(w => about.has(w)))) return f.n;
+  }
+  return null;
+}
+
+/** Arithmetic the record never did: "less than half of what it was". */
+export const COMPUTED = /\b(?:(?:less|more) than|only|barely|nearly|almost) (?:a )?(?:half|third|quarter|twice|double)\b|\bhalf (?:of what|as)\b|\b(?:twice|double|triple|thrice) (?:as|what|the)\b|\b(?:doubled|halved|tripled)\b/i;
+
 const TRIUMPH = /\byou(?:'ve| have| had)?\s+(?:already\s+|once\s+|now\s+|at last\s+|finally\s+)?(conquer\w*|defeated|bested|beaten|beat|clear(?:ed)?|overc[ao]me|surviv\w+|escaped|mastered|passed|won|outran|outwitted|silenced|crossed)\b/i;
 const NEVER = /\byou (?:have |'ve )?(?:never|not yet|yet to) (?:faced?|met|entered|tried|attempted|set foot)/i;
 

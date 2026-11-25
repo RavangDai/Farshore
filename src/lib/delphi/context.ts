@@ -208,10 +208,11 @@ export function buildOracleContext(input: {
 /** Questions worth asking now, from the real state of the voyage: never a question with nothing behind it. */
 export function suggestions(a: Analysis): string[] {
   const out: string[] = [];
+  // Fresh from a round, the first thing to ask is what she made of it.
+  if (a.since && a.lastPlayed && a.lastPlayed.lastAt > a.since) out.push("What has changed since I last came?");
   if (a.lastLost) out.push(`Why did I lose at ${a.lastLost.name}?`);
   if (a.hardest) out.push("What are my greatest weaknesses?");
   if (a.next) out.push(`How can I ${a.profiles[a.next].attempts ? "overcome" : "prepare for"} ${trialName(a.next)}?`);
-  if (a.since && a.lastPlayed && a.lastPlayed.lastAt > a.since) out.push("What has changed since I last came?");
   if (out.length < 3) out.push(a.attempted.length ? "Which trial will challenge me most?" : "Who are you?");
   return out.slice(0, 3);
 }

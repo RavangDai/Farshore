@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assistTrial, finishAttempt, newArcade } from "../src/lib/arcade/arcade.ts";
-import { changesSince, evidenceFor, hardestTrial, notablesOf, profileFor } from "../src/lib/delphi/analysis.ts";
+import { changesSince, counselFor, evidenceFor, hardestTrial, notablesOf, profileFor } from "../src/lib/delphi/analysis.ts";
 import { analyse, asksForProphecy, buildOracleContext, focusFor, suggestions, trialNamed } from "../src/lib/delphi/context.ts";
 import { conditionsFor, judge, settleAll, verdictFor } from "../src/lib/delphi/prophecy.ts";
 import { OracleMemory, emptyMemory, importedAttempts, mergeEntries, memoryKeyFor, readMemory } from "../src/lib/delphi/memory.ts";
@@ -88,6 +88,7 @@ test("questions find the trial they are about, from the words or from the record
   assert.equal(focusFor("question", "What are my greatest weaknesses?", a, []), "cyclops");
   assert.equal(focusFor("question", "Tell me of Apollo and the laurel tree in the olden days of myth", a, []), null);
   assert.equal(focusFor("greeting", "", a, []), "cyclops");
+  assert.equal(focusFor("question", "What has changed since my last voyage?", a, []), "cyclops");
   assert.equal(focusFor("question", "And how do I avoid it?", a, [{ trial: "lotus", role: "oracle" }]), "lotus");
   assert.ok(asksForProphecy("Give me a prophecy."));
   assert.ok(!asksForProphecy("What was my last prophecy?"));
@@ -109,8 +110,10 @@ test("the context holds only what was recorded, and says when nothing was", () =
   assert.equal(c.player.name, "Nikos");
   assert.ok(c.focus.facts.includes("2 failed attempts"));
   assert.ok(c.focus.facts.some(f => /68% left-lane usage/.test(f)));
-  assert.equal(c.trials.length, 7, "every other trial is one line");
-  assert.ok(c.trials.every(l => /never attempted/.test(l)));
+  assert.equal(c.trials.length, 8, "every trial is one line, the same for every question");
+  assert.equal(c.trials.filter(l => /never attempted/.test(l)).length, 7);
+  assert.ok(c.voyage.some(l => /Most costly trial so far: Cyclops' Cave, 2 recorded defeats/.test(l)));
+  assert.ok(c.focus.counsel[0].startsWith("Spend less time in the left lane"));
   assert.deepEqual(c.attempted, ["cyclops"]);
   assert.ok(JSON.stringify(full.request).length < 12000, "a request stays small");
   assert.ok(!JSON.stringify(full.request).includes("@"), "no address or account detail is sent");
@@ -181,6 +184,15 @@ test("the signs on offer come from the player's own figures", () => {
   assert.equal(new Set(signs.map(s => s.id)).size, signs.length);
   // An unplayed trial offers only the outcome of the first meeting.
   assert.deepEqual(conditionsFor(profileFor("circe", started(), [])).map(s => s.id), ["win", "fall"]);
+});
+
+test("counsel is written by the game and answers what really went wrong", () => {
+  const p = profileFor("cyclops", started(), [attempt({ setbacks: rubble }), attempt({ setbacks: rubble })]);
+  assert.deepEqual(counselFor(p).slice(0, 2), ["Spend less time in the left lane and more in the middle and right.", "Jump the falling rubble, or change lanes before it lands."]);
+  for (const id of ["lotus", "cyclops", "aeolus", "circe", "sirens", "scylla", "calypso", "bow"]) {
+    const none = counselFor(profileFor(id, started(), []));
+    assert.ok(none.length >= 2 && none.length <= 4 && none.every(x => x.length <= 160 && x.endsWith(".")), id);
+  }
 });
 
 test("the costliest trial is the one that has really cost most", () => {
@@ -297,6 +309,6 @@ test("forgetting clears what was asked and nothing else", async () => {
 test("trials passed with Athena's help are described as such", () => {
   const save = assistTrial(started(), "lotus");
   const { request } = buildOracleContext({ kind: "greeting", save, memory: memoryWith([]), player: { name: null, signedIn: false }, now: NOW });
-  const all = [...request.context.trials, ...(request.context.focus?.facts ?? [])].join(" ");
+  const all = request.context.trials.join(" ");
   assert.match(all, /Lotus-Eaters: passed with Athena's help/);
 });

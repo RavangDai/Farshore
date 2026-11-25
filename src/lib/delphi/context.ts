@@ -4,7 +4,7 @@
 // said and prophesied before, and the evidence lines the interface may show.
 
 import { clearedCount, trials, type ArcadeSave, type TrialId } from "../arcade/arcade.ts";
-import { TRIAL_IDS, changesSince, evidenceFor, exhibitionEvidence, hardestTrial, profileFor, trialName, type Change, type Evidence, type TrialProfile } from "./analysis.ts";
+import { TRIAL_IDS, changesSince, counselFor, evidenceFor, exhibitionEvidence, hardestTrial, profileFor, trialName, type Change, type Evidence, type TrialProfile } from "./analysis.ts";
 import { STATUS_LABELS, conditionsFor, prophecyTrial, verdictFor } from "./prophecy.ts";
 import type { MemoryData, OracleTurn, ProphecyCondition } from "./types.ts";
 
@@ -15,7 +15,8 @@ export type OracleContext = {
   player: { name: string; signedIn: boolean };
   voyage: string[];
   trials: string[];
-  focus: { trial: TrialId; facts: string[] } | null;
+  /** The trial the exchange is about: what the player did there, and advice the game has checked against its own rules. */
+  focus: { trial: TrialId; facts: string[]; counsel: string[] } | null;
   changes: string[];
   memory: string[];
   evidence: { id: string; text: string; cues: string[] }[];
@@ -56,6 +57,7 @@ export function trialNamed(text: string): TrialId | null {
 
 const NEXT = /\b(next (island|trial|shore|stop|one|encounter)|awaits?|ahead|what comes next|lies before)\b/i;
 const LOST = /\b(los[et]|losing|fail(ed|ing)?|died?|dying|defeat(ed)?|beaten|struggl\w+|stuck)\b/i;
+const CHANGED = /\b(changed?|different|improv\w+|progress|better|worse|since (i|my) last)\b/i;
 const WEAK = /\b(weakness(es)?|worst|hardest|challenge|difficult|struggle|bad at|improve)\b/i;
 export const PROPHECY_ASK = /\bprophe(cy|cies|sy|sie[sd])|\bforetell\b|\bforesee\b/i;
 const DETAIL = /\b(explain|detail(s|ed)?|tell me more|more about|in full|step by step|elaborate|everything)\b/i;
@@ -97,6 +99,7 @@ export function focusFor(kind: OracleKind, question: string, a: Analysis, histor
   if (NEXT.test(question)) return a.next;
   if (LOST.test(question)) return a.lastLost?.trial ?? a.lastPlayed?.trial ?? null;
   if (kind === "prophecy") return prophecyTrial(null, a.hardest, a.next, a.cleared.length === trials.length);
+  if (CHANGED.test(question)) return a.lastPlayed?.trial ?? null;
   if (WEAK.test(question)) return a.hardest?.trial ?? a.lastPlayed?.trial ?? null;
   // A follow-up ("and how do I avoid it?") stays with the trial just spoken of.
   if (/\b(it|that|there|again|why|how)\b/i.test(question) && question.split(/\s+/).length <= 9) return [...history].reverse().find(t => t.trial)?.trial ?? null;
@@ -168,7 +171,7 @@ export function buildOracleContext(input: {
   if (detailed.length) voyage.push(`Rounds recorded in detail: ${detailed.length}, ${minutes} minute${minutes === 1 ? "" : "s"} of play.`);
   else if (watched.length) voyage.push(`The voyage save kept only the result, time and score of ${watched.length} earlier round${watched.length === 1 ? "" : "s"}. How they were played was not recorded.`);
   else voyage.push("No round has been recorded in detail yet, so nothing is known of how the player moves, what strikes them, or where they fail.");
-  if (a.hardest && a.hardest.trial !== focus) voyage.push(`Most costly trial so far: ${a.hardest.name}, ${a.hardest.losses} recorded defeat${a.hardest.losses === 1 ? "" : "s"}.`);
+  if (a.hardest) voyage.push(`Most costly trial so far: ${a.hardest.name}, ${a.hardest.losses} recorded defeat${a.hardest.losses === 1 ? "" : "s"}.`);
 
   const changeList: Change[] = a.since ? TRIAL_IDS.flatMap(id => changesSince(id, memory.attempts, a.since)) : [];
   const changes = changeList.sort((x, y) => Number(y.trial === focus) - Number(x.trial === focus)).slice(0, 4).map(c => `${c.better ? "Better" : "Worse"}. ${c.text}`);
@@ -190,8 +193,8 @@ export function buildOracleContext(input: {
     ...(question ? { question: clip(question, 300) } : {}),
     context: {
       player: { name: memory.prefs.name || input.player.name || "", signedIn: input.player.signedIn },
-      voyage, trials: TRIAL_IDS.filter(id => id !== focus).map(id => trialLine(a.profiles[id])),
-      focus: p ? { trial: p.trial, facts: [trialLine(p), ...focusFacts(p, evidence.filter(e => e.trial === p.trial), now)] } : null,
+      voyage, trials: TRIAL_IDS.map(id => trialLine(a.profiles[id])),
+      focus: p ? { trial: p.trial, facts: focusFacts(p, evidence.filter(e => e.trial === p.trial), now), counsel: counselFor(p) } : null,
       changes, memory: remembered.slice(0, 7),
       evidence: evidence.slice(0, 10).map(e => ({ id: e.id, text: e.text, cues: e.cues.slice(0, 10) })),
       cleared: a.cleared, attempted: a.attempted,

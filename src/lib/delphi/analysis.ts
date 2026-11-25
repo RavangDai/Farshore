@@ -200,6 +200,56 @@ export function evidenceFor(p: TrialProfile): Evidence[] {
   return out;
 }
 
+/** How each thing that strikes the player is answered, by the game's own rules. */
+const ANSWERS: Record<string, string> = {
+  "a thrown boulder": "Leave the marked lane before the boulder lands.",
+  "a fallen pillar": "Change lanes for a fallen pillar; it cannot be jumped.",
+  "a rolling boulder": "Change lanes for a rolling boulder; it cannot be jumped.",
+  "a crate": "Jump the crates.", "a low rock": "Jump the low rocks.", "a flame vent": "Jump the flame vents.", "a cracked floor": "Jump the cracked floor.",
+  "an overhead beam": "Slide under the overhead beams.",
+  "falling rubble": "Jump the falling rubble, or change lanes before it lands.",
+  "a guardian's grasp": "Let the guardians pass before you cross their path.",
+  "a storm gate": "Aim for the centre of each opening between the rocks.",
+  "the storm's edge": "Use short taps to hold a steady height.",
+  "a missed landing": "Wait for a broad timber and lead its drift before you hop.",
+  "a marked lightning strike": "Hop away from a marked timber while the warning lasts.",
+  "Circe's curses": "Match moly to purify the curses on your board.",
+  "missed notes": "Hear the whole melody before you answer it.",
+  "one of Scylla's heads": "Move the shield to the gold warning, not to the head.",
+  "a poor arrow": "Aim into the draught before you loose.",
+};
+const GENERAL: Record<TrialId, string[]> = {
+  lotus: ["Bring one sailor back before you go for the next.", "Take gold moly before you lead a sailor home."],
+  cyclops: ["Leave a marked lane early.", "Jump broken floors and slide beneath beams.", "Catch a sheep to restore a life."],
+  aeolus: ["Use short taps to hold a steady height.", "Catch the green repairs to mend the hull."],
+  circe: ["Match three moly to send curses to Circe's board.", "Keep your columns low; a board filled to the top is lost."],
+  sirens: ["Hear the whole melody before you answer it.", "Leave the rests silent."],
+  scylla: ["Hold Row to resist the whirlpool.", "Move the shield to the gold warning, not to the head."],
+  calypso: ["Wait for a broad timber and lead its drift before you hop.", "Hop away from a marked timber while the warning lasts."],
+  bow: ["Draw the bow fully; a full draw flies flattest.", "Aim into the draught before you loose.", "Do not hold a full draw long, or the arm trembles."],
+};
+
+/**
+ * Advice that fits this player's own record, written by the game from its own
+ * rules. The model may put it in Pythia's words but not go against it, so what
+ * she counsels is always something that would really have helped.
+ */
+export function counselFor(p: TrialProfile): string[] {
+  const out: string[] = [], m = p.means;
+  if (p.trial === "cyclops" && p.habit && p.habit.share >= 45) out.push(`Spend less time in the ${p.habit.name} lane and more in the ${["left", "middle", "right"].filter(n => n !== p.habit!.name).join(" and ")}.`);
+  if (p.cause && ANSWERS[p.cause.name]) out.push(ANSWERS[p.cause.name]);
+  if (p.trial === "cyclops" && p.endings.some(e => e.name.startsWith("the giant"))) out.push("Keep a clean streak; the giant gains ground on a runner who stumbles.");
+  if (p.trial === "lotus" && m.routeEfficiency !== undefined && m.routeEfficiency < 80) out.push("Walk straight to one sailor and straight back; wandering costs the most time.");
+  if (p.trial === "lotus" && m.caughtCarrying) out.push("Take gold moly before you lead a sailor home.");
+  if (p.trial === "aeolus" && p.habit && p.habit.name !== "middle") out.push(p.habit.name === "high" ? "Lift less often; you fly too high." : "Lift more often; you fly too low.");
+  if (p.trial === "circe" && m.margin !== undefined && m.margin < 0) out.push("Build chains; each one multiplies the brew.");
+  if (p.trial === "sirens" && m.notesMissed) { const worst = ([["red", m.missedRed ?? 0], ["blue", m.missedBlue ?? 0], ["green", m.missedGreen ?? 0], ["gold", m.missedGold ?? 0]] as [string, number][]).sort((a, b) => b[1] - a[1])[0]; if (worst[1] > 0) out.push(`Watch the ${worst[0]} lane; most of your missed notes are there.`); }
+  if (p.trial === "scylla" && m.rowing !== undefined && m.rowing < 55) out.push("Hold Row more; the whirlpool takes a ship that does not pull.");
+  if (p.trial === "bow" && m.drawPercent !== undefined && m.drawPercent < 95) out.push("Draw the bow fully; a full draw flies flattest.");
+  for (const g of GENERAL[p.trial]) if (out.length < 3 && !out.includes(g)) out.push(g);
+  return [...new Set(out)].slice(0, 4);
+}
+
 /** The trained-AI exhibitions, which never count towards a trial's own record. */
 export function exhibitionEvidence(attempts: TrialAttempt[]): Evidence[] {
   const out: Evidence[] = [];
@@ -210,7 +260,7 @@ export function exhibitionEvidence(attempts: TrialAttempt[]): Evidence[] {
   return out;
 }
 
-const NAMES: Record<string, string> = { seconds: "time", hitsTaken: "hits taken", sailorsRescued: "sailors rescued", routeEfficiency: "route efficiency", notesMissed: "notes missed", axesPerArrow: "axes per arrow", shoresReached: "shores reached", deflected: "heads deflected", margin: "margin", laneTop: "time in one lane", progress: "distance to safety" };
+const NAMES: Record<string, string> = { seconds: "time", hitsTaken: "hits taken", sailorsRescued: "sailors rescued", routeEfficiency: "route efficiency", notesMissed: "notes missed", axesPerArrow: "axes per arrow", shoresReached: "shores reached", deflected: "heads deflected", margin: "margin", laneTop: "time in one lane", progress: "way to safety covered" };
 /** Which measures are compared over time, and which way is better. */
 const BETTER: Partial<Record<TrialId, [string, 1 | -1, string][]>> = {
   cyclops: [["progress", 1, "%"], ["hitsTaken", -1, ""], ["laneTop", -1, "%"]],
@@ -241,6 +291,8 @@ export function changesSince(trial: TrialId, attempts: TrialAttempt[], since: nu
     if (Math.abs(now - was) >= Math.max(4, was * 0.12)) out.push({ trial, better: now > was || last.outcome === "won", text: `${name}: last round ${now} seconds${last.outcome === "won" ? " and cleared" : ""}, earlier defeats averaged ${was} seconds` });
   }
   for (const [key, sign, unit] of BETTER[trial] ?? []) {
+    // Once a trial is cleared, how far one got along it says nothing more.
+    if (key === "progress" && wonAfter) continue;
     const a = mean(before.map(r => r.metrics[key]).filter(v => v !== undefined)), b = mean(after.map(r => r.metrics[key]).filter(v => v !== undefined));
     if (a === null || b === null) continue;
     const was = Math.round(a * 10) / 10, now = Math.round(b * 10) / 10;

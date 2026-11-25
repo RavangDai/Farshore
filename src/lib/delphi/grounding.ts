@@ -117,6 +117,7 @@ export function evidenceUsed(answer: string, evidence: { id: string; text: strin
     const hits = e.cues.filter(c => c && new RegExp(`\\b${c.replace(/[^a-z0-9 ]/gi, "")}`, "i").test(said)).length;
     const quoted = digitsIn(e.text).some(n => n !== 1 && numbers.has(n));
     return { e, score: hits + (quoted ? 3 : 0), i };
-  }).filter(s => s.score > 0).sort((a, b) => b.score - a.score || a.i - b.i);
+    // One shared word is a coincidence; two, or one of the fact's own figures, is not.
+  }).filter(s => s.score > 1).sort((a, b) => b.score - a.score || a.i - b.i);
   return scored.slice(0, limit).map(s => s.e.text);
 }

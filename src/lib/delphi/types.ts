@@ -102,8 +102,8 @@ export type OracleTurn = {
   withheld?: number;
 };
 
-export type OraclePrefs = { speak: boolean; introSeen: boolean; name: string };
-export const defaultOraclePrefs = (): OraclePrefs => ({ speak: true, introSeen: false, name: "" });
+export type OraclePrefs = { speak: boolean; introSeen: boolean };
+export const defaultOraclePrefs = (): OraclePrefs => ({ speak: true, introSeen: false });
 
 export type Voyage = { id: string; at: number };
 export type OracleVisit = { at: number };

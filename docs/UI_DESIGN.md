@@ -22,6 +22,17 @@ Supersedes the pixel skin below. The arcade root and the account shell carry `da
 
 **AI made visible.** The Oracle sigil (`OracleSigil`) reflects real state only: connected, unavailable, writing (the Oracle's question, the rival's taunt or the bard's recap is in flight), trained (the PPO policy, which needs no language model) and, in play, the rival's live line in the HUD. That line is the AI feed's headline for the rivals that decide in play (Cyclops, Sirens, Antinous) and the engine's own current line elsewhere. The AI Lab's "Models & measurements" tab shows the trained policy's metadata, its documented held-out evaluation, and an inference benchmark measured on the player's device.
 
+## The Oracle of Delphi (2026-11-24)
+
+Built from three supplied references: the interface (`public/Oracle of Delphi_ midnight counsel-1.png`), the experience board (`public/FARSHORE Oracle of Delphi UI board-2.png`) and the clean temple painting (`public/Pythia beneath the celestial astrolabe-3.png`). Styles are in `src/styles/delphi.css`, all under `.cn-app .dl-*`.
+
+- **Layers, not a moving picture.** `scripts/oracle/build_assets.py` cuts Pythia from the painting and fills the temple behind her, so `oracle-temple.tsx` can hold four depths: the night and columns, the celestial rings, Pythia, and the fog before her. One frame loop moves them against the pointer, drifts the camera, turns the rings and flickers the firelight, writing styles straight to the layers. The brazier's flame and the particles are two small canvases.
+- **The signature: ΓΝΩΘΙ ΣΕΑΥΤΟΝ.** "Know thyself", which stood at Delphi, is carved down the lit column. The first word lights while the record is read, the second while the model thinks. The outer ring carries the twelve months of the Delphic year; the eight stars of the inner ring are the trials, lit when cleared; the seal on every prophecy card and on the map is the E that hung at the temple door.
+- **The ritual is real.** Light, rings, drifting gold and the inscription follow the stages the server reports, not a timer. In still mode the light still answers; nothing drifts, types itself out or turns over.
+- **Type.** Cinzel for names and buttons, Cormorant Garamond for her speech, Inter for questions and controls. Cormorant's old-style figures read badly in statistics, so lining figures are set last in the sheet (the `font` shorthand resets them).
+- **Prophecy cards** are HTML text over an engraved plate. The Cyclops plate is the board's own; the other seven are cut from the trial paintings by the same script (tone-mapped to bronze, with burin lines that follow the light).
+- **Fit.** No page scroll at 1280x585, 1366x633, 1536x729, 1920x945 and 1024x768. On phones the temple is a header over a conversation that expands with its grip; on its side, the two share the width.
+
 ## Design language
 
 **Cinematic Greek Mythology + Illustrated 2.5D Arcade + modern indie polish.** Navy and cobalt seas, amber/bronze torchlight, engraved gold typography, parchment-and-bronze framing. The style is established by the original menus (`src/styles/farshore.css`, `src/styles/farshore-brand.css`, `src/styles/farshore-detail.css`) and extended, not replaced, by the new gameplay stage and AI inspector (`src/styles/farshore-stage.css`).

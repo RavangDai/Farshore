@@ -42,6 +42,10 @@ The October 8 arcade revision drew its encounters as original code-native SVG sc
 
 The October 19 encounter detail pass adds the original transparent sprite atlas `public/art/farshore/trial-items-v2.png`, produced with the built-in Image Generation tool. Its full prompt, contents, and engine integration are recorded in [FARSHORE-DETAIL-PASS.md](FARSHORE-DETAIL-PASS.md).
 
+## The Oracle of Delphi
+
+The temple painting, the interface reference and the experience board (with the Cyclops engraving and the oil lamp) were supplied for FARSHORE in November 2026. `scripts/oracle/build_assets.py` derives the layers, fog, leather and prophecy plates from them and from the cinematic asset pack's trial paintings. The Greek letterforms, rings and card borders are original vector work in `src/components/delphi/ornaments.tsx`.
+
 ## Music and sound
 
 The menus' music and ambience loops and the sampled interface, Oracle and stinger effects come from the FARSHORE audio asset pack (`docs/ai-eval/Farshore-Audio-Assets`): original procedural starters made by its `tools/generate_starter.py`, with no commercial samples. They are mastered for the game (loudness, loop seams, fades) by `scripts/audio/master_audio.py`; `public/audio/farshore/generation-status.json` records each file's origin. The pack's voice lines were rendered again with Kokoro-82M (below) in place of its Flite starters. The four original procedural voyage themes in `src/lib/audio/voyage-audio.ts` still score the earlier modes.

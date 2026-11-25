@@ -35,7 +35,7 @@ export const prophecySchema = z.object({
 }).strict();
 const verdictSchema = z.object({ status: z.enum(["awaiting", "fulfilled", "unfulfilled", "unproven"]), result: text(300), attemptId: text(80).optional(), settledAt: num.optional() }).strict();
 const voyageSchema = z.object({ id, at: num }).strict(), visitSchema = z.object({ at: num }).strict();
-const prefsSchema = z.object({ speak: z.boolean(), introSeen: z.boolean(), name: z.string().max(40) }).strict();
+const prefsSchema = z.object({ speak: z.boolean(), introSeen: z.boolean() });
 
 /** What an account keeps. One small record each, saved once. */
 export const ENTRY_KINDS = ["attempt", "turn", "prophecy", "verdict", "voyage"] as const;
@@ -219,7 +219,13 @@ export class OracleMemory {
 
   // ---------------------------------------------------------------- account
   private fetch(url: string, init?: RequestInit) { return (this.options.fetcher ?? ((i, o) => fetch(i, o)))(url, init); }
-  private setSync(state: SyncState) { if (this.sync !== state) { this.sync = state; for (const l of this.listeners) l(); } }
+  private setSync(state: SyncState) {
+    if (this.sync === state) return;
+    this.sync = state;
+    // A new snapshot, so whoever shows the save state sees it change.
+    this.data = { ...this.data };
+    for (const l of this.listeners) l();
+  }
 
   /** Brings the account's memory to this device, then sends whatever this device holds that the account does not. */
   async connect(): Promise<boolean> {

@@ -68,7 +68,7 @@ export function OracleOfDelphi(p: Props) {
   const [arrivedAt] = useState(() => Date.now());
   const [greeting, setGreeting] = useState(false);
   const request = useRef<AbortController | null>(null), pending = useRef<Pending | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), greeted = useRef(false), root = useRef<HTMLElement>(null);
-  const input = useRef<HTMLTextAreaElement | null>(null), origin = useRef({ x: 62, y: 82 }), props = useRef(p);
+  const entered = useRef(false), input = useRef<HTMLTextAreaElement | null>(null), origin = useRef({ x: 62, y: 82 }), props = useRef(p);
   props.current = p;
 
   const a = useMemo(() => analyse(save, data, arrivedAt), [save, data, arrivedAt]);
@@ -77,9 +77,13 @@ export function OracleOfDelphi(p: Props) {
   const speakAloud = data.prefs.speak && p.voiceOn;
 
   useEffect(() => {
-    memory.visit();
-    memory.settle();
-    p.onSound([{ sound: "temple-bowl", gain: 0.9 }, { sound: "vapour", gain: 0.8, delay: 0.9 }]);
+    // Development mounts twice; a visit is still one visit.
+    if (!entered.current) {
+      entered.current = true;
+      memory.visit();
+      memory.settle();
+      p.onSound([{ sound: "temple-bowl", gain: 0.9 }, { sound: "vapour", gain: 0.8, delay: 0.9 }]);
+    }
     return () => { request.current?.abort(); if (timer.current) clearTimeout(timer.current); props.current.onSilence(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

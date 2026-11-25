@@ -4,12 +4,14 @@ This document explains every place FARSHORE uses AI, what a pretrained model doe
 
 ## In one minute
 
-**A pretrained language model does two jobs: it asks the Oracle's question, and it voices the commentary. The game does everything else.**
+**A pretrained language model does three jobs: it asks the Oracle's question, it voices the commentary, and it speaks as Pythia in the Oracle of Delphi. The game does everything else.**
 
 1. **The Oracle's Key (retrieval-augmented generation).** Before a campaign round, the model writes a four-option question from a passage of Homer's *Odyssey* that the game retrieved. The server checks it against a verbatim quote before the player sees it. Answering it opens the trial.
 2. **Live commentary.** During play the game spots each moment that matters (a sailor brought home, a boulder dodged, Antinous threading ten axes) and hands the model what happened, in the engine's own words, with the score. The model writes one spoken line as the bard or as the rival. Kokoro-82M speaks it.
 
-Around those two jobs, the model also writes the rival's opening taunt and the closing recap on the results screen. Both are commentary lines written from the game's facts.
+3. **The Oracle of Delphi.** Between trials the player can talk with Pythia. She answers from telemetry the game recorded, one checked sentence at a time, and gives prophecies whose fate the game decides by fixed rules ([below](#the-oracle-of-delphi)).
+
+Around those jobs, the model also writes the rival's opening taunt and the closing recap on the results screen. Both are commentary lines written from the game's facts.
 
 The rivals themselves play by the game's rules:
 
@@ -206,6 +208,44 @@ MiniLM made keyword search worse; EmbeddingGemma with its task prompts makes it 
 
 **Test mode.** With the mock AI service, retrieval is real but no model is asked: the question blanks one word of a line from the top passage and passes the same checks. `tests/oracle.test.mjs` covers the corpus, BM25, hybrid ranking, the keyword fallback, every check, the shuffle, retries and typed errors, using a stub embedder and a stand-in model. They also cover the embedding service: the default address, each model's prompts and weights, batching with the key, and the fallback when the service stops mid-session.
 
+## The Oracle of Delphi
+
+The temple on the voyage map (also in the main menu and on every result screen) is where a player talks with **Pythia**. She is the connected language model, speaking only from what the game recorded. The code is in `src/lib/delphi/`, `server/delphi/` and `src/components/delphi/`.
+
+### From a round to an answer
+
+1. **Telemetry** (`telemetry.ts`). A `TrialRecorder` watches each round from outside, comparing the engine's state before and after every step. The engines are unchanged. It measures what each encounter really has: lane shares, hits by named cause and place, jumps, slides and reaction time in the cave; route efficiency against the shortest path, rescues, areas walked and catches in the lotus garden; lifts and height for Aeolus; margins, curses and chains for Circe; missed notes by lane and reply pace for the Sirens; shield bands and rowing at the strait; falls and lightning on the raft; axes, draw and margin at Ithaca. Rounds left unfinished, practice, AI Lab runs, the rescue race and the hunt are recorded apart, and never enter the averages. A number a round did not produce is absent, not zero.
+2. **Analysis** (`analysis.ts`). Arithmetic over those records: averages, habits, the commonest cause and place of a setback, what has changed since the last visit, and **counsel** written by the game from its own rules for what really went wrong.
+3. **Context** (`context.ts`). A question is matched to a trial (by name, or by meaning: "why did I lose" is the last trial lost), and the facts about it are gathered, with the voyage, the eight trials in a line each, changes, earlier prophecies and earlier counsel. This is everything the model is told. It never includes an email address or account id.
+4. **Pythia** (`server/delphi/pythia.ts`). `POST /api/delphi` streams newline-delimited JSON: real stages, then one sentence at a time. The prompt puts the steadiest facts first, so a local server keeps them cached: with `qwen3:4b-instruct` on a laptop processor the first answer begins in 20 to 50 s, and a follow-up about the same trial in about 4 s. A service that only answers whole replies (the Colab gateway) is detected and used that way.
+
+### What she may say
+
+Every sentence is checked before the player sees it (`grounding.ts`), and set aside and counted if it fails:
+
+- a number, in digits or words, that the record does not hold;
+- a real figure said of the wrong thing ("62% in the left lane" when 62% is the way to daylight);
+- a comparison the record never made ("twice as long");
+- a trial claimed as won that the save does not show, or as never met that it does.
+
+If nothing survives, the model is asked once more and told why; after that she falls silent and the player can ask again. **Vision source**, under an answer, lists the recorded facts it drew on, word for word as the game wrote them, and how many sentences were set aside. These checks are strict, not perfect: they cannot catch an invented image or a vague misreading that states no figure and claims no victory.
+
+### Prophecies
+
+A prophecy is one structured reply. The game offers up to six **signs** written from the player's own figures ("Hold the left lane for half your run or more, and you are struck at least twice"), and its own counsel; the model picks a sign, the facts it read, a piece of counsel, and writes the title and the prophecy itself. The game alone decides what becomes of it (`prophecy.ts`): the first later voyage round that tests the sign settles it as **Fulfilled** or **Unfulfilled**; no sign, or a condition that never arises in its window, is **Unproven**; otherwise it is **Awaiting trial**. A settled verdict never changes.
+
+### Memory
+
+`OracleMemory` keeps rounds, conversations, prophecies, verdicts, voyages, visits and preferences under the player's own key. For an account they are also saved through `/api/delphi/memory` into the `oracleMemory` collection: one small entry each, written once, always queried by the signed-in player's id, so devices merge by union and a repeated save is harmless. The journal's *What the Oracle remembers* forgets conversations, or everything.
+
+### Without a model
+
+Nothing is scripted in her place. With no model the temple, the journal and the player's own recorded facts (shown plainly, not as speech) stay available, with a check-again button and the AI settings. In test mode every answer and card says that no model wrote it.
+
+**Voice.** Pythia speaks with Kokoro's `af_nicole` in the game's airy reverb (or the browser's voice), one sentence at a time with film subtitles; she can be muted, stopped and replayed. Questions can be dictated where the browser has speech recognition; the microphone is only asked for when its button is pressed.
+
+**Tests.** `tests/delphi-telemetry.test.mjs` drives the real engines and checks each figure against them; `tests/delphi-oracle.test.mjs` covers the analysis, focus, signs, verdicts and memory; `tests/delphi-server.test.mjs` covers the checks, streaming, the whole-reply fallback, every failure and the API; `tests/delphi-database.test.mjs` proves isolation between players on a real MongoDB.
+
 ## The debrief
 
 *Switched off in play: the results screen now shows the round report (above). Its "How it was scored" tab includes the same measurements.*
@@ -272,6 +312,7 @@ The Colab notebook (`colab/farshore_model_server.ipynb`) serves a model for each
 | Decisions, Athena and debriefs | `FARSHORE_MODEL_NAME` | `qwen3.5:9b` |
 | Live commentary | `FARSHORE_COMMENTARY_MODEL` | `qwen3.5:4b` |
 | The Oracle's questions | `FARSHORE_ORACLE_MODEL` | the planner |
+| Pythia | `FARSHORE_PYTHIA_MODEL` | the planner |
 | The Oracle's passage search | `FARSHORE_EMBED_MODEL` | `embeddinggemma:300m` |
 
 The notebook turns thinking off at its gateway (`reasoning_effort: "none"`), because the game's requests have short time limits. Its other presets are Gemma 4 12B, the measured `gemma3:12b` with `qwen3:4b-instruct`, Fast and Max. Before printing the `.env` lines, its self-test sends each job a request shaped like the game's: a decision, a line, an Oracle question checked for a verbatim quote, a passage ranking and a voice line.

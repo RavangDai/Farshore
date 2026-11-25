@@ -193,7 +193,7 @@ export function buildOracleContext(input: {
     kind,
     ...(question ? { question: clip(question, 300) } : {}),
     context: {
-      player: { name: memory.prefs.name || input.player.name || "", signedIn: input.player.signedIn },
+      player: { name: input.player.name ?? "", signedIn: input.player.signedIn },
       voyage, trials: TRIAL_IDS.map(id => trialLine(a.profiles[id])),
       focus: p ? { trial: p.trial, facts: focusFacts(p, evidence.filter(e => e.trial === p.trial), now), counsel: counselFor(p) } : null,
       changes, memory: remembered.slice(0, 7),

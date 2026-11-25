@@ -26,6 +26,7 @@ import "./styles/farshore-oracle.css";
 import "./styles/farshore-report.css";
 import "./styles/cinema.css";
 import "./styles/cinema-skin.css";
+import "./styles/delphi.css";
 import { VoyageCrossing } from "./components/menu/voyage-crossing";
 import { MythicCinema } from "./components/menu/mythic-cinema";
 import { OracleKey } from "./components/menu/oracle-key";
@@ -60,8 +61,13 @@ import { ResultScreen } from "./components/cinema/result";
 import { Credits, Ending, HowToPlay, Prologue } from "./components/cinema/pages";
 import { SettingsPanel, type SettingsTab } from "./components/cinema/settings-panel";
 import { ModelLab } from "./components/cinema/model-lab";
+import { OracleOfDelphi } from "./components/delphi/oracle-of-delphi";
+import { OracleMemory, memoryKeyFor } from "./lib/delphi/memory";
+import { verdictFor } from "./lib/delphi/prophecy";
+import type { AttemptDraft } from "./lib/delphi/telemetry";
+import type { SayOptions } from "./lib/speech/voice";
 
-type Screen = "splash" | "howto" | "credits" | "title" | "intro" | "trials" | "map" | "crossing" | "brief" | "play" | "result" | "ending" | "lab";
+type Screen = "splash" | "howto" | "credits" | "title" | "intro" | "trials" | "map" | "crossing" | "brief" | "play" | "result" | "ending" | "lab" | "oracle";
 /** The voyage crossing between encounters. A preview returns to `back` instead of opening the briefing. */
 type Crossing = { from: TrialId; to: TrialId; preview?: boolean; back?: Screen };
 type Prefs = OnlinePreferences;
@@ -130,6 +136,11 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   /** The trained rival's own description, for the briefing's honest label. */
   const [trainedMeta, setTrainedMeta] = useState<LotusModelMeta | null>(null);
   const [labTab, setLabTab] = useState<"live" | "models">("live");
+  /** What the Oracle of Delphi remembers: this player's rounds, conversations and prophecies, and no one else's. */
+  const [delphi] = useState(() => new OracleMemory({ key: memoryKeyFor(online?.storageKey), remote: !!online }));
+  /** Where leaving the temple returns to, and the moment of darkness on the way in. */
+  const [oracleFrom, setOracleFrom] = useState<Screen>("map"), [passage, setPassage] = useState(false);
+  const passageTimer = useRef<number | null>(null);
   /** Trials whose key the player has earned since opening their briefing. */
   const [oracleKeys, setOracleKeys] = useState<TrialId[]>([]);
   const oracleKeysRef = useRef(oracleKeys), oracleRequest = useRef<AbortController | null>(null);
@@ -154,6 +165,13 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
 
   useEffect(() => { const service = new VoyageAudio(); audio.current = service; service.onState(setAudioLive); return () => { service.onState(null); service.dispose(); audio.current = null; request.current?.abort(); }; }, []);
   useEffect(() => { writeMixer(mixer); }, [mixer]);
+  useEffect(() => {
+    // An older save's last rounds are carried over once; for an account, only after its own memory has been read.
+    if (online) void delphi.connect().then(ok => { if (ok) delphi.importSave(online.initialSave); });
+    else delphi.importSave(save);
+    return () => { delphi.dispose(); if (passageTimer.current) clearTimeout(passageTimer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [delphi]);
   // Browsers only let sound start from a gesture: the first press or key anywhere unlocks it, not just a navigation.
   useEffect(() => {
     if (!prefs.sound) return;
@@ -220,6 +238,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   useEffect(() => { if (oracleOn && rivalOnline) void fetch("/api/oracle", { cache: "no-store" }).catch(() => {}); }, [oracleOn, rivalOnline]);
   // Each place's music and ambience are directed by useAudioDirector; the encounter's own effects render while its briefing is read.
   useEffect(() => { if (screen === "brief") audio.current?.prepare(encounterSounds[selected]); }, [screen, selected]);
+  useEffect(() => { if (screen === "map" || screen === "title" || screen === "result") audio.current?.prepare(["temple-bowl", "vapour"]); }, [screen]);
   // The bard reads the prologue aloud.
   useEffect(() => { if (screen === "intro") speak(prologueSpeech(prologue[intro]), "bard"); return () => voice.current?.stop(); }, [screen, intro]);
   // Lines the game knows ahead of time are fetched while the player reads, so they play at once.
@@ -252,6 +271,10 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   // A live line waits for a recorded one to finish rather than talking over it.
   const speak = useCallback((text: string, id: VoiceId) => { if (voicePrefsRef.current.voice) speakLive(() => voice.current?.say(text, id)); }, [speakLive]);
   const silence = useCallback(() => voice.current?.stop(), []);
+  /** Pythia's lines queue in order and are all heard, unlike commentary. */
+  const speakAsPythia = useCallback((text: string, options?: SayOptions) => { if (voicePrefsRef.current.voice) speakLive(() => voice.current?.say(text, "oracle", options)); }, [speakLive]);
+  /** A round's telemetry goes to the Oracle's memory, which settles any prophecy it decides. */
+  const recordRound = useCallback((draft: AttemptDraft) => { delphi.recordAttempt(draft); }, [delphi]);
   /** Drops the taunt being written; "idle" lets the next briefing ask again. */
   function cancelAi() { generation.current++; request.current?.abort(); request.current = null; setAiState("idle"); setAiTaunt(""); setTauntError(""); }
   async function checkModel(quiet = false) {
@@ -303,6 +326,14 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     wakeAudio();
     if (!save.started) { online?.command({ type: "start" }); setSave({ ...newArcade(), started: true }); }
     cancelAi(); setSelected(id); setAssistance(false); setResult(null); setBriefFrom(screen === "map" ? "map" : "trials"); setScreen("brief");
+  }
+  /** To Delphi: the scene falls dark, and the temple opens out of it. */
+  function enterOracle() {
+    if (passage) return;
+    wakeAudio(); cancelAi(); setOracleFrom(screen === "title" || screen === "result" ? screen : "map");
+    if (sceneStill) { setScreen("oracle"); return; }
+    setPassage(true);
+    passageTimer.current = window.setTimeout(() => { setScreen("oracle"); passageTimer.current = window.setTimeout(() => setPassage(false), 120); }, 700);
   }
   function openSettings(tab: SettingsTab = "sound") { setSettingsTab(tab); setSettings(true); }
   /** Asks the Oracle for a fresh question about a trial; any earlier request is dropped. */
@@ -390,7 +421,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     setPrefs(old => ({ ...old, sound: enabled }));
   }
   function setDifficulty(value: Difficulty) { cancelAi(); setPrefs(old => ({ ...old, difficulty: value })); }
-  function newVoyage() { director.resetVoyage(); audio.current?.sample("sail-flap"); online?.command({ type: save.started ? "restart" : "start" }); cancelAi(); setSave({ ...newArcade(), started: true }); setSelected("lotus"); setIntro(0); setRestart(false); setScreen("intro"); }
+  function newVoyage() { delphi.startVoyage(); director.resetVoyage(); audio.current?.sample("sail-flap"); online?.command({ type: save.started ? "restart" : "start" }); cancelAi(); setSave({ ...newArcade(), started: true }); setSelected("lotus"); setIntro(0); setRestart(false); setScreen("intro"); }
   function continueVoyage() { if (nextTrial) openTrial(nextTrial.id, "title"); else navigate("ending"); }
   /**
    * After an encounter, Odysseus crosses the chart to the next island before
@@ -467,10 +498,10 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
         const index = items.indexOf(document.activeElement as HTMLButtonElement), back = e.key === "ArrowUp";
         const next = index < 0 ? back || e.key === "End" ? items.length - 1 : 0 : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (index + (back ? -1 : 1) + items.length) % items.length;
         e.preventDefault(); items[next]?.focus();
-      } else if (e.key === "Escape" && screen !== "play" && screen !== "title" && screen !== "crossing") navigate(screen === "brief" ? briefFrom : screen === "lab" || screen === "howto" || screen === "credits" || screen === "intro" ? "title" : screen === "result" ? "map" : "title");
+      } else if (e.key === "Escape" && screen !== "play" && screen !== "title" && screen !== "crossing") navigate(screen === "brief" ? briefFrom : screen === "lab" || screen === "howto" || screen === "credits" || screen === "intro" ? "title" : screen === "result" ? "map" : screen === "oracle" ? oracleFrom : "title");
     }
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
-  }, [screen, settings, restart, assistance, oracleOpen, gate, canStart, save, selected, aiState, aiTaunt, rivalOnline, briefMode, briefReady, briefFrom, raceGarden]);
+  }, [screen, settings, restart, assistance, oracleOpen, gate, canStart, save, selected, aiState, aiTaunt, rivalOnline, briefMode, briefReady, briefFrom, raceGarden, oracleFrom]);
   const blocked = settings || restart || assistance || oracleOpen || !!gate;
 
   /* ------------------------------------------------------------ the Oracle sigil */
@@ -497,10 +528,10 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
 
   let view: ReactNode = null;
   if (screen === "title" || screen === "splash") view = <MainMenu started={save.started} next={nextTrial?.id ?? null} done={doneFlags} still={sceneStill} corner={corner} headingRef={heading}
-    onContinue={continueVoyage} onNewVoyage={() => (save.started ? setRestart(true) : newVoyage())} onMap={() => navigate("map")} onHowTo={() => navigate("howto")} />;
+    onContinue={continueVoyage} onNewVoyage={() => (save.started ? setRestart(true) : newVoyage())} onMap={() => navigate("map")} onOracle={enterOracle} onHowTo={() => navigate("howto")} />;
   else if (screen === "intro") view = <Prologue slide={intro} still={sceneStill} corner={corner} headingRef={heading} onNext={() => (intro === 0 ? setIntro(1) : openTrial("lotus", "title"))} onSkip={() => navigate("map")} onMenu={() => navigate("title")} />;
   else if (screen === "trials") view = <TrialCarousel save={save} selected={selected} difficulty={prefs.difficulty} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onDifficulty={setDifficulty} onMap={() => navigate("map")} onMenu={() => navigate("title")} />;
-  else if (screen === "map") view = <VoyageMap save={save} selected={selected} quality={quality} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onTrials={() => navigate("trials")} onMenu={() => navigate("title")} />;
+  else if (screen === "map") view = <VoyageMap save={save} selected={selected} quality={quality} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onTrials={() => navigate("trials")} onMenu={() => navigate("title")} onOracle={enterOracle} awaiting={delphi.snapshot().prophecies.filter(x => verdictFor(x, delphi.snapshot().attempts, delphi.snapshot().verdicts).status === "awaiting").length} />;
   else if (screen === "brief") view = <Briefing id={selected} save={save} difficulty={prefs.difficulty} mode={selected === "lotus" ? briefMode : briefMode === "practice" ? "practice" : "story"} still={sceneStill} corner={corner} status={briefStatus} headingRef={heading}
     ready={briefReady} holdLabel={rival.status === "checking" ? "Seeking the Oracle" : "Connect the Oracle"} oracleFirst={oracleOn && !oracleKeys.includes(selected)} garden={raceGarden}
     taunt={aiState === "ready" && aiTaunt && !tauntError ? { speaker: trial.character, text: aiTaunt } : null}
@@ -521,10 +552,14 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       details={<div className="cn-details-stack"><ResultFrieze state={result} /><PerformanceSeals state={result} /><RoundReport state={result} log={roundLog} recap={recap} bardName={voices.bard.name} rivalName={trial.character} tactic={run && !run.lab && !run.demo ? { label: planLabel(selected, run.plan), reason: run.tacticReason ?? "" } : null} oracle={oracleLog[selected] ?? []} oracleOn={oracleOn} models={{ commentary: rival.commentary, oracle: rival.oracle ?? rival.model }} onSpeak={(text, speaker) => speak(text, speaker === "bard" ? "bard" : selected)} /></div>}
       onContinue={() => (finale ? navigate("ending") : sailTo(selected, nextTrial!.id))}
       onRetry={() => (save.started ? run && launch(result.practice, run.originalCave, run) : newVoyage())}
-      onBrief={() => navigate("brief")} onMap={() => navigate("map")} onMenu={() => navigate("title")}
+      onBrief={() => navigate("brief")} onMap={() => navigate("map")} onMenu={() => navigate("title")} onOracle={enterOracle}
       onAssist={!result.practice && !result.won ? () => setAssistance(true) : undefined}
       onHear={() => recap && recap !== "pending" && speak(recap.text, recap.speaker === "bard" ? "bard" : selected)} />;
   }
+  else if (screen === "oracle") view = <OracleOfDelphi save={save} memory={delphi} player={{ name: account?.name ?? null, signedIn: !!online }} quality={quality} still={sceneStill}
+    model={{ status: rival.status, message: rival.message, name: rival.model }} voiceOn={voicePrefs.voice} speaking={speaking} subtitles={mixer.subtitles} corner={corner} headingRef={heading}
+    onSpeak={speakAsPythia} onSilence={silence} onVoice={on => setVoicePrefs(old => ({ ...old, voice: on }))} onSubtitles={on => setMixer(old => ({ ...old, subtitles: on }))}
+    onSound={cues => audio.current?.play(cues)} onLeave={() => navigate(oracleFrom === "result" && !result ? "map" : oracleFrom)} onMenu={() => navigate("title")} onCheck={() => void checkModel()} onSettings={() => openSettings("ai")} />;
   else if (screen === "ending") view = <Ending save={save} corner={corner} headingRef={heading} onMap={() => navigate("map")} onNewVoyage={() => setRestart(true)} onMenu={() => navigate("title")} />;
   else if (screen === "howto") view = <HowToPlay corner={corner} headingRef={heading} canDemo={rivalOnline} onDemo={launchDemo} onLab={() => navigate("lab")} onMenu={() => navigate("title")} />;
   else if (screen === "credits") view = <Credits corner={corner} headingRef={heading} onMenu={() => navigate("title")} />;
@@ -564,9 +599,10 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
         onSilence={silence}
         onDone={landed}
       /> : null}
-      {screen === "play" && run?.race && <LotusRaceRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.race.layout} onLeave={leaveRace} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
-      {screen === "play" && run?.hunt && <LotusHuntRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.hunt.layout} onLeave={leaveRace} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
-      {screen === "play" && run && !run.race && !run.hunt && <ArcadeRound key={run.key} id={selected} difficulty={prefs.difficulty} plan={run.plan} practice={run.practice} seed={run.seed ?? 4200 + run.key * 19 + save.records[selected].attempts} still={sceneStill} shake={prefs.shake && !sceneStill ? 1 : 0} effects={sceneStill ? 0 : prefs.visuals} originalCave={run.originalCave} demo={run.demo} modelPrepared={run.modelPrepared} taunt={run.taunt} opening={run.opening} commentary={rivalOnline && voicePrefs.commentary} onSpeak={speak} onSilence={silence} onSettings={() => openSettings("sound")} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} onFinish={finish} onLeave={() => navigate(run.lab ? "lab" : "brief")} labOverlay={run.lab ? { showPrediction: lab.showPrediction, showHistory: lab.showHistory } : undefined} />}
+      {screen === "play" && run?.race && <LotusRaceRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.race.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
+      {screen === "play" && run?.hunt && <LotusHuntRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.hunt.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
+      {screen === "play" && run && !run.race && !run.hunt && <ArcadeRound key={run.key} id={selected} difficulty={prefs.difficulty} plan={run.plan} practice={run.practice} seed={run.seed ?? 4200 + run.key * 19 + save.records[selected].attempts} still={sceneStill} shake={prefs.shake && !sceneStill ? 1 : 0} effects={sceneStill ? 0 : prefs.visuals} originalCave={run.originalCave} demo={run.demo} modelPrepared={run.modelPrepared} taunt={run.taunt} opening={run.opening} commentary={rivalOnline && voicePrefs.commentary} onSpeak={speak} onSilence={silence} onSettings={() => openSettings("sound")} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} onFinish={finish} onTrace={recordRound} onLeave={() => navigate(run.lab ? "lab" : "brief")} labOverlay={run.lab ? { showPrediction: lab.showPrediction, showHistory: lab.showHistory } : undefined} />}
+      {passage && <div className="dl-passage" aria-hidden="true" />}
       {mixer.subtitles && <NarrationCaption caption={director.caption} />}
       {(storageError || audioError) && <div className="a-notice cn-notice" role="status">{storageError || audioError}</div>}
       <SettingsPanel open={settings} initialTab={settingsTab} onClose={() => setSettings(false)} prefs={prefs} setPrefs={setPrefs} onToggleSound={() => void toggleSound()}

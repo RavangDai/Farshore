@@ -35,6 +35,12 @@ export const CHECKPOINTS: Record<TrialId, { id: string; number: string; x: numbe
   bow: { id: "ithaca", number: "08", x: 17.7, y: 65.9 },
 };
 
+/**
+ * Delphi, on the mainland shore. It is not part of the voyage route (the pack's
+ * map-layout.json lists only the trials): a place to come to between them.
+ */
+export const DELPHI = { x: 94.4, y: 28.6 } as const;
+
 /** The route, island to island in voyage order. */
 export const ROUTE: TrialId[] = trials.map(t => t.id);
 

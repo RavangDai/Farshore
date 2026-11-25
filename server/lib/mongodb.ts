@@ -16,6 +16,8 @@ export async function createIndexes(db: Db) {
     db.collection("campaigns").createIndex({ userId: 1 }, { unique: true }),
     db.collection("saveRequests").createIndex({ userId: 1, requestId: 1 }, { unique: true }),
     db.collection("aiSettings").createIndex({ userId: 1 }, { unique: true }),
+    db.collection("oracleMemory").createIndex({ userId: 1, kind: 1, id: 1 }, { unique: true }),
+    db.collection("oracleMemory").createIndex({ userId: 1, kind: 1, at: -1 }),
     db.collection("requestLimits").createIndex({ key: 1, bucket: 1 }, { unique: true }),
     db.collection("requestLimits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ]);

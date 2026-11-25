@@ -4,24 +4,24 @@ import { modelConnection } from "./ai-account";
 import { progressRepository } from "./progress-repository";
 import { runtimeConfig } from "./runtime-config";
 import { canonicalRequest, checkWriteRequest, json, readJson } from "./http";
-import { mockAthena, mockCommentary, mockDecision, mockMode, mockOracle, mockStatus, mockStrategy } from "./mock-ai";
+import { mockAthena, mockCommentary, mockDecision, mockDelphi, mockMode, mockOracle, mockStatus, mockStrategy } from "./mock-ai";
 import type { ModelConnection } from "../turn";
 type Get = (connection?: ModelConnection) => Promise<Response>;
 type Post = (request: Request, connection?: ModelConnection) => Promise<Response>;
 /** Live commentary asks far more often than strategy preparation, so it has its own budget. */
-export function modelApi(get: Get, post: Post, limits: { bucket: string; perMinute: number } = { bucket: "model", perMinute: 6 }) {
+export function modelApi(get: Get, post: Post, limits: { bucket: string; perMinute: number; maxBytes?: number } = { bucket: "model", perMinute: 6 }) {
   return async (request: Request) => {
     request = canonicalRequest(request);
     if (request.method === "POST") {
       const invalid = checkWriteRequest(request); if (invalid) return invalid;
-      try { const body = await readJson(request, 6000); request = new Request(request.url, { method: "POST", headers: request.headers, body: JSON.stringify(body), signal: request.signal }); }
+      try { const body = await readJson(request, limits.maxBytes ?? 6000); request = new Request(request.url, { method: "POST", headers: request.headers, body: JSON.stringify(body), signal: request.signal }); }
       catch (error) { return json({ error: error instanceof Error && error.message === "large_body" ? "This request is too large." : "A valid game request is required." }, error instanceof Error && error.message === "large_body" ? 413 : 400); }
     }
     // Test mode: the mock AI service answers every state without calling a model.
     const mock = mockMode(request);
     if (mock) {
       if (request.method === "GET") return mockStatus(mock);
-      const answer = { commentary: mockCommentary, decide: mockDecision, athena: mockAthena, oracle: mockOracle }[limits.bucket] ?? mockStrategy;
+      const answer = { commentary: mockCommentary, decide: mockDecision, athena: mockAthena, oracle: mockOracle, delphi: mockDelphi }[limits.bucket] ?? mockStrategy;
       return answer(request, mock);
     }
     const config = runtimeConfig();

@@ -122,7 +122,7 @@ export const ENVIRONMENTS: Record<EnvId, Environment> = {
 /** The voyage chart's own atmosphere: petals off the lotus isle, glints on the sea, island lights. */
 export const MAP_FX: FxSpec = {
   emitters: [e("petals", 16, "#f39cc0", 6, [0, 14, 24, 46], [0.8, 0.9]), e("mist", 5, "#b9c6dc", 170, [72, 8, 104, 70], [-0.4, 0])],
-  glows: [g(12.4, 33, 4, "#ff9ad0", 0.18), g(27.4, 24.5, 2, "#ffa040", 0.45), g(61.5, 22.5, 4, "#ffd27a", 0.14), g(40.6, 69, 2.2, "#ffb050", 0.35)],
+  glows: [g(94.4, 27.4, 2.6, "#ffcf87", 0.4), g(12.4, 33, 4, "#ff9ad0", 0.18), g(27.4, 24.5, 2, "#ffa040", 0.45), g(61.5, 22.5, 4, "#ffd27a", 0.14), g(40.6, 69, 2.2, "#ffb050", 0.35)],
   shimmer: { area: [14, 26, 96, 96], count: 54, color: "#ffe2b0" },
 };
 

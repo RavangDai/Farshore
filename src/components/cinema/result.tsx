@@ -35,6 +35,8 @@ type Props = {
   onBrief: () => void;
   onMap: () => void;
   onMenu: () => void;
+  /** To the Oracle of Delphi, who has just watched this round. */
+  onOracle?: () => void;
   onAssist?: () => void;
   onHear: () => void;
 };
@@ -99,6 +101,7 @@ export function ResultScreen(p: Props) {
           {won && !practice && <button type="button" onClick={p.onRetry} disabled={!p.canRetry}>Replay</button>}
           <button type="button" onClick={p.onBrief}>Briefing</button>
           <button type="button" onClick={p.onMap}>Voyage map</button>
+          {p.onOracle && <button type="button" onClick={p.onOracle}>Ask the Oracle</button>}
           <button type="button" onClick={() => setDetails(true)}>{won ? "Details" : "Insights"}<ArrowRight size={14} /></button>
           {p.onAssist && <button type="button" onClick={p.onAssist}>Request Athena’s help</button>}
         </div>

@@ -325,6 +325,10 @@ export const sounds = {
   "bow-release": { seconds: 0.6, variants: 2, gain: 0.5, render: (sr, r) => layer(sr, 0.6, [string(length(0.6, sr), sr, 98, { decay: 0.45, brightness: 0.9, position: 0.08, damping: 0.02, rand: r }), 1], [burst(sr, r, 0.02, { type: "highpass", freq: 2000, q: 0.7, attack: 0.0005, decay: 0.015 }), 0.6], [thud(sr, r, 0.1, 350, 0.03), 0.4]) },
   arrow: { seconds: 0.45, variants: 3, gain: 0.32, render: (sr, r) => { const n = length(0.45, sr), flutter = tone(n, sr, 60).map(v => 0.75 + 0.25 * v); return mul(swish(sr, r, 0.45, 3500, 1200, 2, 0.05, 0.3), flutter); } },
   thunk: { seconds: 0.3, variants: 3, gain: 0.5, render: (sr, r) => layer(sr, 0.3, [modal(length(0.3, sr), sr, [{ freq: 250, decay: 0.035, gain: 1 }, { freq: 560, decay: 0.025, gain: 0.6 }, { freq: 1250, decay: 0.018, gain: 0.4 }, { freq: 2600, decay: 0.01, gain: 0.25 }], r), 1], [burst(sr, r, 0.02, { type: "highpass", freq: 2500, q: 0.7, attack: 0.0003, decay: 0.008 }), 0.5], [thud(sr, r, 0.1, 300, 0.04), 0.6]) },
+  // A struck bronze bowl, its two nearly equal modes beating slowly as it fades: the temple's own voice.
+  "temple-bowl": { seconds: 5, variants: 2, gain: 0.42, rate: 24000, render: (sr, r) => { const f = 130 + r() * 8; return layer(sr, 5, [bell(sr, r, 5, f, 3.4, [1, 2.74, 5.3, 8.6], [1, 0.5, 0.22, 0.08]), 0.8], [bell(sr, r, 5, f * 1.006, 3.2, [1, 2.76], [0.8, 0.3]), 0.6], [thud(sr, r, 0.2, 240, 0.07), 0.25]); } },
+  // Breath rising from the chasm under the tripod.
+  vapour: { seconds: 3.4, variants: 2, gain: 0.3, rate: 24000, render: (sr, r) => layer(sr, 3.4, [burst(sr, r, 3.4, { type: "bandpass", freq: t => 260 + 460 * Math.sin(Math.PI * Math.min(1, t / 3)), q: 0.9, attack: 1.1, hold: 0.4, decay: 1.8, color: "pink" }), 1], [burst(sr, r, 3.4, { type: "lowpass", freq: 160, q: 0.8, attack: 0.9, decay: 2.2, color: "brown" }), 0.7]) },
   ting: { seconds: 0.4, variants: 2, gain: 0.22, render: (sr, r) => bell(sr, r, 0.4, 2637, 0.25, [1, 2.32, 3.53], [1, 0.4, 0.2]) },
 
   // --- Sea and storm ---------------------------------------------------------

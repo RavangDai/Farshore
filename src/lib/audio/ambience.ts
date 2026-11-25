@@ -5,7 +5,7 @@ import type { SoundName } from "./sounds.ts";
 // one-shots (a drip, a bird, distant thunder), and the reverb everything in
 // the scene is heard through.
 
-export type SceneName = "sea" | "calm" | "cave" | "collapse" | "daylight" | "garden" | "gale" | "hall" | "strait" | "storm";
+export type SceneName = "sea" | "calm" | "cave" | "collapse" | "daylight" | "garden" | "gale" | "hall" | "strait" | "storm" | "temple";
 /** Continuous sounds whose level the game sets every frame. */
 export type LoopName = "giant" | "run" | "row" | "whirlpool" | "gust";
 type Range = [number, number];
@@ -39,6 +39,15 @@ export const scenes: Record<SceneName, Scene> = {
   garden: { space: "sea", beds: [{ sound: "garden-air", gain: 0.9 }], shots: [{ sound: "bird", every: [2.5, 7], gain: [0.3, 0.7], pan: [-0.9, 0.9], rate: [0.9, 1.15] }] },
   gale: { space: "sea", beds: [{ sound: "wind", gain: 0.7, drive: "gust" }, { sound: "sea", gain: 0.6 }], shots: [{ ...creaks, every: [4, 9] }] },
   hall: { space: "hall", beds: [{ sound: "hall-air", gain: 0.7 }, { sound: "torch", gain: 0.5 }], shots: [] },
+  // The Oracle's temple at Delphi: braziers, night wind between the columns, and the breath of the chasm.
+  temple: {
+    space: "hall", beds: [{ sound: "hall-air", gain: 0.6 }, { sound: "torch", gain: 0.5 }, { sound: "wind", gain: 0.12 }],
+    shots: [
+      { sound: "vapour", every: [9, 17], gain: [0.22, 0.4], pan: [-0.4, 0.2], rate: [0.85, 1.05] },
+      { sound: "drip", every: [6, 14], gain: [0.08, 0.16], pan: [-0.9, 0.9], rate: [0.8, 1.1] },
+      { sound: "temple-bowl", every: [34, 60], gain: [0.08, 0.14], pan: [-0.6, 0.6], rate: [0.9, 1.1] },
+    ],
+  },
   strait: { space: "sea", beds: [{ sound: "sea", gain: 0.8 }, { sound: "whirlpool", gain: 0.7, drive: "whirlpool" }], shots: [{ ...creaks, every: [5, 10] }] },
   storm: {
     space: "storm",

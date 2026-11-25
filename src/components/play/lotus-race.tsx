@@ -11,6 +11,7 @@ import { audioFrame, type AudioFrame } from "../../lib/audio/cues";
 import { useFarshoreItems, useFarshoreSprites } from "../../lib/render/farshore-rendering";
 import { LOTUS_UNIT, drawLotusGarden } from "./adventure-game";
 import { LaurelWreath } from "../cinema/icons";
+import { TrialRecorder, raceDraft, type AttemptDraft } from "../../lib/delphi/telemetry";
 import { GameStage } from "./game-stage";
 
 /**
@@ -32,6 +33,8 @@ type Props = {
   layout: LotusLayout;
   onLeave: () => void;
   onAudio?: (frame: AudioFrame) => void;
+  /** The finished race, measured on the player's own board, for the Oracle of Delphi. */
+  onTrace?: (draft: AttemptDraft) => void;
 };
 type SideHud = { rescued: number; hits: number; carrying: boolean; out: boolean; won: boolean };
 type Hud = { tenths: number; left: number; human: SideHud; ai: SideHud; aiLine: string; aiAction: number | null; decisions: number; you: string; rival: string };
@@ -79,7 +82,7 @@ export function Lives({ hits }: { hits: number }) {
   return <span className="fs-race-lives" aria-label={`${3 - hits} of 3 lives`}>{[0, 1, 2].map(i => <Heart key={i} size={13} fill="currentColor" className={i < 3 - hits ? "full" : "empty"} />)}</span>;
 }
 
-export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeave, onAudio }: Props) {
+export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeave, onAudio, onTrace }: Props) {
   const [layout, setLayout] = useState(initialLayout);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState("");
@@ -101,6 +104,8 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
   images.current = { sprites, items };
   const audio = useRef(onAudio);
   audio.current = onAudio;
+  const traced = useRef(onTrace), recorder = useRef<TrialRecorder | null>(null);
+  traced.current = onTrace;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const lastHud = useRef("");
@@ -137,6 +142,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
     race.current = newRace(next, difficulty, plan);
     ready.current = null;
     heard.current = structuredClone(race.current.human);
+    recorder.current = new TrialRecorder(heard.current, { mode: "race", tactic: "Trained PPO rescuer" });
     held.current.clear();
     setResult(null);
     setCount(3);
@@ -213,9 +219,10 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
       const sounded = structuredClone(r.human);
       // The two boards really race: whoever has more sailors aboard leads.
       audio.current?.({ ...audioFrame(heard.current, sounded), lead: r.human.rescued > r.ai.rescued ? "player" : r.ai.rescued > r.human.rescued ? "rival" : "even" });
+      if (heard.current) recorder.current?.observe(heard.current, sounded);
       heard.current = sounded;
       paint();
-      if (r.result) { setResult(r.result); setPhase("done"); audio.current?.({ cues: [{ sound: r.result.winner === "human" ? "victory" : r.result.winner === "ai" ? "defeat" : "reply" }], loops: {}, scene: "garden" }); return; }
+      if (r.result) { const draft = recorder.current?.finish(sounded, "lost"); if (draft) traced.current?.(raceDraft(draft, r.result, r.layout.name)); setResult(r.result); setPhase("done"); audio.current?.({ cues: [{ sound: r.result.winner === "human" ? "victory" : r.result.winner === "ai" ? "defeat" : "reply" }], loops: {}, scene: "garden" }); return; }
       handle = requestAnimationFrame(frame);
     };
     handle = requestAnimationFrame(frame);

@@ -35,6 +35,7 @@ import { PLAN_EFFECTS, bowFeed, caveFeed, planFeed, planRuntime, songFeed } from
 import { CharacterPortrait, TrialArtwork } from "../farshore-art";
 import { CommentarySubtitle, EncounterCodex } from "./encounter-codex";
 import { emptyLog, logEvent, logLine, type RoundLog } from "../../lib/arcade/report";
+import { TrialRecorder, type AttemptDraft } from "../../lib/delphi/telemetry";
 
 const INSPECTOR_KEY = "farshore-ai-inspector-mode";
 
@@ -74,6 +75,8 @@ type Props = {
   /** The finished round, with what happened in it and what was said, for the results screen. */
   onFinish: (round: GameState, log: RoundLog) => void;
   onLeave: () => void;
+  /** What was measured in the round, finished or left, for the Oracle of Delphi. Not called for the demonstration. */
+  onTrace?: (draft: AttemptDraft) => void;
   /** What the round sounds like: cues, continuous loops and the scene, from the engine's own state. */
   onAudio?: (frame: AudioFrame) => void;
   /** The rival's opening line from the model, spoken over the title card. */
@@ -104,6 +107,7 @@ export function ArcadeRound({
   onSettings,
   onFinish,
   onLeave,
+  onTrace,
   onAudio,
   taunt,
   opening: openingLine,
@@ -124,8 +128,8 @@ export function ArcadeRound({
   const [opening, setOpening] = useState(true);
   const [log, setLog] = useState<CommentaryLine[]>([]);
   const arena = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
-  const callbacks = useRef({ onFinish, onAudio, onSpeak, onSilence }), shownCount = useRef(0);
-  callbacks.current = { onFinish, onAudio, onSpeak, onSilence };
+  const callbacks = useRef({ onFinish, onAudio, onSpeak, onSilence, onTrace }), shownCount = useRef(0);
+  callbacks.current = { onFinish, onAudio, onSpeak, onSilence, onTrace };
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const director = useRef<CommentaryDirector | null>(null);
@@ -149,6 +153,14 @@ export function ArcadeRound({
       }
     : trialFor(id);
   const strategy = originalCave ? planNames[plan.planId] : planLabel(id, plan);
+  // The Oracle's telemetry watches every step from outside; the demonstration is not the player's play.
+  const recorder = useRef<TrialRecorder | null>(null);
+  const record = (s: GameState) => (demo ? null : new TrialRecorder(s, { mode: labOverlay ? "lab" : practice ? "practice" : "voyage", tactic: strategy }));
+  if (recorder.current === null && !demo) recorder.current = record(round);
+  function trace(outcome: "won" | "lost" | "abandoned") {
+    const draft = recorder.current?.finish(current.current, outcome, report.current.events);
+    if (draft) callbacks.current.onTrace?.(draft);
+  }
   const chapter = trials.findIndex(t => t.id === id) + 1;
   const planned = useMemo(() => planRuntime(id, trial.character, plan.planId, strategy), [id, plan.planId, strategy, trial.character]);
 
@@ -240,6 +252,7 @@ export function ArcadeRound({
     const old = current.current;
     current.current = next;
     setRound(next);
+    recorder.current?.observe(old, next);
     decider.current?.offer(pendingMenu(next));
     // Sound and commentary are both derived from what just changed in the
     // engine. The final word on a round belongs to the results screen.
@@ -249,6 +262,7 @@ export function ArcadeRound({
     if (m && m.priority < 3 && phaseRef.current === "active") director.current?.offer(m, next, statusOf(next));
     if (next.done && !finished.current) {
       finished.current = true;
+      trace(next.won ? "won" : "lost");
       callbacks.current.onFinish(next, report.current);
     }
   }
@@ -272,7 +286,9 @@ export function ArcadeRound({
     setPhase("paused");
   }
   function restartRound() {
+    if (!finished.current) trace("abandoned");
     const next = createGame(id, difficulty, plan, practice, seed, originalCave, decisions);
+    recorder.current = record(next);
     decider.current?.reset();
     current.current = next;
     finished.current = false;
@@ -554,7 +570,7 @@ export function ArcadeRound({
                 {confirmLeave ? (
                   <>
                     <p>Leave this attempt? It won&apos;t be saved.</p>
-                    <button className="a-btn a-primary fs-rich" onClick={onLeave}>
+                    <button className="a-btn a-primary fs-rich" onClick={() => { trace("abandoned"); onLeave(); }}>
                       <LogOut size={17} />
                       <span><b>Leave</b><small>Voyage map</small></span>
                     </button>

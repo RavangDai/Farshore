@@ -10,6 +10,7 @@ import { loadLotusPolicy, type LotusModelMeta, type LotusPolicy } from "../../li
 import { audioFrame, type AudioFrame, type Cue } from "../../lib/audio/cues";
 import { useFarshoreItems, useFarshoreSprites } from "../../lib/render/farshore-rendering";
 import { LOTUS_UNIT, drawLotusGarden } from "./adventure-game";
+import { huntDraft, type AttemptDraft } from "../../lib/delphi/telemetry";
 import { GameStage } from "./game-stage";
 import { LaurelWreath } from "../cinema/icons";
 import { Lives } from "./lotus-race";
@@ -38,6 +39,8 @@ type Props = {
   layout: LotusLayout;
   onLeave: () => void;
   onAudio?: (frame: AudioFrame) => void;
+  /** The finished hunt, for the Oracle of Delphi. */
+  onTrace?: (draft: AttemptDraft) => void;
 };
 type LeapState = "sealed" | "ready" | "cooling";
 type SprintState = "ready" | "active" | "cooling";
@@ -191,7 +194,9 @@ function drawBoard(canvas: HTMLCanvasElement | null, h: LotusHunt, sprites: HTML
 
 // -------------------------------------------------------------- component --
 
-export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeave, onAudio }: Props) {
+export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeave, onAudio, onTrace }: Props) {
+  const traced = useRef(onTrace);
+  traced.current = onTrace;
   const [layout, setLayout] = useState(initialLayout);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState("");
@@ -356,6 +361,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
       heard.current = sounded;
       paint();
       if (h.result) {
+        traced.current?.(huntDraft(h.result, difficulty, h.layout.name));
         setResult(h.result); setPhase("done");
         audio.current?.({ cues: [{ sound: h.result.winner === "hunters" ? "victory" : h.result.winner === "odysseus" ? "defeat" : "reply" }], loops: {}, scene: "garden" });
         return;

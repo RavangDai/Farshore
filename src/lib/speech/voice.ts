@@ -33,7 +33,9 @@ export type VoiceStatus = "checking" | "loading" | "neural" | "browser" | "unava
 /** How far the natural voice has downloaded, while it loads. */
 export type VoiceLoad = { progress: number; sizeMb: number | null };
 
-type Line = { text: string; voice: VoiceId; at: number };
+type Line = { text: string; voice: VoiceId; at: number } & SayOptions;
+/** For a conversation, where every line is meant to be heard: `keep` lines queue in order and are never dropped as late. */
+export type SayOptions = { keep?: boolean; /** The line has begun to sound. */ onStart?: () => void; /** It has finished. Not called for a line that was stopped. */ onEnd?: () => void };
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 export type VoiceBoxOptions = {
   /** How soon the server is asked again while its answer may still change. */
@@ -109,10 +111,10 @@ export class VoiceBox {
     if (this.element) this.element.volume = this.volume;
   }
 
-  say(text: string, voice: VoiceId) {
+  say(text: string, voice: VoiceId, options: SayOptions = {}) {
     if (this.disposed || !text.trim()) return;
-    // Keep at most one line waiting: commentary is about now, not a backlog.
-    this.queue = [...this.queue.slice(-1), { text, voice, at: performance.now() }];
+    // Keep at most one line waiting: commentary is about now, not a backlog. A conversation keeps them all.
+    this.queue = [...(options.keep ? this.queue : this.queue.slice(-1)), { text, voice, at: performance.now(), ...options }];
     if (!this.speaking) void this.next();
   }
 
@@ -222,13 +224,14 @@ export class VoiceBox {
   private async next() {
     const line = this.queue.shift();
     if (!line || this.disposed) { this.setSpeaking(false); return; }
-    if (performance.now() - line.at > 7000) { void this.next(); return; }
+    if (!line.keep && performance.now() - line.at > 7000) { void this.next(); return; }
     this.setSpeaking(true);
     const generation = this.generation;
     await this.waitForReady();
     if (generation !== this.generation || this.disposed) return;
     const spoke = (this.status === "neural" && (await this.neuralSay(line, generation))) || (generation === this.generation && (await this.browserSay(line)));
     if (generation !== this.generation) return;
+    if (spoke) line.onEnd?.();
     if (!spoke) this.setSpeaking(false);
     if (!this.disposed) void this.next();
   }
@@ -244,9 +247,10 @@ export class VoiceBox {
       if (generation !== this.generation || this.disposed) return true;
       if (!audio) {
         if (i === 0) return false;
-        return this.browserSay({ ...line, text: parts.slice(i).join(" ") });
+        return this.browserSay({ ...line, text: parts.slice(i).join(" "), onStart: undefined });
       }
       if (i + 1 < parts.length) pending = ahead(i + 1);
+      if (i === 0) line.onStart?.();
       await this.play(audio, line.voice);
       if (generation !== this.generation || this.disposed) return true;
       if (i + 1 < parts.length) await new Promise(resolve => setTimeout(resolve, pauseAfter(parts[i]) * 1000));
@@ -369,6 +373,7 @@ export class VoiceBox {
       const guard = setTimeout(() => resolve(true), 1500 + line.text.length * 110);
       utterance.onend = () => { clearTimeout(guard); resolve(true); };
       utterance.onerror = () => { clearTimeout(guard); resolve(false); };
+      line.onStart?.();
       try { synth.speak(utterance); } catch { clearTimeout(guard); resolve(false); }
     });
   }

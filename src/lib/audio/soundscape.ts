@@ -28,7 +28,7 @@ export const PLACE_SCENE: Record<AudioPlace, SceneName> = {
   "circes-palace": "hall", "sirens-passage": "calm", "scylla-charybdis": "strait", "calypsos-raft": "storm", ithaca: "hall",
 };
 
-type Screen = "splash" | "title" | "intro" | "trials" | "map" | "brief" | "play" | "result" | "ending" | "howto" | "credits" | "lab" | "crossing";
+type Screen = "splash" | "title" | "intro" | "trials" | "map" | "brief" | "play" | "result" | "ending" | "howto" | "credits" | "lab" | "crossing" | "oracle";
 
 export function soundscape(screen: Screen | string, selected: TrialId, outcome: "victory" | "defeat" | "practice" | null = null): Soundscape {
   const place = TRIAL_PLACE[selected];
@@ -43,6 +43,8 @@ export function soundscape(screen: Screen | string, selected: TrialId, outcome: 
       if (outcome === "victory") return at("victory", "voyage-map", 0.85, place);
       if (outcome === "defeat") return at("defeat", place, 0.5, place);
       return at("introduction", place, 0.7, place);
+    // The Oracle of Delphi: low, slow music under the temple's own air, so speech is always clear above it.
+    case "oracle": return { ...at("exploration", "circes-palace", 0.38, "ithaca", false), scene: "temple" };
     case "ending": return at("homecoming", "ithaca", 0.95, "ithaca");
     default: return at("menu", "home", 0.9, "home");
   }

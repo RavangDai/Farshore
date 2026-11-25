@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { TRIAL_COPY } from "../../lib/cinema/scenes";
 import type { TrialId } from "../../lib/arcade/arcade";
 import { Cta } from "./chrome";
-import { Constellation, Rule, Trident } from "./icons";
+import { Constellation, Rule, SigilGlyph, Trident } from "./icons";
 
 type Props = {
   started: boolean;
@@ -17,6 +17,7 @@ type Props = {
   onContinue: () => void;
   onNewVoyage: () => void;
   onMap: () => void;
+  onOracle: () => void;
   onHowTo: () => void;
 };
 
@@ -29,7 +30,7 @@ export function FarshoreMark({ tagline = "The long way home" }: { tagline?: stri
   </div>;
 }
 
-export function MainMenu({ started, next, done, still, corner, headingRef, onContinue, onNewVoyage, onMap, onHowTo }: Props) {
+export function MainMenu({ started, next, done, still, corner, headingRef, onContinue, onNewVoyage, onMap, onOracle, onHowTo }: Props) {
   const root = useRef<HTMLElement>(null);
   const cleared = done.filter(Boolean).length;
   useLayoutEffect(() => {
@@ -57,6 +58,7 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
           : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub="Set sail from Troy" onClick={onNewVoyage} className="cn-cta-menu" laurels>Begin</Cta>}
         <button type="button" className="cn-menu-item" onClick={onNewVoyage}><StarIcon /><span>New Voyage</span></button>
         <button type="button" className="cn-menu-item" onClick={onMap}><MapIcon size={21} strokeWidth={1.3} /><span>Voyage Map</span></button>
+        <button type="button" className="cn-menu-item" onClick={onOracle}><SigilGlyph size={21} /><span>Oracle of Delphi</span></button>
         <button type="button" className="cn-menu-item" onClick={onHowTo}><BookOpen size={21} strokeWidth={1.3} /><span>How to Play</span></button>
       </nav>
     </section>

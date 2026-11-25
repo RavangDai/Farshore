@@ -243,6 +243,12 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
 .cn-app.fs-app .cn-marker:focus-visible { outline: none; }
 .cn-app .cn-marker:focus-visible .cn-marker-medallion { border-radius: 50%; outline: 2px solid #fff0ca; outline-offset: 4px; }
 
+/* Delphi: not a numbered trial but a light on the mainland, struck with the Delphic E. */
+.cn-app .cn-marker-delphi .cn-marker-medallion { color: #ffe2a6; border-radius: 50%; background: radial-gradient(circle at 36% 24%, rgba(92, 66, 34, 0.92), rgba(14, 17, 24, 0.94) 74%); box-shadow: 0 0 0 1px rgba(240, 205, 140, 0.25), 0 0 26px rgba(255, 190, 96, 0.4); }
+.cn-app .cn-marker-delphi .cn-marker-medallion svg { width: 100%; height: 100%; padding: 8%; }
+.cn-app .cn-marker-delphi .cn-marker-name { border-color: rgba(240, 205, 140, 0.65); color: #ffe6ac; }
+.cn-app[data-motion="full"] .cn-marker-delphi:not([data-on]) .cn-marker-medallion { animation: cn-oracle-pulse 4.5s ease-in-out infinite; }
+
 .cn-app .cn-map .cn-topbar { align-items: flex-start; }
 .cn-app .cn-map-plate { position: relative; display: flex; flex-direction: column; align-items: flex-start; margin: calc(-1 * clamp(14px, 3.2vh, 30px)) 0 0 calc(-1 * clamp(18px, 3.2vw, 44px)); padding: clamp(8px, 1.8vh, 18px) clamp(60px, 5.6vw, 92px) clamp(10px, 2vh, 18px) clamp(18px, 3.2vw, 44px); background: linear-gradient(100deg, rgba(8, 13, 20, 0.9) 0%, rgba(8, 13, 20, 0.78) 68%, rgba(8, 13, 20, 0) 100%); clip-path: polygon(0 0, 100% 0, calc(100% - 52px) 100%, 0 100%); }
 .cn-app .cn-map-plate::after { content: ""; position: absolute; left: 0; right: 44px; bottom: 0; height: 1px; background: linear-gradient(90deg, rgba(228, 191, 121, 0.15), rgba(240, 200, 130, 0.95) 72%, transparent); }

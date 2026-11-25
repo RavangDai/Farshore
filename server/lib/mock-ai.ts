@@ -126,6 +126,41 @@ export async function mockOracle(request: Request, mode: MockMode) {
   return Response.json(await mockQuestion(body.trialId), { headers: { "Cache-Control": "no-store" } });
 }
 
+/**
+ * Pythia in test mode. Every answer says it is a test and only repeats the
+ * record it was handed, so the stages, the streaming, the evidence and the
+ * journal can be checked without a model, and nothing can pass for a live one.
+ */
+export async function mockDelphi(request: Request, mode: MockMode) {
+  const body = await request.json().catch(() => null) as { kind?: string; context?: { focus?: { trial?: TrialId; facts?: string[] } | null; voyage?: string[]; evidence?: { text: string }[] }; conditions?: { id: string; text: string }[] } | null;
+  if (!body?.context || !["greeting", "question", "prophecy"].includes(body.kind ?? "")) return Response.json({ error: "Ask a question of up to 300 characters." }, { status: 400 });
+  if (mode === "offline") return Response.json({ error: "The model is not reachable. Check that it is running, then ask again.", code: "unreachable" }, { status: 503 });
+  const { eventStream } = await import("../delphi/pythia.ts");
+  const c = body.context, evidence = (c.evidence ?? []).map(e => e.text).slice(0, 4), started = performance.now();
+  const response = eventStream(async emit => {
+    try {
+      emit({ type: "stage", stage: "consulting", facts: evidence.length });
+      await wait(500, request.signal);
+      emit({ type: "stage", stage: "interpreting", attempt: 1 });
+      await wait(mode === "slow" ? SLOW_MS : 1400, request.signal);
+      if (mode === "error" || mode === "error-once") { emit({ type: "error", code: "unreachable", error: "The model is not reachable. Check that it is running, then ask again." }); return; }
+      if (mode === "uncertain" || mode === "uncertain-once") { emit({ type: "error", code: "ungrounded", error: "The vision would not hold against your record, so it was set aside. Ask again." }); return; }
+      emit({ type: "stage", stage: "revealing" });
+      if (body.kind === "prophecy") {
+        const sign = body.conditions?.[0] ?? null;
+        emit({ type: "prophecy", prophecy: { title: "A Test Prophecy", text: `Test mode, no model was asked. ${sign ? sign.text : "No sign was offered for this trial."}`.slice(0, 190), advice: "Connect a model to hear Pythia herself.", trial: c.focus?.trial ?? "voyage", sign: sign?.id ?? null, evidence: evidence.slice(0, 3) } });
+      } else {
+        const facts = c.focus?.facts?.slice(0, 2) ?? c.voyage?.slice(0, 2) ?? [];
+        for (const text of ["Test mode: no model was asked.", `The record handed over reads: ${facts[0] ?? "nothing yet."}`, facts[1] ?? ""].filter(Boolean)) { emit({ type: "sentence", text: text.slice(0, 220) }); await wait(350, request.signal); }
+      }
+      emit({ type: "done", model: "mock-ai (test mode)", ms: Math.round(performance.now() - started), evidence: body.kind === "prophecy" ? [] : evidence, withheld: 0, mock: true });
+    } catch { emit({ type: "error", code: "cancelled", error: "The question was withdrawn." }); }
+  });
+  // As elsewhere, a "-once" failure is used up by this request; asking again succeeds.
+  if (mode === "error-once" || mode === "uncertain-once") response.headers.append("Set-Cookie", mockCookie("success"));
+  return response;
+}
+
 const lines = {
   bard: ["The mock bard watches the trial unfold.", "Steady now, the sea is listening.", "A test of nerve, and a test of the game."],
   rival: ["You will not pass so easily.", "I have seen this move before.", "Again, Odysseus. Again."],

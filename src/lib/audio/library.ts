@@ -1,16 +1,17 @@
 // The FARSHORE audio asset pack (docs/ai-eval/Farshore-Audio-Assets), as the
-// game uses it: one music loop and one ambience loop per place, the voice lines
-// with their speakers and subtitles, and the sampled effects. The files are
-// mastered into public/audio/farshore by scripts/audio/master_audio.py;
-// tests/audio-library.test.mjs keeps this registry in step with the pack's
-// audio-manifest.json.
+// game uses it: one ambience loop per place, the voice lines with their
+// speakers and subtitles, and the sampled effects. The files are mastered into
+// public/audio/farshore by scripts/audio/master_audio.py (the whispered
+// phrases by scripts/audio/master_score.py); tests/audio-library.test.mjs
+// keeps this registry in step with the pack's audio-manifest.json. The music
+// is the score (score.ts), which replaced the pack's music loops.
 
 import type { TrialId } from "../arcade/arcade.ts";
 import type { VoiceId } from "../arcade/rivals.ts";
 
 export const AUDIO_ROOT = "/audio/farshore";
 
-/** The places with their own music and ambience. */
+/** The places with their own ambience (and, through score.ts, their own music). */
 export type AudioPlace = "home" | "voyage-map" | "lotus-eaters" | "cyclops-cave" | "aeolus" | "circes-palace" | "sirens-passage" | "scylla-charybdis" | "calypsos-raft" | "ithaca";
 
 export const TRIAL_PLACE: Record<TrialId, AudioPlace> = {
@@ -78,7 +79,9 @@ export type SampleName =
   | "oracle-activate" | "oracle-thinking" | "countdown" | "trial-start" | "victory" | "defeat" | "pickup" | "sailor-rescue"
   | "damage" | "warning" | "footstep-stone" | "footstep-grass" | "gate-open" | "cave-impact" | "cyclops-growl" | "boulder-rumble"
   | "wind-gust" | "sail-flap" | "potion-mix" | "magic-pulse" | "siren-note" | "maelstrom-surge" | "sea-monster-roar"
-  | "raft-creak" | "water-splash" | "bow-twang" | "target-hit";
+  | "raft-creak" | "water-splash" | "bow-twang" | "target-hit"
+  | "whisper-lotus-1" | "whisper-lotus-2" | "whisper-lotus-3" | "whisper-lotus-4"
+  | "whisper-wrath-1" | "whisper-wrath-2" | "whisper-wrath-3" | "whisper-wrath-4";
 
 export type Bus = "music" | "ambience" | "voice" | "sfx" | "ui";
 
@@ -97,10 +100,11 @@ export const SAMPLES: Record<SampleName, { bus: Bus; gain: number }> = {
   "magic-pulse": { bus: "sfx", gain: 0.6 }, "siren-note": { bus: "sfx", gain: 0.6 }, "maelstrom-surge": { bus: "sfx", gain: 0.7 },
   "sea-monster-roar": { bus: "sfx", gain: 0.7 }, "raft-creak": { bus: "sfx", gain: 0.6 }, "water-splash": { bus: "sfx", gain: 0.6 },
   "bow-twang": { bus: "sfx", gain: 0.6 }, "target-hit": { bus: "sfx", gain: 0.7 },
+  // Real phrases, whispered (the Lotus-Eaters' lure, the gods in Divine Wrath): heard far off, never over a voice.
+  "whisper-lotus-1": { bus: "ambience", gain: 1 }, "whisper-lotus-2": { bus: "ambience", gain: 1 }, "whisper-lotus-3": { bus: "ambience", gain: 1 }, "whisper-lotus-4": { bus: "ambience", gain: 1 },
+  "whisper-wrath-1": { bus: "ambience", gain: 0.6 }, "whisper-wrath-2": { bus: "ambience", gain: 0.6 }, "whisper-wrath-3": { bus: "ambience", gain: 0.6 }, "whisper-wrath-4": { bus: "ambience", gain: 0.6 },
 };
 
-/** Sampled effects every screen may need, fetched as soon as audio is unlocked; the rest load with their place. */
-export const UI_SAMPLES: SampleName[] = ["ui-hover", "ui-select", "ui-back", "glass-open", "glass-close", "checkpoint-complete", "checkpoint-locked", "oracle-activate", "oracle-thinking", "trial-start", "victory", "defeat"];
 
 /** OGG Vorbis where the browser decodes it (smaller), MP3 elsewhere (Safari). */
 export type AudioFormat = "ogg" | "mp3";
@@ -108,7 +112,6 @@ export function pickFormat(canPlay: (type: string) => string): AudioFormat {
   return canPlay('audio/ogg; codecs="vorbis"') ? "ogg" : "mp3";
 }
 
-export const musicUrl = (place: AudioPlace, format: AudioFormat) => `${AUDIO_ROOT}/music/${place}.${format}`;
 export const ambienceUrl = (place: AudioPlace, format: AudioFormat) => `${AUDIO_ROOT}/ambience/${place}.${format}`;
 export const lineUrl = (line: LineId, format: AudioFormat) => `${AUDIO_ROOT}/voice/${line}.${format}`;
 export const sampleUrl = (name: SampleName, format: AudioFormat) => `${AUDIO_ROOT}/sfx/${name}.${format}`;

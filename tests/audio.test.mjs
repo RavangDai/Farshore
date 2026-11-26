@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { VoyageAudio, musicMood } from "../src/lib/audio/voyage-audio.ts";
+import { LEVELS, duckGain } from "../src/lib/audio/mix.ts";
 
 class Param {
   value = 0;
@@ -21,7 +22,10 @@ class Node {
   ratio = new Param();
   attack = new Param();
   release = new Param();
+  knee = new Param();
+  Q = new Param();
   buffer = null;
+  curve = null;
   loop = false;
   onended = null;
   disconnected = false;
@@ -48,6 +52,7 @@ class Context {
   createBiquadFilter() { return new Node(); }
   createStereoPanner() { return new Node(); }
   createDynamicsCompressor() { return new Node(); }
+  createWaveShaper() { return new Node(); }
   createConvolver() { const node = new Node(); this.convolvers.push(node); return node; }
   createBufferSource() { const node = new Node(); this.sources.push(node); return node; }
   createBuffer(channels, length, rate) {
@@ -88,12 +93,13 @@ test("audio waits for player interaction, respects separate volumes, ducks, and 
   const ctx = Context.instances[0];
   assert.equal(ctx.state, "running");
   const [music, effects] = ctx.gains;
-  assert.equal(music.gain.value, .35);
-  assert.equal(effects.gain.value, .55);
+  assert.equal(music.gain.value, .35 * LEVELS.ref.score);
+  assert.equal(effects.gain.value, .55 * LEVELS.ref.effects);
 
   audio.update({ ...defaults, ducked: true });
-  assert.ok(music.gain.value < .1, "spoken replies lower music");
-  assert.equal(effects.gain.value, .55);
+  assert.ok(ctx.gains.some(g => Math.abs(g.gain.value - duckGain(LEVELS.duck.score)) < 1e-9), "spoken replies lower the score 15 dB");
+  assert.equal(music.gain.value, .35 * LEVELS.ref.score, "by ducking, not by moving the player's volume");
+  assert.equal(effects.gain.value, .55 * LEVELS.ref.effects);
   audio.update({ ...defaults, music: 0 });
   const beforeCue = ctx.sources.length;
   audio.cue("send");
@@ -112,28 +118,30 @@ test("audio waits for player interaction, respects separate volumes, ducks, and 
   assert.equal(ctx.state, "suspended");
 });
 
-test("mood changes crossfade, volume input is bounded, and cleanup cannot restart sound", async (t) => {
+test("the older screens' moods play cues of the score, volume input is bounded, and cleanup cannot restart sound", async (t) => {
   t.mock.method(globalThis, "setInterval", () => 1);
   t.mock.method(globalThis, "clearInterval", () => {});
-  const original = globalThis.AudioContext;
+  const original = { AudioContext: globalThis.AudioContext, fetch: globalThis.fetch };
+  const fetched = [];
   globalThis.AudioContext = Context;
-  t.after(() => { globalThis.AudioContext = original; });
+  globalThis.fetch = async url => { fetched.push(String(url)); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; };
+  t.after(() => { globalThis.AudioContext = original.AudioContext; globalThis.fetch = original.fetch; });
+  Context.prototype.decodeAudioData = async function () { return this.createBuffer(1, 800, 8000); };
+  t.after(() => { delete Context.prototype.decodeAudioData; });
   Context.instances = [];
   const audio = new VoyageAudio();
   t.after(() => audio.dispose());
   audio.update(defaults);
   await audio.unlock();
   const ctx = Context.instances[0];
-  const oldLayer = ctx.gains.find((node) => node.gain.events.includes(1));
-  assert.ok(oldLayer);
+  assert.ok(fetched.some(u => u.includes("/score/menu-bed.")), "the title mood is the menu cue");
   audio.update({ ...defaults, mood: "danger", music: 4, effects: NaN });
-  assert.ok(oldLayer.gain.events.includes(0), "old theme fades out");
-  assert.ok(ctx.gains.filter((node) => node.gain.events.includes(1)).length >= 2, "new theme fades in");
-  assert.equal(ctx.gains[0].gain.value, 1);
-  assert.equal(ctx.gains[1].gain.value, 0);
+  assert.ok(fetched.some(u => u.includes("/score/cyclops-bed.")), "danger is the Cyclops' cue");
+  assert.equal(ctx.gains[0].gain.value, LEVELS.ref.score, "the score volume is bounded at 1");
+  assert.equal(ctx.gains[1].gain.value, 0, "and nonsense is silence");
+  assert.equal(ctx.oscillators.length, 0, "the score is recorded stems, not oscillators");
   audio.dispose();
   assert.equal(ctx.state, "closed");
-  assert.ok(ctx.oscillators.every((node) => node.disconnected));
   await audio.unlock();
   assert.equal(Context.instances.length, 1);
 });

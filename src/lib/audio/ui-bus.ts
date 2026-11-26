@@ -1,11 +1,12 @@
 // Interface sounds from anywhere in the menus (a glass drawer opening, a
-// checkpoint chosen) without each component knowing the audio engine: the
-// app connects the sink once; until then requests are simply dropped.
+// difficulty chosen, an answer judged) without each component knowing the
+// audio engine: the app connects the sink once; until then requests are
+// simply dropped. Each sound names its purpose (voyage-audio.ts UI_SOUNDS).
 
-import type { SampleName } from "./library.ts";
+import type { UiSound } from "./voyage-audio.ts";
 
-let sink: ((name: SampleName) => void) | null = null;
+let sink: ((name: UiSound) => void) | null = null;
 
-export function setUiSink(next: ((name: SampleName) => void) | null) { sink = next; }
+export function setUiSink(next: ((name: UiSound) => void) | null) { sink = next; }
 
-export function uiSound(name: SampleName) { sink?.(name); }
+export function uiSound(name: UiSound) { sink?.(name); }

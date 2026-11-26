@@ -45,6 +45,10 @@ type Props = {
   onVoice: (on: boolean) => void;
   onSubtitles: (on: boolean) => void;
   onSound: (cues: { sound: SoundName; gain?: number; rate?: number; delay?: number }[]) => void;
+  /** The consultation's stage, or null when she is not consulting: the temple's music gathers while she thinks. */
+  onStage?: (stage: OracleStage | null) => void;
+  /** Her first words arrive ("message"), or a prophecy is revealed ("prophecy"). */
+  onMusic?: (moment: "message" | "prophecy") => void;
   onLeave: () => void;
   onMenu: () => void;
   onCheck: () => void;
@@ -72,6 +76,8 @@ export function OracleOfDelphi(p: Props) {
   props.current = p;
 
   const a = useMemo(() => analyse(save, data, arrivedAt), [save, data, arrivedAt]);
+  useEffect(() => { props.current.onStage?.(stage); }, [stage]);
+  useEffect(() => () => props.current.onStage?.(null), []);
   const testMode = !!p.model.name && /mock-ai/.test(p.model.name);
   const state: OracleState = p.model.status === "online" ? { status: "ready", testMode } : p.model.status === "checking" ? { status: "checking" } : { status: "silent", message: p.model.message };
   const speakAloud = data.prefs.speak && p.voiceOn;
@@ -122,6 +128,7 @@ export function OracleOfDelphi(p: Props) {
         if (controller.signal.aborted) return;
         if (event.type === "stage") setStage(event.stage);
         else if (event.type === "sentence") {
+          if (!first) latest.onMusic?.("message");
           first ||= performance.now();
           spokenWords += event.text.split(/\s+/).length;
           sentences.push(event.text);
@@ -247,6 +254,6 @@ export function OracleOfDelphi(p: Props) {
       <ProphecyJournal prophecies={data.prophecies} attempts={data.attempts} verdicts={data.verdicts} sync={memory.sync} onClose={() => setJournal(false)} onForget={what => memory.forget(what)} />
     </motion.div>}</AnimatePresence>
     {card && <ProphecyReveal prophecy={card.prophecy} saved={card.saved} still={still} onSave={() => { memory.saveProphecy(card.prophecy); p.onSound([{ sound: "relic", gain: 0.6 }]); setCard({ ...card, saved: true }); }} onClose={() => { setCard(null); p.onSilence(); }}
-      onSound={moment => p.onSound(moment === "rise" ? [{ sound: "vapour", gain: 0.7 }, { sound: "temple-bowl", gain: 0.5, rate: 0.84, delay: 0.5 }] : [{ sound: "temple-bowl", gain: 0.8, rate: 1.26 }, { sound: "ting", gain: 0.5, delay: 0.25 }, { sound: "ting", gain: 0.35, rate: 1.33, delay: 0.42 }])} />}
+      onSound={moment => { if (moment === "rise") p.onSound([{ sound: "vapour", gain: 0.7 }, { sound: "temple-bowl", gain: 0.5, rate: 0.84, delay: 0.5 }]); else { p.onSound([{ sound: "temple-bowl", gain: 0.6, rate: 1.26 }]); p.onMusic?.("prophecy"); } }} />}
   </main>;
 }

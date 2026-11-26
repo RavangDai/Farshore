@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Check, KeyRound, Loader2, RefreshCw, Search, ShieldCheck, Shuffle, Sparkles, X } from "lucide-react";
 import type { OracleQuestion, OracleState } from "../../lib/ai/oracle";
+import { uiSound } from "../../lib/audio/ui-bus";
 
 /**
  * The Oracle's Key: the question that opens an encounter.
@@ -111,6 +112,8 @@ export function OracleKey({ trialTitle, state, onSolved, onAnswer, onEnter, onAg
     if (!item || picked !== null) return;
     setPicked(i);
     onAnswer?.(item, i);
+    // The verdict is heard: a harmonic resolution, or a restrained dissonance.
+    uiSound(i === item.answer ? "correct" : "wrong");
     if (i === item.answer) onSolved();
   }
   useEffect(() => {
@@ -153,6 +156,7 @@ export function OracleKey({ trialTitle, state, onSolved, onAnswer, onEnter, onAg
                 <button
                   key={i}
                   className="fs-oracle-option"
+                  data-sfx="none"
                   data-state={picked === null ? undefined : i === item.answer ? "answer" : i === picked ? "wrong" : "other"}
                   aria-pressed={picked === i}
                   disabled={picked !== null}

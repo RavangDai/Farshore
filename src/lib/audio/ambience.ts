@@ -9,7 +9,7 @@ export type SceneName = "sea" | "calm" | "cave" | "collapse" | "daylight" | "gar
 /** Continuous sounds whose level the game sets every frame. */
 export type LoopName = "giant" | "run" | "row" | "whirlpool" | "gust";
 type Range = [number, number];
-export type Shot = { sound: SoundName; every: Range; gain: Range; pan: Range; rate: Range };
+export type Shot = { sound: SoundName; every: Range; gain: Range; pan: Range; rate: Range; distance?: Range };
 export type Scene = {
   space: Space;
   /** `drive` scales a bed by a loop level, so the whirlpool roars with Charybdis' pull. */
@@ -25,7 +25,11 @@ export const scenes: Record<SceneName, Scene> = {
   cave: {
     space: "cave",
     beds: [{ sound: "cave-air", gain: 0.8 }, { sound: "torch", gain: 0.35 }],
-    shots: [{ sound: "drip", every: [0.8, 3], gain: [0.2, 0.55], pan: [-0.9, 0.9], rate: [0.8, 1.25] }],
+    shots: [
+      { sound: "drip", every: [0.8, 3], gain: [0.2, 0.55], pan: [-0.9, 0.9], rate: [0.8, 1.25], distance: [0, 0.5] },
+      // Stones loosening somewhere in the dark.
+      { sound: "pebbles", every: [9, 19], gain: [0.25, 0.5], pan: [-0.9, 0.9], rate: [0.85, 1.15], distance: [0.3, 0.8] },
+    ],
   },
   collapse: {
     space: "cave",
@@ -33,10 +37,18 @@ export const scenes: Record<SceneName, Scene> = {
     shots: [
       { sound: "rumble", every: [3, 6], gain: [0.4, 0.8], pan: [-0.5, 0.5], rate: [0.85, 1.1] },
       { sound: "drip", every: [1.5, 4], gain: [0.15, 0.4], pan: [-0.9, 0.9], rate: [0.8, 1.2] },
+      { sound: "pebbles", every: [2.5, 6], gain: [0.4, 0.8], pan: [-0.8, 0.8], rate: [0.8, 1.1], distance: [0.05, 0.5] },
     ],
   },
   daylight: { space: "sea", beds: [{ sound: "wind", gain: 0.45 }, { sound: "sea", gain: 0.5 }], shots: [] },
-  garden: { space: "sea", beds: [{ sound: "garden-air", gain: 0.9 }], shots: [{ sound: "bird", every: [2.5, 7], gain: [0.3, 0.7], pan: [-0.9, 0.9], rate: [0.9, 1.15] }] },
+  // The lotus island: wind in the leaves, water running between the beds, birds, and something that is not a bird.
+  garden: {
+    space: "sea", beds: [{ sound: "garden-air", gain: 0.9 }, { sound: "stream", gain: 0.55 }],
+    shots: [
+      { sound: "bird", every: [2.5, 7], gain: [0.3, 0.7], pan: [-0.9, 0.9], rate: [0.9, 1.15], distance: [0.1, 0.7] },
+      { sound: "whisper", every: [16, 30], gain: [0.25, 0.4], pan: [-0.95, 0.95], rate: [0.92, 1.05], distance: [0.55, 0.8] },
+    ],
+  },
   gale: { space: "sea", beds: [{ sound: "wind", gain: 0.7, drive: "gust" }, { sound: "sea", gain: 0.6 }], shots: [{ ...creaks, every: [4, 9] }] },
   hall: { space: "hall", beds: [{ sound: "hall-air", gain: 0.7 }, { sound: "torch", gain: 0.5 }], shots: [] },
   // The Oracle's temple at Delphi: braziers, night wind between the columns, and the breath of the chasm.

@@ -12,23 +12,21 @@ import { readMixer, writeMixer, defaultMixer } from "../src/lib/audio/mixer.ts";
 
 const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 
-test("each screen has its music state, place and level; gameplay keeps the identity one-shots quiet", () => {
+test("each screen has its state and place; gameplay keeps the identity one-shots quiet", () => {
   assert.equal(soundscape("title", "lotus").state, "menu");
-  assert.equal(soundscape("title", "lotus").music, "home");
-  assert.equal(soundscape("map", "circe").music, "voyage-map");
+  assert.equal(soundscape("title", "lotus").ambience, "home");
+  assert.equal(soundscape("map", "circe").ambience, "voyage-map");
   const carousel = soundscape("trials", "cyclops");
   assert.equal(carousel.state, "exploration");
-  assert.equal(carousel.music, "voyage-map", "the carousel keeps one theme");
-  assert.equal(carousel.ambience, "cyclops-cave", "but the ambience follows the island in view");
+  assert.equal(carousel.ambience, "cyclops-cave", "the ambience follows the island in view");
   const brief = soundscape("brief", "sirens"), play = soundscape("play", "sirens");
   assert.equal(brief.state, "introduction");
-  assert.equal(brief.music, "sirens-passage");
-  assert.ok(brief.musicLevel < play.musicLevel, "the introduction sits under the narration");
+  assert.ok(play.ambienceLevel < brief.ambienceLevel, "in play the ambience loop sits back");
   assert.equal(play.identity, false);
   assert.equal(soundscape("result", "aeolus", "victory").state, "victory");
   assert.equal(soundscape("result", "aeolus", "defeat").state, "defeat");
-  assert.ok(soundscape("result", "aeolus", "defeat").musicLevel < 0.6);
-  assert.equal(soundscape("ending", "bow").music, "ithaca");
+  assert.equal(soundscape("oracle", "aeolus").scene, "temple");
+  assert.equal(soundscape("ending", "bow").ambience, "ithaca");
   for (const t of trials) assert.equal(soundscape("brief", t.id).ambience, TRIAL_PLACE[t.id]);
 });
 
@@ -38,13 +36,14 @@ test("every island has its own identity, built from real sounds", () => {
     assert.ok(PLACE_SCENE[place] in scenes);
     for (const shot of shots) {
       for (const s of [shot, shot.then].filter(Boolean)) {
-        assert.ok((s.sound && s.sound in sounds) || (s.sample && s.sample in SAMPLES), `${place}: ${s.sound ?? s.sample}`);
+        assert.ok((s.sound && s.sound in sounds) || (s.sample && s.sample in SAMPLES) || (s.samples?.length && s.samples.every(x => x in SAMPLES)), `${place}: ${s.sound ?? s.sample ?? s.samples}`);
       }
+      if (shot.play) assert.ok(shot.every[0] >= 6, `${place}: a one-shot heard in play stays occasional`);
       assert.ok(shot.every[0] > 1 && shot.every[0] <= shot.every[1], `${place} paces its one-shots`);
       assert.ok(shot.gain[1] <= 0.45, `${place} one-shots stay in the background`);
     }
   }
-  const signature = place => JSON.stringify([PLACE_SCENE[place], IDENTITY[place].map(s => s.sound ?? s.sample)]);
+  const signature = place => JSON.stringify([PLACE_SCENE[place], IDENTITY[place].map(s => s.sound ?? s.sample ?? s.samples)]);
   const trialsOnly = Object.values(TRIAL_PLACE);
   assert.equal(new Set(trialsOnly.map(signature)).size, trialsOnly.length, "no two islands sound alike");
 });

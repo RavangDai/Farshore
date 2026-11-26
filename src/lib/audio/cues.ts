@@ -10,13 +10,15 @@ import type { SoundName } from "./sounds.ts";
 // compares the engine's previous and next state and names what was heard.
 // Pan runs from -1 (left) to 1 (right); rate shifts pitch (2 is an octave up).
 
-export type Cue = { sound: SoundName; pan?: number; gain?: number; rate?: number; delay?: number };
+/** `distance` runs from 0 (beside you) to 1 (far off): farther is quieter, darker and wetter. */
+export type Cue = { sound: SoundName; pan?: number; gain?: number; rate?: number; delay?: number; distance?: number };
 /**
  * `lead` is set only where a rival really keeps score against the player (Circe's
  * brew duel, Antinous at the bow, the trained rival in the Lotus race), so the
- * Oracle never announces a lead that does not exist.
+ * Oracle never announces a lead that does not exist. `peril` (0..1) is how
+ * close the round is to being lost, from the rules that would lose it.
  */
-export type AudioFrame = { cues: Cue[]; loops: Partial<Record<LoopName, number>>; scene: SceneName; lead?: "player" | "rival" | "even" };
+export type AudioFrame = { cues: Cue[]; loops: Partial<Record<LoopName, number>>; scene: SceneName; lead?: "player" | "rival" | "even"; tension?: number; peril?: number };
 
 const semitones = (n: number) => 2 ** (n / 12);
 const clamp01 = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
@@ -42,7 +44,44 @@ export function audioFrame(prev: GameState | null, next: GameState): AudioFrame 
   else if (isAdventure(next)) adventure(prev && isAdventure(prev) && prev.id === next.id ? prev : null, next, frame);
   else mythic(prev && !isCave(prev) && !isAdventure(prev) && prev.id === next.id ? prev : null, next, frame);
   if (prev && next.done && !prev.done) frame.cues.push({ sound: next.won ? "victory" : "defeat" });
+  const { tension, peril } = danger(next, frame);
+  frame.tension = tension;
+  frame.peril = next.done ? 0 : peril;
   return frame;
+}
+
+/** Hits taken against the hits that lose: one from the end is near defeat. */
+const hitPeril = (hits: number, limit: number) => (hits >= limit - 1 ? 1 : hits >= limit - 2 ? 0.3 : 0);
+const late = (elapsed: number, duration: number) => clamp01((elapsed / Math.max(1, duration) - 0.7) / 0.3);
+
+/**
+ * How tense the moment is and how near the round is to being lost, each 0..1,
+ * from the rules that decide it: a closing pursuer, the whirlpool's pull, the
+ * Sirens' temptation, a rival ahead as time runs out, hits against the limit.
+ * The score opens its drive with tension; peril thins it under a heartbeat.
+ */
+export function danger(s: GameState, frame: AudioFrame): { tension: number; peril: number } {
+  if (isCave(s)) {
+    const giant = frame.loops.giant ?? 0;
+    return { tension: giant, peril: Math.max(hitPeril(s.hits, 3), clamp01((giant - 0.82) * 5)) };
+  }
+  if (isAdventure(s)) {
+    if (s.id === "lotus") return { tension: /^(Pursuit|Intercept|Pincer|Undertow)/.test(s.rivalLine) ? 0.75 : s.carrying ? 0.45 : 0.25, peril: hitPeril(s.hits, 3) };
+    if (s.id === "aeolus") return { tension: clamp01(0.25 + Math.abs(s.gust) / 40), peril: hitPeril(s.hits, 3) };
+    if (s.id === "calypso") return { tension: s.lightning ? 0.85 : clamp01(0.3 + late(s.elapsed, s.duration) * 0.4), peril: hitPeril(s.hits, 3) };
+    return { tension: 0.5, peril: hitPeril(s.hits, 3) };
+  }
+  if (s.id === "cyclops") return { tension: s.phase === "warning" ? 0.9 : 0.4, peril: hitPeril(s.hits, 3) };
+  if (s.id === "sirens") return { tension: clamp01(0.2 + s.temptation / 100), peril: clamp01((s.temptation - 60) / 35) };
+  if (s.id === "scylla") return { tension: clamp01(Math.max((frame.loops.whirlpool ?? 0) * 0.8, s.telegraph > 0 ? 0.75 : 0.35)), peril: Math.max(hitPeril(s.hits, 5), clamp01((22 - s.boat) / 18)) };
+  // Circe's brew and Antinous at the bow: a rival ahead tightens the music, and more so as the end nears.
+  const behind = s.rivalScore > s.score;
+  if (s.id === "circe") {
+    const end = late(s.elapsed, s.practice ? 25000 : 120000);
+    return { tension: clamp01((behind ? 0.55 : 0.3) + 0.4 * end), peril: behind ? end : 0 };
+  }
+  const left = BOW.turns - s.turn;
+  return { tension: clamp01((behind ? 0.55 : 0.3) + (left <= 1 ? 0.35 : 0)), peril: behind ? (left <= 0 ? 0.9 : left <= 1 ? 0.4 : 0) : 0 };
 }
 
 function cave(prev: CaveState | null, s: CaveState, frame: AudioFrame) {

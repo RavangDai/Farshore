@@ -43,8 +43,8 @@ export function CornerIcons({ sound, onSound, onLab, account, onSettings, sigil 
 }
 
 /** The bronze call to action. Laurels for the ceremonial ones. */
-export function Cta({ children, sub, icon, onClick, disabled, laurels, className = "", kbd, wide }: { children: ReactNode; sub?: ReactNode; icon?: ReactNode; onClick: () => void; disabled?: boolean; laurels?: boolean; className?: string; kbd?: string; wide?: boolean }) {
-  return <button type="button" className={`cn-cta ${className}`} data-laurels={laurels || undefined} data-wide={wide || undefined} onClick={onClick} disabled={disabled}>
+export function Cta({ children, sub, icon, onClick, disabled, laurels, className = "", kbd, wide, sfx }: { children: ReactNode; sub?: ReactNode; icon?: ReactNode; onClick: () => void; disabled?: boolean; laurels?: boolean; className?: string; kbd?: string; wide?: boolean; /** The interface sound this button makes (voyage-audio.ts UI_SOUNDS). */ sfx?: string }) {
+  return <button type="button" className={`cn-cta ${className}`} data-laurels={laurels || undefined} data-wide={wide || undefined} data-sfx={sfx} onClick={onClick} disabled={disabled}>
     <span className="cn-cta-sheen" aria-hidden="true" />
     {laurels && <LaurelBranch className="cn-cta-laurel" size={30} />}
     {icon}
@@ -74,7 +74,7 @@ export function DifficultySelect({ value, onChange, compact, bare }: { value: Di
   return <label className="cn-select" data-compact={compact || undefined} data-bare={bare || undefined}>
     {!bare && <Helmet size={18} />}
     <span className="sr-only">Difficulty</span>
-    <select value={value} onChange={e => onChange(e.target.value as Difficulty)}>
+    <select value={value} onChange={e => { uiSound("difficulty"); onChange(e.target.value as Difficulty); }}>
       {(["easy", "normal", "hard"] as Difficulty[]).map(d => <option key={d} value={d}>{difficultyNames[d]}</option>)}
     </select>
     <ChevronDown size={15} aria-hidden="true" />
@@ -88,7 +88,7 @@ export function DifficultySelect({ value, onChange, compact, bare }: { value: Di
 export function Drawer({ open, title, onClose, children, side = "right", wide = false, label }: { open: boolean; title: string; onClose: () => void; children: ReactNode; side?: "right" | "left"; wide?: boolean; label?: string }) {
   const panel = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null), wasOpen = useRef(open);
   // The glass panel's own sound as it slides in or out (not on first render).
-  useEffect(() => { if (wasOpen.current !== open) uiSound(open ? "glass-open" : "glass-close"); wasOpen.current = open; }, [open]);
+  useEffect(() => { if (wasOpen.current !== open) uiSound(open ? "open" : "close"); wasOpen.current = open; }, [open]);
   useEffect(() => {
     if (!open) return;
     opener.current = document.activeElement as HTMLElement;

@@ -252,8 +252,8 @@ export const sounds = {
   relic: { seconds: 1.4, variants: 2, gain: 0.36, render: (sr, r) => layer(sr, 1.4, [bell(sr, r, 1.4, hz(81), 1.1, [1, 2.1, 3.9], [1, 0.4, 0.2]), 0.6], [bell(sr, r, 1.3, hz(88), 1, [1, 2.1, 3.9], [1, 0.4, 0.2]), 0.5, 0.09], [burst(sr, r, 1.2, { type: "highpass", freq: 6000, q: 0.7, attack: 0.2, decay: 0.8 }), 0.15]) },
 
   // --- Harm ----------------------------------------------------------------
-  hit: { seconds: 0.5, variants: 3, gain: 0.7, render: (sr, r) => softClip(layer(sr, 0.5, [thud(sr, r, 0.3, 420, 0.1, 0.6), 1], [burst(sr, r, 0.12, { type: "bandpass", freq: 900, q: 0.9, attack: 0.0008, decay: 0.05 }), 0.5], [crunch(sr, r, 0.5, 1500, 0.08, [700, 4000], 0.5, [0.002, 0.008]), 0.5]), 1.6) },
-  "hull-crack": { seconds: 0.6, variants: 3, gain: 0.6, render: (sr, r) => layer(sr, 0.6, [burst(sr, r, 0.04, { type: "highpass", freq: 1800, q: 0.7, attack: 0.0003, decay: 0.02 }), 1], [crunch(sr, r, 0.35, 4000, 0.06, [1500, 7000], 0.8, [0.0004, 0.002]), 0.8], [modal(length(0.2, sr), sr, [{ freq: 220, decay: 0.04, gain: 0.6 }, { freq: 480, decay: 0.03, gain: 0.4 }, { freq: 1100, decay: 0.02, gain: 0.3 }, { freq: 2300, decay: 0.012, gain: 0.2 }], r), 0.8], [mul(creaking(sr, r, 0.32, () => 260, 900), env(length(0.32, sr), sr, 0.02, 0.2)), 0.25, 0.08]) },
+  hit: { seconds: 0.5, variants: 3, gain: 1, render: (sr, r) => softClip(layer(sr, 0.5, [thud(sr, r, 0.3, 420, 0.1, 0.6), 1], [burst(sr, r, 0.12, { type: "bandpass", freq: 900, q: 0.9, attack: 0.0008, decay: 0.05 }), 0.5], [crunch(sr, r, 0.5, 1500, 0.08, [700, 4000], 0.5, [0.002, 0.008]), 0.5]), 1.6) },
+  "hull-crack": { seconds: 0.6, variants: 3, gain: 1, render: (sr, r) => layer(sr, 0.6, [burst(sr, r, 0.04, { type: "highpass", freq: 1800, q: 0.7, attack: 0.0003, decay: 0.02 }), 1], [crunch(sr, r, 0.35, 4000, 0.06, [1500, 7000], 0.8, [0.0004, 0.002]), 0.8], [modal(length(0.2, sr), sr, [{ freq: 220, decay: 0.04, gain: 0.6 }, { freq: 480, decay: 0.03, gain: 0.4 }, { freq: 1100, decay: 0.02, gain: 0.3 }, { freq: 2300, decay: 0.012, gain: 0.2 }], r), 0.8], [mul(creaking(sr, r, 0.32, () => 260, 900), env(length(0.32, sr), sr, 0.02, 0.2)), 0.25, 0.08]) },
   splash: { seconds: 0.9, variants: 3, gain: 0.45, render: (sr, r) => layer(sr, 0.9, [burst(sr, r, 0.08, { type: "bandpass", freq: 1100, q: 0.9, attack: 0.001, decay: 0.03 }), 0.3], [burst(sr, r, 0.9, { type: "highpass", freq: 1800, q: 0.7, attack: 0.01, decay: 0.6 }), 0.6], [bubbles(sr, r, 0.9, 40, [800, 4000], 0.7), 0.6], [bubbles(sr, r, 0.9, 10, [200, 500], 0.4, 0.5), 0.5]) },
   "splash-big": { seconds: 1.6, variants: 2, gain: 0.6, render: (sr, r) => layer(sr, 1.6, [thud(sr, r, 0.5, 300, 0.14, 0.4), 0.5], [burst(sr, r, 1.6, { type: "highpass", freq: 1500, q: 0.7, attack: 0.02, decay: 1 }), 0.7], [bubbles(sr, r, 1.6, 80, [600, 4000], 1.2, 0.5), 0.6], [bubbles(sr, r, 1.6, 25, [200, 600], 0.9, 0.4), 0.5]) },
 
@@ -278,7 +278,7 @@ export const sounds = {
   },
   crash: { seconds: 1.7, variants: 3, gain: 0.95, render: (sr, r) => softClip(layer(sr, 1.7, [mul(tone(length(1.7, sr), sr, glide(68, 28, 0.06)), env(length(1.7, sr), sr, 0.002, 0.55)), 1], [burst(sr, r, 0.06, { type: "highpass", freq: 1200, q: 0.7, attack: 0.0003, decay: 0.03 }), 0.9], [modal(length(0.8, sr), sr, [{ freq: 95, decay: 0.4, gain: 0.6 }, { freq: 160, decay: 0.3, gain: 0.4 }, { freq: 260, decay: 0.2, gain: 0.3 }], r), 0.7], [debris(sr, r, 1.7, 2500, 0.25, [300, 4000]), 0.7], [burst(sr, r, 1.7, { type: "lowpass", freq: 120, q: 0.8, attack: 0.02, decay: 1.2, color: "brown" }), 0.7]), 1.5) },
   roar: {
-    seconds: 2.2, variants: 2, gain: 0.85, rate: 24000,
+    seconds: 2.2, variants: 2, gain: 0.319, rate: 24000,
     render: (sr, r) => {
       const throat = glottal(sr, r, 2.2, t => (t < 0.3 ? 92 + 160 * t : 140 - 40 * (t - 0.3)), { jitter: 0.16, shimmer: 0.55, doubling: 0.65, breath: 1.6 });
       const voice = mouth(sr, throat, t => lerp(420, 740, t / 0.35) - lerp(0, 320, (t - 1.2) / 1), t => lerp(860, 1250, t / 0.35) - lerp(0, 430, (t - 1.2) / 1));
@@ -293,7 +293,7 @@ export const sounds = {
   plop: { seconds: 0.3, variants: 3, gain: 0.4, render: (sr, r) => layer(sr, 0.3, [bubbles(sr, r, 0.12, 1, [300, 320], 0.001, 1), 1], [burst(sr, r, 0.05, { type: "bandpass", freq: 2000, q: 1, attack: 0.001, decay: 0.03 }), 0.3], [bubbles(sr, r, 0.12, 1, [600, 700], 0.001, 0.6), 1, 0.06]) },
   fizz: { seconds: 0.8, variants: 3, gain: 0.36, render: (sr, r) => { const n = length(0.8, sr); return layer(sr, 0.8, [bubbles(sr, r, 0.8, 60, [1500, 5000], 0.7, 0.4), 1], [mul(grains(n, sr, r, { rate: 3500, size: [0.0003, 0.001], band: [4000, 11000], gain: 0.4 }), env(n, sr, 0.01, 0.55)), 0.7]); } },
   curse: {
-    seconds: 1.1, variants: 2, gain: 0.5,
+    seconds: 1.1, variants: 2, gain: 0.397,
     render: (sr, r) => {
       const n = length(1.1, sr), low = filtered(mix(tone(n, sr, 73.4, "saw"), tone(n, sr, 77.8, "saw")), "lowpass", 420, 1, sr);
       return softClip(mul(layer(sr, 1.1, [filtered(pink(n, r), "bandpass", sweep(200, 700, 1), 3, sr), 1], [low, 0.4]), env(n, sr, 0.4, 0.4)), 1.4);
@@ -302,7 +302,7 @@ export const sounds = {
 
   // --- The Sirens ----------------------------------------------------------
   "siren-note": {
-    seconds: 1, variants: 2, gain: 0.42, rate: 24000,
+    seconds: 1, variants: 2, gain: 0.297, rate: 24000,
     render: (sr, r) => {
       const out = new Float32Array(length(1, sr));
       for (let v = 0; v < 4; v++) mix(out, sung(sr, r, 1, hz(60), v % 2 ? OH : AH, { detune: 1 + (v - 1.5) * 0.004 }), 0.25);
@@ -316,7 +316,7 @@ export const sounds = {
 
   // --- Scylla and Charybdis -------------------------------------------------
   hiss: { seconds: 0.9, variants: 2, gain: 0.3, render: (sr, r) => { const n = length(0.9, sr); return mul(filtered(filtered(white(n, r), "highpass", 3000, 0.7, sr), "bandpass", 6500, 0.6, sr), env(n, sr, 0.12, 0.3, 0.4)); } },
-  strike: { seconds: 0.32, variants: 3, gain: 0.45, render: (sr, r) => layer(sr, 0.32, [swish(sr, r, 0.32, 2600, 700, 1.5, 0.015, 0.16), 1], [burst(sr, r, 0.02, { type: "highpass", freq: 3000, q: 0.7, attack: 0.0002, decay: 0.006 }), 0.5, 0.2]) },
+  strike: { seconds: 0.32, variants: 3, gain: 0.8, render: (sr, r) => layer(sr, 0.32, [swish(sr, r, 0.32, 2600, 700, 1.5, 0.015, 0.16), 1], [burst(sr, r, 0.02, { type: "highpass", freq: 3000, q: 0.7, attack: 0.0002, decay: 0.006 }), 0.5, 0.2]) },
   clang: { seconds: 1.3, variants: 3, gain: 0.55, render: (sr, r) => layer(sr, 1.3, [bell(sr, r, 1.3, 420, 1.2, [1, 1.59, 2.14, 2.3, 2.65, 3.16, 3.94, 5.4], [1, 0.8, 0.6, 0.5, 0.45, 0.35, 0.25, 0.15]), 0.8], [burst(sr, r, 0.03, { type: "highpass", freq: 2000, q: 0.7, attack: 0.0005, decay: 0.02 }), 0.6], [thud(sr, r, 0.12, 300, 0.05), 0.5]) },
   oar: { seconds: 0.9, variants: 3, gain: 0.32, render: (sr, r) => layer(sr, 0.9, [burst(sr, r, 0.9, { type: "bandpass", freq: t => (t < 0.25 ? 500 + 3200 * t : 1300 - 1100 * (t - 0.25)), q: 0.9, attack: 0.18, hold: 0.1, decay: 0.35, color: "pink" }), 0.8], [bubbles(sr, r, 0.6, 10, [700, 2500], 0.5), 0.4, 0.3], [burst(sr, r, 0.3, { type: "highpass", freq: 2500, q: 0.7, attack: 0.01, decay: 0.2 }), 0.25, 0.15], [mul(creaking(sr, r, 0.25, () => 300, 900), env(length(0.25, sr), sr, 0.05, 0.15)), 0.12]) },
 
@@ -324,9 +324,9 @@ export const sounds = {
   "bow-draw": { seconds: 0.45, variants: 3, gain: 0.24, render: (sr, r) => layer(sr, 0.45, [mul(creaking(sr, r, 0.45, t => 320 + 260 * t, 1500), env(length(0.45, sr), sr, 0.2, 0.2)), 1], [burst(sr, r, 0.45, { type: "highpass", freq: 4000, q: 0.7, attack: 0.25, decay: 0.15 }), 0.1]) },
   "bow-release": { seconds: 0.6, variants: 2, gain: 0.5, render: (sr, r) => layer(sr, 0.6, [string(length(0.6, sr), sr, 98, { decay: 0.45, brightness: 0.9, position: 0.08, damping: 0.02, rand: r }), 1], [burst(sr, r, 0.02, { type: "highpass", freq: 2000, q: 0.7, attack: 0.0005, decay: 0.015 }), 0.6], [thud(sr, r, 0.1, 350, 0.03), 0.4]) },
   arrow: { seconds: 0.45, variants: 3, gain: 0.32, render: (sr, r) => { const n = length(0.45, sr), flutter = tone(n, sr, 60).map(v => 0.75 + 0.25 * v); return mul(swish(sr, r, 0.45, 3500, 1200, 2, 0.05, 0.3), flutter); } },
-  thunk: { seconds: 0.3, variants: 3, gain: 0.5, render: (sr, r) => layer(sr, 0.3, [modal(length(0.3, sr), sr, [{ freq: 250, decay: 0.035, gain: 1 }, { freq: 560, decay: 0.025, gain: 0.6 }, { freq: 1250, decay: 0.018, gain: 0.4 }, { freq: 2600, decay: 0.01, gain: 0.25 }], r), 1], [burst(sr, r, 0.02, { type: "highpass", freq: 2500, q: 0.7, attack: 0.0003, decay: 0.008 }), 0.5], [thud(sr, r, 0.1, 300, 0.04), 0.6]) },
+  thunk: { seconds: 0.3, variants: 3, gain: 0.706, render: (sr, r) => layer(sr, 0.3, [modal(length(0.3, sr), sr, [{ freq: 250, decay: 0.035, gain: 1 }, { freq: 560, decay: 0.025, gain: 0.6 }, { freq: 1250, decay: 0.018, gain: 0.4 }, { freq: 2600, decay: 0.01, gain: 0.25 }], r), 1], [burst(sr, r, 0.02, { type: "highpass", freq: 2500, q: 0.7, attack: 0.0003, decay: 0.008 }), 0.5], [thud(sr, r, 0.1, 300, 0.04), 0.6]) },
   // A struck bronze bowl, its two nearly equal modes beating slowly as it fades: the temple's own voice.
-  "temple-bowl": { seconds: 5, variants: 2, gain: 0.42, rate: 24000, render: (sr, r) => { const f = 130 + r() * 8; return layer(sr, 5, [bell(sr, r, 5, f, 3.4, [1, 2.74, 5.3, 8.6], [1, 0.5, 0.22, 0.08]), 0.8], [bell(sr, r, 5, f * 1.006, 3.2, [1, 2.76], [0.8, 0.3]), 0.6], [thud(sr, r, 0.2, 240, 0.07), 0.25]); } },
+  "temple-bowl": { seconds: 5, variants: 2, gain: 0.334, rate: 24000, render: (sr, r) => { const f = 130 + r() * 8; return layer(sr, 5, [bell(sr, r, 5, f, 3.4, [1, 2.74, 5.3, 8.6], [1, 0.5, 0.22, 0.08]), 0.8], [bell(sr, r, 5, f * 1.006, 3.2, [1, 2.76], [0.8, 0.3]), 0.6], [thud(sr, r, 0.2, 240, 0.07), 0.25]); } },
   // Breath rising from the chasm under the tripod.
   vapour: { seconds: 3.4, variants: 2, gain: 0.3, rate: 24000, render: (sr, r) => layer(sr, 3.4, [burst(sr, r, 3.4, { type: "bandpass", freq: t => 260 + 460 * Math.sin(Math.PI * Math.min(1, t / 3)), q: 0.9, attack: 1.1, hold: 0.4, decay: 1.8, color: "pink" }), 1], [burst(sr, r, 3.4, { type: "lowpass", freq: 160, q: 0.8, attack: 0.9, decay: 2.2, color: "brown" }), 0.7]) },
   ting: { seconds: 0.4, variants: 2, gain: 0.22, render: (sr, r) => bell(sr, r, 0.4, 2637, 0.25, [1, 2.32, 3.53], [1, 0.4, 0.2]) },
@@ -382,7 +382,7 @@ export const sounds = {
       [grains(n, sr, rr, { rate: 1, size: [0.003, 0.01], band: [600, 2500], gain: 1.4 }), 0.5])),
   },
   sea: {
-    seconds: 10, variants: 1, gain: 0.42, loop: true,
+    seconds: 10, variants: 1, gain: 0.25, loop: true,
     render: (sr, r) => loop(sr, r, 10, (n, rr) => {
       // Waves roll in, crash and wash back: brightness and level rise and fall together.
       const starts = [0, 4.4 + rr() * 0.8, 8.6 + rr() * 0.6, 12.8], sizes = starts.map(() => 0.6 + 0.4 * rr());
@@ -429,6 +429,174 @@ export const sounds = {
     }),
   },
   "hall-air": { seconds: 8, variants: 1, gain: 0.16, loop: true, render: (sr, r) => loop(sr, r, 8, (n, rr) => mix(filtered(pink(n, rr), "bandpass", 380, 0.4, sr), filtered(brown(n, rr), "lowpass", 120, 0.7, sr), 0.2)) },
+  /** Water running between the lotus beds: a brook's chatter of small bubbles over a soft wash. */
+  stream: {
+    seconds: 9, variants: 1, gain: 0.2, loop: true,
+    render: (sr, r) => loop(sr, r, 9, (n, rr) => layer(sr, 9.5,
+      [mul(filtered(pink(n, rr), "bandpass", 1800, 0.6, sr), wander(n, sr, rr, 0.6).map(v => 0.5 + 0.5 * v)), 0.5],
+      [bubbles(sr, rr, 9.5, 420, [500, 2600], 9.4, 0.22), 1],
+      [bubbles(sr, rr, 9.5, 60, [250, 600], 9.4, 0.3), 0.6])),
+  },
+
+  // --- The interface, one voice per purpose ---------------------------------
+  /** Hover: a small bronze bowl touched with a felt mallet. Quiet and short, so it can repeat. */
+  "ui-hover": { seconds: 0.45, variants: 4, gain: 0.079, render: (sr, r) => { const n = length(0.45, sr), f = 1480 * (0.97 + r() * 0.06); return mul(modal(n, sr, [{ freq: f, decay: 0.36, gain: 1 }, { freq: f * 2.71, decay: 0.16, gain: 0.32 }, { freq: f * 5.12, decay: 0.07, gain: 0.12 }], r), env(n, sr, 0.004, 0.5)); } },
+  /** A button: a soft brass latch, pressed and released. */
+  "ui-click": {
+    seconds: 0.14, variants: 3, gain: 0.369,
+    render: (sr, r) => { const press = (f: number) => modal(length(0.05, sr), sr, [{ freq: f, decay: 0.014, gain: 1 }, { freq: f * 2.13, decay: 0.009, gain: 0.4 }, { freq: f * 3.4, decay: 0.006, gain: 0.2 }], r); return layer(sr, 0.14, [press(2300 + r() * 200), 1], [thud(sr, r, 0.05, 900, 0.02, 0.2), 0.5], [press(3100 + r() * 200), 0.45, 0.035 + r() * 0.01]); },
+  },
+  /** Back: the same latch, lower, easing shut. */
+  "ui-back-latch": {
+    seconds: 0.2, variants: 2, gain: 0.356,
+    render: (sr, r) => layer(sr, 0.2, [modal(length(0.08, sr), sr, [{ freq: 1500, decay: 0.02, gain: 1 }, { freq: 3300, decay: 0.012, gain: 0.35 }], r), 1], [thud(sr, r, 0.08, 600, 0.03, 0.3), 0.6], [swish(sr, r, 0.18, 1800, 700, 1.2, 0.02, 0.12), 0.25]),
+  },
+  /** Choosing a tab, an option or an island: one lyre string and a bronze tick. */
+  "ui-choose": {
+    seconds: 0.5, variants: 3, gain: 0.178,
+    render: (sr, r) => layer(sr, 0.5, [lyre(sr, r, 0.5, [81 + [0, 2, 4][Math.floor(r() * 3)]], { decay: 0.45, brightness: 0.6, level: 0.8 }), 1], [modal(length(0.12, sr), sr, [{ freq: 2900, decay: 0.05, gain: 1 }, { freq: 6100, decay: 0.03, gain: 0.3 }], r), 0.25]),
+  },
+  /** A switch: a latch and a faint high bell. */
+  "ui-toggle": {
+    seconds: 0.3, variants: 2, gain: 0.2,
+    render: (sr, r) => layer(sr, 0.3, [modal(length(0.06, sr), sr, [{ freq: 2600, decay: 0.012, gain: 1 }, { freq: 5400, decay: 0.008, gain: 0.3 }], r), 1], [bell(sr, r, 0.3, 3150, 0.22, [1, 2.4], [1, 0.3]), 0.3, 0.02]),
+  },
+  /** Opening a panel: air rising past glass. */
+  "ui-open": {
+    seconds: 0.7, variants: 2, gain: 0.12,
+    render: (sr, r) => layer(sr, 0.7, [swish(sr, r, 0.6, 500, 2600, 1.1, 0.25, 0.3), 1], [bell(sr, r, 0.45, hz(81), 0.35, [1, 2.4, 3.9], [1, 0.3, 0.1]), 0.08, 0.18], [bell(sr, r, 0.4, hz(88), 0.3, [1, 2.4, 3.9], [1, 0.3, 0.1]), 0.06, 0.3]),
+  },
+  /** Closing a panel: a gentle descending breath, glass settling. */
+  "ui-close": {
+    seconds: 0.8, variants: 2, gain: 0.16,
+    render: (sr, r) => layer(sr, 0.8, [swish(sr, r, 0.75, 2400, 450, 1.1, 0.08, 0.5), 1], [bell(sr, r, 0.45, hz(86), 0.35, [1, 2.4, 3.9], [1, 0.3, 0.1]), 0.07, 0.04], [bell(sr, r, 0.5, hz(79), 0.4, [1, 2.4, 3.9], [1, 0.3, 0.1]), 0.06, 0.17]),
+  },
+  /** Locked: a dull knock on old wood and stone. */
+  "ui-locked": { seconds: 0.3, variants: 2, gain: 0.3, render: (sr, r) => layer(sr, 0.3, [modal(length(0.2, sr), sr, [{ freq: 390, decay: 0.035, gain: 1 }, { freq: 940, decay: 0.022, gain: 0.6 }, { freq: 1730, decay: 0.012, gain: 0.35 }], r), 1], [burst(sr, r, 0.03, { type: "bandpass", freq: 1500, q: 0.8, attack: 0.0004, decay: 0.01 }), 0.6], [modal(length(0.2, sr), sr, [{ freq: 380, decay: 0.03, gain: 1 }, { freq: 900, decay: 0.02, gain: 0.5 }], r), 0.6, 0.11]) },
+  /** Opening the chart: parchment unfolding, crackle by crackle, fold by fold. */
+  parchment: {
+    seconds: 1.1, variants: 3, gain: 0.3,
+    render: (sr, r) => {
+      const n = length(1.1, sr), out = new Float32Array(n);
+      for (let fold = 0; fold < 3; fold++) {
+        const at = 0.03 + fold * (0.24 + r() * 0.08), m = length(0.45, sr), shape = mul(env(m, sr, 0.14, 0.3), wander(m, sr, r, 9).map(v => 0.35 + 0.65 * v));
+        mix(out, mul(filtered(crackles(sr, r, m, 320), "highpass", 1800, 0.7, sr), shape), 1 - fold * 0.15, Math.round(at * sr));
+        mix(out, mul(grains(m, sr, r, { rate: 1400, size: [0.0003, 0.0012], band: [2500, 11000], gain: 0.45 }), shape), 0.8, Math.round(at * sr));
+        mix(out, mul(filtered(pink(m, r), "bandpass", 3200, 0.7, sr), shape), 0.08, Math.round(at * sr));
+      }
+      return out;
+    },
+  },
+  /** Beginning a trial: an ancient gate. The bolt is drawn, a chain ratchets, stone grinds, and the gate settles open. */
+  "gate-mechanism": {
+    seconds: 2.8, variants: 2, gain: 0.55,
+    render: (sr, r) => {
+      const n = length(2.8, sr), out = new Float32Array(n);
+      mix(out, softClip(layer(sr, 0.8, [thud(sr, r, 0.6, 320, 0.26, 0.6), 1], [modal(length(0.7, sr), sr, [{ freq: 142, decay: 0.42, gain: 0.8 }, { freq: 311, decay: 0.26, gain: 0.5 }, { freq: 628, decay: 0.16, gain: 0.3 }, { freq: 1187, decay: 0.09, gain: 0.2 }], r), 0.7]), 1.2), 1);
+      for (let k = 0, t = 0.22; k < 11 && t < 1.5; k++, t += 0.09 + 0.05 * Math.sin(k * 0.6) + r() * 0.03) {
+        mix(out, modal(length(0.06, sr), sr, [{ freq: 880 + r() * 120, decay: 0.03, gain: 1 }, { freq: 2240 + r() * 200, decay: 0.02, gain: 0.5 }, { freq: 3720, decay: 0.012, gain: 0.25 }], r), 0.35 + 0.15 * r(), Math.round(t * sr));
+      }
+      const g = length(1.6, sr), grind = mul(filtered(brown(g, r), "bandpass", t => 220 + 160 * Math.sin(t * 3.1), 0.9, sr), mul(wander(g, sr, r, 3).map(v => 0.5 + 0.5 * v), env(g, sr, 0.4, 1.1, 0.2)));
+      mix(out, grind, 1.6, Math.round(0.18 * sr));
+      const hinge = length(1.3, sr);
+      mix(out, mul(creaking(sr, r, 1.3, t => 38 + 70 * t, 620), env(hinge, sr, 0.3, 0.9, 0.15)), 0.5, Math.round(0.3 * sr));
+      mix(out, mul(grains(g, sr, r, { rate: 500, size: [0.001, 0.004], band: [700, 3200], gain: 0.4 }), env(g, sr, 0.4, 1.1, 0.2)), 0.6, Math.round(0.18 * sr));
+      mix(out, softClip(layer(sr, 1, [thud(sr, r, 1, 150, 0.7, 0.8), 1], [burst(sr, r, 1, { type: "lowpass", freq: 110, q: 0.8, attack: 0.01, decay: 0.8, color: "brown" }), 0.8]), 1.3), 1, Math.round(1.72 * sr));
+      return out;
+    },
+  },
+  /** Choosing a difficulty: bronze struck in ceremony over a frame drum. */
+  ceremony: {
+    seconds: 2, variants: 2, gain: 0.303,
+    render: (sr, r) => {
+      const f = 196 * (0.98 + r() * 0.04), ratios = [1, 1.47, 2.09, 2.56, 3.14, 3.76, 4.45, 5.2, 6.1, 7.3];
+      const bronze = modal(length(2, sr), sr, ratios.map((k, i) => ({ freq: f * k, decay: 1.7 / (1 + i * 0.45), gain: 1 / (1 + i * 0.35) })), r);
+      return layer(sr, 2, [bronze, 0.8], [burst(sr, r, 1.2, { type: "highpass", freq: 4500, q: 0.7, attack: 0.002, decay: 0.7 }), 0.12], [thud(sr, r, 0.5, 230, 0.3, 0.7), 0.7]);
+    },
+  },
+  /** The Oracle speaks or wakes: a whisper of breath and a shimmer of high glass, rising. */
+  "celestial-whisper": {
+    seconds: 1.8, variants: 2, gain: 0.157,
+    render: (sr, r) => {
+      const n = length(1.8, sr), shape = env(n, sr, 0.55, 1.2, 0.1);
+      const breath = mul(mix(filtered(white(n, r), "bandpass", t => 900 + 600 * Math.min(1, t / 0.8), 4, sr), filtered(white(n, r), "bandpass", t => 2300 + 500 * Math.min(1, t / 0.8), 5, sr), 0.7), shape);
+      const shimmer = new Float32Array(n);
+      [2349, 2794, 3520, 4699].forEach((hzv, i) => mix(shimmer, mul(tone(n, sr, t => hzv * (1 + 0.004 * Math.sin(2 * Math.PI * (3 + i) * t))), env(n, sr, 0.4 + i * 0.1, 1.3)), 0.25 / (i + 1)));
+      return layer(sr, 1.8, [breath, 1], [shimmer, 0.35]);
+    },
+  },
+
+  // --- Trial design: Polyphemus, the lotus, the gods ------------------------
+  /** The Cyclops breathing in the dark: a slow, rough inhale and a growling exhale from a vast chest. */
+  "giant-breath": {
+    seconds: 3.8, variants: 3, gain: 0.8, rate: 24000,
+    render: (sr, r) => {
+      const n = length(3.8, sr), out = new Float32Array(n), inhale = length(1.5, sr);
+      mix(out, mul(filtered(pink(inhale, r), "bandpass", t => 260 + 340 * Math.min(1, t / 1.3), 1.3, sr), env(inhale, sr, 1.1, 0.5)), 0.9);
+      mix(out, mul(filtered(glottal(sr, r, 1.5, () => 31, { jitter: 0.25, shimmer: 0.6, doubling: 0.7, breath: 2 }), "lowpass", 380, 0.7, sr), env(inhale, sr, 1, 0.6)), 0.25);
+      const ex = length(2.1, sr), growl = mouth(sr, glottal(sr, r, 2.1, t => 36 - 6 * t / 2.1, { jitter: 0.22, shimmer: 0.6, doubling: 0.6, breath: 1.4 }), () => 330, () => 760, 1700);
+      mix(out, mul(growl, env(ex, sr, 0.25, 1.6, 0.2)), 0.7, Math.round(1.6 * sr));
+      mix(out, mul(filtered(brown(ex, r), "lowpass", 300, 0.7, sr), env(ex, sr, 0.2, 1.7)), 0.6, Math.round(1.6 * sr));
+      return out;
+    },
+  },
+  /** Stones loosening from the cave roof: a couple of heavy ones, then pebbles bouncing away. */
+  pebbles: {
+    seconds: 1.8, variants: 3, gain: 0.64,
+    render: (sr, r) => {
+      const n = length(1.8, sr), out = new Float32Array(n);
+      for (let k = 0, t = 0, gap = 0.16; k < 14 && t < 1.6; k++, t += gap, gap *= 0.82 + r() * 0.12) {
+        const big = k < 2, f = big ? 700 + r() * 300 : 1900 + r() * 2400;
+        mix(out, modal(length(0.06, sr), sr, [{ freq: f, decay: big ? 0.03 : 0.012, gain: 1 }, { freq: f * (1.7 + r() * 0.9), decay: big ? 0.02 : 0.008, gain: 0.6 }, { freq: f * (2.9 + r()), decay: 0.006, gain: 0.4 }], r), (big ? 0.6 : 0.35) * Math.pow(0.88, k), Math.round(t * sr));
+        mix(out, burst(sr, r, 0.04, { type: "bandpass", freq: f * 1.2, q: 0.7, attack: 0.0004, decay: big ? 0.02 : 0.01 }), (big ? 0.9 : 0.7) * Math.pow(0.9, k), Math.round(t * sr));
+        if (big) mix(out, thud(sr, r, 0.2, 500, 0.08, 0.4), 0.7, Math.round(t * sr));
+      }
+      return mix(out, mul(grains(n, sr, r, { rate: t => 300 * Math.exp(-t / 0.5), size: [0.0008, 0.003], band: [1500, 6000], gain: 0.25 }), env(n, sr, 0.01, 1.2)), 1);
+    },
+  },
+  /** Whispers: breath shaped into syllables nobody quite says. */
+  whisper: {
+    seconds: 2.4, variants: 4, gain: 0.3,
+    render: (sr, r) => {
+      const n = length(2.4, sr), out = new Float32Array(n);
+      for (let t = 0.05 + r() * 0.1; t < 2.1;) {
+        const len = 0.14 + r() * 0.14, m = length(len, sr), a1 = 300 + r() * 300, b1 = 500 + r() * 350, a2 = 900 + r() * 700, b2 = 1400 + r() * 900;
+        const shape = env(m, sr, len * 0.3, len * 0.65);
+        // A whispered vowel: breath through three formants that glide as the mouth moves through the syllable.
+        mix(out, mul(mouth(sr, white(m, r), u => a1 + (b1 - a1) * Math.min(1, u / len), u => a2 + (b2 - a2) * Math.min(1, u / len), 2600 + r() * 400), shape), 1.4, Math.round(t * sr));
+        const sib = r();
+        if (sib < 0.6) {
+          const c = length(0.06 + r() * 0.05, sr), band = sib < 0.3 ? 6800 : 3200;
+          mix(out, mul(filtered(white(c, r), "bandpass", band, 1.6, sr), env(c, sr, 0.015, 0.05)), 0.5, Math.round((sib < 0.45 ? Math.max(0, t - 0.05) : t + len) * sr));
+        }
+        t += len + 0.03 + r() * 0.1;
+      }
+      return out;
+    },
+  },
+  /** A heartbeat: lub, then dub. */
+  heartbeat: {
+    seconds: 0.7, variants: 2, gain: 0.7, rate: 24000,
+    render: (sr, r) => {
+      const beat = (from: number, to: number, decay: number) => { const m = length(0.3, sr); return mix(mul(tone(m, sr, glide(from, to, 0.04)), env(m, sr, 0.004, decay)), mul(filtered(brown(m, r), "lowpass", 140, 0.7, sr), env(m, sr, 0.003, decay * 0.8)), 0.6); };
+      return layer(sr, 0.7, [beat(72, 44, 0.16), 1], [beat(88, 54, 0.12), 0.62, 0.27]);
+    },
+  },
+  /** Divine Wrath: the air draws in, then a blow from somewhere vast, with bronze ringing under it. */
+  "divine-impact": {
+    seconds: 4.2, variants: 2, gain: 0.505, rate: 24000,
+    render: (sr, r) => {
+      const n = length(4.2, sr), out = new Float32Array(n), at = 0.4, k = Math.round(at * sr);
+      const swell = length(at + 0.05, sr);
+      mix(out, mul(filtered(pink(swell, r), "bandpass", t => 200 + 900 * (t / at), 1, sr), env(swell, sr, at, 0.06)), 0.25);
+      const m = n - k;
+      mix(out, mul(tone(m, sr, glide(58, 27, 0.35)), env(m, sr, 0.003, 2.4)), 1, k);
+      mix(out, mul(filtered(brown(m, r), "lowpass", 130, 0.7, sr), env(m, sr, 0.004, 1.8)), 0.8, k);
+      mix(out, modal(m, sr, [1, 1.53, 2.31, 3.07, 4.12].map((q, i) => ({ freq: 82 * q, decay: 3.2 / (1 + i * 0.5), gain: 0.5 / (1 + i) })), r), 0.5, k);
+      mix(out, rolling(sr, r, 3, 0.2), 0.35, k + Math.round(0.15 * sr));
+      return softClip(out, 1.2);
+    },
+  },
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof sounds;

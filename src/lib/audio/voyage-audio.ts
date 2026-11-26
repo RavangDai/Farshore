@@ -2,8 +2,10 @@ import { fade, impulseResponse, normalize, rng, type Space } from "./dsp.ts";
 import { sounds, type Recipe, type SoundName } from "./sounds.ts";
 import { scenes, type LoopName, type SceneName } from "./ambience.ts";
 import type { AudioFrame, Cue } from "./cues.ts";
-import { LINES, SAMPLES, UI_SAMPLES, ambienceUrl, lineUrl, musicUrl, pickFormat, sampleUrl, type AudioFormat, type AudioPlace, type LineId, type SampleName } from "./library.ts";
+import { LINES, SAMPLES, ambienceUrl, lineUrl, pickFormat, sampleUrl, type AudioFormat, type AudioPlace, type LineId, type SampleName } from "./library.ts";
 import { IDENTITY, type IdentityShot } from "./soundscape.ts";
+import { CUES, MOOD_CUE, STINGERS, scoreMix, stemUrl, stingerUrl, type CueId, type ScoreInput, type ScoreMix, type StemId, type StingerId } from "./score.ts";
+import { compressorMakeup, duckGain, LEVELS, clipperCurve } from "./mix.ts";
 import { voices } from "../arcade/rivals.ts";
 import { playWithFx, type Playback } from "../speech/voice-fx.ts";
 
@@ -13,22 +15,18 @@ export type AudioSettings = {
   enabled: boolean;
   music: number;
   effects: number;
+  /** A voice is speaking outside the engine (the browser's own speech): duck as if it were inside. */
   ducked: boolean;
   quiet: boolean;
   mood: MusicMood;
   /** The mixer. Older screens leave these out and keep their original balance. */
   master?: number;
   ambience?: number;
+  /** The live AI voices (the rivals, the bard's commentary, the Pythia). */
   voice?: number;
+  /** The recorded narration and announcements. */
+  narration?: number;
   ui?: number;
-};
-
-type Layer = { gain: GainNode; mood: MusicMood; step: number; next: number; retire?: number };
-const scores: Record<MusicMood, { bpm: number; roots: number[]; melody: (number | null)[] }> = {
-  title: { bpm: 66, roots: [50, 46, 53, 48], melody: [74, null, 77, 81, null, 79, 77, null, 76, null, 74, null, 72, 74, null, null] },
-  voyage: { bpm: 76, roots: [50, 48, 46, 53], melody: [74, null, 77, 79, 81, null, 79, null, 77, 76, null, 74, 72, null, 74, null] },
-  danger: { bpm: 84, roots: [50, 46, 48, 45], melody: [74, null, null, 77, 76, null, 74, null, 69, null, 72, null, 70, 69, null, null] },
-  home: { bpm: 64, roots: [53, 48, 46, 50], melody: [77, null, 81, null, 84, 81, null, 79, 77, null, 76, 74, null, 77, null, null] },
 };
 
 export function musicMood(screen: string, encounter: string, finished: boolean, won: boolean): MusicMood {
@@ -38,28 +36,48 @@ export function musicMood(screen: string, encounter: string, finished: boolean, 
   return ["cicones", "laestrygonians", "cyclops", "underworld", "sirens", "scylla", "cattle"].includes(encounter) ? "danger" : "voyage";
 }
 
-const frequency = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+/** Every interface sound, one per purpose: a recipe rendered in code, an orchestral stinger, or both. */
+export type UiSound = "hover" | "click" | "back" | "choose" | "toggle" | "open" | "close" | "locked" | "map" | "begin" | "difficulty" | "correct" | "wrong" | "unlock" | "chime" | "oracle" | "thinking";
+export const UI_SOUNDS: Record<UiSound, { recipe?: SoundName; stinger?: StingerId; gap: number; gain?: number }> = {
+  hover: { recipe: "ui-hover", gap: 0.09 },
+  click: { recipe: "ui-click", gap: 0.05 },
+  back: { recipe: "ui-back-latch", gap: 0.08 },
+  choose: { recipe: "ui-choose", gap: 0.06 },
+  toggle: { recipe: "ui-toggle", gap: 0.06 },
+  open: { recipe: "ui-open", gap: 0.15 },
+  close: { recipe: "ui-close", gap: 0.15 },
+  locked: { recipe: "ui-locked", gap: 0.12 },
+  map: { recipe: "parchment", gap: 0.6 },
+  begin: { recipe: "gate-mechanism", stinger: "begin", gap: 1.5 },
+  difficulty: { recipe: "ceremony", gap: 0.25 },
+  correct: { stinger: "correct", gap: 0.5 },
+  wrong: { stinger: "wrong", gap: 0.5 },
+  unlock: { stinger: "unlock", gap: 1 },
+  chime: { stinger: "chime", gap: 1 },
+  oracle: { recipe: "celestial-whisper", gap: 0.8 },
+  thinking: { recipe: "celestial-whisper", gap: 2, gain: 0.6 },
+};
+/** The older names the menus used; each now plays the sound for its purpose. */
+const LEGACY_UI: Partial<Record<SampleName, UiSound>> = {
+  "ui-hover": "hover", "ui-select": "click", "ui-back": "back", "glass-open": "open", "glass-close": "close",
+  "checkpoint-complete": "chime", "checkpoint-locked": "locked", "oracle-activate": "oracle", "oracle-thinking": "thinking",
+};
+/** Interface stingers play on the interface channel (they answer the player); the rest are score. */
+const UI_STINGERS = new Set<StingerId>(["correct", "wrong", "unlock", "chime", "begin"]);
+
 const volume = (value: number) => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 const between = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
 /** The older screens name five cues; each is now a sound from the library. */
 const legacyCues: Record<AudioCue, SoundName> = { send: "ui-confirm", reply: "reply", costly: "costly", sail: "sail", select: "ui-tick" };
-/**
- * Game events that play a sample from the audio pack instead of a procedural
- * recipe. The stingers and the rescue chime come from the pack; the core
- * gameplay sounds (footfalls, hits, the Cyclops' roar, the bow) keep the
- * procedural recipes, which were tuned until an AudioSet classifier heard
- * them as what they are; the pack's versions of those classify as generic
- * bangs and bursts.
- */
-const SAMPLE_FOR: Partial<Record<SoundName, SampleName>> = { victory: "victory", defeat: "defeat", rescue: "sailor-rescue" };
+/** Game events heard as an orchestral stinger instead of a recipe: the round won or lost. */
+const STINGER_FOR: Partial<Record<SoundName, StingerId>> = { victory: "victory", defeat: "defeat" };
 /** No more than this many copies of one sound at once (the oldest is cut), and this many overall. */
 const PER_SOUND = 4, VOICES = 24;
-const perSound: Partial<Record<SoundName, number>> = { ting: 12, "step-stone": 3, "giant-step": 3 };
+const perSound: Partial<Record<SoundName, number>> = { ting: 12, "step-stone": 3, "giant-step": 3, "ui-hover": 2 };
 /** Sounds a slider or held key could fire every frame start at most this often, in seconds. */
 const minGap: Partial<Record<SoundName, number>> = { "bow-draw": 0.12, "glass-tick": 0.04, swish: 0.05 };
-/** Interface samples that a pointer could fire in quick succession start at most this often, in seconds. */
-const uiGap: Partial<Record<SampleName, number>> = { "ui-hover": 0.07, "ui-select": 0.05, "ui-back": 0.08, "glass-open": 0.15, "glass-close": 0.15 };
 /** How much of each space's reverb the effects hear. */
 const reverbSend: Record<Space, number> = { cave: 0.38, hall: 0.22, sea: 0.1, ethereal: 0.3, storm: 0.25 };
 const hash = (text: string) => [...text].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
@@ -68,25 +86,42 @@ function trace(kind: string, name: string) {
   const log = (globalThis as { __farshoreAudioLog?: unknown }).__farshoreAudioLog;
   if (Array.isArray(log)) log.push({ t: Math.round(performance.now()), kind, name });
 }
-/** Crossfade between two music loops or two ambience loops, in seconds. */
+/** Crossfade between two ambience loops, in seconds. */
 const CROSSFADE = 2.4;
-/** Decoded loops kept in memory (music and ambience together); the least recently used is dropped. */
-const LOOP_CACHE = 6;
+/** Decoded loops (score stems and ambience) kept in memory, in bytes; the least recently used go first. */
+const LOOP_BUDGET = 200 * 1024 * 1024;
+/** How fast each layer of the score follows the game (time constants, seconds). */
+const STEM_RATE: Record<StemId, number> = { bed: 1.2, pulse: 0.9, drive: 0.45 };
+const WRATH_WHISPERS: SampleName[] = ["whisper-wrath-1", "whisper-wrath-2", "whisper-wrath-3", "whisper-wrath-4"];
 
 type Voice = { name: SoundName; source: AudioBufferSourceNode; ends: number };
 type Bed = { source: AudioBufferSourceNode; gain: GainNode; level: number; drive?: LoopName };
 type Loop = { place: AudioPlace; source: AudioBufferSourceNode; gain: GainNode; level: number };
 type Narration = { id: LineId; playback: Playback };
+type StemVoice = { source: AudioBufferSourceNode; gain: GainNode };
+/** One cue of the score: its stems, started together and looping in step. */
+type CueVoice = { id: CueId; out: GainNode; bed: GainNode; motion: GainNode; stems: Partial<Record<StemId, StemVoice>>; started: number; length: number };
 export type NarrationResult = "done" | "stopped" | "refused";
+/** Where the AI voices play: the engine's own graph, so the limiter, the master and the ducking all apply. */
+export type VoiceOutput = { context: AudioContext; destination: AudioNode; volume: number; begin: () => number; end: (token: number) => void };
+export type SoundOptions = { gain?: number; pan?: number; rate?: number; delay?: number; distance?: number };
 
 /**
- * Farshore's sound: the music, the sound effects, each place's ambience, the
- * recorded voice lines and the interface sounds, each on its own channel
- * (master, music, ambience, voice, effects, interface) and all scheduled on
- * the audio clock. The FARSHORE audio pack's music, ambience, voice lines and
- * effects load per place, on demand; the gameplay effects and the dynamic
- * beds are rendered in code (sounds.ts). Screens that never pick a place keep
- * the original procedural D-minor score.
+ * Farshore's sound. Seven channels (master, score, ambience, effects,
+ * narration, AI voices, interface) on one audio graph:
+ *
+ *   score, ambience, effects, interface → glue compressor ┐
+ *   narration, AI voices → speech leveller ───────────────┴→ master → limiter → safety clipper
+ *
+ * The compressors' automatic make-up gain is cancelled (mix.ts), so a level
+ * set here is the level heard. Whenever anyone speaks, the score dips 15 dB
+ * (with a pocket cut where speech lives), the ambience 9 dB and the effects
+ * 4 dB, and they return gradually once the voice ends. The score (score.ts)
+ * is layered stems that open and close with the game's real tension; the
+ * Divine Wrath overlay, the narration underscore, the peril heartbeat and the
+ * gods' whispers sit on top. Gameplay effects are rendered in code
+ * (sounds.ts); the audio pack's ambience, voice lines and samples load per
+ * place, on demand.
  */
 export class VoyageAudio {
   private context: AudioContext | null = null;
@@ -94,21 +129,34 @@ export class VoyageAudio {
   private music: GainNode | null = null;
   private effects: GainNode | null = null;
   private ambience: GainNode | null = null;
-  private voice: GainNode | null = null;
+  private narrationBus: GainNode | null = null;
+  private aiVoice: GainNode | null = null;
   private ui: GainNode | null = null;
-  /** Under the music loop only: dips for the stingers, so the score makes room for them. */
-  private musicDuck: GainNode | null = null;
-  private tensionBus: GainNode | null = null;
+  private scoreDuck: GainNode | null = null;
+  private ambienceDuck: GainNode | null = null;
+  private effectsDuck: GainNode | null = null;
+  private uiDuck: GainNode | null = null;
+  private speechCut: BiquadFilterNode | null = null;
+  private airCut: BiquadFilterNode | null = null;
+  private muffle: BiquadFilterNode | null = null;
+  private hushScore: GainNode | null = null;
+  private hushAmbience: GainNode | null = null;
+  /** Under the score loop only: dips for the stingers, so the score makes room for them. */
+  private stingerDuck: GainNode | null = null;
+  private underscoreGain: GainNode | null = null;
+  private wrathGain: GainNode | null = null;
   private send: GainNode | null = null;
+  /** Each channel's reverb send, so the reverb follows that channel's volume. */
+  private sends = new Map<AudioNode, GainNode>();
   private reverbs: { convolver: ConvolverNode; gain: GainNode }[] = [];
   private activeReverb = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private layers: Layer[] = [];
   private sources = new Set<AudioScheduledSourceNode>();
   private buffers = new Map<string, AudioBuffer>();
   private voices: Voice[] = [];
   private lastStart = new Map<SoundName, number>();
-  private lastUi = new Map<SampleName, number>();
+  private lastUi = new Map<UiSound, number>();
+  private uiRecent: number[] = [];
   private disposed = false;
   private settings: AudioSettings = { enabled: false, music: .35, effects: .55, ducked: false, quiet: false, mood: "title" };
   private wantedScene: SceneName = "sea";
@@ -116,89 +164,108 @@ export class VoyageAudio {
   private beds: Bed[] = [];
   private shotsDue: number[] = [];
   private loops: Partial<Record<LoopName, number>> = {};
-  private nextStep: Partial<Record<"giant" | "run" | "row" | "tension", number>> = {};
+  private nextStep: Partial<Record<"giant" | "run" | "row" | "heart", number>> = {};
   private stride = 1;
-  // ---- the audio pack
+  // ---- the audio pack and the score
   private format: AudioFormat | null = null;
   private samples = new Map<string, AudioBuffer>();
   private loading = new Map<string, Promise<AudioBuffer | null>>();
   private loopUse: string[] = [];
-  private wantedMusic: { place: AudioPlace; level: number } | null = null;
-  private musicLoop: Loop | null = null;
   private wantedAmbience: { place: AudioPlace; level: number; identity: boolean } | null = null;
   private ambienceLoop: Loop | null = null;
   private identityDue: number[] = [];
+  private scoreInput: ScoreInput | null = null;
+  private mix: ScoreMix | null = null;
+  private playing: CueVoice | null = null;
+  private cueLoading: CueId | null = null;
+  private wrathLoop: StemVoice | null = null;
+  private underscoreLoop: StemVoice | null = null;
+  private underscoreUntil = 0;
   private tension = 0;
+  private peril = 0;
+  private wrathDue = 0;
+  private hushUntil = 0;
   private narration: Narration | null = null;
   /** Bumped by stopNarration(): a line still loading when its screen is left never starts. */
   private narrationGen = 0;
+  /** The voices speaking on this graph now (recorded lines and AI voices). */
+  private speaking = new Set<number>();
+  private speechToken = 0;
+  private ducking = false;
   private stateListener: ((live: boolean) => void) | null = null;
   private visibility = () => this.apply();
 
   async unlock() {
     if (this.disposed) return;
-    if (!this.context) {
-      const ctx = new AudioContext();
-      this.context = ctx;
-      // Created first and second: music, then effects (the settings' two volumes).
-      this.music = ctx.createGain();
-      this.effects = ctx.createGain();
-      this.master = ctx.createGain();
-      this.ambience = ctx.createGain();
-      this.voice = ctx.createGain();
-      this.ui = ctx.createGain();
-      this.musicDuck = ctx.createGain();
-      this.tensionBus = ctx.createGain();
-      this.send = ctx.createGain();
-      const compressor = ctx.createDynamicsCompressor(), limiter = ctx.createDynamicsCompressor();
-      for (const bus of [this.music, this.effects, this.ambience, this.voice, this.ui, this.master]) bus.gain.value = 0;
-      compressor.threshold.value = -18;
-      compressor.ratio.value = 3;
-      compressor.attack.value = 0.005;
-      compressor.release.value = 0.2;
-      limiter.threshold.value = -3;
-      limiter.ratio.value = 20;
-      limiter.attack.value = 0.001;
-      limiter.release.value = 0.1;
-      this.master.connect(compressor);
-      compressor.connect(limiter);
-      limiter.connect(ctx.destination);
-      // A little space around the instruments, with bounded feedback.
-      const echo = ctx.createDelay(1), feedback = ctx.createGain(), filter = ctx.createBiquadFilter();
-      echo.delayTime.value = .31;
-      feedback.gain.value = .19;
-      filter.type = "lowpass";
-      filter.frequency.value = 1700;
-      this.music.connect(this.master);
-      this.music.connect(echo);
-      echo.connect(filter);
-      filter.connect(feedback);
-      feedback.connect(echo);
-      feedback.connect(this.master);
-      this.musicDuck.connect(this.music);
-      this.tensionBus.gain.value = 0;
-      this.tensionBus.connect(this.music);
-      this.effects.connect(this.master);
-      this.ambience.connect(this.master);
-      // The voice skips the bus compressor's pumping: it has its own limiter in the voice chain.
-      this.voice.connect(limiter);
-      this.ui.connect(this.master);
-      // Two reverbs, so a change of scene can crossfade between spaces.
-      for (let i = 0; i < 2; i++) {
-        const convolver = ctx.createConvolver(), gain = ctx.createGain();
-        gain.gain.value = 0;
-        this.send.connect(convolver);
-        convolver.connect(gain);
-        gain.connect(this.master);
-        this.reverbs.push({ convolver, gain });
-      }
-      ctx.addEventListener?.("statechange", () => this.stateListener?.(this.live));
-      if (typeof document !== "undefined") document.addEventListener("visibilitychange", this.visibility);
-      this.format = pickFormat(type => (typeof Audio === "undefined" ? "" : new Audio().canPlayType(type)));
-      for (const name of UI_SAMPLES) void this.load(sampleUrl(name, this.format));
-    }
-    await this.context.resume();
+    if (!this.context) this.build(new AudioContext());
+    await this.context!.resume();
     this.apply();
+  }
+
+  private build(ctx: AudioContext) {
+    this.context = ctx;
+    const gain = (value = 1) => { const g = ctx.createGain(); g.gain.value = value; return g; };
+    // The channels. Created first and second: the score, then the effects (the settings' two volumes).
+    this.music = gain(0);
+    this.effects = gain(0);
+    this.master = gain(0);
+    this.ambience = gain(0);
+    this.narrationBus = gain(0);
+    this.aiVoice = gain(0);
+    this.ui = gain(0);
+    this.scoreDuck = gain(); this.ambienceDuck = gain(); this.effectsDuck = gain(); this.uiDuck = gain();
+    this.hushScore = gain(); this.hushAmbience = gain();
+    this.stingerDuck = gain(); this.underscoreGain = gain(0); this.wrathGain = gain(0);
+    this.send = gain(0);
+
+    // Glue for everything but speech, then the master, a limiter and a safety clipper.
+    const glue = ctx.createDynamicsCompressor(), glueTrim = gain(), leveller = ctx.createDynamicsCompressor(), levellerTrim = gain();
+    const limiter = ctx.createDynamicsCompressor(), limiterTrim = gain(), clipper = ctx.createWaveShaper();
+    const set = (c: DynamicsCompressorNode, s: { threshold: number; ratio: number; attack: number; release: number }, trim: GainNode) => {
+      c.threshold.value = s.threshold; c.knee.value = 0; c.ratio.value = s.ratio; c.attack.value = s.attack; c.release.value = s.release;
+      trim.gain.value = 1 / compressorMakeup(s.threshold, s.ratio);
+    };
+    set(glue, LEVELS.glue, glueTrim);
+    set(leveller, LEVELS.leveller, levellerTrim);
+    set(limiter, LEVELS.limiter, limiterTrim);
+    clipper.curve = clipperCurve() as Float32Array<ArrayBuffer>;
+    clipper.oversample = "2x";
+    const mixBus = gain(), voiceSum = gain();
+    mixBus.connect(glue); glue.connect(glueTrim); glueTrim.connect(this.master);
+    voiceSum.connect(leveller); leveller.connect(levellerTrim); levellerTrim.connect(this.master);
+    this.master.connect(limiter); limiter.connect(limiterTrim); limiterTrim.connect(clipper); clipper.connect(ctx.destination);
+
+    // The score: its loop, stingers and overlays, then the duck, the speech pocket, the peril muffle and the hush.
+    this.speechCut = ctx.createBiquadFilter(); this.speechCut.type = "peaking"; this.speechCut.frequency.value = 2400; this.speechCut.Q.value = 0.9; this.speechCut.gain.value = 0;
+    this.airCut = ctx.createBiquadFilter(); this.airCut.type = "peaking"; this.airCut.frequency.value = 4800; this.airCut.Q.value = 0.8; this.airCut.gain.value = 0;
+    this.muffle = ctx.createBiquadFilter(); this.muffle.type = "lowpass"; this.muffle.frequency.value = 20000; this.muffle.Q.value = 0.6;
+    this.stingerDuck.connect(this.music);
+    this.wrathGain.connect(this.music);
+    this.music.connect(this.scoreDuck);
+    this.scoreDuck.connect(this.speechCut);
+    this.underscoreGain.connect(this.speechCut);
+    this.speechCut.connect(this.airCut); this.airCut.connect(this.muffle); this.muffle.connect(this.hushScore); this.hushScore.connect(mixBus);
+    // A little space around the score, with bounded feedback.
+    const echo = ctx.createDelay(1), feedback = gain(.12), filter = ctx.createBiquadFilter();
+    echo.delayTime.value = .31; filter.type = "lowpass"; filter.frequency.value = 1700;
+    this.hushScore.connect(echo); echo.connect(filter); filter.connect(feedback); feedback.connect(echo); feedback.connect(mixBus);
+    this.effects.connect(this.effectsDuck); this.effectsDuck.connect(mixBus);
+    this.ambience.connect(this.ambienceDuck); this.ambienceDuck.connect(this.hushAmbience); this.hushAmbience.connect(mixBus);
+    this.ui.connect(this.uiDuck); this.uiDuck.connect(mixBus);
+    this.narrationBus.connect(voiceSum);
+    this.aiVoice.connect(voiceSum);
+    // Two reverbs, so a change of scene can crossfade between spaces.
+    for (const bus of [this.effects, this.ambience, this.ui]) { const s = gain(0); s.connect(this.send); this.sends.set(bus, s); }
+    for (let i = 0; i < 2; i++) {
+      const convolver = ctx.createConvolver(), level = gain(0);
+      this.send.connect(convolver); convolver.connect(level); level.connect(this.effectsDuck);
+      this.reverbs.push({ convolver, gain: level });
+    }
+    ctx.addEventListener?.("statechange", () => this.stateListener?.(this.live));
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", this.visibility);
+    this.format = pickFormat(type => (typeof Audio === "undefined" ? "" : new Audio().canPlayType(type)));
+    // The interface stingers every screen may need.
+    for (const id of UI_STINGERS) void this.load(stingerUrl(id, this.format));
   }
 
   /** True while sound is actually reaching the speakers (unlocked by a gesture, enabled, the tab visible). */
@@ -208,9 +275,10 @@ export class VoyageAudio {
   get narrating(): LineId | null { return this.narration?.id ?? null; }
 
   update(settings: AudioSettings) {
-    const was = this.running();
+    const was = this.running(), ducked = this.settings.ducked;
     this.settings = { ...settings, music: volume(settings.music), effects: volume(settings.effects) };
     this.apply();
+    if (ducked !== this.settings.ducked) this.updateDuck();
     if (was !== this.running()) this.stateListener?.(this.running());
   }
 
@@ -224,8 +292,8 @@ export class VoyageAudio {
   play(cues: Cue[]) {
     if (!this.running()) return;
     for (const cue of cues) {
-      const sample = SAMPLE_FOR[cue.sound];
-      if (sample) this.sample(sample, { gain: cue.gain, pan: cue.pan, delay: cue.delay });
+      const stinger = STINGER_FOR[cue.sound];
+      if (stinger) this.stinger(stinger, { delay: cue.delay });
       else this.start(cue.sound, this.effects!, cue);
     }
   }
@@ -234,12 +302,7 @@ export class VoyageAudio {
     this.play([{ sound: legacyCues[cue], gain: cue === "select" ? 0.7 : 1 }]);
   }
 
-  /**
-   * Continuous chase tension, driven by real distance to a pursuing enemy —
-   * never a scripted ramp. The caller passes a fresh 0..1 value every frame;
-   * this just stores it, and the heavy footfalls are scheduled on the audio
-   * clock, louder and more frequent as the gap closes.
-   */
+  /** The Cyclops' closeness, 0..1, as the older screens report it. */
   setIntensity(level: number) {
     this.setLoops({ ...this.loops, giant: level });
   }
@@ -270,20 +333,203 @@ export class VoyageAudio {
     setTimeout(step, 0);
   }
 
-  // ------------------------------------------------------------ the audio pack
+  // ---------------------------------------------------------------- the score
 
   /**
-   * The music loop for a place, at `level` (the trial introduction sits lower).
-   * A new place is fetched, then crossfades in over the old one; the same
-   * place only changes level, so the music never restarts on a re-render.
-   * `null` returns to the procedural score.
+   * What the score should do: the screen, the trial, how it ended, Divine
+   * Wrath, the Oracle thinking. Tension and peril come from the simulation
+   * (setTension, setPeril). The same cue only changes its layers; a new cue
+   * crossfades in. `null` returns to the older screens' mood.
    */
-  setMusic(place: AudioPlace | null, level = 1) {
-    this.wantedMusic = place ? { place, level: volume(level) } : null;
-    if (this.running()) this.applyMusic();
+  setScore(input: ScoreInput | null) {
+    this.scoreInput = input;
+    this.refreshScore();
   }
 
-  /** The ambience loop for a place, and whether its identity one-shots play (menus) or not (gameplay). */
+  /** How tense the moment is, 0..1, from the simulation (a closing pursuer, the whirlpool's pull): opens the score's drive. */
+  setTension(level: number) {
+    const was = this.tension > 0.06;
+    this.tension = volume(level);
+    if (was !== this.tension > 0.06) trace("tension", this.tension > 0.06 ? "on" : "off");
+    this.refreshScore();
+  }
+
+  /** How near the player is to losing, 0..1: the score thins and muffles and a heartbeat rises. */
+  setPeril(level: number) {
+    const was = this.peril > 0.3;
+    this.peril = volume(level);
+    if (was !== this.peril > 0.3) trace("peril", this.peril > 0.3 ? "on" : "off");
+    this.refreshScore();
+  }
+
+  /** One orchestral moment, over a score that dips to make room for it. */
+  stinger(id: StingerId, { delay = 0, gain = 1 }: { delay?: number; gain?: number } = {}) {
+    if (!this.running() || !this.format) return;
+    const url = stingerUrl(id, this.format), asked = performance.now();
+    const go = (buffer: AudioBuffer) => {
+      if (!this.running()) return;
+      const ctx = this.context!, source = ctx.createBufferSource(), level = ctx.createGain(), at = ctx.currentTime + Math.max(0, delay);
+      source.buffer = buffer;
+      level.gain.value = STINGERS[id].gain * gain;
+      source.connect(level);
+      const onUi = UI_STINGERS.has(id);
+      level.connect(onUi ? this.ui! : this.music!);
+      if (!onUi && this.stingerDuck) {
+        const g = this.stingerDuck.gain;
+        this.hold(g, at);
+        g.setTargetAtTime(0.32, at, 0.08);
+        g.setTargetAtTime(1, at + buffer.duration * 0.7, 0.9);
+      }
+      this.track(source, () => level.disconnect());
+      source.start(at);
+      trace(onUi ? "ui" : "stinger", id);
+    };
+    const cached = this.samples.get(url);
+    if (cached) go(cached);
+    else void this.load(url).then(buffer => { if (buffer && performance.now() - asked < 600) go(buffer); });
+  }
+
+  /** Fetches a cue's stems before its screen arrives. */
+  preloadScore(cue: CueId) {
+    if (!this.context || !this.format) return;
+    for (const stem of CUES[cue].stems) void this.load(stemUrl(cue, stem, this.format), true);
+  }
+
+  private refreshScore() {
+    const mix = this.scoreInput ? scoreMix({ ...this.scoreInput, tension: this.tension, peril: this.peril }) : MOOD_CUE[this.settings.mood];
+    this.mix = mix;
+    if (this.running()) this.applyScore();
+  }
+
+  private stemLevel(stem: StemId) {
+    return this.mix?.stems[stem] ?? 0;
+  }
+
+  private applyScore() {
+    const mix = this.mix, ctx = this.context!;
+    if (!mix) return;
+    const now = ctx.currentTime;
+    const playing = this.playing;
+    if (playing?.id === mix.cue) {
+      for (const stem of CUES[mix.cue].stems) {
+        const gain = playing.stems[stem]?.gain.gain, level = this.stemLevel(stem);
+        if (!gain) continue;
+        // The Oracle's thinking pulse gathers slowly while she consults, and gives way quickly to her voice.
+        const rate = mix.cue === "oracle" && stem === "pulse" ? (level > gain.value ? 2.6 : 0.6) : STEM_RATE[stem];
+        gain.setTargetAtTime(level, now, rate);
+      }
+    } else if (this.cueLoading !== mix.cue) this.startCue(mix.cue);
+    // Near defeat the score closes down to a muffled 700 Hz; a fresh screen opens it again.
+    this.muffle!.frequency.setTargetAtTime(18000 * Math.pow(700 / 18000, mix.muffle), now, 0.6);
+    this.applyWrath(mix.wrath);
+  }
+
+  private startCue(id: CueId) {
+    const format = this.format!, cue = CUES[id];
+    this.cueLoading = id;
+    const loads = cue.stems.map(stem => this.load(stemUrl(id, stem, format), true).then(buffer => ({ stem, buffer })));
+    // The bed starts the cue; stems that arrive later join in step with it.
+    const begin = (bed: AudioBuffer) => {
+      if (this.mix?.cue !== id || !this.running() || this.playing?.id === id) return;
+      const ctx = this.context!, out = ctx.createGain(), bedGroup = ctx.createGain(), motion = ctx.createGain();
+      out.gain.value = 0;
+      out.gain.setTargetAtTime(1, ctx.currentTime, 0.9);
+      bedGroup.connect(out); motion.connect(out); out.connect(this.stingerDuck!);
+      const voice: CueVoice = { id, out, bed: bedGroup, motion, stems: {}, started: ctx.currentTime + 0.05, length: bed.duration };
+      this.retireCue(this.playing);
+      this.playing = voice;
+      this.cueLoading = null;
+      this.applyNarrationLayers();
+      trace("music", id);
+      for (const load of loads) void load.then(({ stem, buffer }) => { if (buffer) this.joinStem(voice, stem, buffer); });
+    };
+    void loads[0].then(({ buffer }) => { if (buffer) begin(buffer); else if (this.cueLoading === id) this.cueLoading = null; });
+  }
+
+  private joinStem(voice: CueVoice, stem: StemId, buffer: AudioBuffer) {
+    if (this.playing !== voice || voice.stems[stem] || !this.running()) return;
+    const ctx = this.context!, source = ctx.createBufferSource(), gain = ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(this.stemLevel(stem), ctx.currentTime, Math.min(0.8, STEM_RATE[stem]));
+    source.connect(gain);
+    gain.connect(stem === "bed" ? voice.bed : voice.motion);
+    const at = Math.max(ctx.currentTime, voice.started), offset = ((at - voice.started) % voice.length + voice.length) % voice.length;
+    this.track(source, () => gain.disconnect());
+    source.start(at, offset);
+    voice.stems[stem] = { source, gain };
+  }
+
+  private retireCue(voice: CueVoice | null) {
+    if (!voice) return;
+    const ctx = this.context!, now = ctx.currentTime;
+    this.hold(voice.out.gain, now);
+    voice.out.gain.setTargetAtTime(0, now, 0.9);
+    for (const stem of Object.values(voice.stems)) { try { stem.source.stop(now + 4.5); } catch { /* Already stopped. */ } }
+    setTimeout(() => voice.out.disconnect(), 5000);
+  }
+
+  /** The Divine Wrath overlay: a tempo-less drone under any cue, rising with tension. */
+  private applyWrath(level: number) {
+    const ctx = this.context!, now = ctx.currentTime;
+    this.wrathGain!.gain.setTargetAtTime(level, now, level > 0 ? 1.5 : 0.8);
+    if (level > 0 && !this.wrathLoop) {
+      this.wrathLoop = { source: null as unknown as AudioBufferSourceNode, gain: this.wrathGain! };
+      const mine = this.wrathLoop;
+      void this.load(stemUrl("wrath", "bed", this.format!), true).then(buffer => {
+        if (!buffer || this.wrathLoop !== mine || !this.running()) { if (this.wrathLoop === mine) this.wrathLoop = null; return; }
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(this.wrathGain!);
+        this.track(source);
+        source.start(ctx.currentTime, Math.random() * buffer.duration);
+        mine.source = source;
+        trace("music", "wrath");
+      });
+      this.wrathDue = now + between([6, 11]);
+    } else if (level === 0 && this.wrathLoop) {
+      const loop = this.wrathLoop;
+      this.wrathLoop = null;
+      try { loop.source?.stop(now + 3); } catch { /* Already stopped. */ }
+    }
+  }
+
+  /** Under a chapter narration the score's motion steps back and a warm underscore holds the bard up. */
+  private applyNarrationLayers() {
+    const ctx = this.context;
+    if (!ctx) return;
+    const now = ctx.currentTime, telling = !!this.narration && LINES[this.narration.id].kind === "narration";
+    this.playing?.motion.gain.setTargetAtTime(telling ? 0.3 : 1, now, telling ? 0.5 : 1.4);
+    this.underscoreGain!.gain.setTargetAtTime(telling ? 0.55 * this.scoreVolume() : 0, now, telling ? 0.8 : 1.6);
+    if (telling) {
+      this.underscoreUntil = Infinity;
+      if (!this.underscoreLoop) {
+        const mine: StemVoice = { source: null as unknown as AudioBufferSourceNode, gain: this.underscoreGain! };
+        this.underscoreLoop = mine;
+        void this.load(stemUrl("underscore", "bed", this.format!), true).then(buffer => {
+          if (!buffer || this.underscoreLoop !== mine || !this.running()) { if (this.underscoreLoop === mine) this.underscoreLoop = null; return; }
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.loop = true;
+          source.connect(this.underscoreGain!);
+          this.track(source);
+          source.start(ctx.currentTime);
+          mine.source = source;
+          trace("music", "underscore");
+        });
+      }
+    } else if (this.underscoreLoop && this.underscoreUntil === Infinity) this.underscoreUntil = now + 12;
+  }
+
+  private scoreVolume() {
+    return this.settings.enabled && !this.settings.quiet ? this.settings.music * LEVELS.ref.score : 0;
+  }
+
+  // ------------------------------------------------------------ the audio pack
+
+  /** The ambience loop for a place, and whether its identity one-shots play (menus) or only those meant for play. */
   setAmbience(place: AudioPlace | null, { level = 1, identity = true }: { level?: number; identity?: boolean } = {}) {
     const changed = place !== this.wantedAmbience?.place || identity !== this.wantedAmbience?.identity;
     this.wantedAmbience = place ? { place, level: volume(level), identity } : null;
@@ -291,50 +537,23 @@ export class VoyageAudio {
     if (this.running()) this.applyAmbience();
   }
 
-  /** How tense the moment is, 0..1, from the simulation (a closing pursuer, the whirlpool's pull): drives the war drums. */
-  setTension(level: number) {
-    const was = this.tension > 0.06;
-    this.tension = volume(level);
-    if (was !== this.tension > 0.06) trace("tension", this.tension > 0.06 ? "on" : "off");
-    const ctx = this.context;
-    if (ctx && this.tensionBus) this.tensionBus.gain.setTargetAtTime(this.tension > 0.06 ? 0.4 + 0.6 * this.tension : 0, ctx.currentTime, 0.4);
-  }
-
-  /** Fetches the music, ambience and voice lines a place will need, so they are ready when the screen arrives. */
+  /** Fetches the ambience, voice lines and samples a place will need, so they are ready when the screen arrives. */
   preload(place: AudioPlace, lines: LineId[] = []) {
     if (!this.context || !this.format) return;
-    void this.load(musicUrl(place, this.format), true);
     void this.load(ambienceUrl(place, this.format), true);
     for (const line of lines) void this.load(lineUrl(line, this.format));
-    for (const shot of IDENTITY[place]) for (const s of [shot.sample, shot.then?.sample]) if (s) void this.load(sampleUrl(s, this.format));
+    for (const shot of IDENTITY[place]) for (const s of [shot.sample, shot.then?.sample, ...(shot.samples ?? [])]) if (s) void this.load(sampleUrl(s, this.format));
   }
 
   /** Plays one of the pack's sampled effects on its own channel. */
-  sample(name: SampleName, { gain = 1, pan = 0, rate = 1, delay = 0 }: { gain?: number; pan?: number; rate?: number; delay?: number } = {}) {
+  sample(name: SampleName, { gain = 1, pan = 0, rate = 1, delay = 0, distance = 0 }: SoundOptions = {}) {
     if (!this.running() || !this.format) return;
     const url = sampleUrl(name, this.format), cached = this.samples.get(url);
     const go = (buffer: AudioBuffer) => {
       if (!this.running()) return;
-      const ctx = this.context!, spec = SAMPLES[name];
-      const source = ctx.createBufferSource(), level = ctx.createGain(), panner = ctx.createStereoPanner();
-      source.buffer = buffer;
-      source.playbackRate.value = rate;
-      level.gain.value = spec.gain * gain;
-      panner.pan.value = Math.max(-1, Math.min(1, pan));
-      source.connect(level);
-      level.connect(panner);
+      const spec = SAMPLES[name];
       const bus = spec.bus === "music" ? this.music! : spec.bus === "ambience" ? this.ambience! : spec.bus === "ui" ? this.ui! : this.effects!;
-      panner.connect(bus);
-      if (spec.bus === "sfx") panner.connect(this.send!);
-      // A stinger: the score dips beneath it and comes back as it ends.
-      if (spec.bus === "music" && this.musicDuck) {
-        const now = ctx.currentTime + delay, g = this.musicDuck.gain;
-        g.cancelScheduledValues(now);
-        g.setTargetAtTime(0.2, now, 0.08);
-        g.setTargetAtTime(1, now + buffer.duration * 0.8, 0.6);
-      }
-      this.track(source, () => { level.disconnect(); panner.disconnect(); });
-      source.start(ctx.currentTime + Math.max(0, delay));
+      this.voice(buffer, bus, { gain: spec.gain * gain, pan, rate, delay, distance, reverb: spec.bus === "sfx" || spec.bus === "ambience" });
       trace(spec.bus, name);
     };
     if (cached) go(cached);
@@ -345,21 +564,49 @@ export class VoyageAudio {
     }
   }
 
-  /** An interface sound (hover, selection, glass panels), rate-limited so a quick pointer cannot chatter. */
-  uiSound(name: SampleName, gain = 1) {
+  /**
+   * An interface sound for its purpose, rate-limited so a quick pointer cannot
+   * chatter, a little different each time, and softer when the same sound
+   * repeats in quick succession, so it never nags.
+   */
+  uiSound(name: UiSound | SampleName, gain = 1) {
     if (!this.context) return;
-    const now = this.context.currentTime, gap = uiGap[name] ?? 0.05;
-    if (now - (this.lastUi.get(name) ?? -Infinity) < gap) return;
-    this.lastUi.set(name, now);
-    this.sample(name, { gain });
+    const id = (name in UI_SOUNDS ? name : LEGACY_UI[name as SampleName]) as UiSound | undefined;
+    if (!id) return;
+    const spec = UI_SOUNDS[id], now = this.context.currentTime;
+    if (now - (this.lastUi.get(id) ?? -Infinity) < spec.gap) return;
+    this.lastUi.set(id, now);
+    this.uiRecent = [...this.uiRecent.filter(t => now - t < 2.5), now];
+    const weary = Math.max(0.5, 1 - 0.07 * Math.max(0, this.uiRecent.length - 3));
+    if (!this.running()) return;
+    if (spec.recipe) this.start(spec.recipe, this.ui!, { gain: (spec.gain ?? 1) * gain * weary, reverb: 0.4 });
+    if (spec.stinger) this.stinger(spec.stinger, { gain: gain * weary });
+    trace("ui", id);
+  }
+
+  /** Where the AI voices should play: on this graph while it is live, so they are mixed, ducked and limited with everything else. */
+  voiceOutput(): VoiceOutput | null {
+    if (!this.running()) return null;
+    return { context: this.context!, destination: this.aiVoice!, volume: 1, begin: () => this.speechBegin(), end: token => this.speechEnd(token) };
+  }
+
+  private speechBegin() {
+    const token = ++this.speechToken;
+    this.speaking.add(token);
+    this.updateDuck();
+    return token;
+  }
+
+  private speechEnd(token: number) {
+    if (!this.speaking.delete(token)) return;
+    this.updateDuck();
   }
 
   /**
    * Speaks one of the pack's recorded lines through its character's voice
-   * chain (EQ, reverb, chorus) on the voice channel, lowering the music and
-   * ambience while it plays. A chapter narration may cut short an Oracle or a
-   * character line; anything else waits its turn and is refused. Resolves when
-   * the line ends, is stopped, or is refused.
+   * chain (EQ, reverb, chorus) on the narration channel. A chapter narration
+   * may cut short an Oracle or a character line; anything else waits its turn
+   * and is refused. Resolves when the line ends, is stopped, or is refused.
    */
   async narrate(id: LineId, { onStart }: { onStart?: () => void } = {}): Promise<NarrationResult> {
     if (!this.running() || !this.format) return "refused";
@@ -371,17 +618,19 @@ export class VoyageAudio {
     const buffer = await this.load(lineUrl(id, this.format));
     if (!buffer || !this.running() || this.narration || gen !== this.narrationGen) return "refused";
     const ctx = this.context!, line = LINES[id];
-    const playback = playWithFx(ctx, buffer, voices[line.voice].fx, 1, this.voice!);
+    const playback = playWithFx(ctx, buffer, voices[line.voice].fx, 1, this.narrationBus!);
     const mine: Narration = { id, playback };
+    const token = this.speechBegin();
     this.narration = mine;
-    this.apply();
+    this.applyNarrationLayers();
     onStart?.();
     trace("voice", id);
     let stopped = false;
     const stop = playback.stop.bind(playback);
-    playback.stop = () => { stopped = true; stop(); };
+    playback.stop = () => { stopped = true; stop(); this.speechEnd(token); };
     await playback.done;
-    if (this.narration === mine) { this.narration = null; this.apply(); }
+    this.speechEnd(token);
+    if (this.narration === mine) { this.narration = null; this.applyNarrationLayers(); }
     return stopped ? "stopped" : "done";
   }
 
@@ -390,7 +639,7 @@ export class VoyageAudio {
     const current = this.narration;
     this.narration = null;
     current?.playback.stop();
-    this.apply();
+    this.applyNarrationLayers();
   }
 
   dispose() {
@@ -421,7 +670,14 @@ export class VoyageAudio {
     source.onended = () => { source.disconnect(); this.sources.delete(source); cleanup(); };
   }
 
-  /** Fetches and decodes a file once; loops share a small least-recently-used cache. */
+  /** Freezes a parameter where it is now, so a new ramp starts from there and never jumps. */
+  private hold(param: AudioParam, at: number) {
+    const value = param.value;
+    param.cancelScheduledValues(at);
+    param.setValueAtTime(value, at);
+  }
+
+  /** Fetches and decodes a file once; loops share a least-recently-used cache bounded by memory. */
   private load(url: string, loop = false): Promise<AudioBuffer | null> {
     const ctx = this.context;
     if (!ctx) return Promise.resolve(null);
@@ -448,15 +704,20 @@ export class VoyageAudio {
   }
 
   private evictLoops() {
-    const playing = new Set([this.musicLoop, this.ambienceLoop].filter(Boolean).map(l => l!.source.buffer));
-    while (this.loopUse.length > LOOP_CACHE) {
-      const url = this.loopUse.shift()!, buffer = this.samples.get(url);
-      if (buffer && playing.has(buffer)) { this.loopUse.push(url); break; }
+    const playing = new Set<AudioBuffer | null>([this.ambienceLoop?.source.buffer ?? null, this.wrathLoop?.source?.buffer ?? null, this.underscoreLoop?.source?.buffer ?? null, ...Object.values(this.playing?.stems ?? {}).map(s => s.source.buffer)]);
+    const size = (u: string) => { const b = this.samples.get(u); return b ? b.length * b.numberOfChannels * 4 : 0; };
+    let total = this.loopUse.reduce((sum, u) => sum + size(u), 0);
+    for (const url of [...this.loopUse]) {
+      if (total <= LOOP_BUDGET) break;
+      const buffer = this.samples.get(url);
+      if (!buffer || playing.has(buffer)) continue;
+      total -= size(url);
       this.samples.delete(url);
+      this.loopUse = this.loopUse.filter(u => u !== url);
     }
   }
 
-  /** Starts a looping place sound at a random point, fading it in, on `bus` through `via`. */
+  /** Starts a looping place sound at a random point, fading it in, through `via`. */
   private startLoop(place: AudioPlace, buffer: AudioBuffer, level: number, via: AudioNode): Loop {
     const ctx = this.context!, source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = buffer;
@@ -477,22 +738,6 @@ export class VoyageAudio {
     try { loop.source.stop(ctx.currentTime + CROSSFADE * 1.6); } catch { /* Already stopped. */ }
   }
 
-  private applyMusic() {
-    const want = this.wantedMusic, ctx = this.context!;
-    if (!want) { this.retireLoop(this.musicLoop); this.musicLoop = null; return; }
-    if (this.musicLoop?.place === want.place) {
-      if (this.musicLoop.level !== want.level) { this.musicLoop.level = want.level; this.musicLoop.gain.gain.setTargetAtTime(want.level, ctx.currentTime, 0.8); }
-      return;
-    }
-    void this.load(musicUrl(want.place, this.format!), true).then(buffer => {
-      const now = this.wantedMusic;
-      if (!buffer || !now || now.place !== want.place || !this.running() || this.musicLoop?.place === want.place) return;
-      this.retireLoop(this.musicLoop);
-      this.musicLoop = this.startLoop(want.place, buffer, now.level, this.musicDuck!);
-      trace("music", want.place);
-    });
-  }
-
   private applyAmbience() {
     const want = this.wantedAmbience, ctx = this.context!;
     if (!want) { this.retireLoop(this.ambienceLoop); this.ambienceLoop = null; return; }
@@ -509,20 +754,45 @@ export class VoyageAudio {
     });
   }
 
+  /** Whether anyone speaks: a recorded line, an AI voice on this graph, or the browser's own speech. */
+  private updateDuck() {
+    const ctx = this.context;
+    if (!ctx) return;
+    const on = this.speaking.size > 0 || this.settings.ducked;
+    if (on === this.ducking) return;
+    this.ducking = on;
+    const now = ctx.currentTime;
+    const ramp = (param: AudioParam, target: number) => {
+      this.hold(param, now);
+      // Down quickly under the first word; back up gently, after a breath, once the voice has finished.
+      if (on) param.setTargetAtTime(target, now, LEVELS.duck.attack);
+      else param.setTargetAtTime(target, now + LEVELS.duck.hold, LEVELS.duck.release);
+    };
+    ramp(this.scoreDuck!.gain, on ? duckGain(LEVELS.duck.score) : 1);
+    ramp(this.ambienceDuck!.gain, on ? duckGain(LEVELS.duck.ambience) : 1);
+    ramp(this.effectsDuck!.gain, on ? duckGain(LEVELS.duck.effects) : 1);
+    ramp(this.uiDuck!.gain, on ? duckGain(LEVELS.duck.ui) : 1);
+    ramp(this.speechCut!.gain, on ? LEVELS.duck.pocket : 0);
+    ramp(this.airCut!.gain, on ? LEVELS.duck.air : 0);
+    trace("duck", on ? "on" : "off");
+  }
+
   private apply() {
     const ctx = this.context;
     if (!ctx || this.disposed) return;
     const active = this.settings.enabled && !this.settings.quiet;
-    // A voice in the room (a live line or a recorded one) lowers the music and the ambience until it ends.
-    const ducked = this.settings.ducked || !!this.narration;
-    const s = this.settings, master = s.master ?? 1;
-    this.master!.gain.setTargetAtTime(active ? master : 0, ctx.currentTime, .05);
-    this.music!.gain.setTargetAtTime(active ? s.music * (ducked ? .22 : 1) : 0, ctx.currentTime, .16);
-    this.effects!.gain.setTargetAtTime(active ? s.effects : 0, ctx.currentTime, .03);
-    this.ambience!.gain.setTargetAtTime(active ? (s.ambience ?? s.effects * 0.7) * (ducked ? 0.45 : 1) : 0, ctx.currentTime, .3);
-    this.voice!.gain.setTargetAtTime(active ? s.voice ?? 1 : 0, ctx.currentTime, .05);
-    this.ui!.gain.setTargetAtTime(active ? s.ui ?? s.effects : 0, ctx.currentTime, .03);
-    this.send!.gain.setTargetAtTime(active ? s.effects : 0, ctx.currentTime, .03);
+    const s = this.settings, master = s.master ?? 1, ref = LEVELS.ref, now = ctx.currentTime;
+    this.master!.gain.setTargetAtTime(active ? master : 0, now, .05);
+    this.music!.gain.setTargetAtTime(active ? s.music * ref.score : 0, now, .16);
+    this.effects!.gain.setTargetAtTime(active ? s.effects * ref.effects : 0, now, .03);
+    this.ambience!.gain.setTargetAtTime(active ? (s.ambience ?? s.effects * 0.7) * ref.ambience : 0, now, .3);
+    this.narrationBus!.gain.setTargetAtTime(active ? (s.narration ?? s.voice ?? 1) * ref.voice : 0, now, .05);
+    this.aiVoice!.gain.setTargetAtTime(active ? (s.voice ?? 1) * ref.voice : 0, now, .05);
+    this.ui!.gain.setTargetAtTime(active ? (s.ui ?? s.effects) * ref.ui : 0, now, .03);
+    this.send!.gain.setTargetAtTime(active ? 1 : 0, now, .03);
+    this.sends.get(this.effects!)?.gain.setTargetAtTime(active ? s.effects * ref.effects : 0, now, .03);
+    this.sends.get(this.ambience!)?.gain.setTargetAtTime(active ? (s.ambience ?? s.effects * 0.7) * ref.ambience : 0, now, .3);
+    this.sends.get(this.ui!)?.gain.setTargetAtTime(active ? (s.ui ?? s.effects) * ref.ui : 0, now, .03);
     if (!active || this.hidden()) {
       // Muted, or the tab is in the background: nothing plays and the audio clock stops.
       if (this.timer) clearInterval(this.timer);
@@ -533,35 +803,13 @@ export class VoyageAudio {
     // resume() only occurs here after a context was unlocked by a player gesture.
     if (ctx.state === "suspended") void ctx.resume().then(() => this.apply()).catch(() => {});
     if (ctx.state !== "running") return;
-    const sampled = !!this.wantedMusic;
-    const current = this.layers.find((layer) => !layer.retire);
-    if (sampled) this.retireLayers();
-    else if (!current || current.mood !== this.settings.mood) {
-      const now = ctx.currentTime;
-      this.retireLayers();
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      gain.gain.linearRampToValueAtTime(1, now + 1.8);
-      gain.connect(this.music!);
-      this.layers.push({ gain, mood: this.settings.mood, step: 0, next: now + .04 });
-    }
-    this.applyMusic();
+    this.refreshScore();
+    this.applyNarrationLayers();
     this.applyAmbience();
     if (this.scene !== this.wantedScene) this.startScene();
     if (!this.timer) {
       this.schedule();
       this.timer = setInterval(() => this.schedule(), 100);
-    }
-  }
-
-  private retireLayers() {
-    const now = this.context!.currentTime;
-    for (const layer of this.layers) {
-      if (layer.retire) continue;
-      layer.gain.gain.cancelScheduledValues(now);
-      layer.gain.gain.setValueAtTime(layer.gain.gain.value, now);
-      layer.gain.gain.linearRampToValueAtTime(0, now + 1.8);
-      layer.retire = now + 3.8;
     }
   }
 
@@ -581,8 +829,45 @@ export class VoyageAudio {
     return buffer;
   }
 
-  /** Starts one sound: a random variant, a little pitch and level variation, panned, with reverb. */
-  private start(name: SoundName, bus: AudioNode, { pan = 0, gain = 1, rate, delay = 0 }: Omit<Cue, "sound"> = {}) {
+  /**
+   * Plays a buffer: level, a little pitch, placed left to right, and at a
+   * distance (0 beside you, 1 far off): farther is quieter, darker and wetter.
+   */
+  private voice(buffer: AudioBuffer, bus: AudioNode, { gain = 1, pan = 0, rate = 1, delay = 0, distance = 0, reverb = true }: SoundOptions & { reverb?: boolean | number }) {
+    const ctx = this.context!, at = ctx.currentTime + Math.max(0, delay);
+    const source = ctx.createBufferSource(), level = ctx.createGain(), panner = ctx.createStereoPanner();
+    const far = volume(distance);
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    level.gain.value = gain * (1 - 0.6 * far);
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    source.connect(level);
+    let tail: AudioNode = level;
+    if (far > 0.02) {
+      const air = ctx.createBiquadFilter();
+      air.type = "lowpass";
+      air.frequency.value = 16000 * Math.pow(0.06, far);
+      air.Q.value = 0.5;
+      level.connect(air);
+      tail = air;
+    }
+    tail.connect(panner);
+    panner.connect(bus);
+    let wet: GainNode | null = null;
+    const send = this.sends.get(bus);
+    if (reverb && send) {
+      wet = ctx.createGain();
+      wet.gain.value = (typeof reverb === "number" ? reverb : 1) * (1 + 2 * far);
+      panner.connect(wet);
+      wet.connect(send);
+    }
+    this.track(source, () => { level.disconnect(); panner.disconnect(); tail.disconnect(); wet?.disconnect(); });
+    source.start(at);
+    return { source, at, ends: at + buffer.duration / rate };
+  }
+
+  /** Starts one sound: a random variant, a little pitch and level variation, panned, at a distance, with reverb. */
+  private start(name: SoundName, bus: AudioNode, { pan = 0, gain = 1, rate, delay = 0, distance = 0, reverb = true }: Omit<Cue, "sound"> & { reverb?: boolean | number } = {}) {
     const ctx = this.context!, at = ctx.currentTime + Math.max(0, delay), recipe = sounds[name];
     const gap = minGap[name];
     if (gap !== undefined && at - (this.lastStart.get(name) ?? -Infinity) < gap) return;
@@ -591,20 +876,13 @@ export class VoyageAudio {
     const same = this.voices.filter(v => v.name === name);
     if (same.length >= (perSound[name] ?? PER_SOUND)) this.cut(same[0]);
     if (this.voices.length >= VOICES) this.cut(this.voices[0]);
-    const source = ctx.createBufferSource(), level = ctx.createGain(), panner = ctx.createStereoPanner();
     const buffer = this.buffer(name, Math.floor(Math.random() * recipe.variants));
-    source.buffer = buffer;
-    source.playbackRate.value = rate ?? 1 + (Math.random() * 2 - 1) * 0.03;
-    level.gain.value = recipe.gain * gain * (rate === undefined ? 10 ** (((Math.random() * 2 - 1) * 1.5) / 20) : 1);
-    panner.pan.value = Math.max(-1, Math.min(1, pan));
-    source.connect(level);
-    level.connect(panner);
-    panner.connect(bus);
-    panner.connect(this.send!);
-    this.track(source, () => { level.disconnect(); panner.disconnect(); });
-    source.start(at);
+    const played = this.voice(buffer, bus, {
+      gain: recipe.gain * gain * (rate === undefined ? 10 ** (((Math.random() * 2 - 1) * 1.5) / 20) : 1),
+      rate: rate ?? 1 + (Math.random() * 2 - 1) * 0.03, pan, delay, distance, reverb,
+    });
     trace("sound", name);
-    this.voices.push({ name, source, ends: at + buffer.duration / source.playbackRate.value });
+    this.voices.push({ name, source: played.source, ends: played.ends });
   }
 
   private cut(voice: Voice) {
@@ -647,130 +925,90 @@ export class VoyageAudio {
     this.shotsDue = scene.shots.map(shot => now + between(shot.every) * 0.5);
   }
 
-  private note(midi: number, at: number, duration: number, strength: number, destination: AudioNode, type: OscillatorType = "triangle") {
-    const ctx = this.context!;
-    const oscillator = ctx.createOscillator(), envelope = ctx.createGain();
-    oscillator.type = type;
-    oscillator.frequency.value = frequency(midi);
-    envelope.gain.setValueAtTime(.0001, at);
-    envelope.gain.exponentialRampToValueAtTime(strength, at + .018);
-    envelope.gain.exponentialRampToValueAtTime(strength * .42, at + Math.min(.16, duration / 2));
-    envelope.gain.exponentialRampToValueAtTime(.0001, at + duration);
-    oscillator.connect(envelope);
-    envelope.connect(destination);
-    this.track(oscillator, () => envelope.disconnect());
-    oscillator.start(at);
-    oscillator.stop(at + duration + .03);
-  }
-
-  private drum(at: number, destination: AudioNode, strength = .065) {
-    const ctx = this.context!, oscillator = ctx.createOscillator(), gain = ctx.createGain();
-    oscillator.frequency.setValueAtTime(115, at);
-    oscillator.frequency.exponentialRampToValueAtTime(48, at + .19);
-    gain.gain.setValueAtTime(strength, at);
-    gain.gain.exponentialRampToValueAtTime(.0001, at + .25);
-    oscillator.connect(gain);
-    gain.connect(destination);
-    this.track(oscillator, () => gain.disconnect());
-    oscillator.start(at);
-    oscillator.stop(at + .28);
-  }
-
   /** An identity one-shot: a procedural recipe or a pack sample, on the ambience channel. */
   private identityShot(shot: IdentityShot | NonNullable<IdentityShot["then"]>, gain: number, pan: number, delay = 0) {
-    trace("identity", shot.sample ?? shot.sound ?? "");
     const rate = "rate" in shot && shot.rate ? between(shot.rate) : 1;
-    if (shot.sample) {
+    const near = "near" in shot && shot.near ? this.loops[shot.near] ?? 0 : null;
+    // A sound tied to a pursuer is nearer (louder, brighter, drier) as it closes.
+    const distance = near === null ? ("distance" in shot && shot.distance !== undefined ? shot.distance : 0.25) : 0.9 - 0.7 * near;
+    const sample = "samples" in shot && shot.samples?.length ? pick(shot.samples) : shot.sample;
+    trace("identity", sample ?? shot.sound ?? "");
+    if (sample) {
       if (!this.format) return;
-      const url = sampleUrl(shot.sample, this.format), buffer = this.samples.get(url);
+      const url = sampleUrl(sample, this.format), buffer = this.samples.get(url);
       if (!buffer) { void this.load(url); return; }
-      const ctx = this.context!, source = ctx.createBufferSource(), level = ctx.createGain(), panner = ctx.createStereoPanner();
-      source.buffer = buffer;
-      source.playbackRate.value = rate;
-      level.gain.value = gain;
-      panner.pan.value = pan;
-      source.connect(level);
-      level.connect(panner);
-      panner.connect(this.ambience!);
-      panner.connect(this.send!);
-      this.track(source, () => { level.disconnect(); panner.disconnect(); });
-      source.start(ctx.currentTime + delay);
-    } else if (shot.sound) this.start(shot.sound, this.ambience!, { gain, pan, rate, delay });
+      this.voice(buffer, this.ambience!, { gain, pan, rate, delay, distance });
+    } else if (shot.sound) this.start(shot.sound, this.ambience!, { gain, pan, rate, delay, distance });
   }
 
   private schedule() {
     const ctx = this.context!;
-    this.layers = this.layers.filter((layer) => {
-      if (layer.retire && ctx.currentTime > layer.retire) { layer.gain.disconnect(); return false; }
-      if (layer.retire) return true;
-      const score = scores[layer.mood], beat = 60 / score.bpm;
-      if (layer.next < ctx.currentTime - .3) layer.next = ctx.currentTime + .04;
-      while (layer.next < ctx.currentTime + .22) {
-        const step = layer.step, at = layer.next, root = score.roots[Math.floor(step / 16) % 4];
-        // Broken lyre chords, a slower flute phrase, and a soft frame drum.
-        const third = [46, 48, 53].includes(root) ? 4 : 3;
-        const arpeggio = [0, 7, 12, 7, third, 7, 12, 12 + third];
-        if (step % 2 === 0) this.note(root + arpeggio[(step / 2) % 8], at, 1.35, .065, layer.gain);
-        if (step % 16 === 0) {
-          this.note(root - 12, at, beat * 7, .042, layer.gain, "sine");
-          this.note(root + 7, at, beat * 6, .019, layer.gain, "sine");
-        }
-        if (step % 2 === 0) {
-          const melody = score.melody[Math.floor(step / 2) % score.melody.length];
-          // Leave a phrase of breathing room every second cycle.
-          if (melody !== null && !(Math.floor(step / 32) % 2 && step % 32 > 23))
-            this.note(melody, at + .025, beat * 1.6, .05, layer.gain, "sine");
-        }
-        if (layer.mood === "danger" ? step % 4 === 0 : layer.mood === "voyage" && step % 8 === 0) this.drum(at, layer.gain);
-        layer.step++;
-        layer.next += beat / 2;
-      }
-      return true;
-    });
     if (!this.running()) return;
-    // Continuous sounds run on their own clocks, independent of the music, so
-    // the chase keeps tightening through a mood crossfade.
+    const now = ctx.currentTime;
+    // Continuous sounds run on their own clocks, independent of the score.
     const giant = this.loops.giant ?? 0, run = this.loops.run ?? 0, row = this.loops.row ?? 0;
-    this.steps("giant", giant > .03, .55 - giant * .34, () => ({ sound: "giant-step", gain: .25 + .75 * giant, rate: 1 - .08 * giant }));
+    this.steps("giant", giant > .03, .55 - giant * .34, () => ({ sound: "giant-step", gain: .25 + .75 * giant, rate: 1 - .08 * giant, distance: 0.75 - 0.7 * giant }));
     this.steps("run", run > .05, .42 - .12 * run, () => ({ sound: "step-stone", gain: .35 + .4 * run, pan: (this.stride = -this.stride) * .15 }));
     this.steps("row", row > .5, 1.15, () => ({ sound: "oar", pan: -.3 }));
-    // War drums under the music while the moment is tense: faster and heavier as it tightens.
-    this.pulse(this.tension > 0.06 && !!this.wantedMusic, 0.62 - 0.3 * this.tension, 0.05 + 0.09 * this.tension);
+    // Near defeat: a heartbeat, quickening and rising as the end nears.
+    const inPlay = this.scoreInput?.screen === "play";
+    this.steps("heart", inPlay && this.peril > 0.3, 60 / (62 + 58 * this.peril), () => ({ sound: "heartbeat", gain: 0.3 + 0.7 * this.peril }));
     const shots = scenes[this.scene ?? this.wantedScene].shots;
     shots.forEach((shot, i) => {
-      if (this.scene && ctx.currentTime >= (this.shotsDue[i] ?? Infinity)) {
-        this.start(shot.sound, this.ambience!, { gain: between(shot.gain), pan: between(shot.pan), rate: between(shot.rate) });
-        this.shotsDue[i] = ctx.currentTime + between(shot.every);
+      if (this.scene && now >= (this.shotsDue[i] ?? Infinity)) {
+        this.start(shot.sound, this.ambience!, { gain: between(shot.gain), pan: between(shot.pan), rate: between(shot.rate), distance: shot.distance ? between(shot.distance) : 0 });
+        this.shotsDue[i] = now + between(shot.every);
       }
     });
     const place = this.wantedAmbience;
-    if (place?.identity && this.ambienceLoop?.place === place.place) {
+    if (place && this.ambienceLoop?.place === place.place) {
       IDENTITY[place.place].forEach((shot, i) => {
-        if (ctx.currentTime < (this.identityDue[i] ?? Infinity)) return;
+        if ((!place.identity && !shot.play) || now < (this.identityDue[i] ?? Infinity)) return;
         const pan = between(shot.pan ?? [-0.75, 0.75]);
         this.identityShot(shot, between(shot.gain), pan);
         if (shot.then) this.identityShot(shot.then, shot.then.gain, pan, shot.then.delay);
-        this.identityDue[i] = ctx.currentTime + between(shot.every);
+        this.identityDue[i] = now + between(shot.every);
       });
     }
+    if (this.underscoreLoop && now > this.underscoreUntil) {
+      try { this.underscoreLoop.source?.stop(); } catch { /* Already stopped. */ }
+      this.underscoreLoop = null;
+    }
+    this.wrathEvents(now);
   }
 
-  /** The tension drums: a low frame drum on the beat, doubled as the moment tightens. */
-  private pulse(on: boolean, interval: number, strength: number) {
-    const ctx = this.context!;
-    if (!on) { delete this.nextStep.tension; return; }
-    let due = this.nextStep.tension ?? ctx.currentTime + .05;
-    if (due < ctx.currentTime - .3) due = ctx.currentTime + .05;
-    while (due < ctx.currentTime + .22) {
-      this.drum(due, this.tensionBus!, strength);
-      if (this.tension > 0.55) this.drum(due + interval / 2, this.tensionBus!, strength * 0.6);
-      due += interval;
+  /**
+   * Divine Wrath's unpredictability: the gods whisper from somewhere, something
+   * vast strikes far off, or the world falls silent for a breath before it
+   * does. Never over a voice, and never so often that it becomes a pattern.
+   */
+  private wrathEvents(now: number) {
+    if (!this.mix || this.mix.wrath <= 0 || this.scoreInput?.screen !== "play") return;
+    if (this.hushUntil && now >= this.hushUntil) {
+      this.hushUntil = 0;
+      this.start("divine-impact", this.effects!, { gain: 0.9, distance: 0.2 });
+      for (const hush of [this.hushScore!, this.hushAmbience!]) { this.hold(hush.gain, now); hush.gain.setTargetAtTime(1, now + 0.15, 0.5); }
+      this.wrathDue = now + between([9, 16]);
+      return;
     }
-    this.nextStep.tension = due;
+    if (now < this.wrathDue || this.hushUntil) return;
+    if (this.speaking.size || this.settings.ducked) { this.wrathDue = now + 3; return; }
+    const roll = Math.random();
+    if (roll < 0.38) this.sample(pick(WRATH_WHISPERS), { pan: between([-0.95, 0.95]), distance: between([0.35, 0.7]), gain: between([0.6, 0.9]) });
+    else if (roll < 0.62) this.start("divine-impact", this.effects!, { gain: between([0.45, 0.75]), pan: between([-0.6, 0.6]), distance: between([0.35, 0.75]) });
+    else if (roll < 0.8 && this.tension < 0.85) {
+      // Sudden silence: the score and the air fall away, and something answers out of it.
+      for (const hush of [this.hushScore!, this.hushAmbience!]) { this.hold(hush.gain, now); hush.gain.setTargetAtTime(0.06, now, 0.12); }
+      this.hushUntil = now + between([1.6, 2.6]);
+      trace("wrath", "silence");
+      return;
+    } else this.start(pick<SoundName>(["distant-thunder", "rumble", "temple-bowl"]), this.ambience!, { gain: between([0.5, 0.8]), rate: between([0.55, 0.75]), pan: between([-0.9, 0.9]), distance: 0.6 });
+    trace("wrath", "event");
+    this.wrathDue = now + between([7, 15]) * (1 - 0.35 * this.tension);
   }
 
   /** Schedules a repeating sound slightly ahead on the audio clock while `on`. */
-  private steps(clock: "giant" | "run" | "row", on: boolean, interval: number, make: () => Cue) {
+  private steps(clock: "giant" | "run" | "row" | "heart", on: boolean, interval: number, make: () => Cue) {
     const ctx = this.context!;
     if (!on) { delete this.nextStep[clock]; return; }
     let due = this.nextStep[clock] ?? ctx.currentTime + .05;

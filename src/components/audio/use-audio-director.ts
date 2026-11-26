@@ -5,8 +5,10 @@ import type { AudioFrame } from "../../lib/audio/cues";
 import { LeadTracker, VoiceRules, hasHeard, markHeard, newVoyage, onceScope, readHeard, writeHeard, type Heard } from "../../lib/audio/director";
 import { LINES, PLACES, TRIAL_PLACE, type LineId, type LineKind } from "../../lib/audio/library";
 import type { MixerPrefs } from "../../lib/audio/mixer";
+import { TRIAL_CUE } from "../../lib/audio/score";
 import { soundscape } from "../../lib/audio/soundscape";
 import { setUiSink } from "../../lib/audio/ui-bus";
+import { clickSound } from "../../lib/audio/ui-route";
 import type { VoyageAudio } from "../../lib/audio/voyage-audio";
 
 export type Caption = { id: LineId; role: string; text: string; kind: LineKind };
@@ -38,10 +40,15 @@ type Input = {
   recap: "pending" | "text" | "none";
   /** A small dialog (restart, Athena's help, the Oracle's question) is open. */
   dialog: boolean;
+  /** Divine Wrath: the hardest difficulty gives play its own dread. */
+  wrath: boolean;
+  /** The Oracle of Delphi is consulting the model. */
+  oracleThinking: boolean;
 };
 
 const seconds = () => performance.now() / 1000;
-const SELECTABLE = "button, a[href], select, [role=option], [role=tab], summary";
+const SELECTABLE = "button, a[href], select, [role=option], [role=tab], [role=switch], summary";
+
 
 /**
  * Directs FARSHORE's sound from the real game state: which music and ambience
@@ -62,7 +69,7 @@ export function useAudioDirector(input: Input) {
   const rules = useRef(new VoiceRules());
   const pendingLine = useRef<{ id: LineId; valid: () => boolean } | null>(null);
   const pendingSpeech = useRef<(() => void) | null>(null);
-  const round = useRef<{ key: number; lead: LeadTracker; giantSaid: boolean; rescues: number; tension: number; over: boolean } | null>(null);
+  const round = useRef<{ key: number; lead: LeadTracker; giantSaid: boolean; rescues: number; tension: number; peril: number; over: boolean } | null>(null);
   const lastPlans = useRef(new Map<TrialId, string>());
   const unavailableSaid = useRef(false);
   const hovered = useRef<Element | null>(null);
@@ -124,23 +131,31 @@ export function useAudioDirector(input: Input) {
   useEffect(() => {
     const a = audio.current;
     if (!a) return;
+    // The score follows the screen (score.ts); in play its layers follow the round.
+    a.setScore({ screen, trial: selected, outcome, wrath: input.wrath && screen === "play", thinking: input.oracleThinking });
     if (screen === "play") {
       const s = soundscape("play", selected);
-      a.setMusic(s.music, s.musicLevel);
-      // In play the ambience loop sits back; the simulation's own beds and cues carry the scene.
-      a.setAmbience(s.ambience, { level: 0.65, identity: false });
+      a.setAmbience(s.ambience, { level: s.ambienceLevel, identity: false });
       return;
     }
     a.setTension(0);
+    a.setPeril(0);
     a.setLoops({});
     const s = soundscape(screen, selected, outcome);
-    const apply = () => { a.setMusic(s.music, s.musicLevel); a.setAmbience(s.ambience, { identity: s.identity }); a.setScene(s.scene); };
+    const apply = () => { a.setAmbience(s.ambience, { level: s.ambienceLevel, identity: s.identity }); a.setScene(s.scene); };
     // The carousel lets the ambience settle on an island rather than flicker through each card.
     if (screen !== "trials") { apply(); return; }
     const t = window.setTimeout(apply, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, selected, outcomeKey, live]);
+  }, [screen, selected, outcomeKey, live, input.wrath, input.oracleThinking]);
+
+  // Opening the chart: the parchment unfolds.
+  const lastScreen = useRef(screen);
+  useEffect(() => {
+    if (screen === "map" && lastScreen.current !== "map" && lastScreen.current !== "crossing") audio.current?.uiSound("map");
+    lastScreen.current = screen;
+  }, [audio, screen]);
 
   // Fetch what a trial will need while its briefing is read.
   useEffect(() => {
@@ -148,7 +163,9 @@ export function useAudioDirector(input: Input) {
     const place = TRIAL_PLACE[selected], chapter = PLACES[place].narration;
     const character: LineId | null = selected === "circe" ? "circe-challenge" : selected === "sirens" ? "sirens-warning" : selected === "cyclops" ? "cyclops-approach" : selected === "lotus" ? "sailor-rescued" : null;
     audio.current?.preload(place, screen === "brief" ? [chapter, "oracle-ready", "oracle-path", character].filter((l): l is LineId => !!l) : []);
-  }, [audio, screen, selected, live]);
+    audio.current?.preloadScore(TRIAL_CUE[selected]);
+    if (screen === "brief" && input.wrath) audio.current?.preloadScore("wrath");
+  }, [audio, screen, selected, live, input.wrath]);
 
   // A recorded line belongs to its screen: leaving the screen ends it.
   useEffect(() => () => {
@@ -189,8 +206,8 @@ export function useAudioDirector(input: Input) {
     const key = `${input.runKey}:${outcome}`;
     if (outcome === "victory" && resultSaid.current !== key + ":chime") {
       resultSaid.current = key + ":chime";
-      // The trial is complete: its checkpoint seals on the chart.
-      window.setTimeout(() => { if (latest.current.screen === "result") latest.current.audio.current?.uiSound("checkpoint-complete"); }, 2900);
+      // The trial is complete: a bronze chime seals its checkpoint on the chart, after the stinger has spoken.
+      window.setTimeout(() => { if (latest.current.screen === "result") latest.current.audio.current?.uiSound("chime"); }, 4200);
     }
     if (input.recap !== "none" || resultSaid.current === key) return;
     const t = window.setTimeout(() => {
@@ -201,15 +218,15 @@ export function useAudioDirector(input: Input) {
   }, [screen, outcome, live, input.recap, input.runKey, say]);
 
   // ------------------------------------------------------- AI made audible
-  // A model has come online.
+  // A model has come online: the Oracle stirs.
   const wasOnline = useRef(false);
   useEffect(() => {
-    if (input.rivalOnline && !wasOnline.current) audio.current?.uiSound("oracle-activate");
+    if (input.rivalOnline && !wasOnline.current) audio.current?.uiSound("oracle");
     wasOnline.current = input.rivalOnline;
   }, [audio, input.rivalOnline]);
 
   // The Oracle has started writing a question.
-  useEffect(() => { if (input.oracleLoading) audio.current?.uiSound("oracle-thinking"); }, [audio, input.oracleLoading]);
+  useEffect(() => { if (input.oracleLoading) audio.current?.uiSound("thinking"); }, [audio, input.oracleLoading]);
 
   // The rival has prepared for this briefing: ready, or (if its tactic changed since the last round here) a new path.
   useEffect(() => {
@@ -234,9 +251,8 @@ export function useAudioDirector(input: Input) {
   useEffect(() => {
     if (screen !== "play" || input.runKey === null) return;
     const key = input.runKey;
-    round.current = { key, lead: new LeadTracker(seconds()), giantSaid: false, rescues: 0, tension: 0, over: false };
+    round.current = { key, lead: new LeadTracker(seconds()), giantSaid: false, rescues: 0, tension: 0, peril: 0, over: false };
     lastPlans.current.set(selected, input.planId);
-    audio.current?.sample("trial-start");
     // The lines this round may earn, fetched now (a retry skips the briefing that would have fetched them).
     const lines: LineId[] = selected === "cyclops" ? ["cyclops-approach"] : selected === "lotus" ? ["sailor-rescued", "oracle-player-lead", "oracle-rival-lead"] : selected === "circe" || selected === "bow" ? ["oracle-player-lead", "oracle-rival-lead"] : [];
     audio.current?.preload(TRIAL_PLACE[selected], lines);
@@ -247,21 +263,23 @@ export function useAudioDirector(input: Input) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, input.runKey]);
 
-  // Dialogs are glass panels too.
+  // Dialogs open and close like the panels.
   const dialogWas = useRef(input.dialog);
   useEffect(() => {
-    if (dialogWas.current !== input.dialog) audio.current?.uiSound(input.dialog ? "glass-open" : "glass-close");
+    if (dialogWas.current !== input.dialog) audio.current?.uiSound(input.dialog ? "open" : "close");
     dialogWas.current = input.dialog;
   }, [audio, input.dialog]);
 
-  /** Each simulation step: tension from the real pursuit, and the lines its events earn. */
+  /** Each simulation step: tension and peril from the real round, and the lines its events earn. */
   const onFrame = useCallback((frame: AudioFrame) => {
     const r = round.current, a = latest.current.audio.current;
     if (!r || !a || latest.current.screen !== "play") return;
-    const tension = Math.max(frame.loops.giant ?? 0, (frame.loops.whirlpool ?? 0) * 0.8);
+    const tension = frame.tension ?? Math.max(frame.loops.giant ?? 0, (frame.loops.whirlpool ?? 0) * 0.8);
     if (Math.abs(tension - r.tension) > 0.03) { r.tension = tension; a.setTension(tension); }
+    const peril = frame.peril ?? 0;
+    if (Math.abs(peril - r.peril) > 0.05) { r.peril = peril; a.setPeril(peril); }
     // Once the round is decided, its characters have nothing more to say.
-    if (frame.cues.some(c => c.sound === "victory" || c.sound === "defeat")) { r.over = true; a.setTension(0); }
+    if (frame.cues.some(c => c.sound === "victory" || c.sound === "defeat")) { r.over = true; a.setTension(0); a.setPeril(0); }
     if (r.over) return;
     const sel = latest.current.selected, valid = () => latest.current.screen === "play" && round.current === r && !r.over;
     if (sel === "cyclops" && !r.giantSaid && (frame.loops.giant ?? 0) >= 0.7) { r.giantSaid = true; void say("cyclops-approach", valid); }
@@ -282,14 +300,14 @@ export function useAudioDirector(input: Input) {
     const el = (e.target as HTMLElement).closest?.(SELECTABLE) ?? null;
     if (el === hovered.current) return;
     hovered.current = el;
-    if (el && !(el as HTMLButtonElement).disabled) latest.current.audio.current?.uiSound("ui-hover");
+    if (el && !(el as HTMLButtonElement).disabled && !el.closest('[data-sfx="none"]')) latest.current.audio.current?.uiSound("hover");
   }, []);
 
   const onClickCapture = useCallback((e: MouseEvent) => {
     const el = (e.target as HTMLElement).closest?.(SELECTABLE);
     if (!el || (el as HTMLButtonElement).disabled || el.matches("select")) return;
-    const back = el.matches('[aria-label="Back"], [aria-label="Close"], [aria-label="Main menu"]');
-    latest.current.audio.current?.uiSound(back ? "ui-back" : "ui-select");
+    const sound = clickSound(el);
+    if (sound) latest.current.audio.current?.uiSound(sound);
   }, []);
 
   return { caption, onFrame, speakLive, resetVoyage, onPointerOver, onClickCapture };

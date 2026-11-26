@@ -37,6 +37,14 @@ type Line = { text: string; voice: VoiceId; at: number } & SayOptions;
 /** For a conversation, where every line is meant to be heard: `keep` lines queue in order and are never dropped as late. */
 export type SayOptions = { keep?: boolean; /** The line has begun to sound. */ onStart?: () => void; /** It has finished. Not called for a line that was stopped. */ onEnd?: () => void };
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
+/**
+ * Where the voice plays when the game's audio engine is live: its own graph,
+ * so the master volume, the limiter and the ducking of the score apply. A
+ * line holds its place on that graph from its first piece to its last, so
+ * the music does not swell in the pauses between sentences.
+ */
+export type VoiceOutput = { context: AudioContext; destination: AudioNode; volume: number; begin: () => number; end: (token: number) => void };
+
 export type VoiceBoxOptions = {
   /** How soon the server is asked again while its answer may still change. */
   pollMs?: number;
@@ -68,6 +76,10 @@ export class VoiceBox {
   private browserVoices: SpeechSynthesisVoice[] = [];
   private assigned = new Map<VoiceId, string>();
   private speakingListener: ((speaking: boolean) => void) | null = null;
+  private output: (() => VoiceOutput | null) | null = null;
+  /** The line now speaking on the engine's graph, so it can be released when it ends or is stopped. */
+  private held: { out: VoiceOutput; token: number } | null = null;
+  private routed = false;
   private statusListener: ((status: VoiceStatus) => void) | null = null;
   private loadListener: ((load: VoiceLoad) => void) | null = null;
   private readyWaiters = new Set<() => void>();
@@ -100,6 +112,8 @@ export class VoiceBox {
   }
 
   onSpeaking(listener: ((speaking: boolean) => void) | null) { this.speakingListener = listener; }
+  /** Plays through the game's audio engine whenever it offers an output; otherwise through this box's own context. */
+  setOutput(output: (() => VoiceOutput | null) | null) { this.output = output; }
   onStatus(listener: ((status: VoiceStatus) => void) | null) { this.statusListener = listener; listener?.(this.status); }
   onLoad(listener: ((load: VoiceLoad) => void) | null) { this.loadListener = listener; listener?.(this.load); }
   get voiceStatus() { return this.status; }
@@ -107,7 +121,8 @@ export class VoiceBox {
 
   setVolume(volume: number) {
     this.volume = Math.max(0, Math.min(1, volume));
-    this.playback?.setVolume(this.volume);
+    // A line on the engine's graph takes its level from the engine's voice channel.
+    if (!this.routed) this.playback?.setVolume(this.volume);
     if (this.element) this.element.volume = this.volume;
   }
 
@@ -135,6 +150,7 @@ export class VoiceBox {
     this.live = new AbortController();
     this.playback?.stop();
     this.playback = null;
+    this.release();
     this.element?.pause();
     this.element = null;
     try { window.speechSynthesis?.cancel(); } catch { /* Not supported. */ }
@@ -230,6 +246,7 @@ export class VoiceBox {
     await this.waitForReady();
     if (generation !== this.generation || this.disposed) return;
     const spoke = (this.status === "neural" && (await this.neuralSay(line, generation))) || (generation === this.generation && (await this.browserSay(line)));
+    if (generation === this.generation) this.release();
     if (generation !== this.generation) return;
     if (spoke) line.onEnd?.();
     if (!spoke) this.setSpeaking(false);
@@ -304,16 +321,34 @@ export class VoiceBox {
     return this.context;
   }
 
+  private release() {
+    const held = this.held;
+    this.held = null;
+    if (held) held.out.end(held.token);
+  }
+
   /** Decodes as soon as the data arrives, so the next piece is ready when this one ends. */
   private async decode(data: Promise<ArrayBuffer | null>): Promise<AudioBuffer | ArrayBuffer | null> {
     const bytes = await data;
     if (!bytes) return null;
-    const context = this.audioContext();
+    const context = this.output?.()?.context ?? this.audioContext();
     if (!context) return bytes;
     try { return await context.decodeAudioData(bytes.slice(0)); } catch { return bytes; }
   }
 
   private async play(audio: AudioBuffer | ArrayBuffer, voice: VoiceId) {
+    const out = this.output?.() ?? null;
+    if (out && !(audio instanceof ArrayBuffer)) {
+      try {
+        if (!this.held) this.held = { out, token: out.begin() };
+        const playback = playWithFx(out.context, audio, voices[voice].fx, out.volume, out.destination);
+        this.playback = playback;
+        this.routed = true;
+        await playback.done;
+        if (this.playback === playback) { this.playback = null; this.routed = false; }
+        return;
+      } catch { this.routed = false; /* This box's own context still works. */ }
+    }
     const context = this.audioContext();
     if (context && !(audio instanceof ArrayBuffer)) {
       try {

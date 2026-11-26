@@ -110,6 +110,8 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const [tauntError, setTauntError] = useState(""), [recapError, setRecapError] = useState("");
   /** The device's mix (master, ambience, interface, narration, subtitles), and whether sound is reaching the speakers. */
   const [mixer, setMixer] = useState<MixerPrefs>(readMixer), [audioLive, setAudioLive] = useState(false);
+  /** The Oracle of Delphi is consulting the model: the temple's music gathers. */
+  const [oracleThinking, setOracleThinking] = useState(false);
   const [run, setRun] = useState<Run | null>(null), [result, setResult] = useState<GameState | null>(null);
   /** What happened in the finished round and what was said about it, for the round report. */
   const [roundLog, setRoundLog] = useState<RoundLog>(emptyLog);
@@ -183,9 +185,12 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   }, [prefs.sound]);
   useEffect(() => {
     const box = new VoiceBox(); voice.current = box; box.onSpeaking(setSpeaking); box.onStatus(setVoiceStatus); box.onLoad(setVoiceLoad);
+    // The AI voices play on the game's own audio graph while it is live: mixed, ducked under and limited with everything else.
+    box.setOutput(() => audio.current?.voiceOutput() ?? null);
     return () => { box.dispose(); voice.current = null; };
   }, []);
-  useEffect(() => { voice.current?.setVolume(voicePrefs.volume * mixer.master); if (!voicePrefs.voice) voice.current?.stop(); try { localStorage.setItem(VOICE_PREFS, JSON.stringify(voicePrefs)); } catch { /* Storage is optional. */ } }, [voicePrefs, mixer.master]);
+  // "Music & sounds" off silences every sound, the voices included.
+  useEffect(() => { voice.current?.setVolume(prefs.sound ? voicePrefs.volume * mixer.master : 0); if (!voicePrefs.voice || !prefs.sound) voice.current?.stop(); try { localStorage.setItem(VOICE_PREFS, JSON.stringify(voicePrefs)); } catch { /* Storage is optional. */ } }, [voicePrefs, mixer.master, prefs.sound]);
   useEffect(() => { try { localStorage.setItem(saveKey, JSON.stringify(save)); localStorage.setItem(preferencesKey, JSON.stringify(prefs)); setStorageError(""); } catch { setStorageError("Browser saving is unavailable. Keep this tab open to preserve your voyage."); } }, [save, prefs, saveKey, preferencesKey]);
   useEffect(() => { if (previousPreferences.current !== prefs) { previousPreferences.current = prefs; online?.command({ type: "preferences", preferences: prefs }); } }, [prefs, online]);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: "instant" }); }, [screen]);
@@ -214,7 +219,8 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     };
   }, [prefs.difficulty]);
   // The mixer: the master and each channel. Settings stay audible, so a slider can be judged by ear.
-  useEffect(() => { audio.current?.update({ enabled: prefs.sound, music: prefs.music, effects: prefs.effects, ducked: speaking, quiet: false, mood: screen === "ending" ? "home" : screen === "play" ? selected === "bow" ? "home" : "danger" : "voyage", master: mixer.master, ambience: mixer.ambience, voice: voicePrefs.voice ? voicePrefs.volume : 0, ui: mixer.ui }); }, [prefs.sound, prefs.music, prefs.effects, screen, selected, speaking, mixer, voicePrefs.voice, voicePrefs.volume]);
+  // A natural voice ducks the score from inside the engine; the browser's own speech can only tell it that someone is speaking.
+  useEffect(() => { audio.current?.update({ enabled: prefs.sound, music: prefs.music, effects: prefs.effects, ducked: speaking && voiceStatus !== "neural", quiet: false, mood: screen === "ending" ? "home" : screen === "play" ? selected === "bow" ? "home" : "danger" : "voyage", master: mixer.master, ambience: mixer.ambience, voice: voicePrefs.voice ? voicePrefs.volume : 0, narration: mixer.narrationVolume, ui: mixer.ui }); }, [prefs.sound, prefs.music, prefs.effects, screen, selected, speaking, voiceStatus, mixer, voicePrefs.voice, voicePrefs.volume]);
   useEffect(() => { void checkModel(); }, []);
   // Starting a model service is noticed without a reload.
   useEffect(() => {
@@ -266,6 +272,8 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     rivalOnline, rivalChecking: rival.status === "checking", aiReady: aiState === "ready" && !tauntError, oracleLoading: oracle.status === "loading",
     exhibition, planId: tactic.plan.planId, runKey: screen === "play" && run ? run.key : null,
     recap: recap === "pending" ? "pending" : recap ? "text" : "none", dialog: restart || assistance || oracleOpen,
+    // Divine Wrath: the hardest difficulty, in a real round (not a practice, a demo or the lab).
+    wrath: prefs.difficulty === "hard" && !run?.practice && !run?.demo && !run?.lab, oracleThinking,
   });
   const speakLive = director.speakLive;
   // A live line waits for a recorded one to finish rather than talking over it.
@@ -559,7 +567,8 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   else if (screen === "oracle") view = <OracleOfDelphi save={save} memory={delphi} player={{ name: account?.name ?? null, signedIn: !!online }} quality={quality} still={sceneStill}
     model={{ status: rival.status, message: rival.message, name: rival.model }} voiceOn={voicePrefs.voice} speaking={speaking} subtitles={mixer.subtitles} corner={corner} headingRef={heading}
     onSpeak={speakAsPythia} onSilence={silence} onVoice={on => setVoicePrefs(old => ({ ...old, voice: on }))} onSubtitles={on => setMixer(old => ({ ...old, subtitles: on }))}
-    onSound={cues => audio.current?.play(cues)} onLeave={() => navigate(oracleFrom === "result" && !result ? "map" : oracleFrom)} onMenu={() => navigate("title")} onCheck={() => void checkModel()} onSettings={() => openSettings("ai")} />;
+    onSound={cues => audio.current?.play(cues)} onStage={stage => setOracleThinking(stage !== null)} onMusic={moment => moment === "prophecy" ? audio.current?.stinger("prophecy") : audio.current?.uiSound("oracle")}
+    onLeave={() => navigate(oracleFrom === "result" && !result ? "map" : oracleFrom)} onMenu={() => navigate("title")} onCheck={() => void checkModel()} onSettings={() => openSettings("ai")} />;
   else if (screen === "ending") view = <Ending save={save} corner={corner} headingRef={heading} onMap={() => navigate("map")} onNewVoyage={() => setRestart(true)} onMenu={() => navigate("title")} />;
   else if (screen === "howto") view = <HowToPlay corner={corner} headingRef={heading} canDemo={rivalOnline} onDemo={launchDemo} onLab={() => navigate("lab")} onMenu={() => navigate("title")} />;
   else if (screen === "credits") view = <Credits corner={corner} headingRef={heading} onMenu={() => navigate("title")} />;
@@ -619,7 +628,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
         trial: item.trialId, question: item.question, picked: item.options[picked], answer: item.options[item.answer], correct: picked === item.answer,
         evidence: item.evidence, ref: item.source.kind === "odyssey" ? `Homer, Odyssey, ${item.source.ref}` : item.source.ref,
         model: item.generation.model, ms: item.generation.ms, retrieval: item.retrieval.mode === "hybrid" ? `${item.retrieval.embedder} meaning search with BM25 keywords` : "BM25 keyword search", mock: !!item.mock,
-      }].slice(-3) }))} onSolved={() => { audio.current?.sample("gate-open"); setOracleKeys(keys => keys.includes(selected) ? keys : [...keys, selected]); }} onEnter={enterGate} onAgain={() => consultOracle(selected)} onClose={closeOracle} />}
+      }].slice(-3) }))} onSolved={() => { setOracleKeys(keys => keys.includes(selected) ? keys : [...keys, selected]); }} onEnter={enterGate} onAgain={() => consultOracle(selected)} onClose={closeOracle} />}
       {restart && <div className="a-modal-backdrop cn-modal-backdrop"><section className="a-modal a-paper cn-modal" role="dialog" aria-modal="true" aria-labelledby="a-restart-title"><h2 id="a-restart-title">Begin a new voyage?</h2><p>This clears your voyage, best scores and medals.</p><div className="a-actions"><button autoFocus className="a-btn" onClick={() => setRestart(false)}>Keep this voyage</button><button className="a-btn a-primary" onClick={newVoyage}>New voyage</button></div></section></div>}
       {assistance && <div className="a-modal-backdrop cn-modal-backdrop"><section className="a-modal a-paper cn-modal" role="dialog" aria-modal="true" aria-labelledby="a-assist-title"><h2 id="a-assist-title">A little help from Athena.</h2><p>Your voyage marks this trial Assisted, with no medal or score. You can replay it later.</p><div className="a-actions"><button autoFocus className="a-btn" onClick={() => setAssistance(false)}>Keep trying</button><button className="a-btn a-primary" onClick={useAssistance}>Accept Athena’s help</button></div></section></div>}
     </MotionConfig>

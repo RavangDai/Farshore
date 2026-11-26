@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { LINES, PLACES, SAMPLES, TRIAL_PLACE, UI_SAMPLES, ambienceUrl, lineUrl, musicUrl, pickFormat, sampleUrl } from "../src/lib/audio/library.ts";
+import { LINES, PLACES, SAMPLES, TRIAL_PLACE, ambienceUrl, lineUrl, pickFormat, sampleUrl } from "../src/lib/audio/library.ts";
+import { CUES, STINGERS, stemUrl, stingerUrl } from "../src/lib/audio/score.ts";
 import { voices } from "../src/lib/arcade/rivals.ts";
 import { trials } from "../src/lib/arcade/arcade.ts";
 
@@ -20,7 +21,8 @@ test("the registry carries the pack's scenes, narration, lines, subtitles and ef
     assert.equal(LINES[id].subtitle, line.subtitle, `${id} subtitle`);
     assert.equal(LINES[id].role, line.role, `${id} role`);
   }
-  assert.deepEqual(Object.keys(SAMPLES).sort(), Object.keys(pack.sfx).sort());
+  // Every pack effect, plus the whispered phrases made for FARSHORE (scripts/audio/render-whispers.mjs).
+  assert.deepEqual(Object.keys(SAMPLES).filter(n => !n.startsWith("whisper-")).sort(), Object.keys(pack.sfx).sort());
 });
 
 test("each speaker has one consistent voice; narration is the bard's and the Oracle has its own", () => {
@@ -37,19 +39,19 @@ test("each speaker has one consistent voice; narration is the bard's and the Ora
 
 test("every mastered file is in public/, in both formats", () => {
   for (const format of ["ogg", "mp3"]) {
-    for (const place of Object.keys(PLACES)) {
-      assert.ok(inPublic(musicUrl(place, format)), musicUrl(place, format));
-      assert.ok(inPublic(ambienceUrl(place, format)), ambienceUrl(place, format));
-    }
+    for (const place of Object.keys(PLACES)) assert.ok(inPublic(ambienceUrl(place, format)), ambienceUrl(place, format));
     for (const id of Object.keys(LINES)) assert.ok(inPublic(lineUrl(id, format)), lineUrl(id, format));
     for (const name of Object.keys(SAMPLES)) assert.ok(inPublic(sampleUrl(name, format)), sampleUrl(name, format));
+    for (const [cue, info] of Object.entries(CUES)) for (const stem of info.stems) assert.ok(inPublic(stemUrl(cue, stem, format)), stemUrl(cue, stem, format));
+    for (const id of Object.keys(STINGERS)) assert.ok(inPublic(stingerUrl(id, format)), stingerUrl(id, format));
   }
-  for (const name of UI_SAMPLES) assert.ok(name in SAMPLES);
 });
 
 test("generation status records truthfully which assets were upgraded", () => {
   for (const id of Object.keys(LINES)) assert.match(status.voice[id], /Kokoro-82M/, id);
-  for (const kind of ["music", "ambience", "sfx"]) for (const [name, note] of Object.entries(status[kind])) assert.match(note, /Original procedural starter/, `${kind}/${name} is still the starter`);
+  for (const kind of ["ambience", "sfx"]) for (const [name, note] of Object.entries(status[kind])) assert.match(note, name.startsWith("whisper-") ? /Kokoro-82M.*whispered/ : /Original procedural starter/, `${kind}/${name}`);
+  assert.equal(status.music, undefined, "the pack's music loops were replaced by the score");
+  for (const [cue, info] of Object.entries(CUES)) for (const stem of info.stems) assert.match(status.score[`${cue}-${stem}`], /MuseScore General/, `${cue}-${stem}`);
 });
 
 test("OGG where the browser decodes Vorbis, MP3 otherwise", () => {

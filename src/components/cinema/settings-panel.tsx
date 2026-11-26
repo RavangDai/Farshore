@@ -67,10 +67,11 @@ export function SettingsPanel(p: Props) {
       <Toggle on={p.prefs.sound} onClick={p.onToggleSound} title="Music & sounds" note="Turns every sound off or on. Every cue is also shown on screen." />
       <section className="cn-mixer" aria-label="Volume" data-off={!p.prefs.sound || undefined}>
         <Slider label="Master" value={p.mixer.master} onChange={v => p.setMixer(m => ({ ...m, master: v }))} />
-        <Slider label="Music" value={p.prefs.music} onChange={v => p.setPrefs(o => ({ ...o, music: v }))} />
+        <Slider label="Score" value={p.prefs.music} onChange={v => p.setPrefs(o => ({ ...o, music: v }))} />
         <Slider label="Ambience" value={p.mixer.ambience} onChange={v => p.setMixer(m => ({ ...m, ambience: v }))} />
-        <Slider label="Voice" value={p.voicePrefs.volume} step={0.05} onChange={v => p.setVoicePrefs(o => ({ ...o, volume: v }))} />
         <Slider label="Effects" value={p.prefs.effects} onChange={v => p.setPrefs(o => ({ ...o, effects: v }))} />
+        <Slider label="Narration" value={p.mixer.narrationVolume} onChange={v => p.setMixer(m => ({ ...m, narrationVolume: v }))} />
+        <Slider label="AI voices" value={p.voicePrefs.volume} step={0.05} onChange={v => p.setVoicePrefs(o => ({ ...o, volume: v }))} />
         <Slider label="Interface" value={p.mixer.ui} onChange={v => p.setMixer(m => ({ ...m, ui: v }))} />
       </section>
       <Toggle on={p.mixer.narration} onClick={() => p.setMixer(m => ({ ...m, narration: !m.narration }))} title="Cinematic narration" note="The bard narrates the opening, each trial's arrival and the homecoming, once per voyage." />

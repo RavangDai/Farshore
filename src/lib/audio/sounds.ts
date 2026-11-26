@@ -448,7 +448,7 @@ export const sounds = {
   },
   /** Back: the same latch, lower, easing shut. */
   "ui-back-latch": {
-    seconds: 0.2, variants: 2, gain: 0.356,
+    seconds: 0.2, variants: 2, gain: 0.25,
     render: (sr, r) => layer(sr, 0.2, [modal(length(0.08, sr), sr, [{ freq: 1500, decay: 0.02, gain: 1 }, { freq: 3300, decay: 0.012, gain: 0.35 }], r), 1], [thud(sr, r, 0.08, 600, 0.03, 0.3), 0.6], [swish(sr, r, 0.18, 1800, 700, 1.2, 0.02, 0.12), 0.25]),
   },
   /** Choosing a tab, an option or an island: one lyre string and a bronze tick. */
@@ -468,7 +468,7 @@ export const sounds = {
   },
   /** Closing a panel: a gentle descending breath, glass settling. */
   "ui-close": {
-    seconds: 0.8, variants: 2, gain: 0.16,
+    seconds: 0.8, variants: 2, gain: 0.13,
     render: (sr, r) => layer(sr, 0.8, [swish(sr, r, 0.75, 2400, 450, 1.1, 0.08, 0.5), 1], [bell(sr, r, 0.45, hz(86), 0.35, [1, 2.4, 3.9], [1, 0.3, 0.1]), 0.07, 0.04], [bell(sr, r, 0.5, hz(79), 0.4, [1, 2.4, 3.9], [1, 0.3, 0.1]), 0.06, 0.17]),
   },
   /** Locked: a dull knock on old wood and stone. */

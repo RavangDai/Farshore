@@ -44,6 +44,8 @@ type Input = {
   wrath: boolean;
   /** The Oracle of Delphi is consulting the model. */
   oracleThinking: boolean;
+  /** The round just won cleared its trial for the first time (the next island opens). */
+  achievement: boolean;
 };
 
 const seconds = () => performance.now() / 1000;
@@ -206,8 +208,8 @@ export function useAudioDirector(input: Input) {
     const key = `${input.runKey}:${outcome}`;
     if (outcome === "victory" && resultSaid.current !== key + ":chime") {
       resultSaid.current = key + ":chime";
-      // The trial is complete: a bronze chime seals its checkpoint on the chart, after the stinger has spoken.
-      window.setTimeout(() => { if (latest.current.screen === "result") latest.current.audio.current?.uiSound("chime"); }, 4200);
+      // The trial is complete: a bronze chime seals its checkpoint, after the stinger has spoken; a first clear earns a rising flourish.
+      window.setTimeout(() => { if (latest.current.screen === "result") latest.current.audio.current?.uiSound(latest.current.achievement ? "unlock" : "chime"); }, 4200);
     }
     if (input.recap !== "none" || resultSaid.current === key) return;
     const t = window.setTimeout(() => {

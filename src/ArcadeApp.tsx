@@ -4,7 +4,8 @@ import { ArcadeRound } from "./components/play/arcade-round";
 import { RoundReport } from "./components/play/round-report";
 import { ARCADE_PREFS, ARCADE_SAVE, adaptivePlan, assistTrial, gamePlan, planDescription, clearedCount, medalFor, finishAttempt, newArcade, planLabel, readArcade, trialFor, trials, unlocked, standardPlan, type ArcadeSave, type Difficulty, type OpponentPlan, type TrialId } from "./lib/arcade/arcade";
 import { createGame, gameSummary, type GameState } from "./lib/arcade/arcade-runtime";
-import { VoyageAudio } from "./lib/audio/voyage-audio";
+import { VoyageAudio, type UiSound } from "./lib/audio/voyage-audio";
+import type { StingerId } from "./lib/audio/score";
 import { readMixer, writeMixer, type MixerPrefs } from "./lib/audio/mixer";
 import { useAudioDirector } from "./components/audio/use-audio-director";
 import { NarrationCaption } from "./components/audio/narration-caption";
@@ -112,6 +113,8 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const [mixer, setMixer] = useState<MixerPrefs>(readMixer), [audioLive, setAudioLive] = useState(false);
   /** The Oracle of Delphi is consulting the model: the temple's music gathers. */
   const [oracleThinking, setOracleThinking] = useState(false);
+  /** The round just won cleared its trial for the first time. */
+  const [achievement, setAchievement] = useState(false);
   const [run, setRun] = useState<Run | null>(null), [result, setResult] = useState<GameState | null>(null);
   /** What happened in the finished round and what was said about it, for the round report. */
   const [roundLog, setRoundLog] = useState<RoundLog>(emptyLog);
@@ -215,7 +218,13 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       mode: (m: BriefMode) => setBriefMode(m),
       quality: (q: QualityChoice) => setQualityChoice(q),
       // Starts a practice round directly, so browser checks of the in-play sound need no model (development only).
-      play: (trial: TrialId) => { setSelected(trial); setResult(null); setRun({ plan: standardPlan(trial), practice: true, modelPrepared: false, key: ++runKey.current }); setScreen("play"); },
+      play: (trial: TrialId, practice = true) => { setSelected(trial); setResult(null); setRun({ plan: standardPlan(trial), practice, modelPrepared: false, key: ++runKey.current }); setScreen("play"); },
+      // The live mix (duck depth, stem levels, the peril muffle), for the sound checks.
+      audio: () => audio.current?.debug() ?? null,
+      difficulty: (d: Difficulty) => setPrefs(p => ({ ...p, difficulty: d })),
+      sound: (name: UiSound) => audio.current?.uiSound(name),
+      stinger: (id: StingerId) => audio.current?.stinger(id),
+      volumes: (p: { music?: number; effects?: number }, m: Partial<MixerPrefs> = {}) => { setPrefs(o => ({ ...o, ...p })); setMixer(o => ({ ...o, ...m })); },
     };
   }, [prefs.difficulty]);
   // The mixer: the master and each channel. Settings stay audible, so a slider can be judged by ear.
@@ -273,7 +282,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     exhibition, planId: tactic.plan.planId, runKey: screen === "play" && run ? run.key : null,
     recap: recap === "pending" ? "pending" : recap ? "text" : "none", dialog: restart || assistance || oracleOpen,
     // Divine Wrath: the hardest difficulty, in a real round (not a practice, a demo or the lab).
-    wrath: prefs.difficulty === "hard" && !run?.practice && !run?.demo && !run?.lab, oracleThinking,
+    wrath: prefs.difficulty === "hard" && !run?.practice && !run?.demo && !run?.lab, oracleThinking, achievement,
   });
   const speakLive = director.speakLive;
   // A live line waits for a recorded one to finish rather than talking over it.
@@ -416,8 +425,11 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       setScreen("lab");
       return;
     }
+    // A first clear opens the next island: that is the voyage's achievement, and it sounds like one.
+    setAchievement(false);
     if (!round.practice) {
       const summary = gameSummary(round);
+      setAchievement(round.won && clearedCount(finishAttempt(save, selected, summary)) > clearedCount(save));
       setSave(old => finishAttempt(old, selected, summary));
       online?.command({ type: "complete", trialId: selected, summary });
     }

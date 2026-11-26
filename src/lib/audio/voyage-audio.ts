@@ -634,6 +634,23 @@ export class VoyageAudio {
     return stopped ? "stopped" : "done";
   }
 
+  /** What the mix is doing now, for browser checks (development hooks only). */
+  debug() {
+    const ctx = this.context;
+    if (!ctx) return null;
+    const stems = Object.fromEntries(Object.entries(this.playing?.stems ?? {}).map(([k, v]) => [k, +v.gain.gain.value.toFixed(3)]));
+    return {
+      state: ctx.state, time: +ctx.currentTime.toFixed(2), cue: this.playing?.id ?? null, stems, motion: +(this.playing?.motion.gain.value ?? 0).toFixed(3),
+      scoreDuckDb: +(20 * Math.log10(Math.max(1e-6, this.scoreDuck!.gain.value))).toFixed(1),
+      ambienceDuckDb: +(20 * Math.log10(Math.max(1e-6, this.ambienceDuck!.gain.value))).toFixed(1),
+      effectsDuckDb: +(20 * Math.log10(Math.max(1e-6, this.effectsDuck!.gain.value))).toFixed(1),
+      pocketDb: +this.speechCut!.gain.value.toFixed(1), muffleHz: Math.round(this.muffle!.frequency.value),
+      wrath: +this.wrathGain!.gain.value.toFixed(3), underscore: +this.underscoreGain!.gain.value.toFixed(3),
+      speaking: this.speaking.size, tension: this.tension, peril: this.peril, narrating: this.narration?.id ?? null,
+      decodedMb: +([...this.samples.values()].reduce((n, b) => n + b.length * b.numberOfChannels * 4, 0) / 1048576).toFixed(1),
+    };
+  }
+
   stopNarration() {
     this.narrationGen++;
     const current = this.narration;
@@ -983,7 +1000,14 @@ export class VoyageAudio {
    * does. Never over a voice, and never so often that it becomes a pattern.
    */
   private wrathEvents(now: number) {
-    if (!this.mix || this.mix.wrath <= 0 || this.scoreInput?.screen !== "play") return;
+    if (!this.mix || this.mix.wrath <= 0 || this.scoreInput?.screen !== "play") {
+      // A round that ends inside a sudden silence must not leave the world silent.
+      if (this.hushUntil) {
+        this.hushUntil = 0;
+        for (const hush of [this.hushScore!, this.hushAmbience!]) { this.hold(hush.gain, now); hush.gain.setTargetAtTime(1, now, 0.4); }
+      }
+      return;
+    }
     if (this.hushUntil && now >= this.hushUntil) {
       this.hushUntil = 0;
       this.start("divine-impact", this.effects!, { gain: 0.9, distance: 0.2 });

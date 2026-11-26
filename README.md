@@ -120,6 +120,7 @@ tests/               Node test suites (npm test)
 scripts/             Development and production launchers, the model evaluation and the map builder
 docs/                Design notes, credits, model evaluation results and screenshots
 colab/               Notebook that serves the model and voice from Google Colab
+kaggle/              The same for a Kaggle GPU, without the voice (read its account warning)
 ```
 
 | To change | Edit |
@@ -154,6 +155,10 @@ On a CPU-only laptop, a rival strategy takes about 15 seconds (shown with progre
 - the Kokoro-82M voice.
 
 Step 1 picks a preset. The default has Qwen3.5 9B planning and writing the Oracle's questions, Qwen3.5 4B commenting, and EmbeddingGemma searching the passages; the others are Gemma 4, the measured Gemma 3 setup, Fast and Max. The last steps test each job through the public address the way the game calls it, then print the `FARSHORE_*` lines to paste into `.env`. Restart the game server after pasting. Keep the Colab tab open while you play; the address and key change each session.
+
+**On Kaggle (personal use, at your account's risk).** [`kaggle/farshore_model_server.ipynb`](kaggle/farshore_model_server.ipynb) is the same server for a Kaggle GPU. On Kaggle create a notebook, choose *File → Import Notebook*, set the accelerator to GPU T4 x2 and Internet on, use *Run All*, and paste the lines it prints into `.env`. It serves no voice (Kaggle's Python 3.13 is too new for Kokoro's package), so the game speaks with its built-in one.
+
+Both hosts restrict this kind of use. Kaggle's [Acceptable Use Policy](https://www.kaggle.com/aup) lists "server farming" and "activity unrelated to ML data science" as abuse, and [Colab's FAQ](https://research.google.com/colaboratory/faq.html) disallows "web service offerings not related to interactive compute with Colab", so either may end the session or act on the account. Ollama on your own computer, or a hosted API, has no such risk.
 
 **Online accounts.** Signed-in players add an OpenAI, Groq or OpenRouter connection under Account.
 

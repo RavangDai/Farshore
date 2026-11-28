@@ -8,11 +8,13 @@ import { uiSound } from "../../lib/audio/ui-bus";
  * The Oracle's Key: the question that opens an encounter.
  *
  * Shows the question and its four options. Once the player answers, it shows
- * the verdict, the explanation and the quoted passage from the Odyssey, and
+ * the verdict, the explanation and the quoted passage with its source (Homer,
+ * Bulfinch or the encyclopedia, with its licence and link), and
  * offers the way in (or another question). "How the Oracle chose this
- * question" lays out the retrieval-augmented generation behind it: the search
- * and the passages it ranked, the model that wrote the question, every check
- * the server made, and the shuffle.
+ * question" lays out the retrieval-augmented generation behind it: the facet,
+ * the search, what was left out as recently asked, the rerank, the passages
+ * chosen, the model that wrote the question, every check the server made, and
+ * the shuffle.
  */
 
 type Props = {
@@ -37,41 +39,52 @@ function Passage({ item }: { item: OracleQuestion }) {
   return <p className="fs-oracle-passage">{text.slice(0, at)}<mark>{text.slice(at, end)}</mark>{text.slice(end)}</p>;
 }
 
+/** Where a passage comes from, as a reader would cite it. */
+export function citation(source: Pick<OracleQuestion["source"], "kind" | "ref" | "work" | "section">) {
+  if (source.kind === "odyssey") return `Homer, Odyssey, ${source.ref} (Butler)`;
+  if (source.kind === "reference") return `${source.work}${source.section && source.section !== "Introduction" ? `, ${source.section}` : ""}`;
+  return source.ref;
+}
+
 function Inspector({ item }: { item: OracleQuestion }) {
-  const r = item.retrieval, used = new Map(r.chosen.map(c => [c.id, c.label]));
-  const pool = item.source.kind === "lore" ? "the trial's book and the game's notes" : "the trial's book of the Odyssey and the game's notes";
+  const r = item.retrieval, used = new Map(r.chosen.map(c => [c.id, c.label])), lib = item.corpus;
+  const labels = r.chosen.map(c => c.label);
   return (
     <details className="fs-oracle-inspector">
       <summary><Sparkles size={15} /> How the Oracle chose this question</summary>
       <ol className="fs-oracle-steps">
         <li>
           <h3><Search size={14} /> Retrieve</h3>
-          <p>Query: <q>{r.query}</q></p>
+          <p>Facet: <q>{r.facet?.label ?? r.query}</q></p>
           <p className="fs-oracle-small">
+            {r.facets ? `One of ${r.facets} facets of this trial, the ones you met lately skipped. ` : ""}
             {r.mode === "hybrid"
               ? `Ranked by meaning (${r.embedder} embeddings, ${Math.round(r.weights.semantic * 100)}%) and by words (BM25, ${Math.round(r.weights.keyword * 100)}%)`
-              : r.note ?? "Ranked by words only (BM25): no embedding service is connected"}
-            {` across ${r.pool} passages of ${pool} in ${r.ms} ms. `}
+              : `Ranked by words only (BM25)${r.note ? "" : ": no embedding service is connected,"}`}
+            {` across ${r.pool} passages on this trial in ${r.ms} ms. `}
+            {!!r.skipped && `${r.skipped} passage${r.skipped === 1 ? " was" : "s were"} left out: a recent question came from ${r.skipped === 1 ? "it" : "them"}, or from one saying the same. `}
+            {r.reranker ? `The shortlist was reranked by ${r.reranker}, a cross-encoder that reads the facet and each passage together. ` : ""}
             {r.index.builtMs !== null && `Index of ${r.index.passages} passages ${r.index.cached ? "loaded from cache" : `built in ${(r.index.builtMs / 1000).toFixed(1)} s`}.`}
           </p>
+          {r.note && <p className="fs-oracle-small">{r.note}</p>}
           <table className="fs-oracle-table">
-            <thead><tr><th scope="col">Passage</th><th scope="col">Meaning</th><th scope="col">Words</th><th scope="col">Score</th><th scope="col">Used</th></tr></thead>
+            <thead><tr><th scope="col">Passage</th><th scope="col">Meaning</th><th scope="col">Words</th><th scope="col">Score</th>{r.reranker && <th scope="col">Rerank</th>}<th scope="col">Used</th></tr></thead>
             <tbody>
               {r.candidates.map(c => (
                 <tr key={c.id} data-used={used.has(c.id) || undefined} data-source={c.id === item.source.id || undefined}>
-                  <th scope="row">{c.ref}</th><td>{pct(c.semantic)}</td><td>{pct(c.keyword)}</td><td>{pct(c.score)}</td>
+                  <th scope="row">{c.kind === "odyssey" ? `Odyssey, ${c.ref}` : c.ref}</th><td>{pct(c.semantic)}</td><td>{pct(c.keyword)}</td><td>{pct(c.score)}</td>{r.reranker && <td>{pct(c.rerank ?? null)}</td>}
                   <td>{used.get(c.id) ?? ""}{c.id === item.source.id ? " ★" : ""}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="fs-oracle-small">The best six are kept; two are drawn from them by score, so the question changes each time. ★ is the passage the question came from.</p>
+          <p className="fs-oracle-small">The best eight are kept. P1 is drawn from the top four by score; {labels.slice(1).join(" and ")} {labels.length > 2 ? "are" : "is"} chosen to be relevant but unlike it, from other works where possible (maximal marginal relevance). ★ is the passage the question came from.</p>
         </li>
         <li>
           <h3><Sparkles size={14} /> Generate</h3>
           <p className="fs-oracle-small">{item.mock
             ? "Test mode: no model was asked. The question was made by blanking one word of a line from P1, then checked like any other."
-            : `${item.generation.model} wrote the question from ${r.chosen.map(c => c.label).join(" and ")} only, as JSON in a fixed schema, in ${(item.generation.ms / 1000).toFixed(1)} s (temperature ${item.generation.temperature}).`}</p>
+            : `${item.generation.model} wrote the question from ${labels.join(", ")} only, as JSON in a fixed schema, in ${(item.generation.ms / 1000).toFixed(1)} s (temperature ${item.generation.temperature}). It was shown your recent questions and their answers, and asked: “${item.generation.style}”`}</p>
           {item.generation.rejected?.map(x => <p key={x.attempt} className="fs-oracle-small fs-oracle-rejected"><X size={12} /> Attempt {x.attempt} set aside: {x.failed.join("; ")}.</p>)}
         </li>
         <li>
@@ -85,7 +98,7 @@ function Inspector({ item }: { item: OracleQuestion }) {
           <p className="fs-oracle-small">The server shuffled the four options. The order the model wrote them in is never shown.</p>
         </li>
       </ol>
-      <p className="fs-oracle-small fs-oracle-corpus">Knowledge base: {item.corpus.work}, translated by {item.corpus.translator}, Project Gutenberg eBook {item.corpus.gutenberg}, plus the game&apos;s own episode notes: {item.corpus.passages} passages in all.</p>
+      <p className="fs-oracle-small fs-oracle-corpus">Library: {lib.odyssey.work}, all {lib.odyssey.books} books, translated by {lib.odyssey.translator} (Project Gutenberg eBook {lib.odyssey.gutenberg}); Bulfinch&apos;s Mythology; and {lib.references.works - 1} Wikipedia articles saved at fixed revisions on {lib.references.built} (CC BY-SA 4.0); with the game&apos;s own episode notes: {lib.passages} passages in all.</p>
     </details>
   );
 }
@@ -137,8 +150,8 @@ export function OracleKey({ trialTitle, state, onSolved, onAnswer, onEnter, onAg
         {state.status === "loading" && (
           <div className="fs-oracle-wait" role="status" aria-live="polite">
             <Loader2 size={22} className="fs-spin" />
-            <h2 id="fs-oracle-title">The Oracle consults the Odyssey…</h2>
-            <p className="fs-oracle-small">A question from Homer&apos;s own words · {elapsed} s{elapsed > 20 ? " · this can take a minute" : ""}</p>
+            <h2 id="fs-oracle-title">The Oracle consults the scrolls…</h2>
+            <p className="fs-oracle-small">A question from Homer and the scholars, unlike your last · {elapsed} s{elapsed > 20 ? " · this can take a minute" : ""}</p>
           </div>
         )}
         {state.status === "error" && (
@@ -172,7 +185,7 @@ export function OracleKey({ trialTitle, state, onSolved, onAnswer, onEnter, onAg
                 <p>{item.explanation}</p>
                 <figure className="fs-oracle-source">
                   <blockquote>{item.evidence}</blockquote>
-                  <figcaption><BookOpen size={13} /> {item.source.kind === "odyssey" ? `Homer, Odyssey, ${item.source.ref} (Butler)` : item.source.ref} · <a href={item.source.url} target="_blank" rel="noreferrer">Read the book</a></figcaption>
+                  <figcaption><BookOpen size={13} /> {citation(item.source)}{item.source.kind === "reference" ? ` · ${item.source.licence}` : ""} · <a href={item.source.url} target="_blank" rel="noreferrer">{item.source.kind === "odyssey" ? "Read the book" : "Read the source"}</a></figcaption>
                 </figure>
                 <details className="fs-oracle-full"><summary>The whole passage</summary><Passage item={item} /></details>
               </div>

@@ -1,7 +1,9 @@
 import { z } from "zod/v3";
 import { trialFor, trials, type TrialId } from "../../src/lib/arcade/arcade.ts";
-import { wantsDetail, type OracleRequest } from "../../src/lib/delphi/context.ts";
+import { asksAboutMyth, wantsDetail, type OracleRequest } from "../../src/lib/delphi/context.ts";
 import type { OracleEvent } from "../../src/lib/delphi/client.ts";
+import type { ScrollSource } from "../../src/lib/delphi/types.ts";
+import { searchLibrary, tokens, type Passage } from "../oracle/retrieval.ts";
 import { COMPUTED, cleanSentence, evidenceUsed, falseProgress, misplacedFigure, numbersOf, strayNumber, takeSentences } from "../../src/lib/delphi/grounding.ts";
 import { chatJson, ModelError } from "../lib/chat.ts";
 import type { ModelConnection } from "../turn.ts";
@@ -17,6 +19,11 @@ import { streamChat, type ChatMessage } from "./stream.ts";
  * A prophecy is one structured reply: title, words, advice, the facts it was
  * read from, and one measurable sign picked by id from those the game offers.
  * The game judges that sign later; the model has no say in it.
+ *
+ * A question about the myth itself ("Who was Scylla?") is also answered from
+ * THE SCROLLS: the passages of the Oracle's library (Homer, Bulfinch, the
+ * encyclopedia) that the same retrieval as the Oracle's Key finds for it. The
+ * scrolls she drew on are sent with the answer, with their links.
  */
 
 const TRIAL = z.enum(trials.map(t => t.id) as [TrialId, ...TrialId[]]);
@@ -56,7 +63,7 @@ Address the player as "you", and now and then as Odysseus or by the name given.
 Say something true you saw them do, then something they can do about it. One image at most, then plain words.
 Speak of the player and the trial, not of yourself, the temple or its smoke. Begin differently every time.
 Two or three sentences unless asked for detail, then at most six. Full stops and commas only: no dashes, no ellipses.
-You know Greek myth and may speak of its gods and stories.
+THE SCROLLS, when given, hold what Homer and later writers recorded of the myth. When the player asks about the story, its people, gods or places, answer from THE SCROLLS and say where it is written: as Homer tells it, or as the writer or scholars the scroll names. Do not add to the myth what THE SCROLLS do not hold. In the story Odysseus is he, never you.
 
 TRUTH
 THE RECORD is everything you have seen of this player. Speak of their rounds, defeats, victories, habits and times only from it.
@@ -84,7 +91,7 @@ function trialNotes(id: TrialId) {
  * change between questions, so they stay in a local server's prompt cache, and
  * a follow-up about the same trial re-reads nothing but the new words.
  */
-export function pythiaPrompt(data: PythiaInput): { system: string; record: string; ask: string; recordTexts: string[] } {
+export function pythiaPrompt(data: PythiaInput, scrolls: Passage[] = []): { system: string; record: string; ask: string; recordTexts: string[] } {
   const c = data.context, section = (title: string, items: string[]) => (items.length ? `${title}\n${items.map(i => `- ${i}`).join("\n")}` : "");
   const name = c.focus ? trialFor(c.focus.trial).title : "";
   const record = [
@@ -102,8 +109,26 @@ export function pythiaPrompt(data: PythiaInput): { system: string; record: strin
   const detail = !!data.question && wantsDetail(data.question);
   const ask = data.kind === "greeting"
     ? `The player has just entered and has said nothing. Greet them in two sentences${c.changes.length ? ", noticing what has changed since they last came" : c.memory.some(m => /first visit/.test(m)) ? ", as one you have watched but never met" : ""}. They stand in your temple at Delphi, not at a trial. Name one specific thing from THE RECORD. Do not offer help or ask a question.`
-    : data.kind === "question" ? `The player asks: ${data.question}${name ? `\n(This concerns ${name}.)` : ""}\n\nAnswer them as Pythia${detail ? ", in up to six sentences, since they ask for detail" : " in two or three sentences"}.` : "";
-  return { system: PYTHIA_PROMPT, record, ask, recordTexts: [record, data.question ?? "", ...data.history.map(h => h.text)] };
+    : data.kind === "question" ? `${scrolls.length ? `${scrollBlock(scrolls)}\n\n` : ""}The player asks: ${data.question}${name ? `\n(This concerns ${name}.)` : ""}\n\nAnswer them as Pythia${detail ? ", in up to six sentences, since they ask for detail" : " in two or three sentences"}${scrolls.length ? ", from THE SCROLLS if they ask about the myth" : ""}.` : "";
+  return { system: PYTHIA_PROMPT, record, ask, recordTexts: [record, data.question ?? "", ...data.history.map(h => h.text), ...scrolls.map(p => p.text)] };
+}
+
+/** How a scroll is cited, to the model and to the player. */
+const scrollTitle = (p: Passage) => (p.kind === "odyssey" ? `Homer, Odyssey, ${p.ref}` : p.kind === "lore" ? p.ref : `${p.work}${p.section && p.section !== "Introduction" ? `, ${p.section}` : ""}`);
+export const scrollBlock = (scrolls: Passage[]) => `THE SCROLLS, about the myth and not the player:\n${scrolls.map((p, i) => `S${i + 1} (${scrollTitle(p)}): ${p.text}`).join("\n")}`;
+
+/** The scrolls for a question about the myth, or none for a question about the player's own play. */
+export async function scrollsFor(data: PythiaInput): Promise<Passage[]> {
+  if (data.kind !== "question" || !data.question || !asksAboutMyth(data.question)) return [];
+  try { return (await searchLibrary(data.question, { trial: data.context.focus?.trial ?? null, k: 3 })).passages; }
+  catch { return []; }
+}
+
+/** The scrolls an answer drew on: at least two of a scroll's own names or rarer words in what she said. */
+export function scrollsUsed(spoken: string, scrolls: Passage[]): ScrollSource[] {
+  const said = new Set(tokens(spoken).filter(w => w.length >= 5));
+  return scrolls.filter(p => new Set(tokens(p.text).filter(w => said.has(w))).size >= 2)
+    .map(p => ({ title: scrollTitle(p), ref: p.ref, url: p.url, licence: p.licence }));
 }
 
 /** Whether a sentence may be spoken, and if not, why. */
@@ -205,8 +230,8 @@ export async function POST(request: Request, connection?: ModelConnection): Prom
   } catch { return Response.json({ error: "Ask a question of up to 300 characters.", code: "invalid_request" }, { status: 400 }); }
   const url = connection ? connection.url : process.env.FARSHORE_MODEL_URL, model = pythiaModel(connection), key = connection ? connection.key : process.env.FARSHORE_API_KEY;
   if (!url || !model) return Response.json({ error: "No model is connected, so the Oracle is silent.", code: "no_model" }, { status: 503 });
-  const target = { url, model, key }, { system, record, ask, recordTexts } = pythiaPrompt(data);
-  const started = performance.now(), allowed = numbersOf(recordTexts);
+  const target = { url, model, key }, { system, record } = pythiaPrompt(data);
+  const started = performance.now();
   const stop = new AbortController(), signal = AbortSignal.any([request.signal, stop.signal, AbortSignal.timeout(150_000)]);
 
   if (data.kind === "prophecy") return eventStream(async emit => {
@@ -214,7 +239,7 @@ export async function POST(request: Request, connection?: ModelConnection): Prom
     emit({ type: "stage", stage: "consulting", facts: data.context.evidence.length });
     const rejected: string[] = [];
     // The prompt also prints the signs, whose thresholds are the player's own figures.
-    const numbers = numbersOf([...recordTexts, ...(data.conditions ?? []).map(c => c.text), ...data.context.evidence.map(e => e.text)]);
+    const numbers = numbersOf([...pythiaPrompt(data).recordTexts, ...(data.conditions ?? []).map(c => c.text), ...data.context.evidence.map(e => e.text)]);
     try {
       for (let attempt = 1; attempt <= 3; attempt++) {
         emit({ type: "stage", stage: "interpreting", attempt });
@@ -234,6 +259,8 @@ export async function POST(request: Request, connection?: ModelConnection): Prom
 
   return eventStream(async emit => {
     emit({ type: "stage", stage: "consulting", facts: data.context.evidence.length });
+    // A question about the myth is read against the library too.
+    const scrolls = await scrollsFor(data), { ask, recordTexts } = pythiaPrompt(data, scrolls), allowed = numbersOf(recordTexts);
     const limit = data.question && wantsDetail(data.question) ? 6 : data.kind === "greeting" ? 3 : 4;
     const spoken: string[] = [], history: ChatMessage[] = data.history.map(h => ({ role: h.role === "player" ? "user" as const : "assistant" as const, content: h.text }));
     let withheld = 0, reason = "";
@@ -255,7 +282,7 @@ export async function POST(request: Request, connection?: ModelConnection): Prom
         try {
           await streamChat({
             connection: target, maxTokens: limit > 4 ? 380 : 190, temperature: attempt === 1 ? 0.65 : 0.4, signal,
-            messages: [{ role: "system", content: `${system}\n\n${record}` }, ...history, { role: "user", content: `${ask}${attempt > 1 ? `\n\nYour last answer was set aside because it stated ${reason}. Answer again, using only what THE RECORD says.` : ""}` }],
+            messages: [{ role: "system", content: `${system}\n\n${record}` }, ...history, { role: "user", content: `${ask}${attempt > 1 ? `\n\nYour last answer was set aside because it stated ${reason}. Answer again, using only what THE RECORD${scrolls.length ? " and THE SCROLLS say" : " says"}.` : ""}` }],
             onText: text => { buffer += text; const taken = takeSentences(buffer); buffer = taken.rest; for (const s of taken.sentences) speak(s); },
           });
           // A last line cut off by the length limit is only spoken if it reads as a whole sentence.
@@ -263,7 +290,8 @@ export async function POST(request: Request, connection?: ModelConnection): Prom
         } catch (error) { if (!(stop.signal.aborted && spoken.length)) throw error; }
       }
       if (!spoken.length) { emit({ type: "error", code: "ungrounded", error: "The vision would not hold against your record, so it was set aside. Ask again." }); return; }
-      emit({ type: "done", model, ms: Math.round(performance.now() - started), evidence: evidenceUsed(spoken.join(" "), data.context.evidence), withheld });
+      const sources = scrollsUsed(spoken.join(" "), scrolls);
+      emit({ type: "done", model, ms: Math.round(performance.now() - started), evidence: evidenceUsed(spoken.join(" "), data.context.evidence), withheld, ...(sources.length ? { sources } : {}) });
     } catch (error) { emit(failure(error, request.signal.aborted)); }
   });
 }

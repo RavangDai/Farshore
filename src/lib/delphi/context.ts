@@ -62,6 +62,10 @@ const WEAK = /\b(weakness(es)?|worst|hardest|challenge|difficult|struggle|bad at
 export const PROPHECY_ASK = /\bprophe(cy|cies|sy|sie[sd])|\bforetell\b|\bforesee\b/i;
 const DETAIL = /\b(explain|detail(s|ed)?|tell me more|more about|in full|step by step|elaborate|everything)\b/i;
 export const wantsDetail = (text: string) => DETAIL.test(text);
+const MYTH = /\b(who|whom|whose|what|why|where|when|which|tell me (about|of)|stor(y|ies)|myths?|mythology|legends?|homer\w*|poem|odyssey|epic|gods?|goddess(es)?|nymphs?|monsters?|origins?|meaning|named?|history|ancient|happened|oracle|delphi|pythia|apollo)\b/i;
+const OWN_PLAY = /\b(i|me|my|mine|myself|scores?|rounds?|attempts?|win|won|lose|lost|losing|beat|clear(ed)?|tips?|advice|advise|improve|strateg(y|ies)|controls?|play(ed|ing)?|difficulty|faster|slower|record|prophec(y|ies)|counsel|should)\b/i;
+/** A question about the myth itself ("Who was Scylla?", "Why did Poseidon hate Odysseus?"), not about the player's own rounds. */
+export const asksAboutMyth = (text: string) => MYTH.test(text) && !OWN_PLAY.test(text.replace(/\btell me (about|of)\b/gi, ""));
 /** A request for a prophecy card, rather than a question about prophecies already given. */
 export const asksForProphecy = (text: string) => PROPHECY_ASK.test(text) && /\b(give|grant|speak|tell|make|reveal|show|want|need|ask|another|new|me)\b/i.test(text) && !/\b(last|previous|earlier|old|past|your|that|this)\s+prophec/i.test(text);
 

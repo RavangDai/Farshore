@@ -113,7 +113,7 @@ export async function mockAthena(request: Request, mode: MockMode) {
  * built from the top passage without a model (see mockQuestion).
  */
 export async function mockOracle(request: Request, mode: MockMode) {
-  const body = await request.json().catch(() => null) as { trialId?: TrialId } | null;
+  const body = await request.json().catch(() => null) as { trialId?: TrialId; recent?: unknown } | null;
   const trialIds: TrialId[] = ["lotus", "cyclops", "aeolus", "circe", "sirens", "scylla", "calypso", "bow"];
   if (!body?.trialId || !trialIds.includes(body.trialId)) return Response.json({ error: "Choose one of the eight trials." }, { status: 400 });
   try { await wait(mode === "slow" ? SLOW_MS : 900, request.signal); }
@@ -123,7 +123,9 @@ export async function mockOracle(request: Request, mode: MockMode) {
   if (mode === "offline" || mode === "error" || mode === "error-once") return Response.json({ error: "The Oracle cannot be reached. Check the model service, then ask again.", code: "unreachable" }, { status: 503, headers });
   if (mode === "uncertain" || mode === "uncertain-once") return Response.json({ error: "The Oracle's question could not be checked against the text, so it was set aside. Ask again.", code: "invalid_question" }, { status: 422, headers });
   const { mockQuestion } = await import("../oracle/oracle.ts");
-  return Response.json(await mockQuestion(body.trialId), { headers: { "Cache-Control": "no-store" } });
+  // Recent questions shape the next one here too, so variety can be checked without a model.
+  const recent = Array.isArray(body.recent) ? body.recent.filter((r): r is { question: string; answer?: string; source?: string; facet?: string } => !!r && typeof r === "object" && typeof (r as { question?: unknown }).question === "string").slice(-16) : [];
+  return Response.json(await mockQuestion(body.trialId, undefined, recent), { headers: { "Cache-Control": "no-store" } });
 }
 
 /**

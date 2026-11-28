@@ -1,58 +1,216 @@
 {
-  "measured": "2026-11-12T08:04:55.177Z",
+  "measured": "2026-11-28T23:14:01.985Z",
   "embedUrl": "127.0.0.1:11434",
-  "questions": 25,
-  "passages": 236,
+  "reranker": null,
+  "questions": 36,
+  "passages": 538,
+  "library": 1492,
+  "sweeps": {
+    "embeddinggemma:300m": [
+      {
+        "w": 0,
+        "hit1": 0.472,
+        "hit3": 0.833,
+        "mrr": 0.649
+      },
+      {
+        "w": 0.1,
+        "hit1": 0.472,
+        "hit3": 0.833,
+        "mrr": 0.652
+      },
+      {
+        "w": 0.2,
+        "hit1": 0.5,
+        "hit3": 0.833,
+        "mrr": 0.665
+      },
+      {
+        "w": 0.3,
+        "hit1": 0.5,
+        "hit3": 0.833,
+        "mrr": 0.666
+      },
+      {
+        "w": 0.4,
+        "hit1": 0.5,
+        "hit3": 0.833,
+        "mrr": 0.672
+      },
+      {
+        "w": 0.5,
+        "hit1": 0.556,
+        "hit3": 0.833,
+        "mrr": 0.711
+      },
+      {
+        "w": 0.6,
+        "hit1": 0.556,
+        "hit3": 0.833,
+        "mrr": 0.722
+      },
+      {
+        "w": 0.7,
+        "hit1": 0.611,
+        "hit3": 0.889,
+        "mrr": 0.755
+      },
+      {
+        "w": 0.8,
+        "hit1": 0.639,
+        "hit3": 0.917,
+        "mrr": 0.779
+      },
+      {
+        "w": 0.9,
+        "hit1": 0.639,
+        "hit3": 0.944,
+        "mrr": 0.791
+      },
+      {
+        "w": 1,
+        "hit1": 0.694,
+        "hit3": 0.972,
+        "mrr": 0.821
+      }
+    ],
+    "qwen3-embedding:0.6b": [
+      {
+        "w": 0,
+        "hit1": 0.472,
+        "hit3": 0.833,
+        "mrr": 0.649
+      },
+      {
+        "w": 0.1,
+        "hit1": 0.472,
+        "hit3": 0.833,
+        "mrr": 0.65
+      },
+      {
+        "w": 0.2,
+        "hit1": 0.472,
+        "hit3": 0.833,
+        "mrr": 0.65
+      },
+      {
+        "w": 0.3,
+        "hit1": 0.5,
+        "hit3": 0.833,
+        "mrr": 0.664
+      },
+      {
+        "w": 0.4,
+        "hit1": 0.5,
+        "hit3": 0.833,
+        "mrr": 0.663
+      },
+      {
+        "w": 0.5,
+        "hit1": 0.528,
+        "hit3": 0.833,
+        "mrr": 0.683
+      },
+      {
+        "w": 0.6,
+        "hit1": 0.556,
+        "hit3": 0.861,
+        "mrr": 0.711
+      },
+      {
+        "w": 0.7,
+        "hit1": 0.611,
+        "hit3": 0.889,
+        "mrr": 0.746
+      },
+      {
+        "w": 0.8,
+        "hit1": 0.667,
+        "hit3": 0.917,
+        "mrr": 0.786
+      },
+      {
+        "w": 0.9,
+        "hit1": 0.694,
+        "hit3": 0.917,
+        "mrr": 0.807
+      },
+      {
+        "w": 1,
+        "hit1": 0.639,
+        "hit3": 0.861,
+        "mrr": 0.757
+      }
+    ]
+  },
   "prompts": {
     "embeddinggemma:300m": {
       "query": "task: search result | query: …",
       "document": "title: none | text: …"
+    },
+    "qwen3-embedding:0.6b": {
+      "query": "Instruct: Given a question about Homer's Odyssey and its myths, retrieve the passage that answers it\nQuery: …",
+      "document": "…"
     }
   },
   "rows": [
     {
       "name": "BM25 (keywords only)",
-      "hit1": 0.6,
-      "hit3": 0.8,
-      "mrr": 0.718
+      "hit1": 0.472,
+      "hit3": 0.833,
+      "mrr": 0.649,
+      "homer": 0.58,
+      "reference": 0.806
     },
     {
       "name": "embeddinggemma:300m",
-      "hit1": 0.6,
-      "hit3": 0.92,
-      "mrr": 0.743,
-      "seconds": 78.1
+      "hit1": 0.694,
+      "hit3": 0.972,
+      "mrr": 0.821,
+      "homer": 0.789,
+      "reference": 0.894,
+      "seconds": 251.4
     },
     {
-      "name": "embeddinggemma:300m + BM25 at 0.8 (game setting)",
-      "hit1": 0.68,
-      "hit3": 0.88,
-      "mrr": 0.774
+      "name": "embeddinggemma:300m + BM25 at 0.9 (game setting)",
+      "hit1": 0.639,
+      "hit3": 0.944,
+      "mrr": 0.791,
+      "homer": 0.755,
+      "reference": 0.871
     },
     {
-      "name": "embeddinggemma:300m + BM25 at 0.9 (best)",
-      "hit1": 0.68,
-      "hit3": 0.88,
-      "mrr": 0.791
+      "name": "embeddinggemma:300m + BM25 at 1 (best)",
+      "hit1": 0.694,
+      "hit3": 0.972,
+      "mrr": 0.821,
+      "homer": 0.789,
+      "reference": 0.894
     },
     {
-      "name": "all-MiniLM-L6-v2",
-      "hit1": 0.2,
-      "hit3": 0.68,
-      "mrr": 0.453,
-      "seconds": 4.7
+      "name": "qwen3-embedding:0.6b",
+      "hit1": 0.639,
+      "hit3": 0.861,
+      "mrr": 0.757,
+      "homer": 0.707,
+      "reference": 0.869,
+      "seconds": 859.5
     },
     {
-      "name": "all-MiniLM-L6-v2 + BM25 at 0.7 (game setting)",
-      "hit1": 0.44,
-      "hit3": 0.76,
-      "mrr": 0.629
+      "name": "qwen3-embedding:0.6b + BM25 at 0.9 (game setting)",
+      "hit1": 0.694,
+      "hit3": 0.917,
+      "mrr": 0.807,
+      "homer": 0.778,
+      "reference": 0.872
     },
     {
-      "name": "all-MiniLM-L6-v2 + BM25 at 0.1 (best)",
-      "hit1": 0.6,
-      "hit3": 0.8,
-      "mrr": 0.719
+      "name": "qwen3-embedding:0.6b + BM25 at 0.9 (best)",
+      "hit1": 0.694,
+      "hit3": 0.917,
+      "mrr": 0.807,
+      "homer": 0.778,
+      "reference": 0.872
     }
   ]
 }

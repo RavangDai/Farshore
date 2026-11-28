@@ -8,7 +8,7 @@ import type { MixerPrefs } from "../../lib/audio/mixer";
 import { Drawer } from "./chrome";
 
 export type SettingsTab = "sound" | "display" | "ai" | "about";
-type RivalInfo = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null };
+type RivalInfo = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null };
 
 const voiceLabels: Record<VoiceStatus, string> = { checking: "Checking…", loading: "Natural voices, getting ready", neural: "Natural voices", browser: "Browser voices", unavailable: "Browser voices" };
 const voiceNotes: Record<VoiceStatus, string> = {
@@ -96,7 +96,7 @@ export function SettingsPanel(p: Props) {
         {online && <dl className="cn-facts">
           <div><dt>Commentary</dt><dd>{p.rival.commentary}</dd></div>
           {p.oracleOn && <div><dt>Oracle questions</dt><dd>{p.rival.oracle ?? p.rival.model}</dd></div>}
-          {p.oracleOn && <div><dt>Searches the Odyssey with</dt><dd>{p.rival.embedder ? `${p.rival.embedder} + BM25` : "BM25 keywords (no embedding service)"}</dd></div>}
+          {p.oracleOn && <div><dt>Searches its library with</dt><dd>{p.rival.embedder ? `${p.rival.embedder} + BM25` : "BM25 keywords (no embedding service)"}{p.rival.reranker ? `, reranked by ${p.rival.reranker}` : ""}</dd></div>}
           <div><dt>Voice</dt><dd>{voiceLabels[p.voiceStatus]}</dd></div>
         </dl>}
         <button type="button" className="cn-ghost" disabled={p.rival.status === "checking"} onClick={p.onCheck}><RefreshCw size={15} strokeWidth={1.4} /><span>Check connection</span></button>

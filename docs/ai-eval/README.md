@@ -73,7 +73,7 @@ The notebook's default is now `qwen3.5:9b`, chosen on vendor benchmarks: IFEval 
 
 ## The Oracle's passage search
 
-`scripts/rag-eval.mjs` measures retrieval alone, without a chat model: hit@1, hit@3 and MRR on 25 labelled questions. Results are in `rag-retrieval.json`, and the table and the choice of EmbeddingGemma are in [AI_ARCHITECTURE.md](../AI_ARCHITECTURE.md#the-oracles-key-retrieval-augmented-generation).
+`scripts/rag-eval.mjs` measures retrieval alone, without a chat model: hit@1, hit@3 and MRR on 36 labelled questions (25 on Homer, 11 on the reference works), with a sweep of the meaning/keyword weight and, given `--rerank <URL>`, the reranker. Results are in `rag-retrieval.json`, and the table and the weights the game uses are in [AI_ARCHITECTURE.md](../AI_ARCHITECTURE.md#the-oracles-key-retrieval-augmented-generation).
 
 ```powershell
 node --experimental-strip-types scripts/rag-eval.mjs --embed http://127.0.0.1:11434/v1/embeddings --model embeddinggemma:300m --minilm

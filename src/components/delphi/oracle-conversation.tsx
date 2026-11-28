@@ -38,13 +38,14 @@ function LiveSpeech({ sentences, still }: { sentences: string[]; still: boolean 
  * game wrote them, and how many of her sentences the record did not support.
  */
 function VisionSource({ turn }: { turn: OracleTurn }) {
-  const facts = turn.evidence ?? [];
-  if (!facts.length && !turn.withheld) return null;
+  const facts = turn.evidence ?? [], scrolls = turn.sources ?? [];
+  if (!facts.length && !scrolls.length && !turn.withheld) return null;
   return <details className="dl-source">
-    <summary><span>Vision source</span><em>{facts.slice(0, 2).join(", ") || `${turn.withheld === 1 ? "A sentence" : `${turn.withheld} sentences`} set aside`}</em><ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" /></summary>
-    <ul>{facts.map(f => <li key={f}>{f}</li>)}</ul>
+    <summary><span>Vision source</span><em>{facts.slice(0, 2).join(", ") || scrolls.map(s => s.title).slice(0, 2).join("; ") || `${turn.withheld === 1 ? "A sentence" : `${turn.withheld} sentences`} set aside`}</em><ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" /></summary>
+    {!!facts.length && <ul>{facts.map(f => <li key={f}>{f}</li>)}</ul>}
+    {!!scrolls.length && <ul className="dl-scrolls" aria-label="Scrolls she read">{scrolls.map(s => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> <small>{s.licence}</small></li>)}</ul>}
     {!!turn.withheld && <p>{turn.withheld === 1 ? "One sentence was" : `${turn.withheld} sentences were`} set aside: the record did not support {turn.withheld === 1 ? "it" : "them"}.</p>}
-    {turn.model && !turn.mock && <p>Spoken by {turn.model}, from your recorded rounds.</p>}
+    {turn.model && !turn.mock && <p>Spoken by {turn.model}, from {scrolls.length ? (facts.length ? "your recorded rounds and the scrolls above" : "the scrolls above") : "your recorded rounds"}.</p>}
   </details>;
 }
 

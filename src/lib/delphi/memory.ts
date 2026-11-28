@@ -28,6 +28,7 @@ export const attemptSchema = z.object({
 export const turnSchema = z.object({
   id, at: num, role: z.enum(["player", "oracle"]), kind: z.enum(["greeting", "question", "answer", "prophecy"]), text: text(2400),
   trial: TRIAL.optional(), evidence: z.array(text(200)).max(8).optional(), model: text(160).optional(), mock: z.boolean().optional(), withheld: z.number().int().min(0).max(40).optional(),
+  sources: z.array(z.object({ title: text(200), ref: text(200), url: text(400), licence: text(80) }).strict()).max(4).optional(),
 }).strict();
 export const prophecySchema = z.object({
   id, at: num, trial: z.union([TRIAL, z.literal("voyage")]), title: text(80), text: text(320), advice: text(240), evidence: z.array(text(200)).max(8),

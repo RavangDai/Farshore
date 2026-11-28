@@ -75,7 +75,7 @@ type Prefs = OnlinePreferences;
 /** The rival's opening taunt, the one line written before the round. Its tactic is the game's own choice. */
 type AiState = "idle" | "loading" | "ready";
 /** Every encounter is played against a model-planned rival; this is the gate. */
-type Rival = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null };
+type Rival = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null };
 type Run = { plan: OpponentPlan; practice: boolean; key: number; modelPrepared: boolean; taunt?: string; tacticReason?: string; opening?: Promise<string>; originalCave?: boolean; demo?: boolean; lab?: boolean; seed?: number; race?: { layout: LotusLayout }; hunt?: { layout: LotusLayout } };
 function loadPrefs(): Prefs {
   const defaults: Prefs = { ...defaultPreferences(), still: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false };
@@ -298,7 +298,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     if (!quiet) setRival(old => ({ ...old, status: "checking", message: "Looking for your AI rival…" }));
     try {
       const r = await fetch("/api/arcade", { signal: AbortSignal.timeout(6000) }); const v = await r.json();
-      setRival({ status: v.aiAvailable ? "online" : "offline", message: typeof v.message === "string" ? v.message : "The AI rival could not be checked.", model: typeof v.model === "string" ? v.model : null, commentary: typeof v.commentary === "string" ? v.commentary : null, oracle: typeof v.oracle === "string" ? v.oracle : null, embedder: typeof v.embedder === "string" ? v.embedder : null });
+      setRival({ status: v.aiAvailable ? "online" : "offline", message: typeof v.message === "string" ? v.message : "The AI rival could not be checked.", model: typeof v.model === "string" ? v.model : null, commentary: typeof v.commentary === "string" ? v.commentary : null, oracle: typeof v.oracle === "string" ? v.oracle : null, embedder: typeof v.embedder === "string" ? v.embedder : null, reranker: typeof v.reranker === "string" ? v.reranker : null });
     } catch (error) { setRival({ status: "offline", message: failureMessage(error, "The model check took too long. Check again in a moment."), model: null, commentary: null }); }
   }
   /**
@@ -361,7 +361,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     setOracle({ status: "loading", trial, started: Date.now() });
     askOracle(trial, controller.signal).then(item => {
       if (controller.signal.aborted) return;
-      rememberQuestion(trial, item.question);
+      rememberQuestion(trial, item);
       setOracle({ status: "ready", trial, item });
     }).catch(error => {
       if (controller.signal.aborted) return;
@@ -638,8 +638,8 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
         onFail={() => { setCinemaFailed(true); gateOpened(); }} />}
       {oracleOpen && <OracleKey trialTitle={trial.title} state={oracle} onAnswer={(item, picked) => setOracleLog(log => ({ ...log, [item.trialId]: [...(log[item.trialId] ?? []), {
         trial: item.trialId, question: item.question, picked: item.options[picked], answer: item.options[item.answer], correct: picked === item.answer,
-        evidence: item.evidence, ref: item.source.kind === "odyssey" ? `Homer, Odyssey, ${item.source.ref}` : item.source.ref,
-        model: item.generation.model, ms: item.generation.ms, retrieval: item.retrieval.mode === "hybrid" ? `${item.retrieval.embedder} meaning search with BM25 keywords` : "BM25 keyword search", mock: !!item.mock,
+        evidence: item.evidence, ref: item.source.kind === "odyssey" ? `Homer, Odyssey, ${item.source.ref}` : item.source.kind === "reference" ? `${item.source.work}${item.source.section && item.source.section !== "Introduction" ? `, ${item.source.section}` : ""}` : item.source.ref,
+        model: item.generation.model, ms: item.generation.ms, retrieval: `${item.retrieval.mode === "hybrid" ? `${item.retrieval.embedder} meaning search with BM25 keywords` : "BM25 keyword search"}${item.retrieval.reranker ? `, reranked by ${item.retrieval.reranker}` : ""}`, mock: !!item.mock,
       }].slice(-3) }))} onSolved={() => { setOracleKeys(keys => keys.includes(selected) ? keys : [...keys, selected]); }} onEnter={enterGate} onAgain={() => consultOracle(selected)} onClose={closeOracle} />}
       {restart && <div className="a-modal-backdrop cn-modal-backdrop"><section className="a-modal a-paper cn-modal" role="dialog" aria-modal="true" aria-labelledby="a-restart-title"><h2 id="a-restart-title">Begin a new voyage?</h2><p>This clears your voyage, best scores and medals.</p><div className="a-actions"><button autoFocus className="a-btn" onClick={() => setRestart(false)}>Keep this voyage</button><button className="a-btn a-primary" onClick={newVoyage}>New voyage</button></div></section></div>}
       {assistance && <div className="a-modal-backdrop cn-modal-backdrop"><section className="a-modal a-paper cn-modal" role="dialog" aria-modal="true" aria-labelledby="a-assist-title"><h2 id="a-assist-title">A little help from Athena.</h2><p>Your voyage marks this trial Assisted, with no medal or score. You can replay it later.</p><div className="a-actions"><button autoFocus className="a-btn" onClick={() => setAssistance(false)}>Keep trying</button><button className="a-btn a-primary" onClick={useAssistance}>Accept Athena’s help</button></div></section></div>}

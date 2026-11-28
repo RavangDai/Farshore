@@ -149,7 +149,7 @@ export function OracleOfDelphi(p: Props) {
         setCard({ prophecy, saved: false });
         say(`${prophecy.text} ${prophecy.advice}`);
       } else {
-        const turn = memory.addTurn({ role: "oracle", kind: kind === "greeting" ? "greeting" : "answer", text: sentences.join(" "), ...(focus ? { trial: focus } : {}), ...(done.evidence.length ? { evidence: done.evidence } : {}), model: done.model, ...(done.withheld ? { withheld: done.withheld } : {}), ...mock });
+        const turn = memory.addTurn({ role: "oracle", kind: kind === "greeting" ? "greeting" : "answer", text: sentences.join(" "), ...(focus ? { trial: focus } : {}), ...(done.evidence.length ? { evidence: done.evidence } : {}), model: done.model, ...(done.withheld ? { withheld: done.withheld } : {}), ...(done.sources?.length ? { sources: done.sources } : {}), ...mock });
         // It is remembered now; on screen it finishes surfacing at its own pace before its evidence is offered.
         const left = still ? 0 : Math.max(0, spokenWords * 62 + sentences.length * 180 + 500 - (performance.now() - first));
         setHolding(turn.id);

@@ -24,7 +24,7 @@ import { newCave, tickCave, caveAction } from "../src/lib/encounters/cave-runner
 import { POST as decide } from "../server/decide.ts";
 import { POST as athena, REFUSAL } from "../server/athena.ts";
 import { POST as oracle } from "../server/oracle/oracle.ts";
-import { retrieve, retrievalStatus } from "../server/oracle/retrieval.ts";
+import { indexReady, retrievalStatus } from "../server/oracle/retrieval.ts";
 
 const arg = name => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const url = arg("url"), model = arg("model"), key = arg("key"), limit = Number(arg("limit") || 0), out = arg("out") || "docs/ai-eval";
@@ -113,7 +113,7 @@ const results = [];
 // The game builds the Oracle's passage index in the background when it first checks the model; do the same before timing.
 if (run.some(c => c.kind === "oracle")) {
   const started = performance.now();
-  await retrieve("lotus");
+  await indexReady();
   console.log(`Oracle passage index ready in ${((performance.now() - started) / 1000).toFixed(1)} s (${retrievalStatus().service ?? "keywords only"}).`);
 }
 for (const [i, c] of run.entries()) {

@@ -15,7 +15,7 @@ type Meta = {
   parity?: { observations: number; mismatches: number; maxLogitDifference: number };
 };
 type Bench = { runs: number; median: number; p95: number; min: number; loadMs: number | null; device: string };
-type ModelInfo = { status: "checking" | "online" | "offline"; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null };
+type ModelInfo = { status: "checking" | "online" | "offline"; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null };
 
 /**
  * Held-out evaluation of the shipped policy and its baselines. Copied from
@@ -98,7 +98,7 @@ export function ModelLab({ model }: { model: ModelInfo }) {
         <div><dt>Status</dt><dd>{model.status === "online" ? "Connected" : model.status === "checking" ? "Checking…" : "Not connected"}</dd></div>
         <div><dt>Commentary</dt><dd>{model.commentary ?? "—"}</dd></div>
         <div><dt>Oracle</dt><dd>{model.oracle ?? model.model ?? "—"}</dd></div>
-        <div><dt>Retrieval</dt><dd>{model.embedder ? `${model.embedder} embeddings + BM25 keywords` : "BM25 keywords"}</dd></div>
+        <div><dt>Retrieval</dt><dd>{model.embedder ? `${model.embedder} embeddings + BM25 keywords` : "BM25 keywords"}{model.reranker ? `, reranked by ${model.reranker}` : ""}</dd></div>
       </dl>
     </article>
 

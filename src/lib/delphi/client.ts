@@ -5,6 +5,7 @@
 import type { TrialId } from "../arcade/arcade.ts";
 import { failureMessage } from "../ai/call-errors.ts";
 import type { OracleRequest } from "./context.ts";
+import type { ScrollSource } from "./types.ts";
 
 export type OracleStage = "consulting" | "interpreting" | "revealing";
 export type SpokenProphecy = { title: string; text: string; advice: string; trial: TrialId | "voyage"; sign: string | null; evidence: string[] };
@@ -12,7 +13,7 @@ export type OracleEvent =
   | { type: "stage"; stage: OracleStage; facts?: number; attempt?: number }
   | { type: "sentence"; text: string }
   | { type: "prophecy"; prophecy: SpokenProphecy }
-  | { type: "done"; model: string; ms: number; evidence: string[]; withheld: number; mock?: boolean }
+  | { type: "done"; model: string; ms: number; evidence: string[]; withheld: number; mock?: boolean; sources?: ScrollSource[] }
   | { type: "error"; error: string; code?: string };
 
 /** What each stage is called while it is really happening. */

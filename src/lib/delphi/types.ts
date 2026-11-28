@@ -100,7 +100,11 @@ export type OracleTurn = {
   mock?: boolean;
   /** Sentences the game set aside because the record did not support them. */
   withheld?: number;
+  /** The scrolls of the Oracle's library an answer about the myth drew on. */
+  sources?: ScrollSource[];
 };
+/** A passage of the Oracle's library, as an answer cites it. */
+export type ScrollSource = { title: string; ref: string; url: string; licence: string };
 
 export type OraclePrefs = { speak: boolean; introSeen: boolean };
 export const defaultOraclePrefs = (): OraclePrefs => ({ speak: true, introSeen: false });

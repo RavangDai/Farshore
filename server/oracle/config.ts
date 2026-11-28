@@ -31,3 +31,21 @@ export function embeddingConfig(env: Record<string, string | undefined> = proces
   if (!url) return null;
   return { url, model: env.FARSHORE_EMBED_MODEL?.trim() || "embeddinggemma:300m", key: env.FARSHORE_EMBED_KEY ?? env.FARSHORE_API_KEY ?? "" };
 }
+
+/**
+ * The reranker: a cross-encoder that reads the question and each shortlisted
+ * passage together, served at a Cohere/Jina-style `/v1/rerank` endpoint (the
+ * Kaggle notebook serves BAAI/bge-reranker-v2-m3 there; Ollama has no such
+ * endpoint). It is used only when FARSHORE_RERANK_MODEL names a model.
+ * FARSHORE_RERANK_URL names the address; without it, the chat model's address
+ * is used with `/rerank` in place of `/chat/completions`. FARSHORE_RERANK_URL=off
+ * turns it off.
+ */
+export function rerankConfig(env: Record<string, string | undefined> = process.env) {
+  const model = env.FARSHORE_RERANK_MODEL?.trim(), explicit = env.FARSHORE_RERANK_URL?.trim();
+  if (!model || explicit === "off") return null;
+  const chat = env.FARSHORE_MODEL_URL?.trim() ?? "";
+  const url = explicit || (/\/chat\/completions\/?$/.test(chat) ? chat.replace(/\/chat\/completions\/?$/, "/rerank") : "");
+  if (!url) return null;
+  return { url, model, key: env.FARSHORE_RERANK_KEY ?? env.FARSHORE_API_KEY ?? "" };
+}

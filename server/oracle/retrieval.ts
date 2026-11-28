@@ -6,6 +6,7 @@ import { chapterLore, homerLink } from "../../src/lib/story/odyssey.ts";
 import { BOOK_TITLES, CORPUS_SOURCE, ODYSSEY_PASSAGES } from "./corpus-data.ts";
 import { LIBRARY_DOCS, LIBRARY_PASSAGES, LIBRARY_SOURCE } from "./library-data.ts";
 import { embeddingConfig } from "./config.ts";
+import { isOffline } from "../lib/offline.ts";
 import { rerank } from "./rerank.ts";
 
 /**
@@ -267,6 +268,8 @@ type IndexState = {
   built: { ms: number; cached: boolean } | null;
   error: string;
   queries: Map<string, Float32Array>;
+  /** The embedding service the index was built for; switching to no-internet mode changes it. */
+  configKey?: string;
 };
 // On globalThis, so a development server's recompiles share one index (as with the voice).
 const STATE = Symbol.for("farshore.oracle.retrieval.v3");
@@ -330,6 +333,11 @@ const indexWait = () => Number(process.env.FARSHORE_INDEX_WAIT_MS) || INDEX_WAIT
 
 /** The embedder and the passage index, loading them on first use. Null while unavailable or still being built. */
 async function semantic(waitMs = indexWait()): Promise<{ embedder: Embedder; index: Map<string, Float32Array> } | null> {
+  // A different embedding service (no-internet mode switched on or off) needs its own index.
+  const config = embeddingConfig(), key = config ? `${config.url}|${config.model}` : "";
+  if (state.loader === loadConfigured && state.configKey !== key) {
+    Object.assign(state, { configKey: key, embedder: null, index: null, status: "idle", failedAt: 0, error: "" });
+  }
   if (state.status === "failed" && Date.now() - state.failedAt < RETRY_MS) return null;
   if (!state.embedder || state.status === "failed") startLoading();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -391,6 +399,7 @@ async function loadMiniLM(): Promise<SimilarityModel> {
   const { env, pipeline } = await import("@huggingface/transformers");
   env.cacheDir = process.env.FARSHORE_MODEL_CACHE || path.join(process.cwd(), ".cache", "models");
   env.allowLocalModels = false;
+  env.allowRemoteModels = !isOffline();
   const extract = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", { dtype: "q8", device: "cpu" });
   return {
     async embed(texts) {

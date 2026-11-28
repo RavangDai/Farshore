@@ -5,10 +5,11 @@ import type { OnlinePreferences } from "../../lib/online/online";
 import { QUALITY_LABELS, type Quality, type QualityChoice } from "../../lib/cinema/quality";
 import type { VoiceLoad, VoicePrefs, VoiceStatus } from "../../lib/speech/voice";
 import type { MixerPrefs } from "../../lib/audio/mixer";
+import type { OfflineSwitch } from "../../lib/ai/offline";
 import { Drawer } from "./chrome";
 
 export type SettingsTab = "sound" | "display" | "ai" | "about";
-type RivalInfo = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null };
+type RivalInfo = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null; offline?: OfflineSwitch };
 
 const voiceLabels: Record<VoiceStatus, string> = { checking: "Checking…", loading: "Natural voices, getting ready", neural: "Natural voices", browser: "Browser voices", unavailable: "Browser voices" };
 const voiceNotes: Record<VoiceStatus, string> = {
@@ -44,6 +45,7 @@ type Props = {
   onTestVoice: () => void;
   rival: RivalInfo;
   onCheck: () => void;
+  onOffline: (on: boolean) => void;
   oracleOn: boolean;
   onOracle: () => void;
   quality: QualityChoice;
@@ -91,6 +93,10 @@ export function SettingsPanel(p: Props) {
       {p.showcase}
     </div>}
     {tab === "ai" && <div className="cn-settings-group" role="tabpanel">
+      {p.rival.offline && (p.rival.offline.available || p.rival.offline.forced) && <Toggle on={p.rival.offline.on} onClick={() => { if (p.rival.offline?.available && p.rival.status !== "checking") p.onOffline(!p.rival.offline.on); }} title="No-internet mode"
+        note={p.rival.offline.forced
+          ? "On, set by FARSHORE_OFFLINE in .env. Everything runs on this computer."
+          : "Everything runs on this computer: Ollama writes the questions, the commentary and Pythia's words, and searches the Oracle's library; the voice is built in. Kaggle, Colab and accounts are not used, and progress stays in this browser. Needs Ollama with qwen3:4b-instruct and embeddinggemma:300m."} />}
       <div className="cn-model-status" data-status={p.rival.status}>
         <p role="status">{p.rival.message}</p>
         {online && <dl className="cn-facts">
@@ -101,11 +107,12 @@ export function SettingsPanel(p: Props) {
         </dl>}
         <button type="button" className="cn-ghost" disabled={p.rival.status === "checking"} onClick={p.onCheck}><RefreshCw size={15} strokeWidth={1.4} /><span>Check connection</span></button>
       </div>
-      <Toggle on={p.oracleOn} onClick={p.onOracle} title="The Oracle’s key" note="Answer a question from Homer’s text before a trial counts." />
+      <Toggle on={p.oracleOn} onClick={p.onOracle} title="The Oracle’s key" note="Answer a question from Homer and the scholars before a trial counts." />
       <details className="cn-details"><summary>How to connect a model</summary><ol>
         <li><b>This computer.</b> Install Ollama, run <code>ollama pull qwen3:4b-instruct</code>, set <code>FARSHORE_MODEL_URL=http://127.0.0.1:11434/v1/chat/completions</code> and <code>FARSHORE_MODEL_NAME=qwen3:4b-instruct</code> in <code>.env</code>, then restart the game server.</li>
         <li><b>Google Colab.</b> Open <code>colab/farshore_model_server.ipynb</code> on a T4 GPU, run every cell, and paste the printed <code>FARSHORE_*</code> lines into <code>.env</code>.</li>
         <li><b>Online accounts.</b> Add an OpenAI, Groq or OpenRouter connection under Account.</li>
+        <li><b>No internet.</b> With Ollama running here (<code>ollama pull qwen3:4b-instruct</code> and <code>ollama pull embeddinggemma:300m</code> once, while online), turn on No-internet mode above. It needs no change to <code>.env</code>.</li>
       </ol></details>
       <p className="cn-note">The Lotus-Eaters race and hunt need no language model: their rival is a trained policy that runs in your browser.</p>
     </div>}

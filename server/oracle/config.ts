@@ -1,4 +1,5 @@
 import type { ModelConnection } from "../turn.ts";
+import { isOffline, offlineConnection } from "../lib/offline.ts";
 
 /**
  * Which services the Oracle uses, from the environment. Kept apart from the
@@ -26,6 +27,8 @@ export function oracleModel(connection?: ModelConnection, env: Record<string, st
 export function embeddingConfig(env: Record<string, string | undefined> = process.env) {
   const explicit = env.FARSHORE_EMBED_URL?.trim();
   if (explicit === "off") return null;
+  // No-internet mode: Ollama's embeddings on this computer (lib/offline.ts).
+  if (isOffline(env)) { const o = offlineConnection(env); return { url: o.embedUrl, model: o.embedModel, key: "" }; }
   const chat = env.FARSHORE_MODEL_URL?.trim() ?? "";
   const url = explicit || (/\/chat\/completions\/?$/.test(chat) ? chat.replace(/\/chat\/completions\/?$/, "/embeddings") : "");
   if (!url) return null;
@@ -43,7 +46,8 @@ export function embeddingConfig(env: Record<string, string | undefined> = proces
  */
 export function rerankConfig(env: Record<string, string | undefined> = process.env) {
   const model = env.FARSHORE_RERANK_MODEL?.trim(), explicit = env.FARSHORE_RERANK_URL?.trim();
-  if (!model || explicit === "off") return null;
+  // Ollama serves no reranker, so no-internet mode goes without.
+  if (!model || explicit === "off" || isOffline(env)) return null;
   const chat = env.FARSHORE_MODEL_URL?.trim() ?? "";
   const url = explicit || (/\/chat\/completions\/?$/.test(chat) ? chat.replace(/\/chat\/completions\/?$/, "/rerank") : "");
   if (!url) return null;

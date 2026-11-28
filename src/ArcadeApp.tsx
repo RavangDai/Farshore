@@ -32,6 +32,7 @@ import { VoyageCrossing } from "./components/menu/voyage-crossing";
 import { MythicCinema } from "./components/menu/mythic-cinema";
 import { OracleKey } from "./components/menu/oracle-key";
 import { askOracle, readOracleEnabled, rememberQuestion, writeOracleEnabled, type OracleState } from "./lib/ai/oracle";
+import { readOfflineSwitch, type OfflineSwitch } from "./lib/ai/offline";
 import { LotusRaceRound } from "./components/play/lotus-race";
 import { LotusHuntRound } from "./components/play/lotus-hunt";
 import { RACE_LAYOUTS, freshLayout } from "./lib/encounters/lotus-layouts";
@@ -75,7 +76,7 @@ type Prefs = OnlinePreferences;
 /** The rival's opening taunt, the one line written before the round. Its tactic is the game's own choice. */
 type AiState = "idle" | "loading" | "ready";
 /** Every encounter is played against a model-planned rival; this is the gate. */
-type Rival = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null };
+type Rival = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null; offline?: OfflineSwitch };
 type Run = { plan: OpponentPlan; practice: boolean; key: number; modelPrepared: boolean; taunt?: string; tacticReason?: string; opening?: Promise<string>; originalCave?: boolean; demo?: boolean; lab?: boolean; seed?: number; race?: { layout: LotusLayout }; hunt?: { layout: LotusLayout } };
 function loadPrefs(): Prefs {
   const defaults: Prefs = { ...defaultPreferences(), still: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false };
@@ -298,8 +299,18 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     if (!quiet) setRival(old => ({ ...old, status: "checking", message: "Looking for your AI rival…" }));
     try {
       const r = await fetch("/api/arcade", { signal: AbortSignal.timeout(6000) }); const v = await r.json();
-      setRival({ status: v.aiAvailable ? "online" : "offline", message: typeof v.message === "string" ? v.message : "The AI rival could not be checked.", model: typeof v.model === "string" ? v.model : null, commentary: typeof v.commentary === "string" ? v.commentary : null, oracle: typeof v.oracle === "string" ? v.oracle : null, embedder: typeof v.embedder === "string" ? v.embedder : null, reranker: typeof v.reranker === "string" ? v.reranker : null });
-    } catch (error) { setRival({ status: "offline", message: failureMessage(error, "The model check took too long. Check again in a moment."), model: null, commentary: null }); }
+      setRival({ status: v.aiAvailable ? "online" : "offline", message: typeof v.message === "string" ? v.message : "The AI rival could not be checked.", model: typeof v.model === "string" ? v.model : null, commentary: typeof v.commentary === "string" ? v.commentary : null, oracle: typeof v.oracle === "string" ? v.oracle : null, embedder: typeof v.embedder === "string" ? v.embedder : null, reranker: typeof v.reranker === "string" ? v.reranker : null, offline: readOfflineSwitch(v.offline) });
+    } catch (error) { setRival(old => ({ status: "offline", message: failureMessage(error, "The model check took too long. Check again in a moment."), model: null, commentary: null, offline: old.offline })); }
+  }
+  /** No-internet mode: every AI job on this computer's Ollama (server/lib/offline.ts). The server keeps the choice. */
+  async function switchOffline(on: boolean) {
+    setRival(old => ({ ...old, status: "checking", message: on ? "Switching to Ollama on this computer…" : "Switching back to your usual model service…" }));
+    try {
+      const r = await fetch("/api/offline", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }), signal: AbortSignal.timeout(6000) });
+      const v = await r.json().catch(() => ({}));
+      if (!r.ok) { setRival(old => ({ ...old, status: "offline", message: typeof v.error === "string" ? v.error : "No-internet mode could not be switched." })); return; }
+    } catch (error) { setRival(old => ({ ...old, status: "offline", message: failureMessage(error, "No-internet mode could not be switched. Try again.") })); return; }
+    await checkModel(true);
   }
   /**
    * The rival's opening taunt. The game has already chosen its tactic; the
@@ -629,7 +640,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       <SettingsPanel open={settings} initialTab={settingsTab} onClose={() => setSettings(false)} prefs={prefs} setPrefs={setPrefs} onToggleSound={() => void toggleSound()}
         mixer={mixer} setMixer={setMixer}
         voicePrefs={voicePrefs} setVoicePrefs={setVoicePrefs} voiceStatus={voiceStatus} voiceLoad={voiceLoad} onTestVoice={() => speak(TEST_LINE, "bard")}
-        rival={rival} onCheck={() => void checkModel()} oracleOn={oracleOn} onOracle={() => setOracleOn(v => { writeOracleEnabled(!v); return !v; })}
+        rival={rival} onCheck={() => void checkModel()} onOffline={on => void switchOffline(on)} oracleOn={oracleOn} onOracle={() => setOracleOn(v => { writeOracleEnabled(!v); return !v; })}
         quality={qualityChoice} resolved={quality} onQuality={chooseQuality} systemStill={systemStill} onCredits={() => { setSettings(false); navigate("credits"); }}
         showcase={screen !== "play" ? <div className="cn-showcase"><b>Showcase</b><small>Watch Odysseus sail on to the next trial, or the Oracle’s key open a gate. Your voyage is unchanged.{sceneStill ? " Turn off Reduced motion to watch." : ""}</small><div><button type="button" className="cn-ghost" disabled={sceneStill} onClick={previewCrossing}><span>Preview a crossing</span></button><button type="button" className="cn-ghost" disabled={sceneStill || cinemaFailed} onClick={previewGate}><span>Preview the gate</span></button></div></div> : null} />
       {gate && <MythicCinema kind="unlock" key={`gate:${gate.trial}`} to={gate.trial} preview={gate.preview}

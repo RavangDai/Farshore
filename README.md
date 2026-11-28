@@ -162,6 +162,8 @@ Both hosts restrict this kind of use. Kaggle's [Acceptable Use Policy](https://w
 
 **Online accounts.** Signed-in players add an OpenAI, Groq or OpenRouter connection under Account.
 
+**No internet.** Settings → AI & Oracle → *No-internet mode* runs everything on this computer, with no change to `.env`: Ollama writes the Oracle's questions, the commentary and Pythia's words, and searches the Oracle's library, which is bundled with the game. The voice is the built-in Kokoro, model files load from `.cache` without downloading, and accounts are off, so progress stays in the browser. Pull the two models once while online (`ollama pull qwen3:4b-instruct`, `ollama pull embeddinggemma:300m`) and run Kokoro and the Oracle once so their files are cached. The switch survives a restart (`.cache/offline.json`). `FARSHORE_OFFLINE=on` in `.env` fixes it on, and `FARSHORE_OFFLINE_MODEL`, `FARSHORE_OFFLINE_EMBED_MODEL` and `FARSHORE_OFFLINE_URL` change what it uses. Only a game server on your own computer can be switched; a hosted one refuses. When a remote model service (Kaggle, Colab) cannot be reached, the status suggests the switch.
+
 **A model for each job.** `FARSHORE_MODEL_NAME` is the planner. It chooses every rival plan, every in-game decision, Athena's counsel and the debriefs, and by default writes the Oracle's questions too. Five optional settings name other models for the other jobs:
 
 - `FARSHORE_COMMENTARY_MODEL`: a smaller, faster model for the live commentary;

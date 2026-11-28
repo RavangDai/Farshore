@@ -5,6 +5,7 @@ import { modelText } from "./lib/chat.ts";
 import { cleanLine } from "../src/lib/arcade/commentary.ts";
 import { personas } from "../src/lib/arcade/rivals.ts";
 import { embeddingConfig, oracleModel, rerankConfig } from "./oracle/config.ts";
+import { offlineConnection, offlineSwitch } from "./lib/offline.ts";
 
 const summary = z.object({ won: z.boolean(), source: z.enum(["ai", "standard"]), hits: z.number().int().min(0).max(100), successes: z.number().int().min(0).max(100), early: z.number().int().min(0).max(100), late: z.number().int().min(0).max(100), misses: z.number().int().min(0).max(100), laneMs: z.tuple([z.number().int().min(0).max(60000), z.number().int().min(0).max(60000), z.number().int().min(0).max(60000)]), score: z.number().int().min(0).max(1000000).optional(), timeMs: z.number().int().min(0).max(3600000).optional(), difficulty: z.enum(["easy", "normal", "hard"]).optional(), laneMisses: z.tuple([z.number().int().min(0).max(100), z.number().int().min(0).max(100), z.number().int().min(0).max(100), z.number().int().min(0).max(100)]).optional() }).strict();
 const input = z.object({ trialId: z.enum(["lotus", "cyclops", "aeolus", "circe", "sirens", "scylla", "calypso", "bow"]), difficulty: z.enum(["easy", "normal", "hard"]), recent: z.array(summary).max(2) }).strict();
@@ -20,6 +21,14 @@ export async function GET(connection?: ModelConnection) {
   // The passage search runs on the server's embedding service, whichever model a player connects.
   status.embedder = status.aiAvailable ? embeddingConfig()?.model ?? null : null;
   status.reranker = status.aiAvailable ? rerankConfig()?.model ?? null : null;
+  // No-internet mode (lib/offline.ts): say so, and suggest it when a remote service cannot be reached.
+  const offline = offlineSwitch();
+  status.offline = offline;
+  if (offline.on) status.message = status.aiAvailable
+    ? `No-internet mode: everything runs on this computer, with ${status.model} through Ollama.`
+    : `No-internet mode is on, but ${offlineConnection().model} is not answering through Ollama on this computer. ${status.message}`;
+  else if (!status.aiAvailable && offline.available && url && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url))
+    status.message = `${status.message} No internet? Turn on No-internet mode in Settings to play with Ollama on this computer.`;
   return Response.json(status, { headers: { "Cache-Control": "no-store" } });
 }
 export async function POST(request: Request, connection?: ModelConnection) {

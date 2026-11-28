@@ -1,6 +1,9 @@
+import { isOffline, offlineConnection } from "./offline.ts";
+
 export function runtimeConfig() {
   const env = process.env;
-  const local = env.NODE_ENV !== "production";
+  // No-internet mode is a server on the player's own computer, whatever its build (lib/offline.ts).
+  const offline = isOffline(env), local = env.NODE_ENV !== "production" || offline;
   return {
     mongoUri: env.MONGODB_URI,
     mongoDatabase: env.MONGODB_DATABASE || "farshore",
@@ -15,10 +18,11 @@ export function runtimeConfig() {
     mailFrom: env.MAIL_FROM,
     googleClientId: env.GOOGLE_CLIENT_ID,
     googleClientSecret: env.GOOGLE_CLIENT_SECRET,
-    localModelUrl: local ? env.FARSHORE_MODEL_URL : undefined,
-    localModelName: local ? env.FARSHORE_MODEL_NAME : undefined,
-    localModelKey: local ? env.FARSHORE_API_KEY : undefined,
+    localModelUrl: offline ? offlineConnection(env).url : local ? env.FARSHORE_MODEL_URL : undefined,
+    localModelName: offline ? offlineConnection(env).model : local ? env.FARSHORE_MODEL_NAME : undefined,
+    localModelKey: offline ? "" : local ? env.FARSHORE_API_KEY : undefined,
     local,
+    offline,
   };
 }
 // Email accounts need mail delivery for confirmation and resets; Google confirms its own addresses.
@@ -28,5 +32,7 @@ export function authMethods() {
 }
 export function accountsConfigured() {
   const c = runtimeConfig(), methods = authMethods();
+  // Accounts need the database and mail on the internet; offline, progress stays on this device.
+  if (c.offline) return false;
   return !!(c.mongoUri && c.authSecret && c.authSecret.length >= 32 && c.appUrl && (methods.email || methods.google));
 }

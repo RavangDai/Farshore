@@ -259,6 +259,17 @@ Nothing is scripted in her place. With no model the temple, the journal and the 
 
 **Tests.** `tests/delphi-telemetry.test.mjs` drives the real engines and checks each figure against them; `tests/delphi-oracle.test.mjs` covers the analysis, focus, signs, verdicts and memory; `tests/delphi-server.test.mjs` covers the checks, streaming, the whole-reply fallback, every failure and the API; `tests/delphi-database.test.mjs` proves isolation between players on a real MongoDB.
 
+## No-internet mode
+
+`server/lib/offline.ts`. When the internet is down, or a Kaggle or Colab session has ended, the game can run with nothing beyond the player's computer. It still needs a model, as every encounter does: Ollama on the same computer.
+
+- **Models.** Every model job (rival preparation, commentary, the Oracle's questions, Pythia) goes to `FARSHORE_OFFLINE_URL` (Ollama, `127.0.0.1:11434`) with one model, `FARSHORE_OFFLINE_MODEL` (`qwen3:4b-instruct`), whatever `FARSHORE_MODEL_URL` and the per-job models name. The remote key is never sent there.
+- **The Oracle's library** is bundled with the game. It is searched with Ollama's embeddings (`FARSHORE_OFFLINE_EMBED_MODEL`, `embeddinggemma:300m`) and without a reranker. Switching the mode moves the search to the other embedding service, with its own cached index, and a search does not wait more than 8 s for an index still being built.
+- **Voice and checks.** The built-in Kokoro voice is used, never `FARSHORE_TTS_URL`. Kokoro and all-MiniLM-L6-v2 load from `.cache/models` with downloads off, so a missing file fails at once (the browser voice speaks, the meaning check is skipped and says so) instead of waiting on the network.
+- **Accounts** are off (`accountsConfigured()` is false), because they need the database and mail online. The player is a guest and progress stays in the browser.
+
+It is switched in Settings → AI & Oracle through `GET`/`POST /api/offline` (`server/offline-api.ts`). The choice is applied to `process.env` and kept in `.cache/offline.json`, so it survives a restart. Only a server running on the player's computer may be switched: a production server refuses (403), and `FARSHORE_OFFLINE` in `.env` fixes the mode (409 for a change from the game). When a remote model service cannot be reached, the status message suggests the switch. `tests/offline.test.mjs` covers every service's address, the status, the switch and its limits, and that the Oracle's search reaches only `127.0.0.1:11434`.
+
 ## The debrief
 
 *Switched off in play: the results screen now shows the round report (above). Its "How it was scored" tab includes the same measurements.*

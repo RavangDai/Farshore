@@ -3,6 +3,7 @@ import { voices } from "../src/lib/arcade/rivals.ts";
 import { pronounce } from "../src/lib/speech/lexicon.ts";
 import { isFixedPiece } from "../src/lib/story/spoken-lines.ts";
 import { ByteLru, DTYPE_MB, VoiceAbortedError, VoiceBusyError, kokoroOptions, kokoroProgress, kokoroStatus, speakWithKokoro, warmKokoro, type CacheSource } from "./lib/kokoro.ts";
+import { isOffline } from "./lib/offline.ts";
 
 // Spoken lines. By default Kokoro-82M runs inside this server (lib/kokoro.ts).
 // FARSHORE_TTS_URL points at any OpenAI-compatible /v1/audio/speech server
@@ -18,7 +19,8 @@ const input = z.object({
 export type VoiceEngine = "builtin" | "remote" | "browser";
 
 export function voiceConfig(env: Record<string, string | undefined> = process.env) {
-  const engine: VoiceEngine = /^(browser|off|none)$/i.test(env.FARSHORE_TTS || "") ? "browser" : env.FARSHORE_TTS_URL ? "remote" : "builtin";
+  // No-internet mode never uses a remote speech server: the built-in voice runs on this computer.
+  const engine: VoiceEngine = /^(browser|off|none)$/i.test(env.FARSHORE_TTS || "") ? "browser" : env.FARSHORE_TTS_URL && !isOffline(env) ? "remote" : "builtin";
   return { engine, url: env.FARSHORE_TTS_URL, model: env.FARSHORE_TTS_MODEL || "kokoro", key: env.FARSHORE_TTS_KEY || env.FARSHORE_API_KEY };
 }
 

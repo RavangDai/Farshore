@@ -81,17 +81,31 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 
 ---
 
-## 5 · Sirens' Passage — call-and-response rhythm
+## 5 · Sirens' Passage — four-lane rhythm
 
-**Genre**: Guitar-Hero-style listen-then-echo over four lanes. **File**: `src/lib/encounters/mythic.ts` (`SongState`).
+**Genre**: a four-lane rhythm game on the golden lyre. **Files**: `src/lib/encounters/sirens-rhythm.ts` (the chart, the song clock, judgement), `src/components/play/scenes/sirens-scene.tsx` (the lyre, the Siren, the ship).
 
-**Objective**: echo five melodies without filling the Temptation gauge.
+**Objective**: strike every note as it reaches the golden line and finish the song before the Temptation gauge reaches 100%.
 
-**Controls**: A/S/D/F (or the four on-screen pads) during the reply phase, matching the lanes of the melody just heard.
+**Controls**: A / S / D / F (red, blue, green, gold), or a tap on the lane. `[` and `]` shift the timing offset by 10 ms; after the practice notes the game shifts it for you if your strikes were consistently early or late. The offset is kept in `localStorage`.
 
-**AI**: the composition controller (`src/lib/ai/sirens.ts`) scores every melody shape: a fixed staircase on Easy, rhythm variety on Medium, and on Hard a weave of your weakest lane, measured from your misses. Between melodies the model picks one of the best fair melodies. Every melody on its menu keeps the tempo between 440 and 900 ms, opens a reply window that admits every note at your measured pace, and never puts more than half a melody on your weakest lane. The plan leans the choice: *swell* toward the weave, *echo* toward melodies with rests.
+**Flow**: four slow practice notes, one per string, under the line "Press the matching key when a note reaches the golden line.", then the song: 5 verses on Easy, 6 on Medium, 7 on Hard, 16 beats each. The first verse is half density on every difficulty.
 
-**Win/lose**: five clean melodies win; the Temptation gauge reaching 100% (from missed or wrong notes) loses.
+| | Easy | Medium | Hard |
+|---|---|---|---|
+| Beat | 600 ms | 500 ms | 420 ms |
+| Note visible for | 2.3 s | 1.9 s | 1.55 s |
+| Perfect / Good window | ±75 / ±150 ms | ±60 / ±120 ms | ±48 / ±100 ms |
+| Density | every other beat | every beat, off-beat pickups | every beat, pickups, eighth-note runs, two-string chords |
+| Temptation per miss | 8 | 10 | 12 |
+
+**Scoring**: Perfect +150, Good +75, times the combo multiplier (×1, rising by one every ten unbroken hits, up to ×4). A miss breaks the combo and raises temptation; a press on an empty lane raises it a little but keeps the combo; every hit lowers it slightly.
+
+**AI**: the composition controller (`src/lib/ai/sirens.ts`) writes the song one verse ahead. As each verse begins, the one before it is learned from (which lanes were struck and which slipped) and the controller scores the patterns it could sing in the next: staircase, mirror, pedal, syncopated, the weave of your weakest lane, and more. The best fair ones go to the model as a menu while the verse plays. When the next verse must be placed, a couple of beats before its first note appears, the model's pick is used if it has arrived and the controller's top pattern otherwise. Play never waits, and nothing is asked per note. The pattern is laid out on the chart by difficulty (density, pickups, runs, chords); no pattern puts more than half its notes on your weakest lane. The plan leans the choice: *swell* toward the weave, *echo* toward syncopated patterns.
+
+**Audio**: the passage brings its own music on the audio clock: a frame drum on each bar, a tick on the other beats, a sung chord under each verse, and the Sirens singing each note softly as it reaches the line. Each strike sounds the lyre at its lane's pitch (C, E flat, G, B flat over C minor); a perfect strike adds a chime, a miss a dull string. The backing is scheduled 120 ms ahead on the AudioContext clock from the engine's song clock, so beats land on time however the frames fall. The trial's score music steps aside while the song plays.
+
+**Win/lose**: reaching the end of the song wins; the Temptation gauge reaching 100% loses.
 
 ---
 

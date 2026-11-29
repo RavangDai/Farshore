@@ -107,6 +107,8 @@ export function scoreMix(input: ScoreInput): ScoreMix {
     // The trial's own atmosphere: its colour and a hint of its motion while the briefing is read.
     case "brief": return at(trial, levels(1, 0.4, 0));
     case "play": {
+      // The Sirens' passage brings its own music, beat for beat with the notes; the score steps aside.
+      if (input.trial === "sirens") return at(trial, levels(0, 0, 0));
       const tension = clamp01(input.tension), peril = clamp01(input.peril);
       const drive = 0.18 + 0.82 * smooth(tension);
       // Near defeat the drive and pulse step back, the score closes, and the heartbeat takes over.

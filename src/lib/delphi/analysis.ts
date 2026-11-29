@@ -179,8 +179,8 @@ export function evidenceFor(p: TrialProfile): Evidence[] {
     case "sirens": {
       const lanes = ([["red", m.missedRed], ["blue", m.missedBlue], ["green", m.missedGreen], ["gold", m.missedGold]] as [string, number | undefined][]).filter(([, n]) => n).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
       if (lanes[0]) add("lane", `Most notes missed in the ${lanes[0][0]} lane`, [lanes[0][0], "lane", "note", "melod"]);
-      if (m.melodies !== undefined) add("melodies", `${m.melodies} of 5 melodies echoed, on average`, ["melod", "song", "echo"]);
-      if (m.replyMs !== undefined) add("pace", `Reply pace: ${m.replyMs} ms per note`, ["pace", "slow", "quick", "reply", "answer"]);
+      if (m.accuracy !== undefined) add("accuracy", `${m.accuracy}% of notes struck, on average`, ["accura", "struck", "song", "note", "hit"]);
+      if (m.bestCombo !== undefined) add("combo", `Best combo: ${m.bestCombo}, on average`, ["combo", "streak", "multiplier"]);
       break;
     }
     case "scylla":
@@ -215,7 +215,7 @@ const ANSWERS: Record<string, string> = {
   "a missed landing": "Wait for a broad timber and lead its drift before you hop.",
   "a marked lightning strike": "Hop away from a marked timber while the warning lasts.",
   "Circe's curses": "Match moly to purify the curses on your board.",
-  "missed notes": "Hear the whole melody before you answer it.",
+  "missed notes": "Strike as the note crosses the golden line, not when it first appears.",
   "one of Scylla's heads": "Move the shield to the gold warning, not to the head.",
   "a poor arrow": "Aim into the draught before you loose.",
 };
@@ -224,7 +224,7 @@ const GENERAL: Record<TrialId, string[]> = {
   cyclops: ["Leave a marked lane early.", "Jump broken floors and slide beneath beams.", "Catch a sheep to restore a life."],
   aeolus: ["Use short taps to hold a steady height.", "Catch the green repairs to mend the hull."],
   circe: ["Match three moly to send curses to Circe's board.", "Keep your columns low; a board filled to the top is lost."],
-  sirens: ["Hear the whole melody before you answer it.", "Leave the rests silent."],
+  sirens: ["Strike as each note crosses the golden line.", "Keep the combo unbroken: every ten hits raise the multiplier."],
   scylla: ["Hold Row to resist the whirlpool.", "Move the shield to the gold warning, not to the head."],
   calypso: ["Wait for a broad timber and lead its drift before you hop.", "Hop away from a marked timber while the warning lasts."],
   bow: ["Draw the bow fully; a full draw flies flattest.", "Aim into the draught before you loose.", "Do not hold a full draw long, or the arm trembles."],
@@ -268,7 +268,7 @@ const BETTER: Partial<Record<TrialId, [string, 1 | -1, string][]>> = {
   lotus: [["sailorsRescued", 1, ""], ["routeEfficiency", 1, "%"], ["hitsTaken", -1, ""]],
   aeolus: [["progress", 1, "%"], ["hitsTaken", -1, ""]],
   circe: [["margin", 1, ""]],
-  sirens: [["melodies", 1, ""], ["notesMissed", -1, ""]],
+  sirens: [["accuracy", 1, "%"], ["notesMissed", -1, ""], ["bestCombo", 1, ""]],
   scylla: [["progress", 1, "%"], ["deflected", 1, ""], ["hitsTaken", -1, ""]],
   calypso: [["shoresReached", 1, ""], ["hitsTaken", -1, ""]],
   bow: [["axesPerArrow", 1, ""], ["margin", 1, ""]],

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { adaptivePlan, assistTrial, finishAttempt, newArcade, readArcade, standardPlan, trials as campaignTrials, unlocked } from "../src/lib/arcade/arcade.ts";
-import { BOW, archeryShot, bestAim, bowScoreShown, bowSway, columnHeight, draughtAllowance, dropPiece, mythicAction, mythicSummary, newMythic, potionChoice, resolveBoard, songBeat, tickMythic } from "../src/lib/encounters/mythic.ts";
+import { BOW, archeryShot, bestAim, bowScoreShown, bowSway, columnHeight, draughtAllowance, dropPiece, mythicAction, mythicSummary, newMythic, potionChoice, resolveBoard, tickMythic } from "../src/lib/encounters/mythic.ts";
+import { GOOD_POINTS, PERFECT_POINTS, multiplierFor, rhythmTuning, sectionStart, songEnd } from "../src/lib/encounters/sirens-rhythm.ts";
 
 const trials = campaignTrials.filter(t => ["cyclops", "circe", "sirens", "scylla", "bow"].includes(t.id));
 function advance(s, ms) { for (let elapsed = 0; elapsed < ms && !s.done; elapsed += 50) s = tickMythic(s, Math.min(50, ms - elapsed)); return s; }
@@ -58,40 +59,119 @@ test("Circe plays her own board; overflow decides the winner and curses remain b
   const won = advance({ ...s, rivalBoard: Array(60).fill(5), rivalTimer: 5390 }, 50); assert.equal(won.won, true);
   for (let x = 0; x < 6; x++) assert.ok(columnHeight(s.rivalBoard, x) <= 10);
 });
-test("Sirens listen/reply phases prevent early input; five correct melodies win", () => {
+/** Strike every note due by now, exactly on time, except those `skip` names. */
+function strikeDue(s, skip = () => false) {
+  for (const n of [...s.chart]) if (!n.result && n.at <= s.clock + 25 && !skip(n)) s = mythicAction(s, { type: "note", lane: n.lane, at: n.at });
+  return s;
+}
+function playSong(s, skip, step = 25) {
+  while (!s.done) s = tickMythic(strikeDue(s, skip), step);
+  return s;
+}
+test("Sirens' Passage opens with four slow practice notes, one per string, then plays the song; a perfect player clears every tactic", () => {
   for (const difficulty of ["easy", "normal", "hard"]) for (const planId of trials[2].plans) {
     let s = newMythic("sirens", difficulty, { ...adaptivePlan("sirens"), planId });
-    assert.equal(mythicAction(s, { type: "note", lane: 0 }).entered.length, 0);
-    while (!s.done) {
-      if (s.phase === "listen") s = advance(s, s.notes.length * songBeat(s) + 600);
-      else if (s.phase === "reply") for (const note of s.notes.filter(n => !n.rest)) s = mythicAction(s, { type: "note", lane: note.lane });
-      else s = advance(s, 1800);
-    }
-    assert.equal(s.won, true); assert.equal(s.successes, 5); assert.equal(s.misses, 0);
+    assert.equal(s.phase, "tutorial");
+    const practice = s.chart.filter(n => n.section === 0);
+    assert.deepEqual(practice.map(n => n.lane), [0, 1, 2, 3], "the practice notes walk the strings in order");
+    for (let i = 1; i < 4; i++) assert.ok(practice[i].at - practice[i - 1].at >= 1500, "practice notes are slow");
+    assert.ok(practice[3].at < s.songStart, "the song begins after the practice");
+    s = playSong(s);
+    assert.equal(s.won, true, `${difficulty} ${planId}`);
+    assert.equal(s.misses, 0);
+    assert.equal(s.temptation, 0);
+    assert.equal(s.successes, s.sections, "every verse struck clean");
+    assert.equal(s.perfects, s.combo, "every note perfect, one unbroken combo");
+    let expected = 0;
+    for (let i = 1; i <= s.perfects; i++) expected += PERFECT_POINTS * multiplierFor(i);
+    assert.equal(s.score, expected, "Perfect is 150, times the combo multiplier");
+    assert.ok(s.clock >= songEnd(s));
   }
 });
-test("Sirens remember wrong lanes, weave them into later melodies and lose to full temptation", () => {
-  let s = newMythic("sirens", "normal", adaptivePlan("sirens")); s = advance(s, 3000);
-  const expected = s.notes.filter(n => !n.rest), weak = expected[0].lane;
-  expected.forEach((n, i) => { s = mythicAction(s, { type: "note", lane: i === 0 ? (n.lane + 1) % 4 : n.lane }); });
-  assert.equal(s.laneMisses[weak], 1); assert.equal(s.temptation, 20);
-  // Keep missing that lane: once it is evidenced, the weave is scored and sung.
-  for (let round = 0; round < 3 && !s.done; round++) {
-    s = advance(s, 1800);
-    s = advance(s, s.notes.length * songBeat(s) + 600);
-    s.notes.filter(n => !n.rest).forEach(n => { s = mythicAction(s, { type: "note", lane: n.lane === weak ? (n.lane + 1) % 4 : n.lane }); });
+test("Sirens' timing: a press is judged at the moment it was made; misses break the combo and raise temptation", () => {
+  const t = rhythmTuning("normal");
+  let s = newMythic("sirens", "normal", adaptivePlan("sirens"));
+  while (s.clock < s.songStart - 200) s = tickMythic(strikeDue(s), 25);
+  assert.equal(s.phase, "tutorial");
+  while (s.phase !== "song") s = tickMythic(s, 25);
+  const notes = s.chart.filter(n => n.section === 1 && !n.result).sort((a, b) => a.at - b.at);
+  assert.ok(notes.length >= 4);
+  const [a, b, c] = notes;
+  while (s.clock < a.at - 10) s = tickMythic(s, 10);
+  // A stray press on an empty lane: a little temptation, the combo kept.
+  const empty = [0, 1, 2, 3].find(lane => !s.chart.some(n => !n.result && n.lane === lane && Math.abs(n.at - s.clock) < 300));
+  if (empty !== undefined) {
+    const combo = s.combo, stray = mythicAction(s, { type: "note", lane: empty, at: s.clock });
+    assert.equal(stray.judge.grade, "stray");
+    assert.equal(stray.combo, combo);
+    assert.equal(stray.temptation, s.temptation + t.strayTemptation);
   }
+  const before = s.score, combo = s.combo;
+  s = mythicAction(s, { type: "note", lane: a.lane, at: a.at + t.perfectMs - 1 });
+  assert.equal(s.judge.grade, "perfect");
+  assert.equal(s.score - before, PERFECT_POINTS * multiplierFor(combo + 1));
+  while (s.clock < b.at) s = tickMythic(s, 10);
+  const mid = s.score;
+  s = mythicAction(s, { type: "note", lane: b.lane, at: b.at + t.perfectMs + 5 });
+  assert.equal(s.judge.grade, "good");
+  assert.equal(s.score - mid, GOOD_POINTS * s.multiplier);
+  // The third is left to pass the line.
+  const tempted = s.temptation;
+  while (!s.chart.find(n => n.id === c.id)?.result) s = tickMythic(s, 10);
+  assert.equal(s.chart.find(n => n.id === c.id).result, "miss");
+  assert.equal(s.combo, 0);
+  assert.equal(s.multiplier, 1);
+  assert.ok(s.temptation >= tempted + t.missTemptation - 1.5);
+  // A press outside the good window does not count as a hit.
+  const late = s.chart.find(n => n.section === 1 && !n.result);
+  if (late) {
+    while (s.clock < late.at + t.goodMs + 20 && !late.result) s = tickMythic(s, 5);
+    const pressed = mythicAction(s, { type: "note", lane: late.lane, at: late.at + t.goodMs + 20 });
+    assert.notEqual(pressed.judge.grade, "perfect");
+    assert.notEqual(pressed.judge.grade, "good");
+  }
+});
+test("Sirens' sections: Easy is sparse with no chords, Hard is dense with runs and two-string chords; the first verse is gentle everywhere", () => {
+  const charted = difficulty => {
+    let s = newMythic("sirens", difficulty, adaptivePlan("sirens"), false, 77);
+    const all = [];
+    while (!s.done) {
+      s = tickMythic(strikeDue(s), 25);
+      for (const n of s.chart) if (n.section > 0 && !all.some(m => m.id === n.id)) all.push({ ...n });
+    }
+    return { s, all };
+  };
+  const easy = charted("easy"), hard = charted("hard");
+  const chords = ({ all }) => all.filter(n => all.some(m => m !== n && m.at === n.at)).length;
+  assert.equal(chords(easy), 0, "no simultaneous notes on Easy");
+  assert.ok(chords(hard) > 0, "Hard has simultaneous notes");
+  for (const n of hard.all) for (const m of hard.all) if (m !== n && m.at === n.at) assert.equal(Math.abs(m.lane - n.lane), 2, "a chord is always two strings apart");
+  const perBeat = ({ s, all }, k) => all.filter(n => n.section === k).length / 16;
+  assert.ok(perBeat(hard, 3) > perBeat(easy, 3) * 1.5, "Hard sections are much denser");
+  assert.ok(perBeat(hard, 1) <= 0.5 && perBeat(easy, 1) <= 0.5, "the first verse is half density on every difficulty");
+  for (const { s, all } of [easy, hard]) for (const n of all) {
+    assert.ok(n.at >= sectionStart(s, n.section) && n.at < sectionStart(s, n.section + 1), "each note lies in its verse");
+    for (const m of all) if (m !== n && m.lane === n.lane) assert.ok(Math.abs(m.at - n.at) >= s.beat / 2 - 1, "no two notes crowd one string");
+  }
+  assert.ok(rhythmTuning("easy").goodMs > rhythmTuning("hard").goodMs && rhythmTuning("easy").travel > rhythmTuning("hard").travel, "Easy is slower and more generous");
+});
+test("Sirens remember the lane you miss, lean later verses on it, and win at full temptation", () => {
+  let s = newMythic("sirens", "normal", adaptivePlan("sirens"));
+  const weak = 2;
+  s = playSong(s, n => n.section > 0 && n.lane === weak && n.section <= 3, 25);
   assert.ok(s.laneMisses[weak] >= 2);
-  s = advance(s, 1800);
-  const sung = s.ai.decisions.at(-1);
-  assert.match(sung.algorithm, /Weakness-weighted/);
-  assert.ok(sung.candidates.some(c => c.action === "sing:weave"), "the weave is on the table once the lane is evidenced");
-  const share = s.notes.filter(n => !n.rest && n.lane === weak).length / s.notes.filter(n => !n.rest).length;
-  assert.ok(share <= 0.5, "never more than half a melody in one lane");
-  let lost = newMythic("sirens", "hard", adaptivePlan("sirens"));
-  while (!lost.done) lost = advance(lost, 15000);
-  assert.equal(lost.won, false); assert.ok(lost.temptation >= 100);
+  assert.equal(s.laneMisses.reduce((a, b) => a + b, 0), s.laneMisses[weak], "only that lane was missed");
+  const later = s.ai.decisions.filter(d => d.candidates.some(c => c.action === "sing:weave"));
+  assert.ok(later.length > 0, "the weave is on the table once the lane is evidenced");
+  assert.match(s.ai.decisions.at(-1).algorithm, /Weakness-weighted/);
+  for (const [k, written] of Object.entries(s.written)) {
+    const sung = written.notes.filter(n => !n.rest);
+    if (Number(k) > 1) assert.ok(sung.filter(n => n.lane === weak).length / sung.length <= 0.5, "never more than half a verse's melody in one lane");
+  }
   assert.equal(mythicSummary(s).laneMisses[weak], s.laneMisses[weak]);
+  let lost = newMythic("sirens", "hard", adaptivePlan("sirens"));
+  while (!lost.done) lost = tickMythic(lost, 50);
+  assert.equal(lost.won, false); assert.ok(lost.temptation >= 100);
 });
 test("strait needs both rowing and shield defense; responding players can clear every tactic", () => {
   for (const difficulty of ["easy", "normal", "hard"]) for (const planId of trials[3].plans) {

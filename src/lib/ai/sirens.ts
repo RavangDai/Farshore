@@ -1041,7 +1041,8 @@ export function learnFromEcho(
     if (!answered) missed++;
     observeResolution(model, note.lane, answered);
   });
-  for (const lane of entered) observeChoice(model, lane);
+  // A lane of -1 marks a note that passed unstruck: a miss, but not a choice.
+  for (const lane of entered) if (lane >= 0) observeChoice(model, lane);
   if (replyMs !== undefined && Number.isFinite(replyMs) && entered.length > 0) {
     observeReaction(model, replyMs / entered.length);
   }

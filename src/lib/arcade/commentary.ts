@@ -140,7 +140,7 @@ export function detectMoment(prev: GameState, next: GameState): Moment | null {
   if (next.id === "aeolus" && num(next, "perfectPasses") > num(prev, "perfectPasses")) return moment("score", said || "A perfect passage through the wind gate.");
   if (next.id === "calypso" && num(next, "progress") > num(prev, "progress")) return moment("progress", `${said || "A safe shore."} ${plural(num(next, "progress"), "shore")} reached.`);
   if (next.id === "calypso" && num(next, "wood") > num(prev, "wood")) return moment("score", said || "Driftwood secured.");
-  if (next.id === "sirens" && next.successes > prev.successes) return moment("score", `Melody ${next.successes} echoed back cleanly. Temptation ${Math.round(num(next, "temptation"))}%.`);
+  if (next.id === "sirens" && next.successes > prev.successes) return moment("score", `A verse struck without a miss. Temptation ${Math.round(num(next, "temptation"))}%.`);
   if (next.id === "circe" && num(next, "chains") > num(prev, "chains") && num(next, "chains") > 1) return moment("score", `Odysseus brews a ${num(next, "chains")}-chain reaction. Odysseus ${next.score}, Circe ${next.rivalScore}.`);
   if (next.id === "scylla" && next.successes > prev.successes && /perfect/i.test(said)) return moment("score", said);
 

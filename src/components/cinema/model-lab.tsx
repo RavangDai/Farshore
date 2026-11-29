@@ -106,7 +106,7 @@ export function ModelLab({ model }: { model: ModelInfo }) {
       <header><span className="cn-badge">Rules &amp; search</span><h3>The other rivals</h3><p>Hand-written decision systems. They read the live game, weigh options and act within rules the game enforces. None of them is trained.</p></header>
       <dl className="cn-facts">
         <div><dt>Polyphemus</dt><dd>{(["rotation", "hunt", "cutoff", "press"] as const).map(d => `${DOCTRINE_LABELS[d]} (${DOCTRINE_ALGORITHMS[d]})`).join(" · ")}</dd></div>
-        <div><dt>The Sirens</dt><dd>Score candidate melodies against your measured misses per lane, novelty and complexity; set the tempo from your measured reply time.</dd></div>
+        <div><dt>The Sirens</dt><dd>Score the patterns they could sing next against your measured misses per lane, novelty and complexity, and write each verse of the song one verse ahead, so play never waits for them.</dd></div>
         <div><dt>Antinous</dt><dd>Weighs full, steady, boastful and blocking shots with the hall’s own physics, and presses or guards by the score.</dd></div>
         <div><dt>Circe</dt><dd>{PLAN_EFFECTS.circe?.chain}</dd></div>
         <div><dt>Scylla</dt><dd>{PLAN_EFFECTS.scylla?.pincer} {PLAN_EFFECTS.scylla?.undertow}</dd></div>

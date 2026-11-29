@@ -268,7 +268,8 @@ export function ArcadeRound({
   // The prefetched opening line is used when it is ready in time; otherwise the
   // director asks for one live.
   function beginCommentary() {
-    if (!commentary) return;
+    // The Sirens' passage is a song: no narration is laid over it.
+    if (!commentary || id === "sirens") return;
     const begun = performance.now();
     if (!openingLine) { director.current?.offer(moment("start"), current.current, statusOf(current.current)); return; }
     void openingLine.then(text => {
@@ -292,7 +293,7 @@ export function ArcadeRound({
     callbacks.current.onAudio?.(audioFrame(old, next));
     const m = detectMoment(old, next);
     if (m) report.current = logEvent(report.current, { at: Math.round(next.elapsed), kind: m.kind, detail: m.detail ?? "" });
-    if (m && m.priority < 3 && phaseRef.current === "active") director.current?.offer(m, next, statusOf(next));
+    if (m && m.priority < 3 && phaseRef.current === "active" && next.id !== "sirens") director.current?.offer(m, next, statusOf(next));
     if (next.done && !finished.current) {
       finished.current = true;
       trace(next.won ? "won" : "lost");
@@ -520,8 +521,8 @@ export function ArcadeRound({
           else act({ type: k === " " ? "drop" : "rotate" });
         }
       } else if (state.id === "sirens" && ["a", "s", "d", "f", "1", "2", "3", "4"].includes(k)) {
+        // The Sirens' scene strikes the string itself, stamped with the song time of the press.
         e.preventDefault();
-        act({ type: "note", lane: /^[1-4]$/.test(k) ? Number(k) - 1 : ["a", "s", "d", "f"].indexOf(k) });
       } else if (state.id === "bow" && k === " ") {
         e.preventDefault();
         act({ type: "draw", held: true });
@@ -661,14 +662,14 @@ export function ArcadeRound({
           mode={inspector}
           onMode={chooseInspector}
           onPause={pause}
-          intent={phase === "active" && !demo ? { who: trial.character, text: intentText } : null}
+          intent={phase === "active" && !demo && id !== "sirens" ? { who: trial.character, text: intentText } : null}
           scene={scene || isBow(round)}
         />
       }
       overlay={
         <>
           {veil}
-          {phase === "active" && <CommentarySubtitle line={latest} id={id} still={still} />}
+          {phase === "active" && id !== "sirens" && <CommentarySubtitle line={latest} id={id} still={still} />}
           {phase === "active" && isBow(round) && decisions && (
             <AthenaCounsel
               state={round}

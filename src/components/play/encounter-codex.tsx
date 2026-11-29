@@ -51,9 +51,9 @@ export function trackersFor(s: GameState): Track[] {
     { icon: <BrainCircuit size={13} />, label: "Circe's brew", value: s.rivalScore.toLocaleString() },
   ];
   if (s.id === "sirens") return [
-    { icon: <Music size={13} />, label: "Melody", value: `${Math.min(5, s.round)} / 5`, pips: [Math.min(5, s.round - 1), 5] },
+    { icon: <Music size={13} />, label: "Verse", value: s.section ? `${s.section} / ${s.sections}` : "Practice", pips: [Math.max(0, s.section - 1), s.sections] },
     { icon: <Flame size={13} />, label: "Temptation", value: `${Math.round(s.temptation)}%`, fill: s.temptation / 100, warn: s.temptation > 60 },
-    { icon: <Target size={13} />, label: "Notes echoed", value: String(s.successes) },
+    { icon: <Target size={13} />, label: "Perfect strikes", value: String(s.perfects) },
   ];
   if (s.id === "scylla") return [
     { icon: <Ship size={13} />, label: "From the vortex", value: `${Math.round(s.boat)}`, fill: s.boat / 85, warn: s.boat < 25 },

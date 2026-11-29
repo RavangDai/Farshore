@@ -7,7 +7,7 @@ import { trialFor, type Difficulty, type TrialId } from "../arcade/arcade.ts";
 import { isAdventure, isBow, isCave, isSong, type GameState } from "../arcade/arcade-runtime.ts";
 import type { RoundEvent } from "../arcade/commentary.ts";
 import { meanReaction } from "../ai/player-model.ts";
-import { NOTE_NAMES, perNoteBudgetMs } from "../ai/sirens.ts";
+import { NOTE_NAMES } from "../ai/sirens.ts";
 import { AVOIDANCE, caveProgress, occupiesLane, type CaveState, type ObstacleKind } from "../encounters/cave-runner.ts";
 import type { HuntResult } from "../encounters/lotus-hunt.ts";
 import type { RaceResult } from "../encounters/lotus-race.ts";
@@ -243,10 +243,9 @@ class SongProbe implements Probe<SongState> {
     note("missed notes", Math.max(...lanes) > 0 ? `the ${NOTE_NAMES[most].toLowerCase()} lane` : undefined);
   }
   read(s: SongState): Reading {
-    const pace = perNoteBudgetMs(s.model).measured, worst = s.laneMisses.indexOf(Math.max(...s.laneMisses));
-    const metrics: Metrics = { melodies: s.successes, notesMissed: s.misses, temptation: Math.min(100, Math.round(this.worst)), missedRed: s.laneMisses[0], missedBlue: s.laneMisses[1], missedGreen: s.laneMisses[2], missedGold: s.laneMisses[3] };
-    if (pace !== null) metrics.replyMs = Math.round(pace);
-    return { metrics, labels: Math.max(...s.laneMisses) > 0 ? { weakestLane: NOTE_NAMES[worst].toLowerCase() } : {}, rival: `The Sirens sang ${s.round} melodies` };
+    const worst = s.laneMisses.indexOf(Math.max(...s.laneMisses)), struck = s.perfects + s.goods;
+    const metrics: Metrics = { accuracy: struck + s.misses ? Math.round((struck / (struck + s.misses)) * 100) : 0, perfects: s.perfects, bestCombo: s.bestCombo, notesMissed: s.misses, temptation: Math.min(100, Math.round(this.worst)), missedRed: s.laneMisses[0], missedBlue: s.laneMisses[1], missedGreen: s.laneMisses[2], missedGold: s.laneMisses[3] };
+    return { metrics, labels: Math.max(...s.laneMisses) > 0 ? { weakestLane: NOTE_NAMES[worst].toLowerCase() } : {}, rival: `The Sirens sang ${Math.max(0, s.section)} of ${s.sections} verses` };
   }
 }
 

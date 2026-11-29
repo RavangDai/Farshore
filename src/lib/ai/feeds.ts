@@ -15,7 +15,7 @@ import { commitDecision, newRuntime, type AIMetric, type AIRuntime, type Difficu
 import type { PlanId, TrialId } from "../arcade/arcade.ts";
 import type { CaveState } from "../encounters/cave-runner.ts";
 import { BOW, draughtAllowance, songBeat, type BowState, type SongState } from "../encounters/mythic.ts";
-import { laneRecords, noteName, perNoteBudgetMs, weakestLane } from "./sirens.ts";
+import { laneRecords, noteName, weakestLane } from "./sirens.ts";
 
 /** What each pre-round plan changes in the five encounters without live in-game decisions. */
 export const PLAN_EFFECTS: Partial<Record<TrialId, Partial<Record<PlanId, string>>>> = {
@@ -91,19 +91,20 @@ export function bowFeed(s: BowState): InspectorFeed {
 }
 
 /**
- * The Sirens. Between melodies, the fair melodies their rules weigh; during a
- * melody, the one they chose.
+ * The Sirens. While a verse plays, the patterns their rules weigh for the next
+ * one; once it is written, the one they chose.
  */
 export function songFeed(s: SongState): InspectorFeed {
   const pending = s.decision && !s.decision.choice && !s.decision.failed ? s.decision.menu : undefined;
-  const weak = weakestLane(s.model), records = laneRecords(s.model), pace = perNoteBudgetMs(s.model);
+  const weak = weakestLane(s.model), records = laneRecords(s.model);
+  const struck = s.perfects + s.goods, judged = struck + s.misses;
   const metrics: AIMetric[] = [
     { key: "temptation", label: "Temptation", value: `${Math.min(100, Math.round(s.temptation))}%`, detail: "the Sirens win at 100%" },
-    { key: "tempo", label: "Tempo", value: `${Math.round(songBeat(s))} ms per note`, detail: "kept between 440 and 900 ms" },
-    { key: "pace", label: "Your reply pace", value: pace.measured === null ? "not yet measured" : `${Math.round(pace.measured)} ms per note`, detail: pace.measured === null ? "measured from your first timed reply" : `over ${pace.replies} replies` },
-    { key: "weak", label: "Your weakest lane", value: weak === null ? "none yet" : `${noteName(weak)} (${records[weak].missed} of ${records[weak].asked} missed)`, detail: "needs two answers on a lane before it counts" },
+    { key: "tempo", label: "Tempo", value: `${Math.round(songBeat(s))} ms per beat`, detail: `${Math.round(60000 / songBeat(s))} beats a minute, fixed for the song` },
+    { key: "accuracy", label: "Notes struck", value: judged ? `${struck} of ${judged}` : "none yet", detail: `${s.perfects} perfect · ${s.goods} good · ${s.misses} missed` },
+    { key: "weak", label: "Your weakest lane", value: weak === null ? "none yet" : `${noteName(weak)} (${records[weak].missed} of ${records[weak].asked} missed)`, detail: "counted at the end of each section" },
   ];
-  const headline = pending ? "Choosing the next melody" : s.phase === "listen" ? "Singing" : s.phase === "reply" ? "Listening to your echo" : "Between melodies";
+  const headline = s.phase === "tutorial" ? "Waiting while you learn the strings" : pending ? `Choosing section ${Math.min(s.sections, s.placed + 1)}` : s.done ? "The song is over" : `Singing section ${s.section} of ${s.sections}`;
   return { runtime: s.ai, difficulty: s.difficulty, metrics, headline, elapsed: s.elapsed, ...(pending ? { pending } : {}) };
 }
 

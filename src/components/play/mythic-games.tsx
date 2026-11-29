@@ -1,7 +1,7 @@
 import { useFarshoreAtlas, useFarshoreSprites, drawFarshoreTile, drawFarshoreSprite } from "../../lib/render/farshore-rendering";
 import { sceneFrame } from "../../lib/render/scene-details";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { columnHeight, rotatePiece, songBeat, tierOf, TILE_NAMES, type Action, type GridState, type MythicState, type PotionState, type SongState, type StraitState, type Tile } from "../../lib/encounters/mythic";
+import { columnHeight, rotatePiece, tierOf, TILE_NAMES, type Action, type GridState, type MythicState, type PotionState, type StraitState, type Tile } from "../../lib/encounters/mythic";
 
 type Controls = { active: boolean; act: (action: Action) => void };
 function Sheep() { return <svg viewBox="0 0 40 32" aria-hidden="true"><path fill="#d9d7bd" d="M5 8h25v18H5zM10 3h16v7H10z"/><path fill="#66727a" d="M26 9h11v14H26zM8 24h5v8H8zM22 24h5v8h-5z"/><path fill="#142732" d="M33 12h3v3h-3z"/></svg>; }
@@ -34,14 +34,6 @@ function PotionBoard({ board, piece, column, rotation = 0, timer, delay, label }
 export function PotionGame({ state: s, active, act }: { state: PotionState } & Controls) {
   const tier = tierOf(s.difficulty);
   return <div className="m-potion-game"><div className="m-potion-duel"><div><div className="m-board-heading"><span>ODYSSEUS</span><span>{s.score} PTS</span></div><PotionBoard board={s.board} piece={s.piece} column={s.column} timer={s.timer} delay={[8000, 6200, 4600][tier]} label="Your board"/><div className="m-column-choices">{Array.from({ length: 6 }, (_, x) => <button key={x} aria-label={`Select column ${x + 1}`} aria-pressed={s.column === x} disabled={!active} onClick={() => act({ type: "column", direction: x - s.column })}>{x + 1}</button>)}</div><div className="m-potion-next"><span>YOUR NEXT</span>{s.next.map((tile, i) => <span key={i}><PotionTile tile={tile}/></span>)}</div></div><div className="m-versus">VS<span>{s.bank}<small>banked curses</small></span></div><div><div className="m-board-heading"><span>CIRCE</span><span>{s.rivalScore} PTS</span></div><PotionBoard board={s.rivalBoard} piece={s.rivalPiece} column={s.rivalColumn} rotation={s.rivalRotation} timer={s.rivalTimer} delay={[6500, 5400, 4400][tier]} label="Circe's board"/><div className="m-potion-next"><span>CIRCE NEXT</span>{s.rivalNext.map((tile, i) => <span key={i}><PotionTile tile={tile}/></span>)}</div></div></div><div className="m-legend m-potion-legend">{([1, 2, 3, 4, 5] as Tile[]).map(tile => <span key={tile}><PotionTile tile={tile}/>{TILE_NAMES[tile]}</span>)}</div><div className="m-controls m-button-row"><button className="a-btn" disabled={!active} aria-label="Move potions left" onClick={() => act({ type: "column", direction: -1 })}>←</button><button className="a-btn" disabled={!active} onClick={() => act({ type: "rotate" })}>Rotate ↑</button><button className="a-btn a-primary" disabled={!active} onClick={() => act({ type: "drop" })}>Drop <kbd>SPACE</kbd></button><button className="a-btn" disabled={!active} aria-label="Move potions right" onClick={() => act({ type: "column", direction: 1 })}>→</button></div><p className="m-help">Three in a row or column · Moly purifies swine · Clear chains to send curses</p></div>;
-}
-
-const colors = ["Red", "Blue", "Green", "Gold"], keys = ["A", "S", "D", "F"];
-export function SongGame({ state: s, active, act }: { state: SongState } & Controls) {
-  const index = Math.floor(s.timer / songBeat(s)), sounding = s.phase === "listen" && index < s.notes.length && s.timer % songBeat(s) < songBeat(s) * .7 && !s.notes[index].rest;
-  const lit = sounding ? s.notes[index].lane : s.phase === "reply" && s.flash > 0 ? s.lastLane : -1;
-  const melody = s.notes.filter(n => !n.rest);
-  return <div className="m-song-game"><div className="m-board-heading"><span>MELODY {s.round}</span><span>{s.phase === "listen" ? "THE SIRENS SING" : s.phase === "reply" ? "YOUR REPLY" : s.decision && !s.decision.choice && !s.decision.failed && s.timer >= 1700 ? "THE SIRENS CHOOSE A SONG" : "THE SHIP ROWS ON"}</span></div><div className="m-temptation"><label htmlFor="temptation">Temptation <span>{Math.min(100, s.temptation)}%</span></label><meter id="temptation" min="0" max="100" value={s.temptation}/></div><div className="m-song-sequence" aria-label={s.phase === "listen" ? "Melody being sung" : `${s.entered.length} of ${melody.length} notes echoed`}>{(s.phase === "listen" ? s.notes : melody).map((n, i) => <span key={i} className={s.phase === "listen" ? `m-note-dot m-color-${n.lane}${i === index ? " m-current" : ""}${n.rest ? " m-rest" : ""}` : i < s.entered.length ? `m-note-dot m-color-${s.entered[i]}` : "m-note-dot"}>{s.phase === "listen" ? n.rest ? "–" : n.lane + 1 : i < s.entered.length ? s.entered[i] + 1 : "?"}</span>)}</div><div className="m-sound-pads">{colors.map((color, lane) => <button key={color} className={`m-sound-pad m-color-${lane}${lit === lane ? " m-lit" : ""}`} disabled={!active || s.phase !== "reply"} aria-label={`${color} lane ${lane + 1}, key ${keys[lane]}`} onClick={() => act({ type: "note", lane })}><span className="m-lane-number">{lane + 1}</span><strong>{color}</strong><kbd>{keys[lane]}</kbd>{lit === lane && <span className="m-sounding">♪</span>}</button>)}</div><div className="m-song-phase" role="status">{s.phase === "listen" ? sounding ? `${colors[lit]} · ${keys[lit]}` : index < s.notes.length && s.notes[index].rest ? "REST · Skip this beat" : "Listen..." : s.phase === "reply" ? `Echo ${melody.length} notes · ${Math.ceil(Math.max(0, (s.notes.length + 2) * songBeat(s) * 1.6 - s.timer) / 1000)}s left` : "Take a breath. The next melody is coming."}</div><p className="m-help">Listen, remember, reply · A / S / D / F · Numbered lanes work without sound</p></div>;
 }
 
 function useCanvas(draw: (ctx: CanvasRenderingContext2D) => void) {
@@ -90,7 +82,7 @@ export function StraitGame({ state: s, active, act, still }: { state: StraitStat
 export function MythicGame({ state, active, act, still }: { state: MythicState; still: boolean } & Controls) {
   if (state.id === "cyclops") return <GridGame state={state} active={active} act={act}/>;
   if (state.id === "circe") return <PotionGame state={state} active={active} act={act}/>;
-  if (state.id === "sirens") return <SongGame state={state} active={active} act={act}/>;
+  // The Sirens' rhythm passage is drawn by scenes/sirens-scene.tsx.
   if (state.id === "scylla") return <StraitGame state={state} active={active} act={act} still={still}/>;
   // The bow is drawn in the 3D hall (hall-game.tsx), never here.
   return null;

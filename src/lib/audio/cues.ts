@@ -1,7 +1,8 @@
 import type { TrialId } from "../arcade/arcade.ts";
 import { isAdventure, isCave, type GameState } from "../arcade/arcade-runtime.ts";
 import { START_GAP, type CaveState } from "../encounters/cave-runner.ts";
-import { BOW, arrowTime, axeZ, songBeat, strikeZ, type MythicState, type Shot } from "../encounters/mythic.ts";
+import { BOW, arrowTime, axeZ, strikeZ, type MythicState, type Shot } from "../encounters/mythic.ts";
+import { BEATS_PER_SECTION, LANE_SEMITONES, songEnd } from "../encounters/sirens-rhythm.ts";
 import type { AdventureState } from "../encounters/odyssey-games.ts";
 import type { LoopName, SceneName } from "./ambience.ts";
 import type { SoundName } from "./sounds.ts";
@@ -22,8 +23,12 @@ export type AudioFrame = { cues: Cue[]; loops: Partial<Record<LoopName, number>>
 
 const semitones = (n: number) => 2 ** (n / 12);
 const clamp01 = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
-/** The Sirens' four lanes sing C, E, G and the octave above, against recipes tuned to C. */
-export const laneRate = (lane: number) => semitones([0, 4, 7, 12][lane] ?? 0);
+/** The Sirens' four strings sound C, E flat, G and B flat over the passage's C minor drone, against recipes tuned to C. */
+export const laneRate = (lane: number) => semitones(LANE_SEMITONES[lane] ?? 0);
+/** The sung chord under each section: C minor, F minor, C minor, G minor. */
+const PAD_ROOTS = [0, 5, 0, 7];
+/** How far ahead of the song clock the backing is scheduled on the audio clock, ms. */
+export const RHYTHM_LOOKAHEAD = 120;
 
 /** Everything an encounter can sound, so it can be rendered while the briefing is read. */
 const round: SoundName[] = ["countdown", "go", "victory", "defeat"];
@@ -32,7 +37,7 @@ export const encounterSounds: Record<TrialId, SoundName[]> = {
   lotus: [...round, "step-grass", "ui-confirm", "rescue", "blessing", "relic", "hit", "costly", "garden-air", "bird"],
   aeolus: [...round, "flap", "blessing", "precise", "hull-crack", "wind", "sea", "creak"],
   circe: [...round, "glass-tick", "clink", "plop", "fizz", "coin", "curse", "hall-air", "torch"],
-  sirens: [...round, "siren-note", "lyre", "song-won", "song-lost", "sea", "creak"],
+  sirens: [...round, "siren-note", "lyre", "song-won", "song-lost", "sea", "creak", "beat-drum", "beat-tick", "beat-pad", "perfect-chime", "note-miss"],
   scylla: [...round, "hiss", "strike", "clang", "ting", "hull-crack", "splash", "oar", "sea", "whirlpool", "creak"],
   calypso: [...round, "hop", "driftwood", "rescue", "charge", "thunder", "hit", "splash-big", "rain", "wind", "distant-thunder"],
   bow: [...round, "bow-draw", "bow-release", "arrow", "thunk", "ting", "gust", "hall-air", "torch"],
@@ -135,19 +140,30 @@ function mythic(prev: MythicState | null, s: MythicState, frame: AudioFrame) {
   } else if (s.id === "sirens") {
     frame.scene = "calm";
     if (!prev || prev.id !== "sirens") return;
-    const sameMelody = prev.phase === "listen" && prev.round === s.round;
-    if (s.phase === "listen" && (!sameMelody || s.timer !== prev.timer)) {
-      // The first note sounds as the melody's clock starts, then one per beat.
-      const beat = songBeat(s), note = Math.floor(s.timer / beat);
-      const heard = sameMelody && prev.timer > 0 ? Math.floor(prev.timer / beat) : -1;
-      if (note !== heard && note < s.notes.length && !s.notes[note].rest) cues.push({ sound: "siren-note", rate: laneRate(s.notes[note].lane), pan: (s.notes[note].lane - 1.5) * 0.3 });
+    // The backing is scheduled a little ahead on the audio clock, so every beat
+    // lands on time however the frames fall. Each tick covers the song time
+    // between the last tick's horizon and its own, so nothing sounds twice.
+    const from = prev.clock + RHYTHM_LOOKAHEAD, to = s.clock + RHYTHM_LOOKAHEAD;
+    if (to > from) {
+      const end = songEnd(s);
+      for (let k = Math.max(0, Math.ceil((from - s.songStart) / s.beat)); s.songStart + k * s.beat <= to; k++) {
+        const at = s.songStart + k * s.beat;
+        if (at <= from || at >= end) continue;
+        const delay = Math.max(0, (at - s.clock) / 1000);
+        cues.push(k % 4 === 0 ? { sound: "beat-drum", delay } : { sound: "beat-tick", delay, gain: k % 2 ? 0.7 : 1 });
+        if (k % BEATS_PER_SECTION === 0) cues.push({ sound: "beat-pad", delay, rate: semitones(PAD_ROOTS[(k / BEATS_PER_SECTION) % PAD_ROOTS.length] - 12) });
+      }
+      // The Sirens sing each note softly as it reaches the line: the melody the lyre answers.
+      for (const n of s.chart) if (n.section > 0 && n.at > from && n.at <= to) cues.push({ sound: "siren-note", rate: laneRate(n.lane), gain: 0.3, pan: 0.55, delay: Math.max(0, (n.at - s.clock) / 1000) });
     }
-    if (s.entered.length > prev.entered.length) {
-      const lane = s.entered[s.entered.length - 1];
-      cues.push({ sound: "lyre", rate: laneRate(lane), pan: (lane - 1.5) * 0.3 });
+    // A judgement sounds at once: the lyre answers a strike, a dull string marks a miss.
+    if (s.judged > prev.judged && s.judge) {
+      const j = s.judge, pan = (j.lane - 1.5) * 0.3;
+      if (j.grade === "perfect") cues.push({ sound: "lyre", rate: laneRate(j.lane), pan }, { sound: "perfect-chime", rate: laneRate(j.lane), gain: 0.7 });
+      else if (j.grade === "good") cues.push({ sound: "lyre", rate: laneRate(j.lane), pan, gain: 0.8 });
+      else cues.push({ sound: "note-miss", pan, gain: j.grade === "stray" ? 0.4 : 1 });
     }
-    if (s.successes > prev.successes) cues.push({ sound: "song-won" });
-    if (s.misses > prev.misses) cues.push({ sound: "song-lost" });
+    if (s.done && !prev.done) cues.push({ sound: s.won ? "song-won" : "song-lost" });
   } else if (s.id === "scylla") {
     frame.scene = "strait";
     loops.row = s.rowing && !s.done ? 1 : 0;

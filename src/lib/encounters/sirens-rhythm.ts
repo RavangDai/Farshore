@@ -6,14 +6,15 @@
 // the temptation gauge and breaks the combo; the passage is won by reaching the
 // end of the song before the gauge fills.
 //
-// The Sirens' composition controller (`ai/sirens.ts`) writes the song, one
-// section ahead. At the start of each section the controller scores the
-// melodies it could sing next from what it has measured of the player (missed
-// lanes, complexity, the plan's lean) and lays the best out as a menu; a
-// connected model may pick from it while the current section plays. When the
-// next section's notes must be placed, its pick is used if it has arrived, and
-// the controller's own top choice otherwise: play never waits for the model,
-// and no request is made per note.
+// The Sirens' composition controller (`ai/sirens.ts`) writes the song one
+// section ahead. As each section begins (and the one before it has closed and
+// been learned from) the controller scores the melodies it could sing in the
+// next one from what it has measured of the player (missed lanes, complexity,
+// the plan's lean) and lays the best out as a menu; a connected model may pick
+// from it while the current section plays. When the next section's notes must
+// be placed, a couple of beats before they come into view, its pick is used if
+// it has arrived and the controller's own top choice otherwise: play never
+// waits for the model, and no request is made per note.
 //
 // Timing: the engine owns the song clock (`clock`, ms). A key press can carry
 // the exact song time it happened at (`at`), measured by the view from the
@@ -300,8 +301,6 @@ function placeNext(s: SongState) {
   s.written[section] = { notes, label, decisionId };
   s.placed = section;
   if (spoken) s.rivalLine = spoken;
-  // The section after this one is chosen while this one plays.
-  openSectionMenu(s, section + 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -414,14 +413,18 @@ export function songTick(state: SongState, delta: number): SongState {
     if (s.section >= 1) closeSection(s, s.section);
     s.section = section;
     s.round = section;
+    // The verse after next is weighed as soon as the last one closes, with everything it showed;
+    // the model has until that verse must be placed, most of a verse away.
+    if (section >= 1 && s.placed < section + 1) openSectionMenu(s, section + 1);
     if (section >= 1) {
       s.phase = "song";
       s.notes = s.written[section]?.notes ?? [];
       s.feedback = section === 1 ? "The song begins. Keep the combo going." : `Section ${section} of ${s.sections}.`;
     }
   }
-  // Drop notes long past, so the chart stays small.
-  s.chart = s.chart.filter(n => !n.result || s.clock - n.at < 1500);
+  // Drop notes long past, so the chart stays small; the section playing keeps
+  // all of its notes until it closes, so the Sirens learn from every one.
+  s.chart = s.chart.filter(n => !n.result || n.section >= s.section || s.clock - n.at < 1500);
   if (s.temptation >= 100) finish(s, false);
   else if (s.clock >= songEnd(s) && s.chart.every(n => n.result)) {
     closeSection(s, s.sections);

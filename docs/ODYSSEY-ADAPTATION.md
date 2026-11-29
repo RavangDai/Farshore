@@ -6,7 +6,7 @@ The existing React/TypeScript application, Next.js hosting, guest and MongoDB ac
 
 | Treatment | Systems |
 | --- | --- |
-| Preserve | Circe's falling-potion duel, Sirens' melody memory, Scylla's shield/rowing game, Ithaca's trajectory-based archery, account security and synchronization, local audio, original mystery and advice modes. |
+| Preserve | Circe's falling-potion duel, Sirens' four-lane rhythm passage, Scylla's shield/rowing game, Ithaca's trajectory-based archery, account security and synchronization, local audio, original mystery and advice modes. |
 | Adapt | Title, navigation, map, briefings, HUD, pause/results, help, credits, difficulty behavior, and the save schema. |
 | Extend | Lotus maze rescue, Cyclops runner, Aeolus wind sailing, Calypso raft hopping, per-difficulty medals/scores/times, accessibility settings, and a local AI demonstration. |
 | Retain separately | The original Cyclops grid escape is available as practice from the Cyclops briefing. Earlier modes remain in Settings. |

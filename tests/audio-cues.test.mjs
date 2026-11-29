@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { standardPlan } from "../src/lib/arcade/arcade.ts";
 import { createGame, gameAction, tickGame } from "../src/lib/arcade/arcade-runtime.ts";
 import { scenes } from "../src/lib/audio/ambience.ts";
-import { audioFrame, encounterSounds, laneRate } from "../src/lib/audio/cues.ts";
+import { RHYTHM_LOOKAHEAD, audioFrame, encounterSounds, laneRate } from "../src/lib/audio/cues.ts";
+import { songEnd } from "../src/lib/encounters/sirens-rhythm.ts";
 import { sounds } from "../src/lib/audio/sounds.ts";
 
 const game = (id, originalCave = false) => createGame(id, "normal", standardPlan(id), false, 7, originalCave);
@@ -74,17 +75,39 @@ test("potion moves, rotations, drops and matches each have a sound", () => {
   assert.ok(heard(s, { ...s, score: s.score + 30, combo: 1 }).includes("fizz"));
 });
 
-test("the Sirens sing in the listen phase and the lyre answers in the reply phase", () => {
-  const s = game("sirens"), listened = play(s, 6000);
-  const notes = listened.cues.filter(c => c.sound === "siren-note");
-  const melody = s.notes.filter(n => !n.rest);
-  assert.equal(notes.length, melody.length, "one sung note per note of the melody");
-  assert.deepEqual(notes.map(c => c.rate), melody.map(n => laneRate(n.lane)));
-  const reply = listened.state;
-  assert.equal(reply.phase, "reply");
-  const answered = audioFrame(reply, gameAction(reply, { type: "note", lane: 2 })).cues.find(c => c.sound === "lyre");
-  assert.equal(answered.rate, laneRate(2));
-  assert.ok(Math.abs(laneRate(3) - 2) < 1e-9, "the top lane is an octave up");
+test("the passage keeps its beat on the audio clock, each beat once and ahead of time, and the lyre answers every strike at its lane's pitch", () => {
+  const strike = s => {
+    for (const n of [...s.chart]) if (!n.result && n.at <= s.clock + 25) s = gameAction(s, { type: "note", lane: n.lane, at: n.at });
+    return s;
+  };
+  const { state, cues } = play(game("sirens"), 16000, strike);
+  const beats = cues.filter(c => c.sound === "beat-drum" || c.sound === "beat-tick");
+  let expected = 0;
+  for (let k = 0; state.songStart + k * state.beat <= state.clock + RHYTHM_LOOKAHEAD && state.songStart + k * state.beat < songEnd(state); k++) expected++;
+  assert.equal(beats.length, expected, "every beat scheduled exactly once");
+  assert.ok(beats.every(c => c.delay >= 0 && c.delay <= (RHYTHM_LOOKAHEAD + 60) / 1000), "and only a little ahead of time");
+  assert.ok(cues.some(c => c.sound === "beat-pad"), "a sung chord under the verse");
+  const lyres = cues.filter(c => c.sound === "lyre");
+  assert.equal(lyres.length, state.perfects + state.goods, "one lyre note per struck note");
+  assert.ok(cues.some(c => c.sound === "perfect-chime"), "a perfect strike chimes");
+  const sung = cues.filter(c => c.sound === "siren-note");
+  assert.ok(sung.length > 0 && sung.every(c => [0, 1, 2, 3].some(lane => Math.abs(c.rate - laneRate(lane)) < 1e-9)), "the Sirens sing each note at its lane's pitch");
+  // One strike, heard on its own.
+  let s = game("sirens");
+  const due = s => s.chart.find(n => n.section > 0 && !n.result && n.at - s.clock <= 25);
+  while (!due(s)) s = tickGame(strike(s), 25);
+  const n = due(s);
+  const answered = audioFrame(s, gameAction(s, { type: "note", lane: n.lane, at: n.at })).cues.find(c => c.sound === "lyre");
+  assert.equal(answered.rate, laneRate(n.lane));
+  assert.ok(Math.abs(laneRate(3) - 2 ** (10 / 12)) < 1e-9, "the strings are C, E flat, G and B flat");
+  // A note left to pass sounds a dull miss.
+  let missed = s;
+  for (let i = 0; i < 20 && missed.misses === s.misses; i++) {
+    const next = tickGame(missed, 25);
+    if (next.misses > missed.misses) assert.ok(heard(missed, next).includes("note-miss"));
+    missed = next;
+  }
+  assert.ok(missed.misses > s.misses);
 });
 
 test("Scylla hisses before she strikes, a parry clangs and a hull strike cracks", () => {

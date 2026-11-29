@@ -63,7 +63,6 @@
 
 /* --------------------------------------------------------------- sirens -- */
 
-.sc-sirens-top { align-items: flex-start; }
 .sc-rounds, .sc-temptation { display: grid; gap: 0.7cqh; }
 .sc-temptation { justify-items: end; text-align: right; }
 .sc-pips { display: flex; gap: 0.6cqw; }
@@ -80,43 +79,6 @@
 .sc-temptation .sc-gauge > i { background: linear-gradient(90deg, #6d1f8c, #d24dff 70%, #ff9be8); box-shadow: 0 0 12px #d24dff; }
 .sc-temptation[data-high] b { color: #ffb3f2; }
 
-.sc-sirens-phase {
-  display: grid;
-  justify-items: center;
-  gap: 0.9cqh;
-}
-.sc-sequence {
-  display: flex;
-  align-items: center;
-  gap: 0.2cqw;
-  margin: 0;
-  padding: 0.6cqh 1.6cqw;
-  list-style: none;
-  border-radius: 99px;
-  background: radial-gradient(ellipse at 50% 50%, #0b1428cc, #0b142800 75%);
-}
-.sc-sequence li {
-  display: grid;
-  place-items: center;
-  width: max(18px, 3.6cqh);
-  height: max(18px, 3.6cqh);
-  font: 700 max(16px, 3.1cqh)/1 "Cormorant Garamond Variable", serif;
-  color: #ffffff40;
-  text-shadow: 0 0 12px currentColor;
-  transition: transform 0.15s, color 0.15s;
-}
-.sc-sequence li + li::before {
-  content: "›";
-  position: absolute;
-  transform: translateX(-1.9cqh);
-  font-size: 0.6em;
-  color: #e3c27a66;
-  text-shadow: none;
-}
-.sc-sequence li { position: relative; }
-.sc-sequence li[data-now] { transform: scale(1.3); }
-.sc-sequence li[data-rest] { color: #ffffff55; }
-.sc-sequence li[data-wrong] { color: #d24dff !important; }
 .sc-chip {
   display: inline-flex;
   align-items: center;
@@ -134,27 +96,8 @@
 }
 .sc-chip[data-phase="reply"] { color: #fff7e0; text-shadow: 0 0 18px #fff0b0, 0 2px 6px #000; }
 .sc-chip small { font: 600 0.8em/1 var(--fs-font-ui); letter-spacing: 0.08em; color: #e9d7ae; }
-.sc-streak {
-  font: italic 600 max(12px, 2cqh)/1 "Cormorant Garamond Variable", serif;
-  color: #ffd98a;
-  text-shadow: 0 0 10px #ffb84a;
-  animation: sc-pop 0.4s cubic-bezier(.2,1.6,.4,1);
-}
 @keyframes sc-pop { from { transform: scale(0.6); opacity: 0; } }
 
-.sc-strings { position: absolute; inset: 0; pointer-events: none; }
-.sc-string {
-  position: absolute;
-  pointer-events: auto;
-  border: 0;
-  padding: 0;
-  border-radius: 999px;
-  background: transparent;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.sc-string:disabled { cursor: default; }
-.sc-string:focus-visible { outline: 2px solid #ffe6ad; outline-offset: -6px; }
 
 /* --------------------------------------------------------------- strait -- */
 
@@ -341,8 +284,6 @@
 .hud2-intent .cn-sigil-eye { animation: cn-pulse 1.6s ease-in-out infinite; }
 .hud2-foot .fs-hud-keys { grid-column: 3; justify-self: end; padding-right: 50px; }
 /* Over the lyre the chip and keys would cover the medallions: lift the chip, drop the keys. */
-.fs-stage-frame:has(.sc-sirens) .hud2-intent { grid-column: 1; justify-self: start; max-width: min(460px, 34%); }
-.fs-stage-frame:has(.sc-sirens) .fs-hud-keys { display: none; }
 .fs-stage-frame:has(.sc-strait) .hud2-intent { margin-left: 14cqw; }
 
 /* --------------------------------------------------- AI insights drawer -- */
@@ -772,3 +713,117 @@
 .fs-stage-frame:has(.sc-lotus) .fs-subtitle { left: 2%; bottom: 1.6%; width: min(520px, 42%); padding: 6px 12px; background: linear-gradient(90deg, rgba(3, 6, 14, 0.78), rgba(3, 6, 14, 0)); }
 .fs-stage-frame:has(.sc-lotus) .fs-subtitle p { font-size: clamp(11px, 0.95vw, 14px); line-height: 1.35; }
 .fs-stage-frame:has(.sc-lotus) .hud2-foot { padding-bottom: 1.4%; }
+
+/* ------------------------------------------ Sirens' Passage: rhythm lyre -- */
+/* The lanes are real buttons laid over the lyre, for touch and pointer; the
+   keys strike from anywhere. Prompts sit over the sea to the left of the lyre,
+   clear of the falling notes. */
+.sr2-lanes { position: absolute; inset: 0; pointer-events: none; }
+.sr2-lane {
+  position: absolute;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.sr2-lane:disabled { cursor: default; }
+.sr2-tutorial, .sr2-banner, .sr2-toast {
+  position: absolute;
+  left: 3cqw;
+  width: min(24cqw, 380px);
+  text-align: left;
+  pointer-events: none;
+}
+.sr2-tutorial {
+  top: 30cqh;
+  display: grid;
+  gap: 8px;
+  padding: 14px 18px 15px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(8, 8, 26, 0.86), rgba(8, 8, 26, 0.62));
+  box-shadow: inset 0 0 0 1px #e9c27a66, 0 8px 28px #000a;
+  animation: sr2-rise 0.45s ease-out both;
+}
+.sr2-tutorial b { font: 600 clamp(15px, 2.9cqh, 24px)/1.25 "Cinzel Variable", "Cinzel", serif; color: #ffe9b8; text-shadow: 0 2px 10px #000; }
+.sr2-tutorial span { font: 600 max(10px, 1.4cqh)/1.2 var(--fs-font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: #d9c79e; }
+.sr2-banner {
+  top: 34cqh;
+  font: 600 clamp(18px, 4.4cqh, 38px)/1.1 "Cinzel Variable", "Cinzel", serif;
+  letter-spacing: 0.06em;
+  color: #ffe3a0;
+  text-shadow: 0 0 18px #ffbf4f88, 0 3px 12px #000;
+  animation: sr2-banner 1.6s ease-out both;
+}
+.sr2-toast {
+  bottom: 6cqh;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(8, 8, 26, 0.8);
+  box-shadow: inset 0 0 0 1px #c9a2ff55;
+  font: 500 max(11px, 1.6cqh)/1.35 var(--fs-font-ui);
+  color: #efe2ff;
+  animation: sr2-rise 0.3s ease-out both;
+}
+@keyframes sr2-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes sr2-banner { 0% { opacity: 0; transform: translateY(10px); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+@container (max-aspect-ratio: 5/4) {
+  .sr2-tutorial, .sr2-banner, .sr2-toast { left: 50%; width: min(88cqw, 460px); text-align: center; translate: -50% 0; }
+  .sr2-tutorial { top: auto; bottom: 2cqh; justify-items: center; }
+  .sr2-banner { top: 11cqh; }
+  .sr2-toast { bottom: auto; top: 16cqh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr2-tutorial, .sr2-toast { animation: none; }
+  .sr2-banner { animation-duration: 1.6s; animation-timing-function: steps(1, end); }
+}
+
+/* The Sirens' HUD: score and combo, passage progress, temptation and pause. */
+.hud2-song .hud2-captain { gap: 2px; }
+.hud2-song-title { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; font: 600 clamp(13px, 2.9cqh, 24px)/1 "Cinzel Variable", "Cinzel", serif; letter-spacing: 0.08em; text-transform: uppercase; color: #f6dfa6; text-shadow: 0 2px 10px #000; white-space: nowrap; }
+.hud2-song-title .hud-laurel { color: #e2b562; width: clamp(16px, 3.2cqh, 26px); height: auto; flex: none; }
+.hud2-song-score { display: inline-flex; align-items: center; gap: 8px; color: #e2b562; }
+.hud2-combo { display: inline-flex; align-items: center; gap: 2px; font: 600 max(9px, 1.25cqh)/1 var(--fs-font-ui); letter-spacing: 0.2em; text-transform: uppercase; color: #e3cf9f; text-shadow: 0 1px 4px #000; }
+.hud2-combo .hud-laurel { color: #e2b562; width: clamp(14px, 3cqh, 24px); height: auto; }
+.hud2-combo b { font: italic 600 clamp(17px, 3.8cqh, 32px)/1 "Cinzel Variable", "Cinzel", serif; letter-spacing: 0.02em; color: #fff0cf; font-variant-numeric: tabular-nums; padding: 0 2px; }
+.hud2-combo small { margin-left: 6px; font: inherit; }
+.hud2-combo em { margin-left: 8px; font: 700 max(10px, 1.45cqh)/1 var(--fs-font-ui); font-style: normal; letter-spacing: 0.06em; text-transform: none; padding: 3px 8px; border-radius: 99px; color: #2a1800; background: linear-gradient(#ffe7a3, #e2a640); box-shadow: 0 0 10px #ffc95a88; }
+.hud2-combo[data-hot] b { color: #ffe08a; text-shadow: 0 0 14px #ffbf4f; }
+.hud2-passage-label { font: 600 max(10px, 1.45cqh)/1 var(--fs-font-ui); letter-spacing: 0.24em; text-transform: uppercase; color: #e3cf9f; text-shadow: 0 1px 4px #000; }
+.hud2-passage-label b { font: 600 max(13px, 2.4cqh)/1 "Cinzel Variable", "Cinzel", serif; letter-spacing: 0.04em; color: #ffe9b8; margin-left: 6px; }
+.hud2-passage { position: relative; width: clamp(160px, 26cqw, 460px); height: 6px; margin: 6px 0 2px; border-radius: 99px; background: #000a; box-shadow: inset 0 0 0 1px #d9b26a66; }
+.hud2-passage > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #8a5c20, #ffd88a); box-shadow: 0 0 10px #ffcf6a99; }
+.hud2-passage > b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: radial-gradient(#fff8e0, #ffcf6a 60%, #b07a28); box-shadow: 0 0 10px #ffd88a; }
+.hud2-temptation { display: grid; gap: 5px; min-width: clamp(130px, 17cqw, 240px); }
+.hud2-temptation .hud2-label b { color: #e9d2ff; font-size: max(12px, 2cqh); }
+.hud2-temptation-bar { display: block; height: 7px; border-radius: 99px; background: #000a; box-shadow: inset 0 0 0 1px #b98cff55; overflow: hidden; }
+.hud2-temptation-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #5d2a9a, #c56bff, #ff7ad9); box-shadow: 0 0 10px #c56bff; transition: width 0.2s ease-out; }
+.hud2-temptation[data-high] .hud2-temptation-bar > i { animation: fs-chase-pulse 0.8s ease-in-out infinite; }
+.fs-stage-frame:has(.sc-sirens2) .fs-hud-keys,
+.fs-stage-frame:has(.sc-sirens2) .hud2-intent { display: none; }
+.fs-stage-frame:has(.sc-sirens2) .fs-arcade-hud.hud2 { background: linear-gradient(rgba(2, 4, 14, 0.66), rgba(2, 4, 14, 0)); }
+@media (max-width: 700px), (max-height: 480px) {
+  .hud2-song-title { display: none; }
+  .hud2-temptation { min-width: 96px; }
+  .hud2-passage { width: clamp(110px, 34cqw, 240px); }
+}
+/* Phones held upright: score and buttons on the first row, passage and temptation side by side on the second. */
+@media (max-width: 560px) {
+  .fs-arcade-hud.hud2.hud2-song {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+    grid-template-areas: "left left ai pause" "centre tempt tempt tempt";
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .hud2-song .hud2-left { grid-area: left; }
+  .hud2-song .hud2-centre { grid-area: centre; justify-items: stretch; text-align: left; }
+  .hud2-song .hud2-right { display: contents; }
+  .hud2-song .hud2-temptation { grid-area: tempt; min-width: 0; }
+  .hud2-song .hud2-ai { grid-area: ai; }
+  .hud2-song .hud2-right > .hud2-btn:not(.hud2-ai) { grid-area: pause; }
+  .hud2-song .hud2-passage { width: 100%; margin: 5px 0 0; }
+  .hud2-song .hud2-practice { display: none; }
+  .hud2-song .hud2-passage-label, .hud2-song .hud2-temptation .hud2-label { letter-spacing: 0.14em; }
+}

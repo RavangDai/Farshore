@@ -61,7 +61,7 @@ Every encounter needs a reachable model to start (`GET /api/arcade`), because th
 | Encounter | What the model decides | When | What the game still decides |
 |---|---|---|---|
 | **Cyclops' Cave** | The briefing plan sets the first section's doctrine; the model then picks the doctrine for the collapsing hall and for the run to daylight | ~70% through each section | Every throw's lane (scored by the doctrine), its warning time, the escape-lane vetoes, every wave's fairness |
-| **Sirens' Passage** | Which of the best fair melodies to sing next | During each rest between melodies | Tempo bounds, reply windows measured against the player's pace, the 50% cap on the player's weakest lane, scoring |
+| **Sirens' Passage** | Which of the best fair patterns to sing in the next verse | While the current verse plays; the controller's own pick is used if no answer arrives before the verse is placed | The fixed song tempo, the 50% cap on the player's weakest lane, chart layout by difficulty, timing and scoring |
 | **Palace of Ithaca** | Each of Antinous' five shots: full draught, steady half allowance, a showy half-draw, or a block shot at a named axe | While the player's arrow flies | Flight physics, his seeded aim error, the block cap, scoring |
 | Lotus-Eaters | Plan: *pincer* (second guardian cuts you off) or *undertow* (it takes the junction ahead or the path home) | Briefing | Pathfinding, step times, detection, a 4-step limit on holding one spot |
 | Aeolus | Plan: *pincer* (wider gate swings) or *undertow* (counter-gusts that answer your lift rhythm) | Briefing | Gate gaps, collision, gust bounds |
@@ -118,18 +118,17 @@ The reviewed composition controller (`src/lib/ai/sirens.ts`) is now wired in. `e
 - its complexity
 - how much it changes from the last melody
 
-`commitSirens` sings the pick. The model's reason leads in the record; the game's promise always follows it ("Sung at 553 ms per note: 2.5 s of listening, then a 5.2 s reply window, which admits 12 taps against the 4 asked").
+Since the 2026-11-29 rhythm redesign, `sirens-rhythm.ts` drives it one verse ahead. As each verse begins, `learnFromEcho` records the verse that just closed (every note, struck or not) and `evaluateSirens` scores the next. The menu is open while the verse plays. `commitSirens` writes the pick when the next verse must be placed, a couple of beats before its first note comes into view. It is the model's pick if one has arrived and the controller's top pattern otherwise, so play never waits and no request is made per note. The model's reason leads in the record; the game's account of the verse always follows it ("Section 3 of 6 plays it at the song's 500 ms beat: about 14 notes over 16 beats (Red 29%, Blue 21%, Green 29%, Gold 21%), each visible 1.9 s before it reaches the line.").
 
-The four invariants hold for everything on the menu:
+What holds for everything on the menu:
 
-- tempo between 440 and 900 ms
-- 3 to 6 notes
-- a reply window that admits every note at the player's measured pace
-- never more than half a melody on their weakest lane
+- 3 to 6 notes in the pattern, laid out over the verse by difficulty
+- never more than half a pattern on the player's weakest lane
+- the song's tempo is fixed by difficulty and never changes mid-song
 
-The plan leans the scores: *swell* favours the weave, *echo* favours melodies with rests.
+The plan leans the scores: *swell* favours the weave, *echo* favours syncopated patterns.
 
-The Sirens' line appears on screen but is never spoken, because the ear belongs to the melody.
+The Sirens' line appears in the AI Insights drawer but is neither spoken nor subtitled during the song, so nothing is laid over the music.
 
 ## Palace of Ithaca in detail
 

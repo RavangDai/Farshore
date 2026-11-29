@@ -1,9 +1,10 @@
 "use client";
-import { AlertTriangle, Brain, Compass, Footprints, Heart, Hourglass, Pause, Sparkles } from "lucide-react";
+import { AlertTriangle, Brain, Compass, Footprints, Heart, Hourglass, Music, Pause, Sparkles } from "lucide-react";
 import { difficultyNames, trialFor, type Difficulty, type TrialId } from "../../lib/arcade/arcade";
-import { isAdventure, isBow, isCave, type GameState } from "../../lib/arcade/arcade-runtime";
+import { isAdventure, isBow, isCave, isSong, type GameState } from "../../lib/arcade/arcade-runtime";
+import { passageProgress } from "../../lib/encounters/sirens-rhythm";
 import { caveProgress, START_GAP } from "../../lib/encounters/cave-runner";
-import { BOW, bowScoreShown } from "../../lib/encounters/mythic";
+import { BOW, bowScoreShown, type SongState } from "../../lib/encounters/mythic";
 import { encounterCue, fieldNotes } from "../../lib/story/field-notes";
 import { ART } from "../../lib/art";
 import type { InspectorMode } from "../ai/ai-inspector";
@@ -64,6 +65,8 @@ export function ArcadeHUD({
   const notes = fieldNotes[state.id as TrialId];
   const cave = isCave(state);
   const lotus = isAdventure(state) && state.id === "lotus" ? state : null;
+  const song = isSong(state) ? state : null;
+  if (song) return <SongHUD state={song} practice={practice} difficulty={difficulty} mode={mode} onMode={onMode} onPause={onPause} />;
   const lives = cave ? 3 - state.hits : lotus ? 3 - lotus.hits : null;
   const progress = cave ? caveProgress(state) : isBow(state) ? (state.shots.length + state.rivalShots.length) / ((state.practice ? 1 : BOW.turns) * 2) : 0;
   const timed = "duration" in state ? state.duration : null;
@@ -175,5 +178,88 @@ export function ArcadeHUD({
         </div>
       </footer>
     </>
+  );
+}
+
+/**
+ * The Sirens' passage HUD, kept to the three things a rhythm game needs:
+ * score and combo (top left), how far through the passage the ship is (top
+ * centre), and the temptation gauge with pause (top right). The keys are on
+ * the lyre itself, so the bottom of the frame is left to the playfield.
+ */
+function SongHUD({
+  state,
+  practice,
+  difficulty,
+  mode,
+  onMode,
+  onPause,
+}: {
+  state: SongState;
+  practice: boolean;
+  difficulty: Difficulty;
+  mode: InspectorMode;
+  onMode: (mode: InspectorMode) => void;
+  onPause: () => void;
+}) {
+  const open = mode !== "immersive";
+  const progress = passageProgress(state);
+  const temptation = Math.min(100, Math.round(state.temptation));
+  return (
+    <header className="fs-arcade-hud hud2 hud2-song">
+      <div className="hud2-left">
+        <div className="hud2-captain">
+          <h2 className="hud2-song-title">
+            <Laurel />
+            <span>{trialFor("sirens").location}</span>
+            <Laurel flip />
+          </h2>
+          <span className="hud2-song-score" aria-label={`Score ${state.score}`}>
+            <Music size={18} aria-hidden="true" />
+            <strong className="hud2-score">{state.score.toLocaleString()}</strong>
+          </span>
+          <span className="hud2-combo" data-hot={state.combo >= 10 || undefined} aria-label={`Combo ${state.combo}, score multiplier ${state.multiplier}`}>
+            <Laurel />
+            <b>{state.combo}×</b>
+            <Laurel flip />
+            <small>combo</small>
+            {state.multiplier > 1 && <em>score ×{state.multiplier}</em>}
+          </span>
+        </div>
+      </div>
+
+      <div className="hud2-centre">
+        <span className="hud2-passage-label" title={difficultyNames[difficulty]}>
+          {practice && <span className="hud2-practice">Practice · </span>}Passage <b>{Math.round(progress * 100)}%</b>
+        </span>
+        <div className="hud2-passage" role="progressbar" aria-label="Passage progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+          <i style={{ width: `${progress * 100}%` }} />
+          <b style={{ left: `${progress * 100}%` }} aria-hidden="true" />
+        </div>
+      </div>
+
+      <div className="hud2-right">
+        <div className="hud2-temptation" data-high={temptation >= 60 || undefined}>
+          <span className="hud2-label">
+            Temptation <b>{temptation}%</b>
+          </span>
+          <span className="hud2-temptation-bar" role="meter" aria-label="Temptation" aria-valuemin={0} aria-valuemax={100} aria-valuenow={temptation}>
+            <i style={{ width: `${temptation}%` }} />
+          </span>
+        </div>
+        <button
+          className="hud2-btn hud2-ai"
+          aria-pressed={open}
+          onClick={() => onMode(open ? "immersive" : "insights")}
+          aria-label={open ? "Close AI insights (F3)" : "Open AI insights (F3)"}
+          title="AI insights (F3)"
+        >
+          <Brain size={17} />
+        </button>
+        <button className="hud2-btn" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)">
+          <Pause size={17} fill="currentColor" strokeWidth={1} />
+        </button>
+      </div>
+    </header>
   );
 }

@@ -1,20 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { songBeat, type Action, type SongState } from "../../../lib/encounters/mythic";
-import { environmentUrl, spriteUrl } from "../../../lib/assets/manifest";
+import type { Action, SongState } from "../../../lib/encounters/mythic";
+import { passageProgress, sectionStart } from "../../../lib/encounters/sirens-rhythm";
+import { environmentUrl } from "../../../lib/assets/manifest";
 import { imageFor, sprite, useTrialAssets } from "../../../lib/assets/preload";
 import {
-  EdgeWatch,
   Particles,
   Shake,
   aura,
-  cachedLayer,
   clamp01,
   drawCover,
   drawSprite,
   glowDot,
   hash,
   lerp,
+  useLogicalSize,
   useSceneLoop,
   withAlpha,
   type SceneFrame,
@@ -22,14 +22,14 @@ import {
 } from "../../../lib/render/scene-kit";
 
 /**
- * Sirens' Passage: a moonlit strait, three sirens on the rocks, and a golden
- * lyre with four luminous strings in the foreground.
+ * Sirens' Passage: a four-lane rhythm passage on the golden lyre.
  *
- * Everything here is presentation of the engine's own state (`SongState`):
- * which note is sounding, which string the player struck, the temptation
- * gauge and the round. The four strings are real buttons laid over the lyre,
- * so they are reachable by touch, pointer, keyboard focus and screen readers;
- * A / S / D / F still play them from anywhere (handled by the round).
+ * Gems fall down the lyre's four strings to the golden line; A, S, D and F
+ * (or a tap on the lane) strike them. The engine (`sirens-rhythm.ts`) owns the
+ * chart, the song clock and every judgement. This view draws the chart at the
+ * song time it extrapolates from the engine's clock, and stamps each press
+ * with that same song time (less the player's calibrated offset), so a press
+ * is judged at the instant it was made, not at the next simulation step.
  */
 
 export const LANES = [
@@ -38,30 +38,74 @@ export const LANES = [
   { name: "Green", key: "D", color: "#3fe08e", deep: "#0b5a33", freq: 0.028 },
   { name: "Gold", key: "F", color: "#ffcf52", deep: "#7a5208", freq: 0.034 },
 ] as const;
+const KEYS: Record<string, number> = { a: 0, s: 1, d: 2, f: 3, "1": 0, "2": 1, "3": 2, "4": 3 };
+export const OFFSET_KEY = "farshore-rhythm-offset-ms";
+const OFFSET_LIMIT = 150;
+const readOffset = () => {
+  try {
+    const v = Number(localStorage.getItem(OFFSET_KEY));
+    return Number.isFinite(v) ? Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, v)) : 0;
+  } catch {
+    return 0;
+  }
+};
+const saveOffset = (v: number) => {
+  try {
+    localStorage.setItem(OFFSET_KEY, String(v));
+  } catch {
+    /* storage is optional */
+  }
+};
 
+/** The lyre sprite's string pegs (fraction of its width) and the rows the lanes use (fraction of its height). */
 const PEGS = [0.365, 0.462, 0.552, 0.646];
 const LYRE_ASPECT = 285 / 340;
+const TOP_V = 0.205;
+const HIT_V = 0.725;
+const KEY_V = 0.808;
+/** How far the lanes splay apart between the pegs and the hit line. */
+const SPLAY = 1.7;
+/** The Siren sprite's lips, as fractions of its width and height (she is drawn mirrored, to face the lyre). */
+const LIPS = { x: 0.375, y: 0.15 };
 
-/** Where the lyre, its strings and its medallions sit for a canvas of w x h. */
+/** Where the lyre, its lanes, the hit line and the keys sit in a w x h scene. */
 export function lyreLayout(w: number, h: number) {
-  const lyreH = Math.min(h * 0.74, (w * 0.94) / LYRE_ASPECT);
+  const lyreH = Math.min(h * 0.9, (w * 0.62) / LYRE_ASPECT);
   const lyreW = lyreH * LYRE_ASPECT;
   const cx = w / 2;
-  const bottom = h + lyreH * 0.06;
-  const top = bottom - lyreH;
+  const top = h * 0.085;
   const left = cx - lyreW / 2;
   const at = (fx: number, fy: number) => ({ x: left + fx * lyreW, y: top + fy * lyreH });
-  const strings = PEGS.map(p => ({ top: at(p, 0.205), bottom: at(0.5 + (p - 0.5) * 1.38, 0.735) }));
-  const r = lyreH * 0.058;
-  const medallions = strings.map(s => ({ x: s.bottom.x, y: top + 0.815 * lyreH, r }));
-  const spacing = strings[1].bottom.x - strings[0].bottom.x;
-  return { lyreH, lyreW, cx, top, bottom, left, strings, medallions, spacing };
+  const strings = PEGS.map(p => ({ top: at(p, TOP_V), hit: at(0.5 + (p - 0.5) * SPLAY, HIT_V) }));
+  const hitY = top + HIT_V * lyreH;
+  const keyY = top + KEY_V * lyreH;
+  const spacing = strings[1].hit.x - strings[0].hit.x;
+  return { lyreH, lyreW, cx, top, left, strings, hitY, keyY, spacing, gem: lyreH * 0.036 };
+}
+type Layout = ReturnType<typeof lyreLayout>;
+
+/** A lane's point at `u`: 0 at its peg, 1 on the hit line, past 1 below it. */
+function along(L: Layout, lane: number, u: number) {
+  const s = L.strings[lane];
+  return { x: lerp(s.top.x, s.hit.x, u), y: lerp(s.top.y, s.hit.y, u) };
 }
 
-type Ripple = { x: number; y: number; born: number; color: string; size: number };
-
-/** The singer assigned to each lane, so the same siren always sings the same note. */
-const SINGER = [0, 1, 2, 1];
+type Pop = { text: string; lane: number; born: number; color: string; big: boolean };
+type SirenFx = {
+  particles: Particles;
+  shake: Shake;
+  strings: { amp: number; glow: number; miss: number; press: number }[];
+  pops: Pop[];
+  lastJudge: number;
+  wisps: { from: { x: number; y: number }; born: number }[];
+  sync: { clock: number; perf: number };
+  beatFlash: number;
+  lastBeat: number;
+  sing: number;
+  mouth: { x: number; y: number };
+  /** Real time (ms) of the last frame: judgement words, string glows and wisps fade on it, even in reduced motion. */
+  real: number;
+};
 
 export function SirensScene({
   state,
@@ -84,140 +128,160 @@ export function SirensScene({
 }) {
   useTrialAssets("sirens");
   const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const box = useLogicalSize(host);
   const latest = useRef(state);
   latest.current = state;
-  const [box, setBox] = useState({ w: 1600, h: 900 });
-  const host = useRef<HTMLDivElement>(null);
-
-  // Lay the string buttons out over the canvas whenever the scene resizes.
+  const live = useRef({ active, paused });
+  live.current = { active, paused };
+  const offset = useRef(0);
+  const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
+  const fx = useRef<SirenFx>({
+    particles: new Particles(520),
+    shake: new Shake(),
+    strings: LANES.map(() => ({ amp: 0, glow: 0, miss: 0, press: 0 })),
+    pops: [],
+    lastJudge: 0,
+    wisps: [],
+    sync: { clock: -1, perf: 0 },
+    beatFlash: 0,
+    lastBeat: -1,
+    sing: 0,
+    mouth: { x: 0, y: 0 },
+    real: 0,
+  });
   useEffect(() => {
-    const node = host.current;
-    if (!node) return;
-    const measure = () => {
-      const r = node.getBoundingClientRect();
-      if (r.height > 0) setBox({ w: (900 * r.width) / r.height, h: 900 });
-    };
-    measure();
-    const o = new ResizeObserver(measure);
-    o.observe(node);
-    return () => o.disconnect();
+    offset.current = readOffset();
   }, []);
 
-  // Per-scene animation state, kept out of React.
-  const fx = useRef({
-    particles: new Particles(420),
-    shake: new Shake(),
-    edges: new EdgeWatch(),
-    ripples: [] as Ripple[],
-    strings: LANES.map(() => ({ amp: 0, glow: 0, wrong: 0, pressed: 0 })),
-    singers: [0, 0, 0],
-    singerColor: ["#b48cff", "#b48cff", "#b48cff"],
-    sung: -1,
-    sungRound: -1,
-    wave: 0,
-    waveColor: "#ffd98a",
-    surge: 0,
-  });
+  /**
+   * The song time now: the engine's clock plus the real time since it last
+   * stepped (at most one frame or so), so gems glide between steps and a press
+   * between steps is stamped with when it happened.
+   */
+  const songNow = () => {
+    const s = latest.current, f = fx.current;
+    const now = performance.now();
+    if (s.clock !== f.sync.clock) f.sync = { clock: s.clock, perf: now };
+    if (!live.current.active || live.current.paused) return s.clock;
+    return s.clock + Math.min(60, now - f.sync.perf);
+  };
 
-  useSceneLoop(canvas, { paused, still, effects, quality }, frame => drawSirens(frame, latest.current, fx.current), onReady);
+  const strike = (lane: number) => {
+    if (!live.current.active || live.current.paused) return;
+    fx.current.strings[lane].press = 1;
+    act({ type: "note", lane, at: songNow() - offset.current });
+  };
+  const strikeRef = useRef(strike);
+  strikeRef.current = strike;
 
-  const layout = lyreLayout(box.w, box.h);
+  const nudge = (by: number, why?: string) => {
+    offset.current = Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, Math.round(offset.current + by)));
+    saveOffset(offset.current);
+    const value = `${offset.current > 0 ? "+" : ""}${offset.current} ms`;
+    setToast({ text: why ? `${why} Timing offset ${value}. [ and ] fine-tune.` : `Timing offset ${value}`, key: Date.now() });
+  };
+
+  // A S D F (and 1-4) strike from anywhere; [ and ] nudge the timing offset.
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
+      const k = e.key.toLowerCase();
+      if (k === "[" || k === "]") {
+        if (!e.repeat) nudge(k === "]" ? 10 : -10);
+        return;
+      }
+      if (!(k in KEYS) || e.repeat) return;
+      e.preventDefault();
+      strikeRef.current(KEYS[k]);
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
+
+  // When the practice notes are done: if the strikes were consistently early or late, shift the offset toward them.
+  const calibrated = useRef(false);
+  useEffect(() => {
+    if (calibrated.current || state.phase === "tutorial") return;
+    calibrated.current = true;
+    if (state.offsets.length < 3) return;
+    const sorted = [...state.offsets].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    if (Math.abs(median) < 35) return;
+    nudge(median * 0.8, `Your practice strikes landed ${Math.abs(Math.round(median))} ms ${median > 0 ? "late" : "early"}.`);
+  }, [state.phase, state.offsets]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3600);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  // Development only: the browser checks read the chart and the song clock to play the passage through the real keys.
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    const w = window as unknown as { __sirens?: unknown };
+    w.__sirens = { state: () => latest.current, now: () => songNow(), offset: () => offset.current };
+    return () => {
+      delete w.__sirens;
+    };
+  }, []);
+
+  useSceneLoop(canvas, { paused, still, effects, quality }, frame => drawSirens(frame, latest.current, fx.current, songNow()), onReady);
+
   const s = state;
-  const melody = s.notes.filter(n => !n.rest);
-  const beat = songBeat(s);
-  const index = Math.floor(s.timer / beat);
-  const sounding = s.phase === "listen" && index < s.notes.length && s.timer % beat < beat * 0.7 && !s.notes[index].rest;
-  const choosing = s.phase === "rest" && !!s.decision && !s.decision.choice && !s.decision.failed && s.timer >= 1700;
-  const phaseLabel = s.phase === "listen" ? "Listen" : s.phase === "reply" ? "Your reply" : choosing ? "The Sirens choose a song" : "The ship rows on";
-  const target = s.practice ? 1 : 5;
-  const left = s.phase === "reply" ? Math.ceil(Math.max(0, (s.notes.length + 2) * beat * 1.6 - s.timer) / 1000) : null;
-
+  const L = lyreLayout(box.w, box.h);
+  const sinceSection = s.phase === "song" ? s.clock - sectionStart(s, s.section) : Infinity;
+  const banner = sinceSection < 1600 ? (s.section === 1 ? "The song begins" : `Verse ${s.section} of ${s.sections}`) : null;
+  const tutorialLeft = s.phase === "tutorial" ? s.chart.filter(n => n.section === 0 && !n.result).length : 0;
   return (
-    <div ref={host} className="sc-scene sc-sirens" data-phase={s.phase}>
+    <div ref={host} className="sc-scene sc-sirens2" data-phase={s.phase}>
       <canvas ref={canvas} className="sc-canvas" aria-hidden="true" />
-
-      <div className="sc-top sc-sirens-top">
-        <div className="sc-rounds" aria-label={`Melody ${s.round}. ${s.successes} of ${target} echoed true.`}>
-          <span className="sc-label">Melody {Math.min(s.round, target)} / {target}</span>
-          <span className="sc-pips" aria-hidden="true">
-            {Array.from({ length: target }, (_, i) => (
-              <i key={i} data-on={i < s.successes || undefined} data-now={i === s.successes || undefined} />
-            ))}
+      {s.phase === "tutorial" && (
+        <div className="sr2-tutorial" role="status">
+          <b>Press the matching key when a note reaches the golden line.</b>
+          <span>
+            {tutorialLeft ? `${tutorialLeft} practice ${tutorialLeft === 1 ? "note" : "notes"}` : "Ready"} · A S D F or tap the lanes
           </span>
         </div>
-
-        <div className="sc-sirens-phase" aria-live="polite">
-          <ol className="sc-sequence" aria-label={s.phase === "listen" ? "Melody being sung" : `${s.entered.length} of ${melody.length} notes echoed`}>
-            {(s.phase === "listen" ? s.notes : melody).map((n, i) => {
-              const lane = s.phase === "listen" ? n.lane : s.entered[i];
-              const shown = s.phase === "listen" ? i <= index : i < s.entered.length;
-              const wrong = s.phase !== "listen" && i < s.entered.length && s.entered[i] !== melody[i].lane;
-              return (
-                <li
-                  key={i}
-                  data-rest={(s.phase === "listen" && n.rest) || undefined}
-                  data-now={(s.phase === "listen" && i === index) || (s.phase === "reply" && i === s.entered.length) || undefined}
-                  data-wrong={wrong || undefined}
-                  style={shown && lane !== undefined && !(s.phase === "listen" && n.rest) ? { color: LANES[lane].color } : undefined}
-                >
-                  {s.phase === "listen" ? (n.rest ? "·" : shown ? "♪" : "◦") : i < s.entered.length ? "♪" : "?"}
-                </li>
-              );
-            })}
-          </ol>
-          <span className="sc-chip" data-phase={s.phase}>
-            {phaseLabel}
-            {left !== null && <small>{left}s</small>}
-          </span>
-          {s.combo >= 2 && <span className="sc-streak">Echo streak × {s.combo}</span>}
+      )}
+      {banner && (
+        <div className="sr2-banner" key={s.section} aria-hidden="true">
+          {banner}
         </div>
-
-        <div className="sc-temptation" data-high={s.temptation >= 60 || undefined}>
-          <span className="sc-label">Temptation</span>
-          <span className="sc-gauge" role="meter" aria-label="Temptation" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, s.temptation)}>
-            <i style={{ width: `${Math.min(100, s.temptation)}%` }} />
-          </span>
-          <b>{Math.min(100, s.temptation)}%</b>
+      )}
+      {toast && (
+        <div className="sr2-toast" key={toast.key} role="status">
+          {toast.text}
         </div>
-      </div>
-
-      <div className="sc-strings" role="group" aria-label="Lyre strings">
+      )}
+      <div className="sr2-lanes" role="group" aria-label="Lyre strings">
         {LANES.map((lane, i) => {
-          const st = layout.strings[i], md = layout.medallions[i];
-          const x = st.bottom.x - layout.spacing / 2;
-          const y = st.top.y;
-          const lit = (sounding && s.notes[index].lane === i) || (s.phase === "reply" && s.flash > 0 && s.lastLane === i);
+          const x = L.strings[i].hit.x - L.spacing / 2;
+          const y = L.hitY - L.lyreH * 0.3;
           return (
             <button
               key={lane.name}
-              className="sc-string"
-              data-lit={lit || undefined}
-              disabled={!active || s.phase !== "reply"}
+              type="button"
+              className="sr2-lane"
+              tabIndex={-1}
+              disabled={!active}
               style={{
                 left: `${(x / box.w) * 100}%`,
                 top: `${(y / box.h) * 100}%`,
-                width: `${(layout.spacing / box.w) * 100}%`,
-                height: `${((md.y + md.r - y) / box.h) * 100}%`,
+                width: `${(L.spacing / box.w) * 100}%`,
+                height: `${((L.keyY + L.gem * 1.4 - y) / box.h) * 100}%`,
               }}
-              aria-label={`${lane.name} string, lane ${i + 1}, key ${lane.key}`}
+              aria-label={`${lane.name} string, key ${lane.key}`}
               onPointerDown={e => {
                 e.preventDefault();
-                fx.current.strings[i].pressed = 1;
-                act({ type: "note", lane: i });
-              }}
-              onKeyDown={e => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  fx.current.strings[i].pressed = 1;
-                  act({ type: "note", lane: i });
-                }
+                strike(i);
               }}
             />
           );
         })}
       </div>
       <p className="sr-only" aria-live="polite">
-        {sounding ? `${LANES[s.notes[index].lane].name}, key ${LANES[s.notes[index].lane].key}` : ""}
+        {s.judge && s.judge.grade !== "stray" ? `${s.judge.grade} on ${LANES[s.judge.lane].name}` : ""}
       </p>
     </div>
   );
@@ -227,436 +291,456 @@ export function SirensScene({
 // Drawing
 // ---------------------------------------------------------------------------
 
-type SirenFx = {
-  particles: Particles;
-  shake: Shake;
-  edges: EdgeWatch;
-  ripples: Ripple[];
-  strings: { amp: number; glow: number; wrong: number; pressed: number }[];
-  singers: number[];
-  singerColor: string[];
-  sung: number;
-  sungRound: number;
-  wave: number;
-  waveColor: string;
-  surge: number;
-};
-
-/** The painting's moon and horizon, as fractions of the plate. */
-const MOON = { x: 0.885, y: 0.075 };
-const HORIZON = 0.47;
-
-function drawSirens(f: SceneFrame, s: SongState, fx: SirenFx) {
+function drawSirens(f: SceneFrame, s: SongState, fx: SirenFx, now: number) {
   const { c, w, h, t, dt } = f;
-  const layout = lyreLayout(w, h);
-  const beat = songBeat(s);
-  const index = Math.floor(s.timer / beat);
-  const sounding = s.phase === "listen" && index < s.notes.length && s.timer % beat < beat * 0.7 && !s.notes[index].rest;
-  const sungLane = sounding ? s.notes[index].lane : -1;
+  const L = lyreLayout(w, h);
+  const temptation = clamp01(s.temptation / 100);
+  // Feedback runs on real time: in reduced motion the scene clock stands still, but a
+  // word or a glow must still fade. Only movement (particles, shake, vibration) stops.
+  const real = performance.now();
+  const step = fx.real ? Math.min(0.1, (real - fx.real) / 1000) : 0;
+  fx.real = real;
+  const burst = f.still ? 0 : f.fx;
 
-  // --- Events from the engine --------------------------------------------
-  if (sounding && (fx.sung !== index || fx.sungRound !== s.round)) {
-    fx.sung = index;
-    fx.sungRound = s.round;
-    const st = fx.strings[sungLane];
-    st.amp = 1;
-    st.glow = 1;
-    const singer = SINGER[sungLane];
-    fx.singers[singer] = 1;
-    fx.singerColor[singer] = LANES[sungLane].color;
-    const sp = sirenSpots(w, h)[singer];
-    fx.ripples.push({ x: sp.x, y: sp.y + 6, born: t, color: LANES[sungLane].color, size: 1 });
-    // A thread of notes from the singer to the string.
-    const target = layout.strings[sungLane];
-    fx.particles.burst(7, f.fx, i => ({
-      kind: "glyph",
-      glyph: i % 3 ? "♪" : "♫",
-      x: sp.x + (Math.random() - 0.5) * 20,
-      y: sp.y - sp.size * 0.78,
-      vx: (target.top.x - sp.x) * (0.55 + Math.random() * 0.25),
-      vy: (target.top.y + 120 - (sp.y - sp.size * 0.78)) * (0.5 + Math.random() * 0.2) - 60,
-      life: 1.4 + Math.random() * 0.4,
-      size: 13 + Math.random() * 8,
-      drag: 0.6,
-      color: LANES[sungLane].color,
-      spin: (Math.random() - 0.5) * 1.5,
-    }));
-  }
-  const entered = fx.edges.rise("entered", s.phase === "reply" ? s.entered.length : 0);
-  if (entered > 0 && s.entered.length > 0) {
-    const i = s.entered.length - 1;
-    const lane = s.entered[i];
-    const melody = s.notes.filter(n => !n.rest);
-    const right = melody[i]?.lane === lane;
-    const st = fx.strings[lane];
-    st.amp = right ? 1.15 : 0.8;
-    st.glow = 1;
-    st.wrong = right ? 0 : 1;
-    const md = layout.medallions[lane];
-    fx.ripples.push({ x: md.x, y: h * 0.62, born: t, color: right ? LANES[lane].color : "#d24dff", size: 1.6 });
-    fx.particles.burst(right ? 16 : 10, f.fx, () => {
-      const along = Math.random();
-      const sx = lerp(layout.strings[lane].top.x, layout.strings[lane].bottom.x, along);
-      const sy = lerp(layout.strings[lane].top.y, layout.strings[lane].bottom.y, along);
-      return { kind: "spark", x: sx, y: sy, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 120, life: 0.5 + Math.random() * 0.5, size: 5 + Math.random() * 6, color: right ? LANES[lane].color : "#d24dff", drag: 1.5 };
-    });
-    fx.particles.burst(right ? 3 : 0, f.fx, k => ({ kind: "glyph", glyph: "♪", x: md.x, y: md.y - md.r, vx: (k - 1) * 40, vy: -170, life: 1.1, size: 14, color: LANES[lane].color, drag: 0.4 }));
-    if (!right) {
-      fx.surge = 1;
-      fx.shake.add(0.25);
+  // Judgements from the engine become string, word and particle effects.
+  if (s.judge && s.judge.seq !== fx.lastJudge) {
+    fx.lastJudge = s.judge.seq;
+    const j = s.judge, lane = LANES[j.lane];
+    const at = along(L, j.lane, 1);
+    const st = fx.strings[j.lane];
+    if (j.grade === "perfect" || j.grade === "good") {
+      st.amp = j.grade === "perfect" ? 1.25 : 0.85;
+      st.glow = 1;
+      fx.pops.push({ text: j.grade === "perfect" ? "Perfect" : "Good", lane: j.lane, born: real, color: j.grade === "perfect" ? "#ffe39a" : "#d6ecff", big: j.grade === "perfect" });
+      const n = j.grade === "perfect" ? 28 : 8;
+      fx.particles.burst(n, burst, k => {
+        const a = (k / n) * Math.PI * 2 + Math.random() * 0.3;
+        const v = j.grade === "perfect" ? 160 + Math.random() * 260 : 90 + Math.random() * 120;
+        return { kind: "spark", x: at.x, y: at.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 50, life: 0.45 + Math.random() * 0.4, size: 4 + Math.random() * 6, color: k % 3 ? lane.color : "#fff3c0", drag: 2.4 };
+      });
+      if (j.grade === "perfect") fx.particles.burst(3, burst, k => ({ kind: "glyph", glyph: k % 2 ? "♪" : "♫", x: at.x + (k - 1) * 18, y: at.y - 24, vx: (k - 1) * 40, vy: -150, life: 1, size: 13, color: lane.color, drag: 0.8 }));
+    } else if (j.grade === "miss") {
+      st.miss = 1;
+      fx.pops.push({ text: "Miss", lane: j.lane, born: real, color: "#d59bff", big: false });
+      if (j.noteId && s.phase !== "tutorial") {
+        fx.wisps.push({ from: at, born: real });
+        if (!f.still) fx.shake.add(0.2);
+      }
+    } else {
+      st.miss = Math.max(st.miss, 0.45);
     }
   }
-  if (fx.edges.rise("success", s.successes) > 0) {
-    fx.wave = 1;
-    fx.waveColor = "#ffd98a";
+  // The hit line pulses on the beat, harder on the bar.
+  const beatIndex = now >= s.songStart ? Math.floor((now - s.songStart) / s.beat) : -1;
+  if (beatIndex !== fx.lastBeat) {
+    fx.lastBeat = beatIndex;
+    if (beatIndex >= 0 && !s.done) fx.beatFlash = beatIndex % 4 === 0 ? 1 : 0.5;
   }
-  if (fx.edges.rise("misses", s.misses) > 0) {
-    fx.wave = 1;
-    fx.waveColor = "#d24dff";
-    fx.surge = 1;
-    fx.shake.add(0.45);
-  }
-  // The newest reply flash from the engine also re-kicks the string, so
-  // a key press always shows on the lyre even before the edge is seen.
-  if (s.phase === "reply" && s.flash > 200 && s.lastLane >= 0) fx.strings[s.lastLane].glow = Math.max(fx.strings[s.lastLane].glow, 0.9);
-
-  // --- Decay -------------------------------------------------------------
+  fx.beatFlash = Math.max(0, fx.beatFlash - step * 3.2);
   for (const st of fx.strings) {
-    st.amp *= Math.exp(-dt * 2.6);
-    st.glow = Math.max(0, st.glow - dt * 1.4);
-    st.wrong = Math.max(0, st.wrong - dt * 1.6);
-    st.pressed = Math.max(0, st.pressed - dt * 5);
+    st.amp *= Math.exp(-step * 2.6);
+    st.glow = Math.max(0, st.glow - step * 1.7);
+    st.miss = Math.max(0, st.miss - step * 1.8);
+    st.press = Math.max(0, st.press - step * 6);
   }
-  for (let i = 0; i < fx.singers.length; i++) fx.singers[i] = Math.max(0, fx.singers[i] - dt * 1.1);
-  fx.wave = Math.max(0, fx.wave - dt * 0.6);
-  fx.surge = Math.max(0, fx.surge - dt * 0.9);
-  fx.particles.update(dt);
-  fx.ripples = fx.ripples.filter(r => t - r.born < 2600);
-
-  const shake = fx.shake.offset(t, dt || 0.016, f.still ? 0 : 1, 10);
-  const temptation = clamp01(s.temptation / 100);
+  // The Siren sings harder while notes are close to the line.
+  const singing = s.phase === "song" && s.chart.some(n => n.section > 0 && !n.result && n.at - now < 700 && n.at - now > -100);
+  fx.sing = lerp(fx.sing, singing ? 1 : 0.25, Math.min(1, step * 4));
+  fx.pops = fx.pops.filter(p => real - p.born < 620);
+  fx.wisps = fx.wisps.filter(p => real - p.born < 900);
+  if (f.still) fx.particles.clear();
+  else fx.particles.update(dt);
+  const shake = fx.shake.offset(t, step || 0.016, f.still ? 0 : 1, 8);
 
   c.save();
   c.translate(shake.x, shake.y);
-
-  // --- Sky, sea and coast ------------------------------------------------
-  const plate = imageFor(environmentUrl("sirens"));
-  const drift = f.still ? 0 : Math.sin(t / 9000) * 0.012;
-  const zoom = 1.08;
-  const plateBox = { x: -20, y: -20, w: w + 40, h: h + 40 };
-  if (plate) drawCover(c, plate, plateBox.x, plateBox.y, plateBox.w, plateBox.h, 0.55 + drift, 0.46, zoom);
-  else {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#0a1630");
-    g.addColorStop(0.5, "#13294d");
-    g.addColorStop(1, "#050b18");
+  drawPassage(f, s, fx, L, temptation);
+  drawLyre(f, s, fx, L, now);
+  fx.particles.draw(c);
+  c.restore();
+  // Temptation closes in at the edges, violet.
+  if (temptation > 0.05) {
+    const g = c.createRadialGradient(w / 2, h * 0.55, h * 0.4, w / 2, h * 0.55, h * 1.05);
+    g.addColorStop(0, "rgba(150,40,200,0)");
+    g.addColorStop(1, `rgba(150,40,200,${Math.min(0.5, temptation * 0.5)})`);
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
   }
-  const map = plateMap(plate, plateBox, 0.55 + drift, 0.46, zoom);
+}
 
-  // Moon halo, breathing.
-  const moon = map(MOON.x, MOON.y);
-  const breathe = f.still ? 0.5 : 0.5 + Math.sin(t / 1600) * 0.5;
-  c.globalCompositeOperation = "lighter";
-  glowDot(c, moon.x, moon.y, 150 + breathe * 30, "#9fc4ff", 0.35 * (0.6 + f.fx * 0.4));
-  glowDot(c, moon.x, moon.y, 60, "#e8f2ff", 0.4);
-  c.globalCompositeOperation = "source-over";
-
-  // Moonlight on the water: a broken column of glints under the moon.
+/** The moonlit strait, the ship working through it, and the Siren on her rock. */
+function drawPassage(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, temptation: number) {
+  const { c, w, h, t } = f;
+  const plate = imageFor(environmentUrl("sirens"));
+  if (plate) drawCover(c, plate, -20, -20, w + 40, h + 40, 0.5 + (f.still ? 0 : Math.sin(t / 9000) * 0.01), 0.46, 1.04);
+  else {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, "#0b1838");
+    g.addColorStop(1, "#050a18");
+    c.fillStyle = g;
+    c.fillRect(-20, -20, w + 40, h + 40);
+  }
+  c.fillStyle = "rgba(4,8,22,0.3)";
+  c.fillRect(-20, -20, w + 40, h + 40);
+  // Moonlight glinting on the swell.
   if (f.fx > 0) {
-    const horizonY = map(0, HORIZON).y;
     c.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 46; i++) {
-      const k = i / 46;
-      const y = lerp(horizonY + 6, h * 0.8, k * k);
-      const width = lerp(18, 190, k) * (0.4 + hash(i * 3.1) * 0.8);
-      const flicker = f.still ? 0.6 : 0.5 + 0.5 * Math.sin(t / (260 + hash(i) * 400) + i * 1.7);
-      const x = Math.min(w * 0.78, moon.x) + (hash(i * 7.7) - 0.5) * lerp(40, 260, k) + (f.still ? 0 : Math.sin(t / 2200 + i) * 8 * k);
-      c.globalAlpha = (0.06 + flicker * 0.16) * (1 - k * 0.5) * f.fx;
-      c.fillStyle = "#cfe2ff";
+    c.fillStyle = "#cfe2ff";
+    for (let i = 0; i < 28; i++) {
+      const k = i / 28, y = lerp(h * 0.6, h * 0.97, k * k);
+      const x = w * 0.22 + (hash(i * 7.7) - 0.5) * lerp(70, 300, k) + (f.still ? 0 : Math.sin(t / 2200 + i) * 6);
+      c.globalAlpha = (0.05 + 0.1 * (f.still ? 0.6 : 0.5 + 0.5 * Math.sin(t / (300 + hash(i) * 500) + i))) * f.fx;
       c.beginPath();
-      c.ellipse(x, y, width / 2, lerp(0.8, 2.4, k), 0, 0, Math.PI * 2);
+      c.ellipse(x, y, lerp(10, 80, k), lerp(0.8, 2.4, k), 0, 0, Math.PI * 2);
       c.fill();
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
   }
 
-  // Sound on the water: rings spreading from each note.
-  for (const r of fx.ripples) {
-    const age = (t - r.born) / 2600;
-    for (let k = 0; k < 3; k++) {
-      const a = age - k * 0.12;
-      if (a <= 0) continue;
-      const rx = (40 + a * 520) * r.size * 0.6;
-      c.globalAlpha = (1 - a) * 0.55 * (k === 0 ? 1 : 0.5);
-      c.strokeStyle = r.color;
-      c.lineWidth = 2.2 - a * 1.6;
-      c.beginPath();
-      c.ellipse(r.x, r.y, rx, rx * 0.16, 0, 0, Math.PI * 2);
-      c.stroke();
-    }
-  }
-  c.globalAlpha = 1;
-
-  // A wave of light across the sea when a melody resolves.
-  if (fx.wave > 0) {
-    const k = 1 - fx.wave;
-    const y = lerp(h * 0.95, map(0, HORIZON).y, k);
-    const g = c.createLinearGradient(0, y - 40, 0, y + 40);
-    g.addColorStop(0, withAlpha(fx.waveColor, 0));
-    g.addColorStop(0.5, withAlpha(fx.waveColor, 0.35 * fx.wave));
-    g.addColorStop(1, withAlpha(fx.waveColor, 0));
-    c.globalCompositeOperation = "lighter";
-    c.fillStyle = g;
-    c.fillRect(0, y - 40, w, 80);
-    c.globalCompositeOperation = "source-over";
-  }
-
-  // The ship, far off, waiting for the passage.
+  // The ship, rowing from the left edge toward the far side of the passage as the song goes on.
   const ship = sprite("ship");
+  const progress = passageProgress(s);
   if (ship) {
-    const bob = f.still ? 0 : Math.sin(t / 1300) * 4;
-    const sx = w * 0.255, sy = h * 0.69 + bob;
-    c.globalAlpha = 0.9;
-    drawSprite(c, ship, sx, sy, h * 0.15, { rot: f.still ? 0 : Math.sin(t / 1700) * 0.03, flip: true });
-    c.globalAlpha = 1;
-    // Wake and the stern lantern.
-    c.globalAlpha = 0.25;
-    c.fillStyle = "#cfe0ff";
+    const reach = Math.max(w * 0.16, L.left - h * 0.06);
+    const sx = lerp(w * 0.06, reach, progress);
+    const bob = f.still ? 0 : Math.sin(t / 1300) * 3;
+    const sy = h * lerp(0.74, 0.66, progress) + bob;
+    const sh = h * lerp(0.15, 0.12, progress);
+    // Wake behind the hull.
+    c.globalAlpha = 0.22;
+    c.fillStyle = "#d8e6ff";
     c.beginPath();
-    c.ellipse(sx, sy - 4, h * 0.08, 4, 0, 0, Math.PI * 2);
+    c.ellipse(sx - sh * 0.55, sy - 3, sh * 0.75, 4, 0, 0, Math.PI * 2);
     c.fill();
     c.globalAlpha = 1;
-    glowDot(c, sx - h * 0.06, sy - h * 0.05, 18, "#ffb763", 0.6);
+    drawSprite(c, ship, sx, sy, sh, { flip: true, rot: f.still ? 0 : Math.sin(t / 1700) * 0.025 + temptation * 0.05 });
+    glowDot(c, sx - sh * 0.35, sy - sh * 0.45, 14, "#ffb763", 0.55);
   }
 
-  // Drifting mist between the coast and the sirens.
-  drawMist(f, 0.42 + temptation * 0.25);
-
-  // The sirens on their rocks.
+  // One Siren on the rocks to the right, mirrored so she sings toward the lyre.
   const siren = sprite("siren");
-  const spots = sirenSpots(w, h);
-  spots.forEach((sp, i) => {
-    if (!siren) return;
-    const sing = fx.singers[i];
-    const sway = f.still ? 0 : Math.sin(t / (1700 + i * 230) + i * 2) * 0.02;
-    const rise = sing * 6;
-    // Foam where the rock meets the sea.
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * Math.PI * 2 + (f.still ? 0 : t / 1600 + i);
-      glowDot(c, sp.x + Math.cos(a) * sp.size * 0.32, sp.y + Math.sin(a) * sp.size * 0.05, sp.size * 0.07, "#cfe0ff", 0.25 * f.fx);
-    }
-    const glowColor = sing > 0 ? fx.singerColor[i] : "#b48cff";
-    const haloAlpha = Math.max(sing, temptation * 0.6) * f.fx;
-    if (haloAlpha > 0.02) {
-      const a = aura(siren, "siren", glowColor, 14);
-      const scale = sp.size / siren.height;
-      c.globalCompositeOperation = "lighter";
-      c.globalAlpha = haloAlpha * 0.8;
-      const aw = a.width * scale, ah = a.height * scale;
+  const right = L.left + L.lyreW;
+  const size = Math.min(h * 0.72, Math.max(h * 0.42, (w - right) * 1.2));
+  if (siren) {
+    const width = size * (siren.width / siren.height);
+    const sp = { x: Math.min(w - width * 0.42, right + width * 0.44), y: h * 1.01 };
+    const sway = f.still ? 0 : Math.sin(t / 1900) * 0.015;
+    if (f.fx > 0) {
+      const halo = aura(siren, "siren-solo", "#b56bff", 18);
+      const scale = size / siren.height;
       c.save();
-      c.translate(sp.x, sp.y - rise);
-      if (sp.flip) c.scale(-1, 1);
+      c.globalCompositeOperation = "lighter";
+      c.globalAlpha = (0.2 + fx.sing * 0.25 + temptation * 0.35) * f.fx;
+      c.translate(sp.x, sp.y);
       c.rotate(sway);
-      c.drawImage(a, -aw / 2, -ah + 28 * scale, aw, ah);
+      c.scale(-1, 1);
+      c.drawImage(halo, -(halo.width * scale) / 2, -halo.height * scale + 36 * scale, halo.width * scale, halo.height * scale);
       c.restore();
-      c.globalCompositeOperation = "source-over";
-      c.globalAlpha = 1;
     }
-    drawSprite(c, siren, sp.x, sp.y - rise, sp.size, { flip: sp.flip, rot: sway, sy: 1 + (f.still ? 0 : Math.sin(t / 900 + i) * 0.008) });
-    // Her song, visible: a voice glow at the mouth while she sings.
-    if (sing > 0) glowDot(c, sp.x + (sp.flip ? 1 : -1) * sp.size * 0.18, sp.y - rise - sp.size * 0.83, 26 + sing * 26, glowColor, sing * 0.8);
-  });
-
-  // Temptation tints the night violet at the edges.
-  if (temptation > 0.02 || fx.surge > 0) {
-    const g = c.createRadialGradient(w / 2, h * 0.55, h * 0.3, w / 2, h * 0.55, h * 1.05);
-    g.addColorStop(0, "rgba(160,40,200,0)");
-    g.addColorStop(1, `rgba(160,40,200,${Math.min(0.55, temptation * 0.4 + fx.surge * 0.25)})`);
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
+    drawSprite(c, siren, sp.x, sp.y, size, { flip: true, rot: sway, sy: 1 + (f.still ? 0 : Math.sin(t / 800) * 0.006 * (1 + fx.sing)) });
+    // Mirrored, a point at fraction x of the sprite sits at (0.5 - x) of its width right of the anchor.
+    fx.mouth = { x: sp.x + (0.5 - LIPS.x) * width - size * 0.02, y: sp.y - size * (1 - LIPS.y) + size * 0.01 };
+  } else {
+    fx.mouth = { x: right + (w - right) * 0.4, y: h * 0.35 };
   }
-
-  // Readability: darken behind the lyre and under the HUD.
-  const shade = c.createLinearGradient(0, 0, 0, h);
-  shade.addColorStop(0, "rgba(3,8,20,0.55)");
-  shade.addColorStop(0.2, "rgba(3,8,20,0)");
-  shade.addColorStop(0.62, "rgba(3,8,20,0)");
-  shade.addColorStop(1, "rgba(3,8,20,0.6)");
-  c.fillStyle = shade;
-  c.fillRect(0, 0, w, h);
-
-  // --- The lyre ------------------------------------------------------------
-  drawLyre(f, s, fx, layout, sungLane);
-
-  fx.particles.draw(c);
-  c.restore();
 }
 
-function plateMap(plate: HTMLImageElement | null, box: { x: number; y: number; w: number; h: number }, fx: number, fy: number, zoom: number) {
-  const pw = plate?.width ?? 1672, ph = plate?.height ?? 941;
-  const scale = Math.max(box.w / pw, box.h / ph) * zoom;
-  const sw = box.w / scale, sh = box.h / scale;
-  const sx = Math.max(0, Math.min(pw - sw, pw * fx - sw / 2));
-  const sy = Math.max(0, Math.min(ph - sh, ph * fy - sh / 2));
-  return (u: number, v: number) => ({ x: box.x + (u * pw - sx) * scale, y: box.y + (v * ph - sy) * scale });
-}
-
-function sirenSpots(w: number, h: number) {
-  return [
-    { x: w * 0.085, y: h * 0.84, size: h * 0.29, flip: true },
-    { x: w * 0.815, y: h * 0.63, size: h * 0.2, flip: false },
-    { x: w * 0.93, y: h * 0.83, size: h * 0.3, flip: false },
-  ];
-}
-
-function drawMist(f: SceneFrame, strength: number) {
-  const { c, w, h, t } = f;
-  if (f.fx <= 0) return;
-  const layer = cachedLayer("sirens-mist-2", 1024, 320, (g, lw, lh) => {
-    for (let i = 0; i < 30; i++) {
-      const r = 50 + hash(i * 9.7) * 80;
-      const x = hash(i * 5.1) * lw, y = r + 10 + hash(i * 2.3) * (lh - 2 * r - 20);
-      const grad = g.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, "rgba(200,215,255,0.2)");
-      grad.addColorStop(1, "rgba(200,215,255,0)");
-      g.fillStyle = grad;
-      g.fillRect(x - r, y - r, r * 2, r * 2);
-      // Wrap so the strip tiles.
-      g.save();
-      g.translate(-lw, 0);
-      g.fillStyle = grad;
-      g.fillRect(x - r, y - r, r * 2, r * 2);
-      g.restore();
+/** The Siren's song: a violet ribbon from her lips into the lyre, carrying notes, and the wisps a miss sends back to her. */
+function drawSong(f: SceneFrame, fx: SirenFx, L: Layout, temptation: number) {
+  const { c, t, h } = f;
+  const mouth = fx.mouth;
+  if (f.fx > 0 && !f.still) {
+    const target = { x: L.left + L.lyreW * 0.64, y: L.top + L.lyreH * 0.3 };
+    const lift = h * 0.1;
+    const amp = 10 + temptation * 26;
+    const at = (u: number, r: number) => {
+      // A quadratic arc that rises over the lyre's arm, rippling as it goes.
+      const mx = (mouth.x + target.x) / 2, my = Math.min(mouth.y, target.y) - lift;
+      const x = (1 - u) * (1 - u) * mouth.x + 2 * (1 - u) * u * mx + u * u * target.x;
+      const y = (1 - u) * (1 - u) * mouth.y + 2 * (1 - u) * u * my + u * u * target.y;
+      return { x, y: y + Math.sin(u * 8 - t / 360 + r * 1.7) * amp * Math.sin(u * Math.PI) };
+    };
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.lineCap = "round";
+    for (let r = 0; r < 3; r++) {
+      c.strokeStyle = `rgba(185,115,255,${(0.1 + fx.sing * 0.16 + temptation * 0.1) * (1 - r * 0.22) * f.fx})`;
+      c.lineWidth = 7 - r * 2;
+      c.beginPath();
+      for (let k = 0; k <= 36; k++) {
+        const p = at(k / 36, r);
+        if (k) c.lineTo(p.x, p.y);
+        else c.moveTo(p.x, p.y);
+      }
+      c.stroke();
     }
-  });
-  c.save();
-  c.globalAlpha = strength * f.fx;
-  for (const [speed, y, scale] of [[0.012, h * 0.48, 1.1], [0.022, h * 0.6, 1.4]] as const) {
-    const lw = w * scale, lh = h * 0.3 * scale;
-    const off = ((f.still ? 0 : t * speed) % lw + lw) % lw;
-    c.drawImage(layer, -off, y - lh / 2, lw, lh);
-    c.drawImage(layer, lw - off, y - lh / 2, lw, lh);
+    c.restore();
+    if (Math.random() < 0.08 * f.fx * (0.4 + fx.sing)) {
+      const p = at(0.05, 0), q = at(0.25, 0);
+      fx.particles.emit({ kind: "glyph", glyph: Math.random() < 0.5 ? "♪" : "♫", x: p.x, y: p.y, vx: (q.x - p.x) * 2.2, vy: (q.y - p.y) * 2.2, life: 1.6, size: 12 + Math.random() * 6, color: "#c98cff", drag: 0.35, spin: (Math.random() - 0.5) * 1.2 });
+    }
   }
-  c.restore();
+  // A miss: a violet wisp is drawn from the string back to the Siren.
+  for (const wisp of fx.wisps) {
+    const k = clamp01((fx.real - wisp.born) / 900);
+    const x = lerp(wisp.from.x, mouth.x, k), y = lerp(wisp.from.y, mouth.y, k) - Math.sin(k * Math.PI) * h * 0.15;
+    glowDot(c, x, y, 26, "#c56bff", 0.8 * (1 - k * 0.5));
+  }
 }
 
-function drawLyre(f: SceneFrame, s: SongState, fx: SirenFx, L: ReturnType<typeof lyreLayout>, sungLane: number) {
+function drawLyre(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, now: number) {
   const { c, t } = f;
   const lyre = sprite("lyre");
-  const replying = s.phase === "reply";
-
-  // A warm pool of light the lyre stands in.
-  c.globalCompositeOperation = "lighter";
-  glowDot(c, L.cx, L.top + L.lyreH * 0.55, L.lyreH * 0.62, "#ffb347", 0.14 + (replying ? 0.06 : 0));
-  c.globalCompositeOperation = "source-over";
-
+  // A dark field behind the lanes, so the gems read against the night.
+  const pad = L.spacing * 0.6;
+  const tl = along(L, 0, -0.02), tr = along(L, 3, -0.02), bl = along(L, 0, (L.keyY - L.strings[0].top.y) / (L.hitY - L.strings[0].top.y)), br = along(L, 3, (L.keyY - L.strings[3].top.y) / (L.hitY - L.strings[3].top.y));
+  c.fillStyle = "rgba(5,7,22,0.7)";
+  c.beginPath();
+  c.moveTo(tl.x - pad * 0.7, tl.y);
+  c.lineTo(tr.x + pad * 0.7, tr.y);
+  c.lineTo(br.x + pad, br.y);
+  c.lineTo(bl.x - pad, bl.y);
+  c.closePath();
+  c.fill();
+  glowDot(c, L.cx, L.top + L.lyreH * 0.55, L.lyreH * 0.62, "#ffb347", 0.1);
   if (lyre) {
     if (f.fx > 0) {
       const halo = aura(lyre, "lyre", "#ffcf7a", 10);
       const scale = L.lyreH / lyre.height;
       c.globalCompositeOperation = "lighter";
-      c.globalAlpha = 0.28 + (replying ? 0.12 : 0);
+      c.globalAlpha = 0.22 * f.fx;
       c.drawImage(halo, L.left - 20 * scale, L.top - 20 * scale, halo.width * scale, halo.height * scale);
       c.globalAlpha = 1;
       c.globalCompositeOperation = "source-over";
     }
     c.drawImage(lyre, L.left, L.top, L.lyreW, L.lyreH);
-  } else {
-    // Until the lyre's pixels arrive, a bronze outline keeps the strings framed.
-    c.strokeStyle = "#b8873c";
-    c.lineWidth = 14;
-    c.strokeRect(L.left + L.lyreW * 0.2, L.top + L.lyreH * 0.18, L.lyreW * 0.6, L.lyreH * 0.55);
   }
+  drawSong(f, fx, L, clamp01(s.temptation / 100));
 
-  // Strings: a standing wave whose amplitude decays after each pluck.
-  fx.strings.forEach((st, i) => {
-    const lane = LANES[i];
-    const { top, bottom } = L.strings[i];
-    const lit = Math.max(st.glow, sungLane === i ? 1 : 0);
-    const ready = replying ? 0.25 : 0;
+  // The four strings, each vibrating and glowing after a strike.
+  LANES.forEach((lane, i) => {
+    const st = fx.strings[i];
+    const top = L.strings[i].top, bottom = along(L, i, 1.13);
+    const lit = Math.max(st.glow, st.press * 0.6);
     const vibe = f.still ? 0 : st.amp * 9;
-    const color = st.wrong > 0.05 ? "#d24dff" : lane.color;
-    const steps = 22;
+    const color = st.miss > 0.05 ? "#b46bff" : lane.color;
     const path = () => {
       c.beginPath();
-      for (let k = 0; k <= steps; k++) {
-        const u = k / steps;
-        const env = Math.sin(Math.PI * u);
-        const d = vibe * env * Math.sin(t * lane.freq * 6.2832 * 2.2 + u * 0.4) + vibe * 0.35 * Math.sin(Math.PI * 2 * u) * Math.sin(t * lane.freq * 6.2832 * 4.4);
-        const x = lerp(top.x, bottom.x, u) + d;
-        const y = lerp(top.y, bottom.y, u);
+      for (let k = 0; k <= 24; k++) {
+        const u = k / 24;
+        const d = vibe * Math.sin(Math.PI * u) * Math.sin(t * lane.freq * 13.8 + u * 0.4);
+        const x = lerp(top.x, bottom.x, u) + d, y = lerp(top.y, bottom.y, u);
         if (k) c.lineTo(x, y);
         else c.moveTo(x, y);
       }
     };
     c.lineCap = "round";
     c.globalCompositeOperation = "lighter";
-    for (const [width, alpha] of [[26, 0.12], [11, 0.32], [5, 0.85]] as const) {
+    for (const [width, alpha] of [[22, 0.1], [9, 0.28], [4, 0.85]] as const) {
       c.strokeStyle = color;
-      c.globalAlpha = alpha * (0.35 + ready + lit * 0.9) * (width > 4 ? Math.max(0.3, f.fx) : 1);
+      c.globalAlpha = alpha * (0.45 + lit * 0.8) * (width > 4 ? Math.max(0.35, f.fx) : 1);
       c.lineWidth = width * (1 + lit * 0.5);
       path();
       c.stroke();
     }
     c.globalCompositeOperation = "source-over";
-    c.strokeStyle = "#fff6e0";
     c.globalAlpha = 0.45 + lit * 0.55;
-    c.lineWidth = 2;
+    c.strokeStyle = "#fff6e0";
+    c.lineWidth = 1.6;
     path();
     c.stroke();
     c.globalAlpha = 1;
-    // Peg glow at the yoke.
-    glowDot(c, top.x, top.y - 6, 14 + lit * 16, lane.color, 0.4 + lit * 0.6);
+    glowDot(c, top.x, top.y - 4, 12 + lit * 16, lane.color, 0.4 + lit * 0.6);
   });
 
-  // Medallions: enamel set in bronze, lettered with the key and lane.
-  L.medallions.forEach((m, i) => {
-    const lane = LANES[i];
-    const st = fx.strings[i];
-    const lit = Math.max(st.glow, sungLane === i ? 1 : 0);
-    const press = 1 - st.pressed * 0.08;
-    const r = m.r * press;
+  // The golden hit line, across all four lanes.
+  const a = along(L, 0, 1), b = along(L, 3, 1);
+  const left = a.x - L.spacing * 0.64, right = b.x + L.spacing * 0.64;
+  c.globalCompositeOperation = "lighter";
+  for (const [width, alpha] of [[30, 0.12], [12, 0.32], [5, 0.9], [2, 1]] as const) {
+    c.strokeStyle = width === 2 ? "#fff3cc" : "#ffcf5a";
+    c.globalAlpha = alpha * (0.8 + fx.beatFlash * 0.3);
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(left, L.hitY);
+    c.lineTo(right, L.hitY);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+  c.globalCompositeOperation = "source-over";
+  for (const end of [left, right]) {
+    c.fillStyle = "#ffe7a6";
+    c.beginPath();
+    c.moveTo(end, L.hitY - 9);
+    c.lineTo(end + (end === left ? -12 : 12), L.hitY);
+    c.lineTo(end, L.hitY + 9);
+    c.closePath();
+    c.fill();
+  }
+  // A target ring on each lane at the line.
+  LANES.forEach((lane, i) => {
+    const p = along(L, i, 1), press = fx.strings[i].press;
+    glowDot(c, p.x, p.y, L.gem * (1.3 + press * 0.8), lane.color, 0.25 + press * 0.55);
+    c.strokeStyle = withAlpha("#ffe3a0", 0.75 + press * 0.25);
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(p.x, p.y, L.gem * 1.12, 0, Math.PI * 2);
+    c.stroke();
+  });
+
+  // Gems on their way down, drawn where the song clock says they are.
+  const tutorialTravel = s.travel * 1.25;
+  const showing = s.chart.filter(n => (!n.result || n.result === "miss") && n.at - now < (n.section ? s.travel : tutorialTravel) + 50 && now - n.at < 500);
+  const chords = new Map<number, number[]>();
+  for (const n of showing) {
+    if (n.result) continue;
+    chords.set(n.at, [...(chords.get(n.at) ?? []), n.lane]);
+  }
+  for (const [at, lanes] of chords) {
+    if (lanes.length < 2) continue;
+    const u = 1 - (at - now) / s.travel;
+    if (u < 0.05 || u > 1.05) continue;
+    const p = along(L, Math.min(...lanes), u), q = along(L, Math.max(...lanes), u);
+    c.strokeStyle = "rgba(255,236,190,0.5)";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(p.x, p.y);
+    c.lineTo(q.x, q.y);
+    c.stroke();
+  }
+  for (const n of showing) {
+    const u = 1 - (n.at - now) / (n.section ? s.travel : tutorialTravel);
+    if (u < 0) continue;
+    const p = along(L, n.lane, u);
+    const size = L.gem * lerp(0.62, 1.05, clamp01(u));
+    const alpha = n.result === "miss" ? Math.max(0, 1 - (now - n.at) / 450) * 0.55 : clamp01(u * 5);
+    drawGem(c, p.x, p.y, size, LANES[n.lane].color, LANES[n.lane].deep, alpha, n.result === "miss");
+  }
+
+  // Keycaps under the line.
+  LANES.forEach((lane, i) => {
+    const x = along(L, i, 1).x, size = L.gem * 1.85, press = fx.strings[i].press;
     c.save();
-    c.translate(m.x, m.y);
-    if (lit > 0.02) {
-      c.globalCompositeOperation = "lighter";
-      glowDot(c, 0, 0, r * (2.4 + lit), st.wrong > 0.05 ? "#d24dff" : lane.color, 0.5 * lit);
-      c.globalCompositeOperation = "source-over";
-    }
-    // Bronze ring.
-    const ring = c.createLinearGradient(0, -r, 0, r);
-    ring.addColorStop(0, "#f3d58e");
-    ring.addColorStop(0.5, "#a8732c");
-    ring.addColorStop(1, "#5a3812");
-    c.fillStyle = ring;
+    c.translate(x, L.keyY + press * 3);
+    if (press > 0.05) glowDot(c, 0, 0, size * 1.4, lane.color, press * 0.8);
     c.beginPath();
-    c.arc(0, 0, r * 1.14, 0, Math.PI * 2);
+    c.roundRect(-size / 2, -size / 2, size, size, size * 0.22);
+    c.fillStyle = "rgba(12,9,16,0.88)";
     c.fill();
-    // Enamel.
-    const enamel = c.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
-    enamel.addColorStop(0, withAlpha(lane.color, 1));
-    enamel.addColorStop(0.7, lane.deep);
-    enamel.addColorStop(1, "#05060a");
-    c.fillStyle = enamel;
-    c.globalAlpha = s.phase === "reply" || lit > 0.1 ? 1 : 0.7;
-    c.beginPath();
-    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.fillStyle = withAlpha(lane.color, 0.16 + press * 0.4);
     c.fill();
-    c.globalAlpha = 1;
-    // Lettering.
-    c.fillStyle = "#fff8ea";
-    c.shadowColor = "rgba(0,0,0,0.6)";
-    c.shadowBlur = 4;
+    c.strokeStyle = lane.color;
+    c.lineWidth = 2.5;
+    c.stroke();
+    c.fillStyle = "#fff4dc";
+    c.font = `700 ${Math.round(size * 0.5)}px "Cinzel Variable", "Cinzel", serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.font = `700 ${Math.round(r * 0.78)}px "Cinzel Variable", "Cinzel", serif`;
-    c.fillText(lane.key, 0, -r * 0.2);
-    c.font = `600 ${Math.round(r * 0.48)}px "Cinzel Variable", "Cinzel", serif`;
-    c.fillText(String(i + 1), 0, r * 0.45);
-    c.shadowBlur = 0;
+    c.fillText(lane.key, 0, 2);
     c.restore();
   });
+
+  // Judgement words rise over the line.
+  for (const p of fx.pops) {
+    const k = (fx.real - p.born) / 620;
+    const at = along(L, p.lane, 1);
+    c.save();
+    c.globalAlpha = f.still ? 1 - Math.max(0, k - 0.6) / 0.4 : k < 0.1 ? k / 0.1 : 1 - Math.max(0, k - 0.5) / 0.5;
+    c.translate(at.x, L.hitY - L.gem * 2.1 - (f.still ? 0 : k * 18));
+    const pop = p.big && !f.still ? 1 + 0.3 * (1 - Math.min(1, k * 6)) : 1;
+    c.scale(pop, pop);
+    c.font = `700 ${Math.round(L.gem * (p.big ? 0.95 : 0.78))}px "Cinzel Variable", "Cinzel", serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineWidth = 4;
+    c.strokeStyle = "rgba(10,6,0,0.8)";
+    const word = p.text.toUpperCase();
+    c.strokeText(word, 0, 0);
+    c.shadowColor = p.color;
+    c.shadowBlur = 12;
+    c.fillStyle = p.color;
+    c.fillText(word, 0, 0);
+    if (p.big) {
+      // Laurel sprigs either side of PERFECT.
+      const half = c.measureText(word).width / 2 + L.gem * 0.5;
+      for (const side of [-1, 1]) laurel(c, side * half, 0, side, L.gem * 0.7, p.color);
+    }
+    c.restore();
+  }
+}
+
+/** A small laurel sprig: a curved stem with leaves, pointing away from the word. */
+function laurel(c: CanvasRenderingContext2D, x: number, y: number, side: number, size: number, color: string) {
+  c.save();
+  c.translate(x, y);
+  c.scale(side, 1);
+  c.strokeStyle = color;
+  c.fillStyle = color;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(0, size * 0.6);
+  c.quadraticCurveTo(size * 0.9, size * 0.3, size * 1.1, -size * 0.7);
+  c.stroke();
+  for (let k = 0; k < 4; k++) {
+    const u = 0.15 + k * 0.25;
+    const lx = size * 1.1 * u * (2 - u) * 0.9, ly = size * 0.6 - u * size * 1.3;
+    for (const dir of [-1, 1]) {
+      c.save();
+      c.translate(lx, ly);
+      c.rotate(dir * 0.9 - 0.4);
+      c.beginPath();
+      c.ellipse(size * 0.22, 0, size * 0.24, size * 0.09, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+  }
+  c.restore();
+}
+
+function drawGem(c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, deep: string, alpha: number, cracked: boolean) {
+  if (alpha <= 0) return;
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  glowDot(c, x, y, r * 2.3, color, 0.5 * alpha);
+  c.globalCompositeOperation = "source-over";
+  c.globalAlpha = alpha;
+  // The gold setting.
+  const rim = c.createLinearGradient(x, y - r, x, y + r);
+  rim.addColorStop(0, "#fff0bd");
+  rim.addColorStop(0.5, "#c7913d");
+  rim.addColorStop(1, "#6a4413");
+  c.fillStyle = rim;
+  c.beginPath();
+  c.arc(x, y, r * 1.14, 0, Math.PI * 2);
+  c.fill();
+  // The stone, lit from the upper left and cut in six facets.
+  const stone = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.08, x, y, r);
+  stone.addColorStop(0, "#ffffff");
+  stone.addColorStop(0.28, color);
+  stone.addColorStop(0.85, deep);
+  stone.addColorStop(1, "#050308");
+  c.fillStyle = stone;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "rgba(255,255,255,0.32)";
+  c.lineWidth = 1;
+  c.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+    c.moveTo(x, y);
+    c.lineTo(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86);
+  }
+  c.stroke();
+  if (cracked) {
+    c.strokeStyle = "rgba(20,0,30,0.85)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x - r * 0.6, y - r * 0.2);
+    c.lineTo(x, y + r * 0.1);
+    c.lineTo(x + r * 0.5, y - r * 0.45);
+    c.stroke();
+  }
+  c.restore();
 }

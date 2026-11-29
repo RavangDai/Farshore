@@ -19,7 +19,7 @@ export const STATUS_NOTES: Record<ProphecyStatus, string> = {
 const PHRASES: Record<string, (n: number) => string> = {
   laneLeft: n => `${n}% of the run in the left lane`, laneMiddle: n => `${n}% of the run in the middle lane`, laneRight: n => `${n}% of the run in the right lane`,
   laneTop: n => `${n}% of the run in the favoured lane`, hitsTaken: n => `${n} ${n === 1 ? "hit" : "hits"} taken`, seconds: n => `${n} seconds`, won: n => (n ? "cleared" : "not cleared"),
-  score: n => `a score of ${n}`, sailorsRescued: n => `${n} of 3 sailors aboard`, routeEfficiency: n => `${n}% route efficiency`, melodies: n => `${n} of 5 melodies`,
+  score: n => `a score of ${n}`, sailorsRescued: n => `${n} of 3 sailors aboard`, routeEfficiency: n => `${n}% route efficiency`, melodies: n => `${n} of 5 melodies`, accuracy: n => `${n}% of notes struck`, bestCombo: n => `a best combo of ${n}`, perfects: n => `${n} perfect ${n === 1 ? "strike" : "strikes"}`,
   notesMissed: n => `${n} ${n === 1 ? "note" : "notes"} missed`, margin: n => `a margin of ${n > 0 ? "+" : ""}${n}`, shoresReached: n => `${n} of 5 shores`, deflected: n => `${n} heads deflected`,
   perfectArrows: n => `${n} perfect ${n === 1 ? "arrow" : "arrows"}`, axes: n => `${n} axes`, bestChain: n => `a best chain of ${n}`, rowing: n => `${n}% of the time rowing`, perfectGates: n => `${n} perfect gates`, progress: n => `${n}% of the way`,
 };

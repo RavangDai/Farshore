@@ -9,7 +9,7 @@ import type { DebriefPick, DebriefRequest, Facts } from "./decisions.ts";
 import { meanReaction } from "../ai/player-model.ts";
 import { laneName } from "../ai/cyclops.ts";
 import { ZONE_NAMES, HAZARD_WORDS, type HazardKind } from "../ai/polyphemus.ts";
-import { NOTE_NAMES, perNoteBudgetMs } from "../ai/sirens.ts";
+import { NOTE_NAMES } from "../ai/sirens.ts";
 import type { AIDecision } from "../ai/types.ts";
 
 const seconds = (ms: number) => `${Math.round(ms / 1000)} s`;
@@ -52,14 +52,16 @@ export function debriefFacts(s: GameState): Facts | null {
     };
   }
   if (isSong(s)) {
-    const pace = perNoteBudgetMs(s.model).measured;
+    const struck = s.perfects + s.goods;
     const facts: Facts = {
-      "melodies echoed cleanly": s.successes,
+      "notes struck": `${struck} of ${struck + s.misses}`,
+      "perfect strikes": s.perfects,
+      "best combo": s.bestCombo,
+      "verses without a miss": `${s.successes} of ${s.sections}`,
       "notes missed": s.misses,
       "missed by lane": NOTE_NAMES.map((name, lane) => `${name} ${s.laneMisses[lane]}`).join(", "),
       "temptation at the end": `${Math.min(100, Math.round(s.temptation))}%`,
     };
-    if (pace !== null) facts["your reply pace"] = `${Math.round(pace)} ms per note`;
     return facts;
   }
   return null;

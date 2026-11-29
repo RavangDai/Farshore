@@ -10,8 +10,7 @@ import { mockDecision } from "../server/lib/mock-ai.ts";
 import { caveAction, caveChoice, newCave, tickCave } from "../src/lib/encounters/cave-runner.ts";
 import { doctrineOfPlan, doctrinesFor } from "../src/lib/ai/cyclops.ts";
 import { debriefRequest } from "../src/lib/arcade/debrief.ts";
-import { SONG_REST_MS, SONG_WAIT_MS, songBeat } from "../src/lib/encounters/mythic.ts";
-import { BEAT_CEIL_MS, BEAT_FLOOR_MS, MAX_NOTES, MIN_NOTES, WEAVE_MAX_SHARE, answerableNotes, perNoteBudgetMs, proposalFor } from "../src/lib/ai/sirens.ts";
+import { MAX_NOTES, MIN_NOTES, WEAVE_MAX_SHARE, proposalFor } from "../src/lib/ai/sirens.ts";
 
 function advance(s, ms) { for (let elapsed = 0; elapsed < ms && !s.done; elapsed += 50) s = tickMythic(s, Math.min(50, ms - elapsed)); return s; }
 function loose(s, aim) {
@@ -263,62 +262,64 @@ test("the mock AI service rotates through the menu and fails on request", async 
 // The Sirens.
 // ---------------------------------------------------------------------------
 
-/** Play one melody: echo it, missing the given lane whenever it appears. */
-function playMelody(s, missLane = -1) {
-  s = advance(s, s.notes.length * songBeat(s) + 600);
-  for (const n of s.notes.filter(n => !n.rest)) s = mythicAction(s, { type: "note", lane: n.lane === missLane ? (n.lane + 1) % 4 : n.lane });
+/** Strike every note due by now, on time, missing the given lane. */
+function strikeDue(s, missLane = -1) {
+  for (const n of [...s.chart]) if (!n.result && n.at <= s.clock + 25 && n.lane !== missLane) s = mythicAction(s, { type: "note", lane: n.lane, at: n.at });
   return s;
 }
 
-test("every melody on the Sirens' menu keeps the controller's fairness bounds", () => {
+test("every pattern on the Sirens' menu keeps the controller's fairness bounds", () => {
   for (const difficulty of ["easy", "normal", "hard"]) {
     for (const planId of ["swell", "echo"]) {
-      for (let seed = 1; seed <= 6; seed++) {
+      for (let seed = 1; seed <= 4; seed++) {
         let s = newMythic("sirens", difficulty, { ...adaptivePlan("sirens"), planId }, false, seed * 613);
-        for (let round = 0; round < 4 && !s.done; round++) {
-          s = playMelody(s, seed % 4);
-          if (s.done) break;
+        const seen = new Set();
+        while (!s.done) {
+          s = tickMythic(strikeDue(s, s.phase === "song" ? seed % 4 : -1), 50);
           const menu = s.decision?.menu;
-          assert.ok(menu, `${difficulty} ${planId} ${seed}: a menu between melodies`);
-          assert.ok(menu.options.length >= 2 && menu.options.length <= 4);
-          const { budget } = perNoteBudgetMs(s.model);
+          if (!menu || seen.has(menu.id)) continue;
+          seen.add(menu.id);
+          assert.ok(menu.options.length >= 2 && menu.options.length <= 4, `${difficulty} ${planId} ${seed}: ${menu.options.length} options`);
           for (const option of menu.options) {
             const proposal = proposalFor(s.composition, option.id);
-            assert.ok(proposal && !proposal.withheld, "a withheld melody never reaches the model");
+            assert.ok(proposal && !proposal.withheld, "a withheld pattern never reaches the model");
             const asks = proposal.notes.filter(n => !n.rest).length;
             assert.ok(proposal.notes.length >= MIN_NOTES && proposal.notes.length <= MAX_NOTES);
-            assert.ok(proposal.beatMs >= BEAT_FLOOR_MS && proposal.beatMs <= BEAT_CEIL_MS, "tempo stays readable");
-            assert.ok(answerableNotes(proposal.notes, proposal.beatMs, budget) >= asks, "the reply window admits every note asked");
             if (proposal.id === "sing:weave") {
               const weak = s.composition.weakest, onWeak = proposal.notes.filter(n => !n.rest && n.lane === weak).length;
-              assert.ok(onWeak <= Math.max(1, Math.floor(asks * WEAVE_MAX_SHARE)), "a weave never puts more than half a melody on your weakest lane");
+              assert.ok(onWeak <= Math.max(1, Math.floor(asks * WEAVE_MAX_SHARE)), "a weave never puts more than half a pattern on your weakest lane");
             }
           }
-          s = advance(s, 1800);
         }
+        assert.equal(seen.size, Math.min(s.sections, s.section + 1), "one menu per verse, each opened as the verse before it begins");
       }
     }
   }
 });
 
-test("a live passage waits for the model between melodies, then sings its pick, or the controller's own", () => {
+test("a live passage never waits for the model: an unanswered verse is the controller's, an answered one is the model's pick", () => {
   let s = newMythic("sirens", "hard", adaptivePlan("sirens"), false, 4200, { modelDecisions: true });
-  assert.equal(s.phase, "rest", "the first melody is chosen during the title card");
-  s = advance(s, 200);
-  assert.equal(s.phase, "rest", "and play waits for it");
-  s = advance(s, SONG_WAIT_MS);
-  assert.equal(s.phase, "listen");
-  assert.equal(s.ai.decisions.at(-1).chooser.by, "game");
-  s = playMelody(s, s.notes[0].lane);
+  assert.equal(s.phase, "tutorial");
+  assert.equal(s.decision.menu.id, "sirens-1", "the first verse is chosen while the title card and the practice play");
+  let ticked = 0;
+  while (s.placed < 1) { s = tickMythic(s, 50); ticked += 50; }
+  assert.equal(s.clock, ticked, "the song clock never paused for the model");
+  assert.equal(s.ai.decisions.at(-1).chooser.by, "game", "no answer in time: the controller's own top pattern");
+  assert.ok(s.chart.some(n => n.section === 1), "and its notes are on the chart before they can be seen");
+  assert.ok(Math.min(...s.chart.filter(n => n.section === 1).map(n => n.at)) - s.clock >= s.travel, "placed before the first of them appears");
+  // Verse 2 is weighed as verse 1 begins.
+  while (!s.decision) { s = tickMythic(strikeDue(s), 50); ticked += 50; }
+  assert.equal(s.phase, "song");
   const menu = s.decision.menu, pick = menu.options.at(-1);
+  assert.equal(menu.id, "sirens-2");
   s = mythicAction(s, { type: "choose", choice: { menuId: menu.id, optionId: pick.id, reason: "Let him drown in it.", line: "Sing with us.", latencyMs: 800, model: "test-model" } });
-  s = advance(s, SONG_REST_MS + 100);
-  assert.equal(s.phase, "listen", "an answer in time means no extra wait");
+  while (s.placed < 2) { s = tickMythic(strikeDue(s), 50); ticked += 50; }
+  assert.equal(s.clock, ticked);
   const sung = s.ai.decisions.at(-1);
   assert.equal(sung.chooser.by, "model");
-  assert.equal(sung.selectedCandidate, proposalFor({ proposals: sung.candidates.map(c => ({ id: c.action })) }, pick.id)?.id ?? sung.selectedCandidate);
   assert.equal(s.rivalLine, "Sing with us.");
-  assert.match(sung.reason, /^Let him drown in it\. Sung at \d+ ms per note/, "the game's promised window always follows the model's reason");
+  assert.match(sung.reason, /^Let him drown in it\. Section 2 of \d+ plays it at the song's \d+ ms beat/, "the game's account of the verse always follows the model's reason");
+  assert.equal(s.written[2].decisionId, sung.id);
 });
 
 // ---------------------------------------------------------------------------

@@ -311,6 +311,22 @@ export const sounds = {
     },
   },
   lyre: { seconds: 1, variants: 3, gain: 0.45, render: (sr, r) => lyre(sr, r, 1, [60], { decay: 1.1, level: 1 }) },
+  // The rhythm passage's backing, tuned to its C minor: a frame drum on each
+  // bar, a light tick on the other beats, a sung chord under each section, a
+  // bright chime on a perfect strike and a dull string on a miss.
+  "beat-drum": { seconds: 0.7, variants: 2, gain: 0.5, rate: 24000, render: (sr, r) => layer(sr, 0.7, [thud(sr, r, 0.7, 160, 0.28, 0.7), 1], [modal(length(0.4, sr), sr, [{ freq: 110, decay: 0.25, gain: 1 }, { freq: 172, decay: 0.15, gain: 0.4 }], r), 0.6]) },
+  "beat-tick": { seconds: 0.25, variants: 3, gain: 0.2, render: (sr, r) => burst(sr, r, 0.25, { type: "bandpass", freq: 5200, q: 1.2, attack: 0.002, decay: 0.07 }) },
+  "beat-pad": {
+    seconds: 7, variants: 1, gain: 0.3, rate: 24000,
+    render: (sr, r) => {
+      const out = new Float32Array(length(7, sr));
+      const midi = (m: number) => 440 * 2 ** ((m - 69) / 12);
+      for (const [m, vowel] of [[48, AH], [55, OH], [63, AH], [67, OH]] as const) mix(out, sung(sr, r, 7, midi(m), vowel, { vibrato: 0.003, breath: 0.08 }), 0.22);
+      return mul(out, env(out.length, sr, 1.2, 2.5, 3.3));
+    },
+  },
+  "perfect-chime": { seconds: 0.8, variants: 2, gain: 0.3, render: (sr, r) => layer(sr, 0.8, [lyre(sr, r, 0.8, [84, 91], { spacing: 0.02, decay: 0.7, brightness: 0.75 }), 1], [burst(sr, r, 0.5, { type: "highpass", freq: 8000, q: 0.7, attack: 0.005, decay: 0.3 }), 0.15]) },
+  "note-miss": { seconds: 0.6, variants: 2, gain: 0.38, render: (sr, r) => layer(sr, 0.6, [lyre(sr, r, 0.6, [47, 48], { spacing: 0.01, decay: 0.35, brightness: 0.2 }), 1], [thud(sr, r, 0.3, 200, 0.1), 0.4]) },
   "song-won": { seconds: 1.6, variants: 1, gain: 0.5, render: (sr, r) => layer(sr, 1.6, [lyre(sr, r, 1.6, [72, 74, 76, 79, 81, 84, 86, 88], { spacing: 0.045, decay: 1.2, brightness: 0.6 }), 1], [burst(sr, r, 1.2, { type: "highpass", freq: 7000, q: 0.7, attack: 0.2, decay: 0.8 }), 0.1]) },
   "song-lost": { seconds: 1.3, variants: 1, gain: 0.5, render: (sr, r) => layer(sr, 1.3, [lyre(sr, r, 1.3, [50, 51, 45], { spacing: 0.012, decay: 1.2, brightness: 0.35 }), 1], [burst(sr, r, 1.3, { type: "lowpass", freq: 300, q: 1, attack: 0.3, decay: 0.7, color: "brown" }), 0.5]) },
 

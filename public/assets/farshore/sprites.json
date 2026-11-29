@@ -394,5 +394,125 @@
    410,
    165
   ]
+ },
+ "ship-hull": {
+  "folder": "objects",
+  "w": 661,
+  "h": 580,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   22,
+   264,
+   683,
+   844
+  ]
+ },
+ "ship-sail": {
+  "folder": "objects",
+  "w": 233,
+  "h": 267,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   239,
+   317,
+   472,
+   584
+  ]
+ },
+ "ship-pennant": {
+  "folder": "objects",
+  "w": 138,
+  "h": 58,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   186,
+   294,
+   324,
+   352
+  ]
+ },
+ "scylla-0": {
+  "folder": "enemies",
+  "w": 90,
+  "h": 123,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   1169,
+   73,
+   1259,
+   196
+  ]
+ },
+ "scylla-1": {
+  "folder": "enemies",
+  "w": 89,
+  "h": 135,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   1406,
+   109,
+   1495,
+   244
+  ]
+ },
+ "scylla-2": {
+  "folder": "enemies",
+  "w": 108,
+  "h": 117,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   1073,
+   190,
+   1181,
+   307
+  ]
+ },
+ "scylla-3": {
+  "folder": "enemies",
+  "w": 146,
+  "h": 161,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   1200,
+   271,
+   1346,
+   432
+  ]
+ },
+ "scylla-4": {
+  "folder": "enemies",
+  "w": 101,
+  "h": 106,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   1277,
+   395,
+   1378,
+   501
+  ]
+ },
+ "scylla-5": {
+  "folder": "enemies",
+  "w": 81,
+  "h": 121,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   1449,
+   386,
+   1530,
+   507
+  ]
+ },
+ "strait-rocks": {
+  "folder": "objects",
+  "w": 576,
+  "h": 425,
+  "source": "Odysseus shields against Scylla.png",
+  "box": [
+   1096,
+   516,
+   1672,
+   941
+  ]
  }
 }

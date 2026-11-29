@@ -61,11 +61,28 @@ test('shore repairs consume three materials without erasing lifetime damage or a
   assert.equal(insufficient.hits, 1); assert.equal(insufficient.wood, 2);
 });
 
-test('centered shield parries reward precision; edge reflections retain their original protection', () => {
-  const initial = create('scylla');
-  const parry = offset => tickGame({ ...initial, paddle: 200, strikes: [{ x: 301, y: 200 + offset, vx: -100, vy: 0, reflected: false, head: 0 }] }, 50);
-  const center = parry(0), edge = parry(25);
-  assert.equal(center.score, 200); assert.equal(edge.score, 100); assert.equal(center.successes, 1); assert.equal(edge.successes, 1);
-  assert.ok(center.boat > edge.boat); assert.equal(center.hits, 0); assert.equal(edge.hits, 0);
-  assert.equal(center.strikes[0].reflected, true);
+test('a shield raised in the last moments is a perfect parry; one raised early still blocks; a rowing ship is struck', () => {
+  let s = create('scylla');
+  // Through the practice to the first real strike.
+  while (s.phase < 1 || !s.attacks.some(a => !a.result && a.phase >= 1)) s = tickGame(s, 50);
+  const a = s.attacks.find(x => !x.result && x.phase >= 1);
+  const other = (a.lane + 1) % 3;
+  const until = (st, at) => { while (st.clock < at) st = tickGame(st, Math.min(25, at - st.clock)); return st; };
+  // Early: in the lane from the warning on.
+  let early = gameAction(s, { type: 'guard', lane: a.lane });
+  early = until(early, a.hitAt + 30);
+  // Late: rowing in another lane, then the shield up in the right lane 120 ms before impact.
+  let late = gameAction(gameAction(s, { type: 'guard', lane: other }), { type: 'row', held: true });
+  late = until(late, a.hitAt - 120);
+  late = gameAction(gameAction(late, { type: 'guard', lane: a.lane }), { type: 'row', held: false });
+  late = until(late, a.hitAt + 30);
+  // Rowing through it.
+  let struck = gameAction(gameAction(s, { type: 'guard', lane: a.lane }), { type: 'row', held: true });
+  struck = until(struck, a.hitAt + 30);
+  assert.equal(early.judge.grade, 'blocked'); assert.equal(early.hits, 0); assert.equal(early.blocks, 1);
+  assert.equal(late.judge.grade, 'perfect'); assert.equal(late.perfects, 1);
+  assert.ok(late.score > early.score, 'a perfect parry is worth more');
+  assert.ok(late.escape > early.escape, 'and carries the ship on');
+  assert.equal(struck.judge.grade, 'hit'); assert.equal(struck.hits, 1, 'the shield is down while the oars pull');
+
 });

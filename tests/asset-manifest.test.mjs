@@ -18,7 +18,12 @@ test("every sprite in the manifest was built, at the size the manifest states", 
   }
   const fromReference = Object.keys(built).filter(id => built[id].source).length;
   assert.equal(Object.keys(SPRITES).length - fromReference, 24, "the two atlases hold 24 sprites");
-  assert.equal(fromReference, 9, "nine Lotus-Eaters cutouts come from the target reference");
+  const lotus = Object.keys(built).filter(id => built[id].source?.startsWith("e6a230f9")).length;
+  const scylla = Object.keys(built).filter(id => built[id].source === "Odysseus shields against Scylla.png");
+  assert.equal(lotus, 9, "nine Lotus-Eaters cutouts come from their target reference");
+  assert.equal(scylla.length, 10, "ten Scylla & Charybdis layers come from theirs");
+  for (const id of ["scylla-0", "scylla-1", "scylla-2", "scylla-3", "scylla-4", "scylla-5"]) assert.ok(scylla.includes(id), `${id}: six distinct heads`);
+  assert.equal(fromReference, lotus + scylla.length);
 });
 
 test("every trial has its plate, its preview and its cinematic, and only known sprites", () => {

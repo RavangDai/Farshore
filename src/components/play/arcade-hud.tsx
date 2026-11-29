@@ -1,10 +1,10 @@
 "use client";
 import { AlertTriangle, Brain, Compass, Footprints, Heart, Hourglass, Music, Pause, Sparkles } from "lucide-react";
 import { difficultyNames, trialFor, type Difficulty, type TrialId } from "../../lib/arcade/arcade";
-import { isAdventure, isBow, isCave, isSong, type GameState } from "../../lib/arcade/arcade-runtime";
+import { isAdventure, isBow, isCave, isSong, isStrait, type GameState } from "../../lib/arcade/arcade-runtime";
 import { passageProgress } from "../../lib/encounters/sirens-rhythm";
 import { caveProgress, START_GAP } from "../../lib/encounters/cave-runner";
-import { BOW, bowScoreShown, type SongState } from "../../lib/encounters/mythic";
+import { BOW, bowScoreShown, type SongState, type StraitState } from "../../lib/encounters/mythic";
 import { encounterCue, fieldNotes } from "../../lib/story/field-notes";
 import { ART } from "../../lib/art";
 import type { InspectorMode } from "../ai/ai-inspector";
@@ -67,6 +67,7 @@ export function ArcadeHUD({
   const lotus = isAdventure(state) && state.id === "lotus" ? state : null;
   const song = isSong(state) ? state : null;
   if (song) return <SongHUD state={song} practice={practice} difficulty={difficulty} mode={mode} onMode={onMode} onPause={onPause} />;
+  if (isStrait(state)) return <StraitHUD state={state} practice={practice} mode={mode} onMode={onMode} onPause={onPause} />;
   const lives = cave ? 3 - state.hits : lotus ? 3 - lotus.hits : null;
   const progress = cave ? caveProgress(state) : isBow(state) ? (state.shots.length + state.rivalShots.length) / ((state.practice ? 1 : BOW.turns) * 2) : 0;
   const timed = "duration" in state ? state.duration : null;
@@ -246,6 +247,100 @@ function SongHUD({
           <span className="hud2-temptation-bar" role="meter" aria-label="Temptation" aria-valuemin={0} aria-valuemax={100} aria-valuenow={temptation}>
             <i style={{ width: `${temptation}%` }} />
           </span>
+        </div>
+        <button
+          className="hud2-btn hud2-ai"
+          aria-pressed={open}
+          onClick={() => onMode(open ? "immersive" : "insights")}
+          aria-label={open ? "Close AI insights (F3)" : "Open AI insights (F3)"}
+          title="AI insights (F3)"
+        >
+          <Brain size={17} />
+        </button>
+        <button className="hud2-btn" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)">
+          <Pause size={17} fill="currentColor" strokeWidth={1} />
+        </button>
+      </div>
+    </header>
+  );
+}
+
+/** A Greek key, the ornament either side of the strait's title. */
+function Meander({ flip = false }: { flip?: boolean }) {
+  return (
+    <svg className="hud2-meander" viewBox="0 0 28 16" width="28" height="16" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
+      <path d="M1 15V1h12v10H6V6h4M15 15V1h12v10h-7V6h4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** One measure of hull integrity, as a small gold shield; a lost one is dark and cracked. */
+function HullShield({ whole }: { whole: boolean }) {
+  return (
+    <svg className="hud2-hull-shield" data-whole={whole || undefined} viewBox="0 0 24 28" width="24" height="28" aria-hidden="true">
+      <path d="M12 1 22 5v8c0 7-4.5 11.5-10 14C6.5 24.5 2 20 2 13V5z" fill="currentColor" stroke="#3a2508" strokeWidth="1.4" />
+      {whole ? <path d="M12 4v20M5 8h14" stroke="#fff3c4" strokeWidth="1.2" opacity="0.55" /> : <path d="M9 4l4 7-3 4 4 6" stroke="#0b0b10" strokeWidth="1.6" fill="none" />}
+    </svg>
+  );
+}
+
+/**
+ * The strait's HUD, after the reference: the title, hull integrity as five
+ * shields, escape progress, the score, the clock, and AI insights and pause.
+ */
+function StraitHUD({
+  state,
+  practice,
+  mode,
+  onMode,
+  onPause,
+}: {
+  state: StraitState;
+  practice: boolean;
+  mode: InspectorMode;
+  onMode: (mode: InspectorMode) => void;
+  onPause: () => void;
+}) {
+  const open = mode !== "immersive";
+  const hull = 5 - state.hits;
+  const escape = Math.round(state.escape);
+  const seconds = Math.floor(state.clock / 1000);
+  return (
+    <header className="fs-arcade-hud hud2 hud2-strait">
+      <div className="hud2-left">
+        <div className="hud2-captain">
+          <h2 className="hud2-strait-title">
+            <Meander />
+            <span>Scylla &amp; Charybdis</span>
+            <Meander flip />
+          </h2>
+          <span className="hud2-strait-score" aria-label={`Score ${state.score}`}>
+            {practice ? "Practice · " : ""}Score <strong>{state.score.toLocaleString()}</strong>
+          </span>
+        </div>
+      </div>
+
+      <div className="hud2-centre hud2-strait-centre">
+        <div className="hud2-hull" role="meter" aria-label="Hull integrity" aria-valuemin={0} aria-valuemax={5} aria-valuenow={hull}>
+          {Array.from({ length: 5 }, (_, i) => (
+            <HullShield key={i} whole={i < hull} />
+          ))}
+        </div>
+        <span className="hud2-divider" aria-hidden="true" />
+        <div className="hud2-escape" data-low={escape < 15 || undefined}>
+          <span className="hud2-label">
+            Escape <b>{escape}%</b>
+          </span>
+          <span className="hud2-escape-bar" role="progressbar" aria-label="Escape progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={escape}>
+            <i style={{ width: `${escape}%` }} />
+          </span>
+        </div>
+      </div>
+
+      <div className="hud2-right">
+        <div className="hud2-clock hud2-strait-clock" aria-label={`${seconds} seconds in the strait`}>
+          <Hourglass size={16} />
+          <strong>{`${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`}</strong>
         </div>
         <button
           className="hud2-btn hud2-ai"

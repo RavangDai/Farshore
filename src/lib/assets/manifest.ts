@@ -48,6 +48,18 @@ export const SPRITES = {
   "laurel": { folder: "objects", w: 54, h: 50 },
   "lotus-bloom": { folder: "objects", w: 77, h: 57 },
   "torch-stand": { folder: "objects", w: 38, h: 64 },
+  // Scylla & Charybdis: independent layers cut from the encounter's target reference
+  // (scripts/scylla_cutouts.py). Each is placed at its reference box and animated on its own.
+  "ship-hull": { folder: "objects", w: 661, h: 580 },
+  "ship-sail": { folder: "objects", w: 233, h: 267 },
+  "ship-pennant": { folder: "objects", w: 138, h: 58 },
+  "scylla-0": { folder: "enemies", w: 90, h: 123 },
+  "scylla-1": { folder: "enemies", w: 89, h: 135 },
+  "scylla-2": { folder: "enemies", w: 108, h: 117 },
+  "scylla-3": { folder: "enemies", w: 146, h: 161 },
+  "scylla-4": { folder: "enemies", w: 101, h: 106 },
+  "scylla-5": { folder: "enemies", w: 81, h: 121 },
+  "strait-rocks": { folder: "objects", w: 576, h: 425 },
 } as const satisfies Record<string, { folder: SpriteFolder; w: number; h: number }>;
 
 export type SpriteId = keyof typeof SPRITES;
@@ -65,7 +77,7 @@ export const environmentPreviewUrl = (trial: TrialId) => `${ASSET_ROOT}/environm
  */
 export const cinematicUrl = (trial: TrialId) => `${ASSET_ROOT}/cinematics/${trial}.webp`;
 
-/** The painted plates are all 1672 x 941. */
+/** The painted plates are all 1672 x 941, as is the Scylla reference the strait's layers are placed on. */
 export const PLATE = { w: 1672, h: 941 } as const;
 
 /**
@@ -78,7 +90,7 @@ export const TRIAL_ASSETS: Record<TrialId, { sprites: SpriteId[]; environment: b
   aeolus: { sprites: ["ship", "wind-compass", "wind-bag", "lightning"], environment: true },
   circe: { sprites: ["cauldron", "potion", "lotus"], environment: true },
   sirens: { sprites: ["lyre", "siren", "ship"], environment: true },
-  scylla: { sprites: ["scylla-head", "shield", "whirlpool", "ship", "odysseus-stand"], environment: true },
+  scylla: { sprites: ["ship-hull", "ship-sail", "ship-pennant", "scylla-0", "scylla-1", "scylla-2", "scylla-3", "scylla-4", "scylla-5", "strait-rocks", "whirlpool"], environment: true },
   calypso: { sprites: ["raft", "driftwood", "odysseus-leap", "odysseus-stand", "lightning"], environment: true },
   bow: { sprites: ["bow", "axe-target"], environment: true },
 };

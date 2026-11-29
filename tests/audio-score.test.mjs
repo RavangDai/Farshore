@@ -81,7 +81,7 @@ test("danger reads the rules that decide the round", () => {
   const frame = loops => ({ cues: [], loops, scene: "cave" });
   const sirens = { id: "sirens", temptation: 90, hits: 0, score: 0, rivalScore: 0, practice: false, elapsed: 0 };
   assert.ok(danger(sirens, frame({})).peril > 0.7, "the Sirens' temptation near full is near defeat");
-  const strait = { id: "scylla", hits: 4, boat: 60, telegraph: 0, score: 0, rivalScore: 0 };
+  const strait = { id: "scylla", hits: 4, escape: 60, attacks: [], clock: 0, phase: 1, score: 0, rivalScore: 0 };
   assert.equal(danger(strait, frame({ whirlpool: 0.2 })).peril, 1, "one strike from a breached hull");
   const bow = { id: "bow", turn: 5, score: 100, rivalScore: 200 };
   assert.ok(danger(bow, frame({})).peril >= 0.9, "behind on the last arrow");

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { adaptivePlan, assistTrial, finishAttempt, newArcade, readArcade, standardPlan, trials as campaignTrials, unlocked } from "../src/lib/arcade/arcade.ts";
 import { BOW, archeryShot, bestAim, bowScoreShown, bowSway, columnHeight, draughtAllowance, dropPiece, mythicAction, mythicSummary, newMythic, potionChoice, resolveBoard, tickMythic } from "../src/lib/encounters/mythic.ts";
 import { GOOD_POINTS, PERFECT_POINTS, multiplierFor, rhythmTuning, sectionStart, songEnd } from "../src/lib/encounters/sirens-rhythm.ts";
+import { straitTuning } from "../src/lib/encounters/scylla-boss.ts";
 
 const trials = campaignTrials.filter(t => ["cyclops", "circe", "sirens", "scylla", "bow"].includes(t.id));
 function advance(s, ms) { for (let elapsed = 0; elapsed < ms && !s.done; elapsed += 50) s = tickMythic(s, Math.min(50, ms - elapsed)); return s; }
@@ -173,20 +174,84 @@ test("Sirens remember the lane you miss, lean later verses on it, and win at ful
   while (!lost.done) lost = tickMythic(lost, 50);
   assert.equal(lost.won, false); assert.ok(lost.temptation >= 100);
 });
-test("strait needs both rowing and shield defense; responding players can clear every tactic", () => {
-  for (const difficulty of ["easy", "normal", "hard"]) for (const planId of trials[3].plans) {
-    let s = newMythic("scylla", difficulty, { ...adaptivePlan("scylla"), planId }); s = mythicAction(s, { type: "row", held: true });
-    while (!s.done) {
-      const strike = s.strikes.filter(a => !a.reflected).sort((a, b) => a.x - b.x)[0];
-      if (strike) s = mythicAction(s, { type: "paddle", y: strike.y + strike.vy * Math.max(0, (strike.x - 300) / -strike.vx) });
-      s = tickMythic(s, 50);
-    }
-    assert.equal(s.won, true, `${difficulty} ${planId}`); assert.ok(s.successes > 0); assert.equal(s.hits, 0);
+/** A player who reads each warning after `reaction` ms, rows otherwise, and raises the shield `lead` ms before impact. */
+function straitBot(reaction = 350, lead = 200) {
+  return s => {
+    const seen = s.attacks.filter(a => !a.result && s.clock >= a.warnAt + reaction).sort((a, b) => a.hitAt - b.hitAt);
+    let st = s;
+    if (seen[0] && st.guard !== seen[0].lane) st = mythicAction(st, { type: "guard", lane: seen[0].lane });
+    const defend = seen[0] && seen[0].hitAt - s.clock <= lead;
+    if (defend && st.rowing) st = mythicAction(st, { type: "row", held: false });
+    if (!defend && !st.rowing) st = mythicAction(st, { type: "row", held: true });
+    return st;
+  };
+}
+function runStrait(s, policy, step = 33) {
+  const warned = [];
+  while (!s.done && s.clock < 400000) {
+    s = tickMythic(policy(s), step);
+    for (const a of s.attacks) if (!warned.some(w => w.id === a.id)) warned.push({ ...a });
   }
-  const lost = advance(newMythic("scylla", "normal", adaptivePlan("scylla")), 40000); assert.equal(lost.done, true); assert.equal(lost.won, false);
-  const stable = newMythic("scylla", "normal", standardPlan("scylla"));
-  const pincer = { ...newMythic("scylla", "normal", adaptivePlan("scylla")), telegraph: 500 };
-  assert.ok(tickMythic(pincer, 50).pull > tickMythic(stable, 50).pull);
+  return { s, warned };
+}
+test("the strait opens with two practice strikes: first move the shield, then row between strikes; practice never costs the hull", () => {
+  let s = newMythic("scylla", "normal", adaptivePlan("scylla"));
+  assert.equal(s.phase, 0); assert.equal(s.tutorial, 1); assert.equal(s.guard, 1);
+  assert.equal(s.attacks.length, 1); assert.equal(s.attacks[0].lane, 0, "the first strike comes high while the shield waits in the middle");
+  assert.ok(s.attacks[0].hitAt - s.attacks[0].warnAt >= 3000, "a slow first strike");
+  while (s.tutorial === 1) s = tickMythic(s, 50);
+  assert.equal(s.hits, 0, "a missed practice strike does no damage");
+  assert.equal(s.tutorial, 2);
+  const second = s.attacks.find(a => a.phase === 0 && !a.result);
+  assert.equal(second.lane, 2);
+  assert.ok(second.hitAt - second.warnAt >= 4000, "time to row before the second");
+  while (s.phase === 0) s = tickMythic(s, 50);
+  assert.equal(s.hits, 0); assert.equal(s.phase, 1); assert.ok(s.strategy, "phase 1 begins with a plan");
+});
+test("Scylla & Charybdis: a responding player clears every difficulty and tactic without a hull strike; rowing alone or guarding alone loses", () => {
+  const t0 = Date.now();
+  for (const difficulty of ["easy", "normal", "hard"]) for (const planId of trials[3].plans) {
+    const { s, warned } = runStrait(newMythic("scylla", difficulty, { ...adaptivePlan("scylla"), planId }), straitBot());
+    assert.equal(s.won, true, `${difficulty} ${planId}`);
+    assert.equal(s.hits, 0);
+    assert.ok(s.perfects > 0 && s.blocks >= 12, `${difficulty} ${planId}: a real fight (${s.blocks} strikes)`);
+    assert.ok(s.clock > 40000 && s.clock < 120000, `${difficulty} ${planId}: ${Math.round(s.clock / 1000)} s`);
+    assert.equal(s.phase, 3, "all three phases");
+    // Strikes warned together are spaced so the shield can move between them.
+    const tune = straitTuning(difficulty);
+    const groups = new Map();
+    for (const a of warned.filter(a => a.phase > 0)) groups.set(a.group, [...(groups.get(a.group) ?? []), a]);
+    const combos = [...groups.values()].filter(g => g.length > 1);
+    assert.ok(combos.length > 0, "the last phase strikes in combinations");
+    for (const g of combos) {
+      g.sort((a, b) => a.hitAt - b.hitAt);
+      for (let i = 1; i < g.length; i++) {
+        assert.ok(g[i].hitAt - g[i - 1].hitAt >= tune.spacing, "spaced impacts");
+        assert.notEqual(g[i].lane, g[i - 1].lane, "each strike of a combination in a new lane");
+        assert.ok(g[i].warnAt < g[i - 1].hitAt, "the next strike is warned before the last lands");
+      }
+    }
+    for (const a of warned.filter(a => a.phase > 0)) assert.ok(a.launchAt - a.warnAt >= tune.warn[2] && a.hitAt - a.launchAt === tune.flight, "every strike warned before it flies");
+  }
+  const slow = runStrait(newMythic("scylla", "hard", adaptivePlan("scylla")), straitBot(700, 400)).s;
+  assert.equal(slow.won, true, "a slower, cautious player still gets through");
+  const guardOnly = s => {
+    const seen = s.attacks.filter(a => !a.result && s.clock >= a.warnAt + 350).sort((a, b) => a.hitAt - b.hitAt)[0];
+    return seen && s.guard !== seen.lane ? mythicAction(s, { type: "guard", lane: seen.lane }) : s;
+  };
+  const guards = runStrait(newMythic("scylla", "normal", adaptivePlan("scylla")), guardOnly).s;
+  assert.equal(guards.won, false); assert.ok(guards.escape <= 0, "guarding without rowing: Charybdis takes the ship");
+  const rows = runStrait(newMythic("scylla", "normal", adaptivePlan("scylla")), s => (s.rowing ? s : mythicAction(s, { type: "row", held: true }))).s;
+  assert.equal(rows.won, false); assert.equal(rows.hits, 5, "rowing without guarding: the hull breaks");
+  assert.ok(Date.now() - t0 < 60000);
+});
+test("the phases follow escape progress, each with a stronger undertow", () => {
+  const { s } = runStrait(newMythic("scylla", "normal", adaptivePlan("scylla")), straitBot());
+  const tune = straitTuning("normal");
+  assert.ok(tune.pull[0] < tune.pull[1] && tune.pull[1] < tune.pull[2]);
+  assert.ok(tune.warn[0] > tune.warn[1] && tune.warn[1] > tune.warn[2], "warnings shorten phase by phase");
+  const phases = s.ai.decisions.filter(d => d.selectedCandidate?.startsWith("plan:"));
+  assert.deepEqual(phases.map(d => d.selectedAction.slice(0, 7)), ["Phase 1", "Phase 2", "Phase 3"], "one plan per phase, never per strike");
 });
 /** Draw the bow to full and let go with the sight where it is. */
 function loose(s, aim) {

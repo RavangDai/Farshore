@@ -110,14 +110,16 @@ test("the passage keeps its beat on the audio clock, each beat once and ahead of
   assert.ok(missed.misses > s.misses);
 });
 
-test("Scylla hisses before she strikes, a parry clangs and a hull strike cracks", () => {
-  const { names } = play(game("scylla"), 8000);
-  assert.ok(names.includes("hiss") && names.includes("strike"));
+test("Scylla hisses as a head rears, the strike swishes as it lunges, a parry clangs, a perfect one rings, and a struck hull cracks", () => {
+  const { names } = play(game("scylla"), 5000);
+  assert.ok(names.includes("hiss") && names.includes("strike"), "the first practice strike is heard");
   const s = game("scylla");
-  assert.ok(heard(s, { ...s, successes: 1, score: 100 }).includes("clang"));
-  assert.ok(heard(s, { ...s, successes: 1, score: 200 }).includes("ting"), "a perfect parry rings");
-  assert.deepEqual(heard(s, { ...s, hits: 1 }), ["hull-crack", "splash"]);
+  const judged = grade => ({ ...s, judged: 1, judge: { seq: 1, attack: 1, head: 0, lane: 0, grade, at: 0 } });
+  assert.ok(heard(s, judged("blocked")).includes("clang"));
+  assert.ok(heard(s, judged("perfect")).includes("ting"), "a perfect parry rings");
+  assert.deepEqual(heard(s, judged("hit")), ["hull-crack", "splash"]);
   assert.equal(audioFrame(null, { ...s, rowing: true }).loops.row, 1);
+  assert.ok(audioFrame(null, { ...s, pull: 2.4, surging: true }).loops.whirlpool > audioFrame(null, { ...s, pull: 0.4 }).loops.whirlpool, "Charybdis roars louder as she pulls harder");
 });
 
 test("the bow creaks as it is drawn, and each arrow rings once per axe it threads before it strikes home", () => {

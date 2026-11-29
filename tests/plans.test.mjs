@@ -1,4 +1,6 @@
 import test from "node:test";
+import { evaluateScylla } from "../src/lib/ai/scylla.ts";
+import { newPlayerModel } from "../src/lib/ai/player-model.ts";
 import assert from "node:assert/strict";
 import { trials } from "../src/lib/arcade/arcade.ts";
 import { adventureAction, newAdventure, tickAdventure } from "../src/lib/encounters/odyssey-games.ts";
@@ -58,10 +60,12 @@ test("Circe, Scylla, Sirens and Ithaca: each plan leans the rival's choices a di
   // Circe banks or spends curses.
   const [chain, hoard] = aiPlans("circe");
   assert.deepEqual([chain, hoard], ["chain", "hoard"]);
-  // Scylla's whirlpool pulls harder under the undertow during an attack.
-  const scylla = plan => tickMythic({ ...newMythic("scylla", "normal", ai(plan)), telegraph: 500 }, 50).pull;
-  const [pincerPull, undertowPull] = aiPlans("scylla").map(scylla);
-  assert.ok(undertowPull > pincerPull);
+  // Scylla's phase planner leans toward surges under the undertow, and toward twin heads and combinations under the pincer.
+  const view = { at: 0, phase: 2, laneHits: [1, 1, 1], laneBlocks: [2, 2, 2], perfects: 0, hull: 5, escape: 45, warnedMs: 4000, warnedRowMs: 1000 };
+  const scores = planId => Object.fromEntries(evaluateScylla(newPlayerModel(3, 1), view, "normal", true, planId, null).proposals.map(p => [p.id, p.score]));
+  const [pincer, undertow] = aiPlans("scylla").map(scores);
+  assert.ok(undertow.surge > pincer.surge);
+  assert.ok(pincer.twins > undertow.twins && pincer.pairs > undertow.pairs);
   // The Sirens' plans lean different melodies up the menu.
   const lean = plan => {
     let s = newMythic("sirens", "hard", ai(plan));

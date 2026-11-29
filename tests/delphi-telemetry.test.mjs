@@ -104,7 +104,7 @@ test("the Sirens, the strait and the hall: misses, strikes and arrows match the 
   const strait = play("scylla");
   assert.equal(strait.draft.metrics.hitsTaken, strait.state.hits);
   assert.equal(strait.draft.metrics.rowing, 0);
-  assert.equal(strait.draft.labels.endedBy, strait.state.boat <= 0 ? "the whirlpool" : "five strikes on the hull");
+  assert.equal(strait.draft.labels.endedBy, strait.state.escape <= 0 ? "the whirlpool" : "five strikes on the hull");
   const bow = play("bow", (s, t) => (s.phase === "player" && !s.drawing ? [{ type: "draw", held: true }] : s.phase === "player" && s.draw >= 1 ? [{ type: "draw", held: false }] : []));
   assert.equal(bow.draft.metrics.arrows, bow.state.shots.length);
   assert.equal(bow.draft.metrics.axes, bow.state.shots.reduce((a, b) => a + b, 0));

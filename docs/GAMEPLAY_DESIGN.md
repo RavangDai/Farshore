@@ -109,17 +109,31 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 
 ---
 
-## 6 · Scylla & Charybdis — six-head defence
+## 6 · Scylla & Charybdis — naval boss
 
-**Genre**: Galaga-style positional defence against six independently animated heads, plus a whirlpool pull. **File**: `src/lib/encounters/mythic.ts` (`StraitState`).
+**Genre**: a 2.5D naval boss fight from a fixed three-quarter camera. **Files**: `src/lib/encounters/scylla-boss.ts` (strikes, judgement, phases), `src/lib/ai/scylla.ts` (the phase planner), `src/components/play/scenes/strait-scene.tsx` (the scene).
 
-**Objective**: survive the strait with the ship afloat.
+**Objective**: reach 100% escape before the hull breaks or Charybdis takes the ship.
 
-**Controls**: Up/Down or W/S move the shield; hold Space (or drag on the canvas) to row against the pull.
+**Controls**: W/S or Up/Down step the shield between the high, middle and low lanes (or tap a lane). Hold Space (or the Row button) to row; the shield is lowered while you row, and releasing Space raises it again. The player has to choose between rowing and blocking.
 
-**AI**: heads aim around your shield from Medium up (and in every model-planned round), and Charybdis' pull is synchronized to incoming strikes. The model's plan sets how hard: *undertow* pulls harder during an attack than *pincer*. There is no separate controller for this encounter.
+**Strikes**: Scylla's six heads strike two to a lane, by height. Before a strike, the head rears back and its mouth glows. The lane burns violet from the cliff to the bow, and a gold ring at the ship closes as impact nears. The head then lunges and a bolt flies down the lane. A strike that meets the raised shield in its lane is blocked (+100, +1.3% escape). A shield raised in the lane within the last 320/260/200 ms (Easy/Medium/Hard) is a perfect parry: +250, +2.2% escape, and the bolt flies back to the head. Anything else strikes the hull (−1 of 5, −3% escape).
 
-**Win/lose**: a centred parry (within 12px of the shield's centre) deflects a strike for bonus score and distance from the vortex; an off-centre or missed strike costs hull. Five hits, or the boat reaching the vortex, ends the attempt; surviving the duration wins.
+**Escape**: rowing raises escape and Charybdis' undertow lowers it, at a third of her strength while the oars pull. Rowing builds speed over about half a second.
+
+**Tutorial**: two practice strikes that cannot damage the hull. The first comes high while the shield waits in the middle ("Move the shield to block"). The second comes low with time to row first ("Row between strikes").
+
+**Phases**, by escape: phase 1 to 40% (single strikes, long warnings), phase 2 to 70% (faster, alternating heads), phase 3 to the end (combinations and the strongest undertow). Warnings shorten and the undertow strengthens with each phase. Strikes in a combination land at least 700/560/460 ms apart, each in a new lane, and each is warned before the previous one lands. Scripted players with reaction times of 350 to 750 ms clear every difficulty and tactic without a hull strike. Rowing without guarding breaks the hull; guarding without rowing loses to Charybdis.
+
+**AI**: the phase planner chooses how each phase attacks, once, at its start (during a 2.4 s lull while Scylla gathers). It never decides per strike. It scores the available plans from the player's record:
+- strikes landed and blocked per lane;
+- where the shield rests;
+- how fast the shield reaches a warned lane;
+- how much of each warning the player spends rowing.
+
+The plans are an even floor, a ladder, leaning on the weakest lane, striking around the resting guard, alternating twin heads, combinations, and surges of Charybdis during warnings. Plans without evidence are withheld, and no plan puts more than half its strikes on one lane. The briefing plan leans the scores: *patrol* toward ladders and the guard, *pincer* toward twins and combinations, *undertow* toward surges. With a model connected, it may pick from the best four during the lull; otherwise the planner's top plan plays and the record says so.
+
+**Win/lose**: 100% escape wins; five hull strikes, or escape falling to 0, loses.
 
 ---
 

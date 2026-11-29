@@ -66,7 +66,7 @@ Every encounter needs a reachable model to start (`GET /api/arcade`), because th
 | Lotus-Eaters | Plan: *pincer* (second guardian cuts you off) or *undertow* (it takes the junction ahead or the path home) | Briefing | Pathfinding, step times, detection, a 4-step limit on holding one spot |
 | Aeolus | Plan: *pincer* (wider gate swings) or *undertow* (counter-gusts that answer your lift rhythm) | Briefing | Gate gaps, collision, gust bounds |
 | Circe | Plan: *chain* (spend curses at once) or *hoard* (bank them until your board is crowded) | Briefing | Two-ply potion search, drop timing |
-| Scylla & Charybdis | Plan: *pincer* or *undertow* (how hard the whirlpool pulls during strikes) | Briefing | Head timing, paddle size, telegraphs |
+| **Scylla & Charybdis** | Each boss phase's attack plan, from the phase planner's checked menu (lanes, order, combinations, undertow surges); the briefing plan leans the scores | At each phase's start, during a 2.4 s lull; the planner's own top plan otherwise | Every strike's lane by the plan's rules, warning and flight times, the 50% lane cap, combination spacing, judgement, scoring |
 | Calypso | Plan: *pincer* (storm watch: more frequent strikes where you stand) or *undertow* (strikes where the current will carry you) | Briefing | A verified safe hop for every strike |
 
 `tests/plans.test.mjs` proves each pair of plans changes play in every encounter.
@@ -356,5 +356,5 @@ The notebook turns thinking off at its gateway (`reasoning_effort: "none"`), bec
 
 ## Not built, or not wired
 
-- Lotus, Aeolus, Calypso, Circe and Scylla have no separate explainable controller. Those encounters run their engines' own logic, shaped by the model's briefing plan.
+- Lotus, Aeolus, Calypso and Circe have no separate explainable controller. Those encounters run their engines' own logic, shaped by the model's briefing plan.
 - The palace battle that would follow Ithaca's archery contest is not built.

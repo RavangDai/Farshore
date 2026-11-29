@@ -405,7 +405,7 @@ function drawStrait(f: SceneFrame, s: StraitState, fx: StraitFx, now: number, sh
   drawSea(f, s, left, right, bottom, intensity);
   drawWhirlpool(f, fx, s, intensity, step);
   drawUndertow(f, s, intensity);
-  drawCliff(c, right);
+  drawCliff(c, right, bottom);
 
   // --- Scylla --------------------------------------------------------------------------
   const pose = HEADS.map((_, i) => headPose(s, fx, i, now, t, move));
@@ -721,7 +721,7 @@ function rockChunk(g: CanvasRenderingContext2D, cx: number, cy: number, r: numbe
 }
 
 /** Scylla's crag: boulders stacked from the storm down to the sea, lit from the upper left. */
-function drawCliff(c: CanvasRenderingContext2D, right: number) {
+function drawCliff(c: CanvasRenderingContext2D, right: number, bottom: number) {
   const layer = cachedLayer("strait-crag", 1600, 960, g => {
     const ox = 1000;
     g.translate(-ox, 0);
@@ -761,23 +761,32 @@ function drawCliff(c: CanvasRenderingContext2D, right: number) {
     g.globalCompositeOperation = "source-over";
   });
   c.drawImage(layer, 1000, 0, 1600, 960);
-  void right;
+  // On tall screens the crag's foot continues, in shadow, to the bottom of the view.
+  if (bottom > 958) {
+    const foot = c.createLinearGradient(0, 958, 0, bottom);
+    foot.addColorStop(0, "#151b24");
+    foot.addColorStop(1, "#0b0f15");
+    c.fillStyle = foot;
+    c.fillRect(cliffEdge(958) + 20, 956, Math.max(10, right - cliffEdge(958)), bottom - 956);
+  }
 }
 
 function drawRockFoam(f: SceneFrame, t: number) {
   if (f.fx <= 0) return;
   const { c } = f;
+  // Foam lying on the water where it breaks against the foot of the crag.
   c.strokeStyle = "rgba(225,250,250,0.7)";
   c.lineCap = "round";
-  for (let i = 0; i < 16; i++) {
-    const y = 560 + i * 26;
-    const x = cliffEdge(y) - 8 + hash(i * 4.1) * 10;
-    const k = f.still ? 0.5 : 0.5 + 0.5 * Math.sin(t / 420 + i * 1.7);
-    c.globalAlpha = 0.25 + 0.55 * k;
-    c.lineWidth = 2.5 + 3 * k;
+  for (let i = 0; i < 9; i++) {
+    const y = 600 + i * 40 + hash(i * 2.2) * 14;
+    const x = cliffEdge(y) + 6;
+    const k = f.still ? 0.5 : 0.5 + 0.5 * Math.sin(t / 520 + i * 1.7);
+    const len = 70 + 50 * k + hash(i * 3.1) * 40;
+    c.globalAlpha = 0.18 + 0.32 * k;
+    c.lineWidth = 3 + 2 * k;
     c.beginPath();
-    c.moveTo(x - 34 - 12 * k, y + 6);
-    c.quadraticCurveTo(x - 16, y - 6 - 6 * k, x + 6, y + 4);
+    c.moveTo(x, y);
+    c.quadraticCurveTo(x - len * 0.5, y - 5, x - len, y + 2);
     c.stroke();
   }
   c.globalAlpha = 1;

@@ -47,12 +47,12 @@ BLADES = [((424, 836), 24), ((486, 796), 24), ((541, 776), 24), ((593, 757), 24)
 # The six heads: (name, centre, half axes, rotation in degrees). Lanes by
 # height: 0 and 1 strike high, 2 and 3 the middle, 4 and 5 low.
 HEADS = [
-    ("scylla-0", (1214, 130), (48, 66), -8),
-    ("scylla-1", (1448, 172), (46, 70), 6),
-    ("scylla-2", (1127, 250), (58, 64), -12),
-    ("scylla-3", (1270, 338), (74, 102), -6),
-    ("scylla-4", (1328, 447), (54, 56), -10),
-    ("scylla-5", (1494, 446), (50, 66), 0),
+    ("scylla-0", (1214, 130), (48, 66), -8, (1212, 168)),
+    ("scylla-1", (1448, 172), (46, 70), 6, (1451, 214)),
+    ("scylla-2", (1127, 250), (58, 64), -12, (1103, 283)),
+    ("scylla-3", (1270, 338), (74, 102), -6, (1248, 398)),
+    ("scylla-4", (1328, 447), (54, 56), -10, (1314, 478)),
+    ("scylla-5", (1494, 446), (50, 66), 0, (1478, 487)),
 ]
 ROCKS = [(1100, 941), (1100, 760), (1180, 700), (1230, 650), (1330, 600), (1460, 560), (1560, 540), (1672, 520), (1672, 941)]
 
@@ -131,9 +131,12 @@ def cut_ship(ref: np.ndarray):
     over_hull = cv2.bitwise_and(oar_mask, hull)
     clean = cv2.inpaint(clean, cv2.dilate(over_hull, np.ones((3, 3), np.uint8)), 5, cv2.INPAINT_TELEA)
     region = cv2.bitwise_and(cv2.bitwise_or(body, sail), cv2.bitwise_not(shield))
-    region[sea_key(ref) & (hull == 0)] = 0
+    # Nothing on the ship is teal: the sea showing over the rail goes too.
+    region[sea_key(ref)] = 0
     sure = cv2.erode(cv2.bitwise_and(hull, cv2.bitwise_not(cv2.dilate(oar_mask, np.ones((9, 9), np.uint8)))), np.ones((25, 25), np.uint8))
+    sure[sea_key(ref)] = 0
     fg = grabcut_in(clean, region, sure)
+    fg[sea_key(ref)] = 0
     fg[(oar_mask > 0) & (hull == 0)] = 0
     fg[shield > 0] = 0
     fg = largest(fg)
@@ -147,11 +150,13 @@ def cut_ship(ref: np.ndarray):
     return clean, ship_alpha, sail_alpha, pennant_alpha
 
 
-def cut_head(ref: np.ndarray, centre, axes, angle):
+def cut_head(ref: np.ndarray, centre, axes, angle, mouth):
     region = np.zeros(ref.shape[:2], np.uint8)
     cv2.ellipse(region, centre, axes, angle, 0, 360, 255, -1)
     sure = np.zeros_like(region)
     cv2.ellipse(sure, (centre[0] - axes[0] // 5, centre[1]), (axes[0] // 3, axes[1] // 3), angle, 0, 360, 255, -1)
+    # The open mouth is dark and would be lost to the rock behind it.
+    cv2.circle(sure, mouth, max(10, axes[0] // 4), 255, -1)
     fg = grabcut_in(ref, region, sure, iterations=10)
     fg = largest(cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
     # Fade the back of the head (toward the neck) so the drawn neck meets it softly.
@@ -181,8 +186,8 @@ def build(root: str, out: str, save) -> dict:
     meta = {}
     clean, ship_a, sail_a, pennant_a = cut_ship(ref)
     layers = [("objects", "ship-hull", clean, ship_a), ("objects", "ship-sail", ref, sail_a), ("objects", "ship-pennant", ref, pennant_a)]
-    for name, c, ax, ang in HEADS:
-        layers.append(("enemies", name, ref, cut_head(ref, c, ax, ang)))
+    for name, c, ax, ang, mouth in HEADS:
+        layers.append(("enemies", name, ref, cut_head(ref, c, ax, ang, mouth)))
     layers.append(("objects", "strait-rocks", ref, cut_rocks(ref)))
     for folder, name, img, alpha in layers:
         sprite, box = trim(rgba(img, alpha))

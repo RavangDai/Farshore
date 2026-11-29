@@ -3,8 +3,8 @@ import { acceptChoice, settle, type ChoiceAction, type DecisionMenu, type Pendin
 import { bowMenu, errorScale, intendedAim, intentOf, type BowPhysics } from "../ai/antinous.ts";
 import { BLOCK_SHOT_CAP } from "../ai/ithaca.ts";
 import { commitDecision, logEvent, newRuntime, recordOutcome, type AIRuntime, type Reading } from "../ai/types.ts";
-import { commitSirens, evaluateSirens, learnFromEcho, sirensMenu, sirensPolicy, type SirensEvaluation, type SirensPerception } from "../ai/sirens.ts";
-import { newPlayerModel, type PlayerModel } from "../ai/player-model.ts";
+import { newSong, songAction, songStatus, songTick, type SongState } from "./sirens-rhythm.ts";
+export type { ChartNote, SongJudge, SongMind, SongNote, SongState } from "./sirens-rhythm.ts";
 
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 export const tierOf = (d: Difficulty) => ["easy", "normal", "hard"].indexOf(d);
@@ -14,15 +14,6 @@ export type GridState = Base & { id: "cyclops"; player: Point; sheep: Point[]; w
 export type Tile = 0 | 1 | 2 | 3 | 4 | 5;
 export const TILE_NAMES = ["Empty", "Wine", "Moly", "Swine", "Rune", "Curse"];
 export type PotionState = Base & { id: "circe"; board: Tile[]; rivalBoard: Tile[]; piece: Tile[]; rivalPiece: Tile[]; next: Tile[]; rivalNext: Tile[]; column: number; rivalColumn: number; rivalRotation: number; timer: number; rivalTimer: number; bank: number; turn: number; chains: number };
-export type SongNote = { lane: number; rest: boolean };
-export type SongState = Base & { id: "sirens"; notes: SongNote[]; phase: "listen" | "reply" | "rest"; timer: number; beat: number; entered: number[]; temptation: number; round: number; laneMisses: [number, number, number, number]; lastLane: number; flash: number } & SongMind;
-/**
- * The Sirens' mind: the reviewed composition controller's runtime and player
- * model, the melodies it scored for the coming round, and the model's pick
- * from them once it arrives. `replyMs` is when the last tap of this reply
- * landed, from which the player's pace is measured.
- */
-export type SongMind = { ai: AIRuntime; model: PlayerModel; composition: SirensEvaluation | null; decision: PendingDecision | null; modelDecisions: boolean; melodyDecision: string; replyMs: number };
 export type Strike = { x: number; y: number; vx: number; vy: number; reflected: boolean; head: number };
 export type StraitState = Base & { id: "scylla"; paddle: number; boat: number; rowing: boolean; strikes: Strike[]; spawn: number; head: number; pull: number; duration: number; telegraph: number; targetY: number };
 /** A sight (`aim` sideways, `elevation` up, in sight units) and how far the string is drawn (`tension`, 0-100). */
@@ -42,7 +33,7 @@ export type BowState = Base & { id: "bow"; aim: Aim; wind: number; turn: number;
  */
 export type BowMind = { ai: AIRuntime; decision: PendingDecision | null; modelDecisions: boolean; counsel: number };
 export type MythicState = GridState | PotionState | SongState | StraitState | BowState;
-export type Action = { type: "move"; dx: number; dy: number } | { type: "stance"; stance: "sneak" | "dash" } | { type: "hide" } | { type: "column"; direction: number } | { type: "rotate" } | { type: "drop" } | { type: "note"; lane: number } | { type: "paddle"; y: number } | { type: "row"; held: boolean } | { type: "aim"; field: "aim" | "elevation"; value: number } | { type: "sight"; aim: number; elevation: number } | { type: "draw"; held: boolean } | { type: "shoot" } | { type: "letdown" } | { type: "counsel" } | ChoiceAction;
+export type Action = { type: "move"; dx: number; dy: number } | { type: "stance"; stance: "sneak" | "dash" } | { type: "hide" } | { type: "column"; direction: number } | { type: "rotate" } | { type: "drop" } | { type: "note"; lane: number; at?: number } | { type: "paddle"; y: number } | { type: "row"; held: boolean } | { type: "aim"; field: "aim" | "elevation"; value: number } | { type: "sight"; aim: number; elevation: number } | { type: "draw"; held: boolean } | { type: "shoot" } | { type: "letdown" } | { type: "counsel" } | ChoiceAction;
 function roll(s: Base) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 const covers = (t: Point, p: Point) => p.x >= t.x && p.x <= t.x + 1 && p.y >= t.y && p.y <= t.y + 1;
@@ -60,13 +51,7 @@ export function newMythic(id: LegacyTrialId, difficulty: Difficulty, plan: Oppon
     for (let y = 8; y < 10; y++) for (let x = 0; x < 6; x++) { s.board[y * 6 + x] = ((x + y) % 4 + 1) as Tile; s.rivalBoard[y * 6 + x] = ((x * 3 + y) % 4 + 1) as Tile; }
     s.piece = [2, 2, 2]; s.next = nextPiece(s); s.rivalPiece = nextPiece(s); s.rivalNext = nextPiece(s); planPotion(s); return s;
   }
-  if (id === "sirens") {
-    // The first melody is chosen while the title card counts down, so play opens on it.
-    const s: SongState = { ...b, id, notes: [], phase: "rest", timer: SONG_REST_MS, beat: 0, entered: [], temptation: 0, round: 1, laneMisses: [0, 0, 0, 0], lastLane: -1, flash: 0, feedback: "Listen first. Echo the numbered notes when YOUR REPLY appears.", rivalLine: "Come closer. Remember our song.", ai: newRuntime("sirens", "The Sirens", sirensPolicy(difficulty, plan.source === "ai").algorithm), model: newPlayerModel(4), composition: null, decision: null, modelDecisions: !!options.modelDecisions, melodyDecision: "", replyMs: 0 };
-    openMelodyMenu(s, 1);
-    if (!s.modelDecisions) compose(s);
-    return s;
-  }
+  if (id === "sirens") return newSong({ ...b, id: "sirens" }, options);
   if (id === "scylla") return { ...b, id, paddle: 200, boat: 55, rowing: false, strikes: [], spawn: 1500, head: 0, pull: 0, duration: practice ? 12000 : [60000, 75000, 90000][tierOf(difficulty)], telegraph: 0, targetY: 200, feedback: "Move the shield up and down. Hold Row to resist the vortex.", rivalLine: "Six heads. One ship." };
   const s: BowState = { ...b, id: "bow", aim: { aim: 0, elevation: 0, tension: 0 }, wind: 0, turn: 1, phase: "player", timer: 0, shot: null, blocked: 0, rivalAim: { aim: 0, elevation: 0, tension: 100 }, shots: [], rivalShots: [], drawing: false, draw: 0, pull: 0, lastShot: null, feedback: "Shoot through the twelve axe heads. Hold to draw, let go to loose.", rivalLine: "My hall. My contest.", ai: newRuntime("antinous", "Antinous", bowAlgorithm(difficulty)), decision: null, modelDecisions: !!options.modelDecisions, counsel: 0 }; setWind(s); return s;
 }
@@ -179,57 +164,8 @@ function potionDrop(s: PotionState, rival: boolean) {
   if (s.practice && s.turn >= 4 && !s.done) end(s, true, "Potion practice complete. You can now challenge Circe.");
 }
 
-export function songBeat(s: SongState) { return s.beat > 0 ? s.beat : [820, 650, 520][tierOf(s.difficulty)]; }
-/** The rest between melodies lasts at least this long; with a model choosing, up to SONG_WAIT_MS longer. */
-export const SONG_REST_MS = 1700;
-export const SONG_WAIT_MS = 3500;
-const sirensView = (s: SongState, round: number): SirensPerception => ({ at: s.elapsed, phase: s.phase, phaseMs: s.timer, round, notes: s.notes, beatMs: songBeat(s), entered: s.entered, lastLane: s.lastLane, temptation: s.temptation, melodiesAnswered: s.successes, melodiesNeeded: s.practice ? 1 : 5, laneMisses: s.laneMisses, missedNotes: s.misses, combo: s.combo });
-/**
- * Score every fair melody for the coming round and lay the best out as the
- * model's menu. The declared plan leans the scores: the Weak-lane refrain
- * favours the weave, the Trick-note echo the melodies with rests in them.
- */
-function openMelodyMenu(s: SongState, round: number) {
-  const evaluation = evaluateSirens(s.ai, s.model, sirensView(s, round), s.difficulty, s.plan.source === "ai", round, () => roll(s));
-  const lean = s.plan.planId === "swell" ? "sing:weave" : s.plan.planId === "echo" ? "sing:syncopated" : "";
-  for (const proposal of evaluation.proposals) if (proposal.id === lean && !proposal.withheld) proposal.score += 12;
-  for (const candidate of evaluation.candidates) { const proposal = evaluation.proposals.find(p => p.id === candidate.action); if (proposal) candidate.score = Math.round(proposal.score * 10) / 10; }
-  const menu = sirensMenu(evaluation, s.model, `sirens-${round}`, s.elapsed);
-  s.composition = { ...evaluation, round };
-  s.decision = menu ? { menu, choice: null, failed: null } : null;
-}
-/** Sing the chosen melody: the model's pick from the menu, or the controller's own when it could not answer. */
-function compose(s: SongState) {
-  const evaluation = s.composition;
-  if (!evaluation) { openMelodyMenu(s, s.round); return compose(s); }
-  const view = sirensView(s, evaluation.round), pending = s.decision;
-  let spoken = "";
-  const action = pending
-    ? (() => {
-        const { option, chooser, reason, line } = settle(pending, s.modelDecisions);
-        spoken = line;
-        return commitSirens(s.ai, s.model, evaluation, view, { optionId: option.id, chooser, ...(chooser.by === "model" ? { reason, summary: line || reason } : {}) });
-      })()
-    : commitSirens(s.ai, s.model, evaluation, view);
-  s.composition = null; s.decision = null;
-  if (action.kind === "hold") { s.timer = SONG_REST_MS - action.retryMs; openMelodyMenu(s, evaluation.round); return; }
-  s.round = evaluation.round;
-  s.notes = action.notes; s.beat = action.beatMs; s.melodyDecision = action.decisionId;
-  const weakest = s.laneMisses.indexOf(Math.max(...s.laneMisses));
-  s.rivalLine = spoken || (Math.max(...s.laneMisses) > 0 ? `The ${["red", "blue", "green", "gold"][weakest]} note slips away from you. Hear it again.` : "Listen to our melody. Then sing it back.");
-  s.phase = "listen"; s.timer = 0; s.entered = []; s.lastLane = -1; s.replyMs = 0;
-}
-function resolveSong(s: SongState) {
-  const melody = s.notes.filter(n => !n.rest), errors = melody.reduce((n, note, i) => n + Number(s.entered[i] !== note.lane), 0);
-  learnFromEcho(s.ai, s.model, s.elapsed, s.melodyDecision, s.notes, s.entered, s.entered.length ? s.replyMs : undefined);
-  if (!errors) { s.successes++; s.score += 100 + melody.length * 20; s.temptation = Math.max(0, s.temptation - 15); streak(s, true); s.feedback = "A true echo! The ship moves beyond the rocks."; }
-  else { s.misses += errors; s.temptation += errors * [14, 20, 25][tierOf(s.difficulty)]; streak(s, false); s.feedback = `${errors} note${errors > 1 ? "s" : ""} missed. The song pulls at the ship.`; melody.forEach((n, i) => { if (s.entered[i] !== n.lane) s.laneMisses[n.lane]++; }); }
-  if (s.temptation >= 100) { end(s, false, "Temptation filled the gauge. The ship veers toward the rocks."); return; }
-  if (s.successes >= (s.practice ? 1 : 5)) { end(s, true, "The last melody fades behind your ship."); return; }
-  s.phase = "rest"; s.timer = 0;
-  // The next melody is chosen now, so the model has the whole rest to answer.
-  openMelodyMenu(s, s.round + 1);
-}
+/** ms per beat of the Sirens' song. */
+export function songBeat(s: SongState) { return s.beat; }
 /**
  * The contest of the twelve axes, shared by the rules, the hall renderer and
  * the sound cues so all three agree on where an arrow is and when.
@@ -450,6 +386,7 @@ function rivalShot(s: BowState) {
 }
 export function mythicAction(state: MythicState, action: Action): MythicState {
   if (state.done) return state;
+  if (state.id === "sirens") return action.type === "note" || action.type === "choose" || action.type === "choose-failed" ? songAction(state, action) : state;
   const s = clone(state);
   if (s.id === "cyclops") {
     if (action.type === "move") gridMove(s, action.dx, action.dy);
@@ -462,12 +399,6 @@ export function mythicAction(state: MythicState, action: Action): MythicState {
     if (action.type === "column") s.column = clamp(s.column + action.direction, 0, 5);
     if (action.type === "rotate") s.piece = rotatePiece(s.piece);
     if (action.type === "drop") potionDrop(s, false);
-  } else if (s.id === "sirens") {
-    if (action.type === "choose" || action.type === "choose-failed") s.decision = acceptChoice(s.decision, action);
-    if (action.type === "note" && s.phase === "reply" && action.lane >= 0 && action.lane < 4 && Number.isInteger(action.lane)) {
-      s.entered.push(action.lane); s.lastLane = action.lane; s.flash = 240; s.replyMs = s.timer;
-      if (s.entered.length >= s.notes.filter(n => !n.rest).length) resolveSong(s);
-    }
   } else if (s.id === "scylla") {
     if (action.type === "paddle" && Number.isFinite(action.y)) s.paddle = clamp(action.y, 38, 362);
     if (action.type === "row") s.rowing = action.held;
@@ -500,6 +431,7 @@ export function mythicAction(state: MythicState, action: Action): MythicState {
 
 export function tickMythic(state: MythicState, delta: number): MythicState {
   if (state.done || !Number.isFinite(delta) || delta <= 0) return state;
+  if (state.id === "sirens") return songTick(state, delta);
   const s = clone(state), dt = Math.min(100, delta), tier = tierOf(s.difficulty); s.elapsed += dt;
   if (s.id === "cyclops" && s.phase === "warning") {
     s.timer += dt;
@@ -515,17 +447,6 @@ export function tickMythic(state: MythicState, delta: number): MythicState {
     if (!s.done && s.rivalTimer >= [6500, 5400, 4400][tier]) potionDrop(s, true);
     // Long duels finish on a visible score comparison; no unbounded demonstration.
     if (!s.done && s.elapsed >= (s.practice ? 25000 : 120000)) end(s, s.practice || s.score > s.rivalScore, `Brew time is over. You ${s.score}, Circe ${s.rivalScore}. ${s.score > s.rivalScore ? "Your crew is free." : "Circe holds the spell. A tie belongs to the defending enchantress."}`);
-  } else if (s.id === "sirens") {
-    s.timer += dt; s.flash = Math.max(0, s.flash - dt);
-    const beat = songBeat(s);
-    if (s.phase === "listen") {
-      if (s.timer >= s.notes.length * beat + 500) { s.phase = "reply"; s.timer = 0; s.feedback = "YOUR REPLY! Echo the notes with A / S / D / F. Skip the rests."; }
-    } else if (s.phase === "reply" && s.timer >= (s.notes.length + 2) * beat * 1.6) resolveSong(s);
-    else if (s.phase === "rest" && s.timer >= SONG_REST_MS) {
-      // With a model choosing, the rest lasts until it answers, up to a cap.
-      const d = s.decision, answered = !s.modelDecisions || !d || !!d.choice || !!d.failed;
-      if (answered || s.timer >= SONG_REST_MS + SONG_WAIT_MS) { compose(s); if ((s.phase as SongState["phase"]) === "listen") s.feedback = s.round === 1 ? "Listen first. Echo the numbered notes when YOUR REPLY appears." : "The next melody begins. Watch the four lanes."; }
-    }
   } else if (s.id === "scylla") {
     const time = s.elapsed / 1000;
     const synced = (s.plan.source === "ai" || s.difficulty === "hard") && (s.strikes.some(a => !a.reflected && a.x < 480) || s.telegraph > 0);
@@ -578,7 +499,7 @@ export function mythicSummary(s: MythicState): AttemptSummary {
 export function statusLabel(s: MythicState) {
   if (s.id === "cyclops") return `Turn ${s.turn}/${s.practice ? 4 : [32, 26, 22][tierOf(s.difficulty)]} · ${3 - s.hits} lives · ${s.phase === "warning" ? "Evade once" : "Your move"}`;
   if (s.id === "circe") return `${Math.ceil(((s.practice ? 25000 : 120000) - s.elapsed) / 1000)}s · Chain record ${s.chains} · Curses banked ${s.bank}`;
-  if (s.id === "sirens") return `${s.successes}/${s.practice ? 1 : 5} melodies · Temptation ${s.temptation}%`;
+  if (s.id === "sirens") return songStatus(s);
   if (s.id === "scylla") return `${Math.ceil((s.duration - s.elapsed) / 1000)}s to safety · Hull ${5 - s.hits}/5`;
   const flying = s.phase === "rival" && s.timer < BOW.flightMs + BOW.resultMs;
   const deciding = s.phase === "rival" && !!s.decision && !s.decision.choice && !s.decision.failed;

@@ -897,6 +897,14 @@ export function commitSirens(
   evaluation: SirensEvaluation,
   view: SirensPerception,
   pick?: { optionId: string; chooser: Chooser; reason?: string; summary?: string },
+  /**
+   * The rhythm passage plays a chosen melody as a falling-note section at the
+   * song's own tempo rather than as a sung call to echo. When given, the
+   * decision records what will actually be played (`describe`) and the lead
+   * time before its first note can be seen (`commitMs`), instead of the
+   * listen and reply windows.
+   */
+  rhythm?: { describe: (chosen: SirensProposal) => { sentence: string; action: string; telegraph: string }; commitMs: number },
 ): SirensAction {
   const policy = sirensPolicy(evaluation.difficulty, evaluation.adaptive);
   const { proposals, candidates, perNoteMs, weakest, withheldNote, complexityTarget, adaptationNote, tick } = evaluation;
@@ -936,7 +944,8 @@ export function commitSirens(
   const grounded = forecast?.grounded === true && forecast.anyMiss !== null;
   const confidence = grounded ? clamp01(forecast.anyMiss as number) : undefined;
 
-  const windowSentence = `Sung at ${chosen.beatMs} ms per note: ${ms(listenMs)} of listening, then a ${ms(replyMs)} reply window, which admits ${chosen.answerable} taps against the ${asks} asked.`;
+  const played = rhythm?.describe(chosen);
+  const windowSentence = played ? played.sentence : `Sung at ${chosen.beatMs} ms per note: ${ms(listenMs)} of listening, then a ${ms(replyMs)} reply window, which admits ${chosen.answerable} taps against the ${asks} asked.`;
 
   const ownReason = grounded
     ? `${noteName(weakest as number)} is the lane you have answered worst (${evaluation.weakestMissed} of ${evaluation.weakestAsked} missed), and this ${chosen.label} scored highest on the model's own forecast: ${forecast?.expectedMisses?.toFixed(2)} expected misses of ${asks} (${pct(forecast?.expectedShare ?? 0)}), complexity ${chosen.complexity.toFixed(2)}. ${windowSentence}${withheldNote}`
@@ -955,8 +964,9 @@ export function commitSirens(
     observations,
     memory,
     candidates,
-    selectedAction:
-      chosen.kind === "repeat"
+    selectedAction: played
+      ? played.action
+      : chosen.kind === "repeat"
         ? `Sing ${chosen.label} (complexity ${chosen.complexity.toFixed(2)})`
         : `Sing a ${chosen.label} at ${chosen.beatMs} ms (complexity ${chosen.complexity.toFixed(2)})`,
     selectedCandidate: chosen.id,
@@ -967,21 +977,21 @@ export function commitSirens(
     ...(pick ? { chooser: { ...pick.chooser, engineAction: winner.action } } : {}),
     // The listen phase is the telegraph: the melody is heard in full before any
     // answer is asked for, and neither the notes nor the tempo move inside it.
-    commitMs: listenMs,
+    commitMs: rhythm ? rhythm.commitMs : listenMs,
     // `escapes` is the taps the reply window admits and `actionFree` the spare
     // ones beyond the melody's length — the shared contract's field names, read
-    // in this encounter's terms.
-    safety: { escapes: chosen.answerable, actionFree: Math.max(0, chosen.answerable - asks) },
+    // in this encounter's terms. A rhythm section has no reply window to count.
+    ...(rhythm ? {} : { safety: { escapes: chosen.answerable, actionFree: Math.max(0, chosen.answerable - asks) } }),
   });
   ai.committed = decision;
-  ai.commitRemaining = listenMs;
+  ai.commitRemaining = rhythm ? rhythm.commitMs : listenMs;
   ai.stats.attacks++;
   if (confidence !== undefined) ai.stats.predictions++;
   logEvent(
     ai,
     view.at,
     "telegraph",
-    `Singing ${noteLine(chosen.notes)} — locked for ${ms(listenMs)} at ${chosen.beatMs} ms per note`,
+    played ? played.telegraph : `Singing ${noteLine(chosen.notes)} — locked for ${ms(listenMs)} at ${chosen.beatMs} ms per note`,
     decision.id,
   );
 

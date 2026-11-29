@@ -179,6 +179,7 @@ export class HallWorld {
     }
 
     this.buildRoom();
+    this.buildBanners();
     this.buildLamps();
     this.bow = this.buildBow();
     this.mine = this.buildArrow(this.m.fletch);
@@ -283,8 +284,9 @@ export class HallWorld {
     beam.position.set(0, doorHigh + 0.12, DOOR_Z + 0.05);
     const courtyard = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: t.courtyard, fog: false }));
     courtyard.position.set(0, 3.2, DOOR_Z - 2.2);
-    const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.glow, color: 0xffe0a0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    sun.scale.set(4.6, 4.6, 1);
+    // Sunrise over Ithaca through the doors: a warm rose-gold bloom.
+    const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.glow, color: 0xffc890, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    sun.scale.set(5.6, 5.6, 1);
     sun.position.set(0, 1.6, DOOR_Z - 0.2);
     this.scene.add(lintel, beam, courtyard, sun);
 
@@ -293,6 +295,65 @@ export class HallWorld {
     back.rotation.y = Math.PI;
     back.position.set(0, CEILING / 2, BACK_Z);
     this.scene.add(back);
+  }
+
+  /** Crimson banners with a gold laurel, hanging between the columns on both walls; they stir in the draught. */
+  private banners: THREE.Mesh[] = [];
+  private buildBanners() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 384;
+    const g = canvas.getContext("2d")!;
+    const cloth = g.createLinearGradient(0, 0, 128, 0);
+    cloth.addColorStop(0, "#5a0c10");
+    cloth.addColorStop(0.5, "#a3161c");
+    cloth.addColorStop(1, "#5a0c10");
+    g.fillStyle = cloth;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(128, 0);
+    g.lineTo(128, 340);
+    g.lineTo(64, 384);
+    g.lineTo(0, 340);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "#e2b562";
+    g.lineWidth = 5;
+    g.strokeRect(8, 8, 112, 300);
+    // Laurel wreath.
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(64, 150, 34, Math.PI * 0.7, Math.PI * 2.3);
+    g.stroke();
+    g.fillStyle = "#e2b562";
+    for (let k = 0; k < 9; k++) {
+      const a = Math.PI * 0.75 + (k / 8) * Math.PI * 1.5;
+      g.beginPath();
+      g.ellipse(64 + Math.cos(a) * 34, 150 + Math.sin(a) * 34, 9, 4, a + Math.PI / 2, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Fringe.
+    for (let x = 6; x < 128; x += 10) g.fillRect(x, 330 - Math.abs(64 - x) * 0.7, 3, 14);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 });
+    const geometry = new THREE.PlaneGeometry(0.9, 2.7, 1, 6);
+    geometry.translate(0, -1.35, 0);
+    for (let i = 0; i < COLUMN_ZS.length - 1; i++) {
+      const z = (COLUMN_ZS[i] + COLUMN_ZS[i + 1]) / 2;
+      for (const side of [-1, 1]) {
+        const banner = new THREE.Mesh(geometry, material);
+        banner.position.set(side * (WALL_X - 0.06), CEILING - 0.6, z);
+        banner.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+        banner.userData.phase = i * 1.3 + (side > 0 ? 0.7 : 0);
+        this.banners.push(banner);
+        this.scene.add(banner);
+      }
+    }
+  }
+
+  private swayBanners(now: number) {
+    for (const banner of this.banners) banner.rotation.z = Math.sin(now / 1400 + (banner.userData.phase as number)) * 0.035;
   }
 
   /** Tall bronze lamp stands either side of the line, as on the trial card. */
@@ -462,6 +523,7 @@ export class HallWorld {
     this.placeArrows(s);
     this.lightAxes(s, now);
     this.animateLamps(s, now);
+    this.swayBanners(now);
     this.animateMotes(s, now, options);
 
     this.renderer.render(this.scene, this.camera);

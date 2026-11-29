@@ -25,14 +25,24 @@ import { CommentaryDirector, detectMoment, moment, type CommentaryLine } from ".
 import type { VoiceId } from "../../lib/arcade/rivals";
 import { AdventureGame } from "./adventure-game";
 import { MythicGame } from "./mythic-games";
+import { SirensScene } from "./scenes/sirens-scene";
+import { StraitScene } from "./scenes/strait-scene";
+import { RaftScene } from "./scenes/raft-scene";
+import { WindScene } from "./scenes/wind-scene";
+import { LotusScene } from "./scenes/lotus-scene";
+import { CirceScene } from "./scenes/circe-scene";
+import type { PotionState, StraitState } from "../../lib/encounters/mythic";
+import type { SceneQuality } from "../../lib/render/scene-kit";
 import { CaveGame } from "./cave-game";
 import { HallGame } from "./hall-game";
 import { SIGHT_PER_PX } from "../../lib/render/hall-view";
 import { GameStage } from "./game-stage";
 import { ArcadeHUD } from "./arcade-hud";
 import { AIInspector, nextMode, type InspectorMode } from "../ai/ai-inspector";
+import { InsightsDrawer } from "../ai/insights-drawer";
+import { TrialCinematic } from "./trial-cinematic";
+import { useTrialAssets } from "../../lib/assets/preload";
 import { PLAN_EFFECTS, bowFeed, caveFeed, planFeed, planRuntime, songFeed } from "../../lib/ai/feeds";
-import { CharacterPortrait, TrialArtwork } from "../farshore-art";
 import { CommentarySubtitle, EncounterCodex } from "./encounter-codex";
 import { emptyLog, logEvent, logLine, type RoundLog } from "../../lib/arcade/report";
 import { TrialRecorder, type AttemptDraft } from "../../lib/delphi/telemetry";
@@ -63,6 +73,8 @@ type Props = {
   shake?: number;
   /** 0 disables decorative particles, 1 is full. */
   effects?: number;
+  /** The device's graphics tier: caps pixel ratio and particle budgets. */
+  quality?: SceneQuality;
   modelPrepared?: boolean;
   originalCave?: boolean;
   demo?: boolean;
@@ -100,6 +112,7 @@ export function ArcadeRound({
   still,
   shake = 1,
   effects = 1,
+  quality = "cinematic",
   modelPrepared,
   originalCave,
   demo,
@@ -126,6 +139,11 @@ export function ArcadeRound({
   // The opening countdown doubles as the encounter's title card; a resume
   // countdown after a pause is just a countdown.
   const [opening, setOpening] = useState(true);
+  const openingRef = useRef(true);
+  openingRef.current = opening;
+  /** A won Lotus-Eaters round plays its golden reveal before the results. */
+  const finishTimer = useRef(0);
+  useEffect(() => () => clearTimeout(finishTimer.current), []);
   const [log, setLog] = useState<CommentaryLine[]>([]);
   const arena = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onFinish, onAudio, onSpeak, onSilence, onTrace }), shownCount = useRef(0);
@@ -142,7 +160,22 @@ export function ArcadeRound({
     setLog(old => [...old, line].slice(-8));
   };
 
+  // The opening film waits for real readiness: the trial's images, and the
+  // scene's first drawn frame for the trials that build one.
+  const assets = useTrialAssets(id);
+  const [sceneReady, setSceneReady] = useState(() => !(id === "cyclops" && !originalCave) && !["sirens", "scylla", "aeolus", "calypso", "lotus", "circe"].includes(id));
+  const ready = assets.ready && sceneReady;
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
+  const heldSince = useRef(0);
+  const markReady = useRef(() => setSceneReady(true)).current;
+  function skipFilm() {
+    if (readyRef.current && countdown.current > 900) countdown.current = 900;
+  }
   const perspective = isCave(round) || isBow(round);
+  // The painted 2D scenes fill the frame like the 3D ones; their details live in the AI drawer.
+  const scene = isSong(round) || round.id === "scylla" || round.id === "aeolus" || round.id === "calypso" || round.id === "lotus" || round.id === "circe";
+  const immersive = perspective || scene;
   const trial = originalCave
     ? {
         ...trialFor(id),
@@ -263,7 +296,8 @@ export function ArcadeRound({
     if (next.done && !finished.current) {
       finished.current = true;
       trace(next.won ? "won" : "lost");
-      callbacks.current.onFinish(next, report.current);
+      if (next.id === "lotus" && next.won) finishTimer.current = window.setTimeout(() => callbacks.current.onFinish(next, report.current), still ? 500 : 2400);
+      else callbacks.current.onFinish(next, report.current);
     }
   }
 
@@ -324,6 +358,16 @@ export function ArcadeRound({
       }
       const delta = Math.min(100, gap);
       if (phase === "countdown") {
+        // The opening film holds on its first beat until the trial is really
+        // ready (at most 12 s, so a failed image can never strand the round).
+        if (opening && !readyRef.current) {
+          heldSince.current += delta;
+          if (heldSince.current < 12000) {
+            countdown.current = 3000;
+            handle = requestAnimationFrame(frame);
+            return;
+          }
+        }
         countdown.current -= delta;
         const shown = Math.max(1, Math.ceil(countdown.current / 1000));
         setCount(shown);
@@ -389,6 +433,8 @@ export function ArcadeRound({
       }
       if (e.key === "Escape") {
         e.preventDefault();
+        // A finished round (the Lotus-Eaters' victory reveal) runs to its results.
+        if (finished.current) return;
         if (phase === "paused") resume();
         else pause();
         return;
@@ -525,38 +571,30 @@ export function ArcadeRound({
     phase !== "active" ? (
       <div
         ref={overlay}
-        className={`fs-stage-veil${phase === "countdown" && opening ? " fs-title-veil" : ""}`}
+        className={`fs-stage-veil${phase === "countdown" && opening ? ` fs-title-veil${id === "lotus" ? " fs-title-veil-clear" : ""}` : ""}`}
         role={phase === "paused" ? "dialog" : "status"}
         aria-modal={phase === "paused" ? true : undefined}
         aria-label={phase === "paused" ? "Encounter paused" : `${trial.title}. Get ready`}
       >
         {phase === "countdown" && opening ? (
-          <div className="fs-title-card">
-            <TrialArtwork id={id} className="fs-title-art" />
-            <span className="fs-title-bars" aria-hidden="true" />
-            <div className="fs-title-copy">
-              <span className="fs-title-chapter">
-                {demo ? "Demonstration" : practice ? "Practice" : `Trial ${chapter} of ${trials.length}`} · {trial.kind}
-              </span>
-              <h2>{trial.title}</h2>
-              <div className="fs-title-rival">
-                <CharacterPortrait tile={trial.portrait} label={trial.character} />
-                <div>
-                  <strong>{trial.character}</strong>
-                  <small>{strategy} · {difficultyNames[difficulty]}</small>
-                </div>
-              </div>
-              {taunt && <p className="fs-title-taunt">{taunt}</p>}
-            </div>
-            <div className="fs-title-count" aria-live="assertive">
-              <svg viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="50" cy="50" r="44" />
-                <circle key={count} className="fs-count-sweep" cx="50" cy="50" r="44" />
-              </svg>
-              <strong key={count}>{count}</strong>
-            </div>
-            <p className="fs-title-controls">{trial.controls}</p>
-          </div>
+          <TrialCinematic
+            id={id}
+            clock={() => 3000 - countdown.current}
+            ready={ready || heldSince.current >= 12000}
+            progress={assets.progress * (sceneReady ? 1 : 0.9)}
+            still={still}
+            effects={effects}
+            quality={quality}
+            chapter={`${demo ? "Demonstration" : practice ? "Practice" : `Trial ${chapter} of ${trials.length}`} · ${trial.kind}`}
+            title={trial.title}
+            rival={trial.character}
+            detail={`${strategy} · ${difficultyNames[difficulty]}`}
+            taunt={taunt}
+            controls={trial.controls}
+            count={count}
+            onSkip={skipFilm}
+            seeThrough={id === "lotus"}
+          />
         ) : (
           <div className="fs-veil-panel">
             {phase === "countdown" ? (
@@ -614,7 +652,7 @@ export function ArcadeRound({
   return (
     <GameStage
       label={`${trial.title} ${practice ? "practice" : "challenge"}`}
-      labMode={inspector === "lab" && !!feed}
+      labMode={!immersive && inspector === "lab" && !!feed}
       hud={
         <ArcadeHUD
           state={round}
@@ -624,6 +662,7 @@ export function ArcadeRound({
           onMode={chooseInspector}
           onPause={pause}
           intent={phase === "active" && !demo ? { who: trial.character, text: intentText } : null}
+          scene={scene || isBow(round)}
         />
       }
       overlay={
@@ -638,23 +677,17 @@ export function ArcadeRound({
               onSpeak={text => callbacks.current.onSpeak?.(text, "athena")}
             />
           )}
-          {inspector === "insights" && feed && perspective && (
-            <div className="fs-insights-slot" data-trial={id}>
-              <AIInspector mode="insights" feed={feed} onMode={chooseInspector} />
-            </div>
+          {immersive && (
+            <InsightsDrawer id={id} mode={inspector} onMode={chooseInspector} feed={feed} plan={plan} strategy={strategy} intent={intentText} log={log} note={note} />
           )}
         </>
       }
-      inspector={
-        inspector === "lab" && feed ? (
-          <AIInspector mode="lab" feed={feed} onMode={chooseInspector} />
-        ) : null
-      }
+      inspector={!immersive && inspector === "lab" && feed ? <AIInspector mode="lab" feed={feed} onMode={chooseInspector} /> : null}
     >
       <div
         ref={arena}
         tabIndex={0}
-        className={`fs-arena${perspective ? " fs-arena-perspective" : " fs-legacy-scene"}`}
+        className={`fs-arena${perspective ? " fs-arena-perspective" : scene ? " fs-arena-scene" : " fs-legacy-scene"}`}
         aria-label={`${trial.kind}. ${trial.controls}`}
         data-trial={id}
       >
@@ -671,6 +704,9 @@ export function ArcadeRound({
           <CaveGame
             state={round}
             active={phase === "active"}
+            paused={phase === "paused"}
+            quality={quality}
+            onReady={markReady}
             still={still}
             shakeStrength={shake}
             effectStrength={effects}
@@ -681,6 +717,18 @@ export function ArcadeRound({
             }}
             onAction={act}
           />
+        ) : isSong(round) ? (
+          <SirensScene state={round} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} act={act} onReady={markReady} />
+        ) : isAdventure(round) && round.id === "lotus" ? (
+          <LotusScene state={round} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
+        ) : isAdventure(round) && round.id === "aeolus" ? (
+          <WindScene state={round} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+        ) : isAdventure(round) && round.id === "calypso" ? (
+          <RaftScene state={round} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+        ) : round.id === "circe" ? (
+          <CirceScene state={round as PotionState} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+        ) : round.id === "scylla" ? (
+          <StraitScene state={round as StraitState} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : (
           <div className="fs-legacy-inner" inert={phase !== "active"}>
             {isAdventure(round) ? (
@@ -691,11 +739,11 @@ export function ArcadeRound({
           </div>
         )}
       </div>
-      <p className="fs-arena-status" role="status" aria-live="polite">
+      <p className={`fs-arena-status${immersive ? " sr-only" : ""}`} role="status" aria-live="polite">
         <span>{status}</span>
         <span>{round.feedback}</span>
       </p>
-      {!perspective && (
+      {!immersive && (
         <aside className="fs-legacy-support fs-codex" aria-label="Encounter details">
           {inspector === "insights" && feed && live && <AIInspector mode="insights" feed={feed} onMode={chooseInspector} />}
           <EncounterCodex

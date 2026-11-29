@@ -1,0 +1,90 @@
+// The FARSHORE gameplay asset manifest.
+//
+// Every sprite, plate and cinematic the trials draw is listed here once, with
+// its pixel size, so renderers can lay a sprite out before its pixels arrive
+// and the preloader knows what each trial needs. The files are produced by
+// `scripts/build-gameplay-assets.py` from the supplied atlases and paintings
+// (sizes below are the script's output; `tests/asset-manifest.test.mjs` checks
+// they match `public/assets/farshore/sprites.json`).
+
+import type { TrialId } from "../arcade/arcade";
+
+export const ASSET_ROOT = "/assets/farshore";
+
+export type SpriteFolder = "characters" | "enemies" | "objects" | "effects";
+
+export const SPRITES = {
+  "odysseus-stand": { folder: "characters", w: 222, h: 357 },
+  "odysseus-run": { folder: "characters", w: 297, h: 316 },
+  "odysseus-leap": { folder: "characters", w: 324, h: 312 },
+  sailor: { folder: "characters", w: 213, h: 315 },
+  siren: { folder: "characters", w: 315, h: 342 },
+  cyclops: { folder: "enemies", w: 354, h: 340 },
+  "scylla-head": { folder: "enemies", w: 349, h: 340 },
+  lotus: { folder: "objects", w: 341, h: 274 },
+  "maze-wall": { folder: "objects", w: 290, h: 352 },
+  ship: { folder: "objects", w: 361, h: 321 },
+  boulder: { folder: "objects", w: 316, h: 309 },
+  brazier: { folder: "objects", w: 153, h: 353 },
+  "wind-compass": { folder: "objects", w: 356, h: 347 },
+  "wind-bag": { folder: "objects", w: 330, h: 288 },
+  cauldron: { folder: "objects", w: 308, h: 337 },
+  potion: { folder: "objects", w: 194, h: 345 },
+  lyre: { folder: "objects", w: 285, h: 340 },
+  shield: { folder: "objects", w: 206, h: 340 },
+  driftwood: { folder: "objects", w: 342, h: 326 },
+  raft: { folder: "objects", w: 357, h: 338 },
+  bow: { folder: "objects", w: 126, h: 363 },
+  "axe-target": { folder: "objects", w: 258, h: 360 },
+  whirlpool: { folder: "effects", w: 348, h: 338 },
+  lightning: { folder: "effects", w: 190, h: 347 },
+  // The Lotus-Eaters' illustrated cast and props, cut from the supplied target reference.
+  "lotus-warden": { folder: "enemies", w: 133, h: 123 },
+  "odysseus-lotus": { folder: "characters", w: 116, h: 128 },
+  "sailor-bound-a": { folder: "characters", w: 78, h: 100 },
+  "sailor-bound-b": { folder: "characters", w: 87, h: 106 },
+  "olive-tree": { folder: "objects", w: 207, h: 208 },
+  "rowboat": { folder: "objects", w: 147, h: 164 },
+  "laurel": { folder: "objects", w: 54, h: 50 },
+  "lotus-bloom": { folder: "objects", w: 77, h: 57 },
+  "torch-stand": { folder: "objects", w: 38, h: 64 },
+} as const satisfies Record<string, { folder: SpriteFolder; w: number; h: number }>;
+
+export type SpriteId = keyof typeof SPRITES;
+
+export const spriteUrl = (id: SpriteId) => `${ASSET_ROOT}/${SPRITES[id].folder}/${id}.webp`;
+
+/** The painted environment behind each trial, with a tiny soft copy that paints at once. */
+export const environmentUrl = (trial: TrialId) => `${ASSET_ROOT}/environments/${trial}.webp`;
+export const environmentPreviewUrl = (trial: TrialId) => `${ASSET_ROOT}/environments/${trial}-lq.webp`;
+
+/**
+ * The cinematic plate for each trial's loading film: the supplied gameplay
+ * artwork. Used only inside the loading film (which masks its painted HUD),
+ * never as a stand-in for the playable scene.
+ */
+export const cinematicUrl = (trial: TrialId) => `${ASSET_ROOT}/cinematics/${trial}.webp`;
+
+/** The painted plates are all 1672 x 941. */
+export const PLATE = { w: 1672, h: 941 } as const;
+
+/**
+ * What each trial draws. The preloader fetches a trial's bundle while the
+ * player reads the map and briefing, so the round opens on decoded pixels.
+ */
+export const TRIAL_ASSETS: Record<TrialId, { sprites: SpriteId[]; environment: boolean }> = {
+  lotus: { sprites: ["odysseus-lotus", "lotus-warden", "sailor-bound-a", "sailor-bound-b", "olive-tree", "rowboat", "laurel", "lotus-bloom", "torch-stand"], environment: true },
+  cyclops: { sprites: ["cyclops", "boulder", "brazier", "odysseus-run", "odysseus-leap"], environment: true },
+  aeolus: { sprites: ["ship", "wind-compass", "wind-bag", "lightning"], environment: true },
+  circe: { sprites: ["cauldron", "potion", "lotus"], environment: true },
+  sirens: { sprites: ["lyre", "siren", "ship"], environment: true },
+  scylla: { sprites: ["scylla-head", "shield", "whirlpool", "ship", "odysseus-stand"], environment: true },
+  calypso: { sprites: ["raft", "driftwood", "odysseus-leap", "odysseus-stand", "lightning"], environment: true },
+  bow: { sprites: ["bow", "axe-target"], environment: true },
+};
+
+/** Every URL a trial needs, plate first (it is the largest and the first thing seen). */
+export function trialUrls(trial: TrialId): string[] {
+  const bundle = TRIAL_ASSETS[trial];
+  return [...(bundle.environment ? [environmentUrl(trial)] : []), ...bundle.sprites.map(spriteUrl)];
+}

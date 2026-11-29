@@ -143,8 +143,17 @@ export function OracleKey({ trialTitle, state, onSolved, onAnswer, onEnter, onAg
   return (
     <div className="a-modal-backdrop fs-oracle-backdrop">
       <section ref={root} className="a-modal a-paper fs-oracle" role="dialog" aria-modal="true" aria-labelledby="fs-oracle-title" data-state={state.status} data-verdict={picked === null ? undefined : correct ? "correct" : "wrong"}>
+        {/* Pythia, seen through the temple's golden smoke: faint while she listens, clear once she speaks. */}
+        <div className="fs-oracle-vision" aria-hidden="true" data-state={state.status}>
+          <img className="fs-oracle-pythia" src="/art/oracle/pythia.webp" alt="" />
+          <span className="fs-oracle-smoke fs-oracle-smoke-a" />
+          <span className="fs-oracle-smoke fs-oracle-smoke-b" />
+          <span className="fs-oracle-embers" />
+        </div>
         <div className="fs-oracle-head">
           <span className="a-eyebrow"><KeyRound size={13} /> The Oracle&apos;s key · {trialTitle}</span>
+          {state.status === "ready" && state.origin === "cached" && <span className="fs-oracle-origin" title="Written and checked by the model while you sailed">Written while you sailed</span>}
+          {state.status === "ready" && state.origin === "repeat" && <span className="fs-oracle-origin" data-fallback title="The model is slow to answer; this question was written and checked for an earlier visit">Fallback · asked before</span>}
           <button className="a-btn a-small" onClick={close}>Briefing</button>
         </div>
         {state.status === "loading" && (
@@ -163,8 +172,16 @@ export function OracleKey({ trialTitle, state, onSolved, onAnswer, onEnter, onAg
         )}
         {item && (
           <>
-            <h2 id="fs-oracle-title">{item.question}</h2>
-            <div className="fs-oracle-options" role="group" aria-label="Choose an answer">
+            {/* The passages she drew on light up before the question is revealed. */}
+            <ol className="fs-oracle-scrolls" key={item.id} aria-label="Passages the question was written from">
+              {item.retrieval.chosen.slice(0, 4).map((c, i) => (
+                <li key={c.id} style={{ animationDelay: `${0.12 + i * 0.22}s` }}>
+                  <span>{c.label}</span> {c.work} · {c.ref}
+                </li>
+              ))}
+            </ol>
+            <h2 id="fs-oracle-title" className="fs-oracle-question" key={`q-${item.id}`} style={{ animationDelay: `${0.25 + Math.min(4, item.retrieval.chosen.length) * 0.22}s` }}>{item.question}</h2>
+            <div className="fs-oracle-options" role="group" aria-label="Choose an answer" key={`o-${item.id}`} style={{ animationDelay: `${0.45 + Math.min(4, item.retrieval.chosen.length) * 0.22}s` }}>
               {item.options.map((o, i) => (
                 <button
                   key={i}

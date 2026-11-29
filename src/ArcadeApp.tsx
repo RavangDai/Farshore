@@ -28,10 +28,12 @@ import "./styles/farshore-report.css";
 import "./styles/cinema.css";
 import "./styles/cinema-skin.css";
 import "./styles/delphi.css";
+import "./styles/farshore-scenes.css";
 import { VoyageCrossing } from "./components/menu/voyage-crossing";
 import { MythicCinema } from "./components/menu/mythic-cinema";
 import { OracleKey } from "./components/menu/oracle-key";
 import { askOracle, readOracleEnabled, rememberQuestion, writeOracleEnabled, type OracleState } from "./lib/ai/oracle";
+import { freshCount, markSeen, repeatQuestion, stashQuestion, takeFresh } from "./lib/ai/oracle-cache";
 import { readOfflineSwitch, type OfflineSwitch } from "./lib/ai/offline";
 import { LotusRaceRound } from "./components/play/lotus-race";
 import { LotusHuntRound } from "./components/play/lotus-hunt";
@@ -53,6 +55,7 @@ import type { LotusModelMeta } from "./lib/ai/lotus-onnx";
 import { LOTUS_MODEL_META_URL } from "./lib/ai/lotus-onnx";
 import { TRIAL_COPY, TRIAL_LOOKS, AEGEAN_LOOK, type WorldSpec } from "./lib/cinema/scenes";
 import { readQualityChoice, resolveQuality, writeQualityChoice, type QualityChoice } from "./lib/cinema/quality";
+import { preloadWhenIdle } from "./lib/assets/preload";
 import { CinemaBackdrop } from "./components/cinema/backdrop";
 import { CornerIcons, OracleSigil, type SigilState } from "./components/cinema/chrome";
 import { MainMenu } from "./components/cinema/main-menu";
@@ -131,6 +134,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   // The Oracle's Key: a retrieval-augmented question that opens each encounter.
   const [oracleOn, setOracleOn] = useState(readOracleEnabled);
   const [oracle, setOracle] = useState<OracleState>({ status: "idle", trial: null });
+  const oracleSoft = useRef(0), oracleRefill = useRef(new Set<TrialId>());
   const [oracleOpen, setOracleOpen] = useState(false);
   /** The gate cinematic that plays when the Oracle's key turns (or its showcase preview). */
   const [gate, setGate] = useState<{ trial: TrialId; preview?: boolean } | null>(null);
@@ -252,6 +256,12 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   useEffect(() => () => oracleRequest.current?.abort(), []);
   // Asking the Oracle's status starts its passage index building on the server, ahead of the first briefing.
   useEffect(() => { if (oracleOn && rivalOnline) void fetch("/api/oracle", { cache: "no-store" }).catch(() => {}); }, [oracleOn, rivalOnline]);
+  // A trial's sprites and painted plate are fetched while the player explores the map or reads the briefing, so its opening film plays on decoded pixels.
+  useEffect(() => {
+    if (!["map", "brief", "crossing", "trials", "title"].includes(screen)) return;
+    const next = trials.find(t => save.records[t.id].cleared === "pending")?.id;
+    return preloadWhenIdle(next && next !== selected ? [selected, next] : [selected]);
+  }, [screen, selected, save.records]);
   // Each place's music and ambience are directed by useAudioDirector; the encounter's own effects render while its briefing is read.
   useEffect(() => { if (screen === "brief") audio.current?.prepare(encounterSounds[selected]); }, [screen, selected]);
   useEffect(() => { if (screen === "map" || screen === "title" || screen === "result") audio.current?.prepare(["temple-bowl", "vapour"]); }, [screen]);
@@ -364,20 +374,59 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     passageTimer.current = window.setTimeout(() => { setScreen("oracle"); passageTimer.current = window.setTimeout(() => setPassage(false), 120); }, 700);
   }
   function openSettings(tab: SettingsTab = "sound") { setSettingsTab(tab); setSettings(true); }
-  /** Asks the Oracle for a fresh question about a trial; any earlier request is dropped. */
+  /**
+   * Asks the Oracle for a question about a trial; any earlier request is dropped.
+   * A question written ahead of time is used at once when one is waiting. A
+   * live request that runs past 30 s falls back, with a label, to a question
+   * shown before; the live one is then kept for next time rather than
+   * swapped in under the player.
+   */
   function consultOracle(trial: TrialId) {
     oracleRequest.current?.abort();
+    if (oracleSoft.current) clearTimeout(oracleSoft.current);
+    const ready = takeFresh(trial);
+    if (ready) {
+      setOracle({ status: "ready", trial, item: ready, origin: "cached" });
+      refillOracle(trial);
+      return;
+    }
     const controller = new AbortController();
     oracleRequest.current = controller;
+    let fellBack = false;
     setOracle({ status: "loading", trial, started: Date.now() });
+    oracleSoft.current = window.setTimeout(() => {
+      const repeat = repeatQuestion(trial);
+      if (!repeat || controller.signal.aborted) return;
+      fellBack = true;
+      setOracle(old => (old.status === "loading" && old.trial === trial ? { status: "ready", trial, item: repeat, origin: "repeat" } : old));
+    }, 30_000);
     askOracle(trial, controller.signal).then(item => {
       if (controller.signal.aborted) return;
+      if (oracleSoft.current) clearTimeout(oracleSoft.current);
       rememberQuestion(trial, item);
-      setOracle({ status: "ready", trial, item });
+      if (fellBack) { stashQuestion(trial, item); return; }
+      markSeen(trial, item);
+      setOracle({ status: "ready", trial, item, origin: "live" });
+      refillOracle(trial);
     }).catch(error => {
       if (controller.signal.aborted) return;
+      if (oracleSoft.current) clearTimeout(oracleSoft.current);
+      if (fellBack) return;
+      // A model that failed outright still leaves the labelled fallback when one exists.
+      const repeat = repeatQuestion(trial);
+      if (repeat) { setOracle({ status: "ready", trial, item: repeat, origin: "repeat" }); return; }
       setOracle({ status: "error", trial, error: error instanceof Error ? error.message : "The Oracle could not be reached." });
     });
+  }
+  /** Writes the trial's next question in the background, so a retry or the next visit opens at once. */
+  function refillOracle(trial: TrialId) {
+    if (oracleRefill.current.has(trial) || freshCount(trial) > 0) return;
+    oracleRefill.current.add(trial);
+    const controller = new AbortController();
+    askOracle(trial, controller.signal)
+      .then(item => { rememberQuestion(trial, item); stashQuestion(trial, item); })
+      .catch(() => { /* A background refill that fails costs nothing; the next visit asks live. */ })
+      .finally(() => oracleRefill.current.delete(trial));
   }
   /** After a wrong answer, the next visit to the Oracle brings a new question. */
   function closeOracle(answeredWrong: boolean) { setOracleOpen(false); if (answeredWrong) consultOracle(selected); }
@@ -633,7 +682,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       /> : null}
       {screen === "play" && run?.race && <LotusRaceRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.race.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
       {screen === "play" && run?.hunt && <LotusHuntRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.hunt.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
-      {screen === "play" && run && !run.race && !run.hunt && <ArcadeRound key={run.key} id={selected} difficulty={prefs.difficulty} plan={run.plan} practice={run.practice} seed={run.seed ?? 4200 + run.key * 19 + save.records[selected].attempts} still={sceneStill} shake={prefs.shake && !sceneStill ? 1 : 0} effects={sceneStill ? 0 : prefs.visuals} originalCave={run.originalCave} demo={run.demo} modelPrepared={run.modelPrepared} taunt={run.taunt} opening={run.opening} commentary={rivalOnline && voicePrefs.commentary} onSpeak={speak} onSilence={silence} onSettings={() => openSettings("sound")} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} onFinish={finish} onTrace={recordRound} onLeave={() => navigate(run.lab ? "lab" : "brief")} labOverlay={run.lab ? { showPrediction: lab.showPrediction, showHistory: lab.showHistory } : undefined} />}
+      {screen === "play" && run && !run.race && !run.hunt && <ArcadeRound key={run.key} id={selected} difficulty={prefs.difficulty} plan={run.plan} practice={run.practice} seed={run.seed ?? 4200 + run.key * 19 + save.records[selected].attempts} still={sceneStill} shake={prefs.shake && !sceneStill ? 1 : 0} effects={sceneStill ? 0 : prefs.visuals} quality={quality} originalCave={run.originalCave} demo={run.demo} modelPrepared={run.modelPrepared} taunt={run.taunt} opening={run.opening} commentary={rivalOnline && voicePrefs.commentary} onSpeak={speak} onSilence={silence} onSettings={() => openSettings("sound")} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} onFinish={finish} onTrace={recordRound} onLeave={() => navigate(run.lab ? "lab" : "brief")} labOverlay={run.lab ? { showPrediction: lab.showPrediction, showHistory: lab.showHistory } : undefined} />}
       {passage && <div className="dl-passage" aria-hidden="true" />}
       {mixer.subtitles && <NarrationCaption caption={director.caption} />}
       {(storageError || audioError) && <div className="a-notice cn-notice" role="status">{storageError || audioError}</div>}

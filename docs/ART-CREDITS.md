@@ -55,3 +55,12 @@ Every gameplay sound effect and the ambience beds under the loops are original a
 ## Voices
 
 Spoken lines use [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache-2.0), in the [ONNX export](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) published by onnx-community, run with [kokoro-js](https://github.com/hexgrad/kokoro) (Apache-2.0) and [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0). Text is converted to phonemes by eSpeak NG (GPL-3.0) through the `phonemizer` package. The model is downloaded on first use and is not stored in this repository. When it is unavailable, the browser's own speech voices read the lines.
+
+## Gameplay sprites and the Lotus-Eaters ruin
+
+The 24 trial sprites in `public/assets/farshore/` (characters, enemies, objects, effects) were cut by `scripts/build-gameplay-assets.py` from the two sprite atlases supplied by the project owner (`public/art/cinematic/GAMEPLAY/art.png`, `art 2.png`). The loading-film plates are the owner's eight gameplay paintings in the same folder.
+
+The Lotus-Eaters' illustrated cast and props (the Lotus Warden, Odysseus with his shield, the two bound sailors, the olive tree, the rowboat, the laurel relic, the lotus bloom and the torch stand) were cut by the same script, with OpenCV GrabCut, from the target reference image supplied by the project owner (`public/e6a230f9-31d4-4649-9d7f-e02557ea7030.png`); `public/assets/farshore/sprites.json` records each one's crop box.
+
+Every material in the 3D ruin (`src/lib/render/lotus-world.ts`: limestone paving, masonry, mossy coping, rock, the sea shader, fog, glows and particles) is generated in code at run time, with normal maps derived from the same painted height fields. No third-party textures or models are used.
+

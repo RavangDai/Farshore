@@ -8,14 +8,14 @@ import { BOW, archeryShot, arrowTime, axeZ, bowScoreShown, bowSway, draughtAllow
 import { LINE_Y, arrowPoint, axeAt, flightOf, onLine, projector, sightPoint, type HallCamera, type ScreenPoint, type Vec3 } from "./hall-view.ts";
 import { EventStamp, Particles, VIEW_H, VIEW_W, clamp01, roundedRect, type StageFrame } from "./stage.ts";
 
-const SERIF = `Georgia, "Times New Roman", serif`;
-const PIXEL = `"Pixel", "Press Start 2P", monospace`;
-const SANS = `"Trebuchet MS", Arial, sans-serif`;
+const SERIF = `"Cormorant Garamond Variable", Georgia, serif`;
+const PIXEL = `"Cinzel Variable", "Cinzel", Georgia, serif`;
+const SANS = `"Inter Variable", "Trebuchet MS", Arial, sans-serif`;
 const GOLD = "#f2d27e";
 const CREAM = "#f6eacb";
 const COPPER = "#e8a07c";
 const DANGER = "#f0745c";
-const PANEL = "rgba(5,19,33,0.8)";
+const PANEL = "rgba(14,9,4,0.72)";
 const EDGE = "rgba(214,178,104,0.6)";
 
 /** How much of the predicted flight is shown: the landing point and its verdict on easy, the landing point on medium, nothing on hard. */
@@ -195,7 +195,7 @@ export class HallOverlay {
       c.fillStyle = "rgba(20,12,6,0.72)";
       c.fill();
       c.restore();
-      text(c, String(i), p.x, p.y + 1, `${Math.round(size * 0.7)}px ${PIXEL}`, blocked ? DANGER : GOLD, "center");
+      text(c, String(i), p.x, p.y + 1, `600 ${Math.round((Math.round(size * 0.7)) * 1.55)}px ${PIXEL}`, blocked ? DANGER : GOLD, "center");
     }
     c.restore();
   }
@@ -243,7 +243,7 @@ export class HallOverlay {
       c.moveTo(p.x - r, p.y - r); c.lineTo(p.x + r, p.y + r);
       c.moveTo(p.x + r, p.y - r); c.lineTo(p.x - r, p.y + r);
       c.stroke();
-      text(c, "LAST", p.x + 12, p.y - 12, `9px ${PIXEL}`, "rgba(246,234,203,0.7)");
+      text(c, "LAST", p.x + 12, p.y - 12, `600 14px ${PIXEL}`, "rgba(246,234,203,0.7)");
     }
     c.restore();
   }
@@ -293,7 +293,7 @@ export class HallOverlay {
     c.fillStyle = colour;
     c.beginPath(); c.arc(land.x, land.y, 3, 0, Math.PI * 2); c.fill();
     c.restore();
-    if (reach === "full") shadowed(c, clean ? "THROUGH ALL 12" : `STRIKES AXE ${preview.rings + 1}`, land.x, land.y - 22, `9px ${PIXEL}`, colour);
+    if (reach === "full") shadowed(c, clean ? "THROUGH ALL 12" : `STRIKES AXE ${preview.rings + 1}`, land.x, land.y - 22, `600 14px ${PIXEL}`, colour);
   }
 
   private path(c: CanvasRenderingContext2D, shot: Pick<Shot, "aim" | "wind">, from: number, to: number, project: Project) {
@@ -343,7 +343,7 @@ export class HallOverlay {
       c.stroke();
       c.globalAlpha = 1;
       const label = s.draw < 1 ? "DRAWING" : trembling ? "ARM TIRING - LET GO!" : "FULL DRAW - LET GO";
-      shadowed(c, label, p.x, p.y + 60, `11px ${PIXEL}`, s.draw < 1 ? CREAM : trembling ? DANGER : GOLD);
+      shadowed(c, label, p.x, p.y + 60, `600 17px ${PIXEL}`, s.draw < 1 ? CREAM : trembling ? DANGER : GOLD);
     }
     c.restore();
   }
@@ -357,7 +357,7 @@ export class HallOverlay {
     const gap = 42 * L.type, r = 14 * L.type, w = gap * 11 + r * 2 + 36, h = (L.compact ? 44 : 76) * L.type;
     const x = (VIEW_W - w) / 2, y = L.top, first = x + (w - gap * 11) / 2, cy = y + h - (L.compact ? h / 2 : 26 * L.type);
     panel(c, x, y, w, h);
-    if (!L.compact) text(c, "THREAD ALL 12 AXE HEADS  ·  1 POINT EACH", VIEW_W / 2, y + 18, `10px ${PIXEL}`, GOLD, "center");
+    if (!L.compact) text(c, "THREAD ALL 12 AXE HEADS  ·  1 POINT EACH", VIEW_W / 2, y + 18, `600 16px ${PIXEL}`, GOLD, "center");
     const f = flightOf(s);
     const shown: Shot | null = f ? f.shot : s.phase === "player" ? null : s.shot;
     const blocked = s.phase === "player" ? s.blocked : f?.shot.block ?? 0;
@@ -376,7 +376,7 @@ export class HallOverlay {
       c.strokeStyle = struck || blocked === i ? DANGER : passed ? colour : "rgba(246,234,203,0.4)";
       c.stroke();
       c.restore();
-      text(c, String(i), cx, cy + 1, `${Math.round((i > 9 ? 9 : 10) * L.type)}px ${PIXEL}`, passed ? "#2a1a08" : struck || blocked === i ? DANGER : CREAM, "center");
+      text(c, String(i), cx, cy + 1, `600 ${Math.round((Math.round((i > 9 ? 9 : 10) * L.type)) * 1.55)}px ${PIXEL}`, passed ? "#2a1a08" : struck || blocked === i ? DANGER : CREAM, "center");
       if (struck) {
         const k = 9 * L.type;
         c.save();
@@ -402,20 +402,20 @@ export class HallOverlay {
       // Totals only: the per-arrow cells are too small to read on a phone.
       const x = 24, y = L.top + 60 * L.type, w = 236 * L.type, h = 86 * L.type;
       panel(c, x, y, w, h);
-      text(c, `ARROW ${Math.min(s.turn, turns)}/${turns}`, x + 12 * L.type, y + 16 * L.type, `${Math.round(8 * L.type)}px ${PIXEL}`, "rgba(246,234,203,0.75)");
+      text(c, `ARROW ${Math.min(s.turn, turns)}/${turns}`, x + 12 * L.type, y + 16 * L.type, `600 ${Math.round((Math.round(8 * L.type)) * 1.55)}px ${PIXEL}`, "rgba(246,234,203,0.75)");
       rows.forEach(([name, , total, colour], r) => {
         const ry = y + (38 + r * 28) * L.type;
-        text(c, name, x + 12 * L.type, ry, `${Math.round(9 * L.type)}px ${PIXEL}`, colour);
+        text(c, name, x + 12 * L.type, ry, `600 ${Math.round((Math.round(9 * L.type)) * 1.55)}px ${PIXEL}`, colour);
         text(c, String(total), x + w - 12 * L.type, ry + 1, `bold ${Math.round(20 * L.type)}px ${SERIF}`, colour, "right");
       });
       return;
     }
     const x = 32, y = L.top, w = 392, h = 112;
     panel(c, x, y, w, h);
-    text(c, `ARROW ${Math.min(s.turn, turns)} OF ${turns}  ·  TIES GO TO ANTINOUS`, x + 16, y + 17, `9px ${PIXEL}`, "rgba(246,234,203,0.75)");
+    text(c, `ARROW ${Math.min(s.turn, turns)} OF ${turns}  ·  TIES GO TO ANTINOUS`, x + 16, y + 17, `600 14px ${PIXEL}`, "rgba(246,234,203,0.75)");
     rows.forEach(([name, shots, total, colour, active], r) => {
       const ry = y + 46 + r * 38;
-      text(c, name, x + 16, ry, `10px ${PIXEL}`, colour);
+      text(c, name, x + 16, ry, `600 16px ${PIXEL}`, colour);
       for (let i = 0; i < turns; i++) {
         const cx = x + 132 + i * 40;
         const current = active && i === shots.length && !s.done;
@@ -439,7 +439,7 @@ export class HallOverlay {
     const x = VIEW_W - w - (L.compact ? 24 : 32), y = L.compact ? L.top + 60 * L.type : L.top;
     panel(c, x, y, w, h);
     const t = L.type;
-    text(c, "DRAUGHT", x + 14 * t, y + 16 * t, `${Math.round(9 * t)}px ${PIXEL}`, "rgba(246,234,203,0.75)");
+    text(c, "DRAUGHT", x + 14 * t, y + 16 * t, `600 ${Math.round((Math.round(9 * t)) * 1.55)}px ${PIXEL}`, "rgba(246,234,203,0.75)");
     const strength = Math.abs(s.wind), max = [20, 40, 55][tierOf(s.difficulty)];
     text(c, strength ? String(strength) : "CALM", x + w - 14 * t, y + 18 * t, `bold ${Math.round((strength ? 24 : 16) * t)}px ${SERIF}`, CREAM, "right");
     const cy = y + (L.compact ? 46 : 56) * t, left = x + 20 * t, right = x + w - 20 * t, mid = (left + right) / 2;
@@ -475,7 +475,7 @@ export class HallOverlay {
       const a = fade(s.timer, 1500);
       band(c, y - 36 * t, 124 * t, a);
       shadowed(c, `ARROW ${s.turn} OF ${turns}`, VIEW_W / 2, y + 10 * t, `bold ${Math.round(54 * t)}px ${SERIF}`, GOLD, "center", a);
-      shadowed(c, s.blocked ? `AXE ${s.blocked} IS NARROWED BY ANTINOUS' ARROW` : "YOUR SHOT", VIEW_W / 2, y + 62 * t, `${Math.round(13 * t)}px ${PIXEL}`, s.blocked ? DANGER : CREAM, "center", a);
+      shadowed(c, s.blocked ? `AXE ${s.blocked} IS NARROWED BY ANTINOUS' ARROW` : "YOUR SHOT", VIEW_W / 2, y + 62 * t, `600 ${Math.round((Math.round(13 * t)) * 1.55)}px ${PIXEL}`, s.blocked ? DANGER : CREAM, "center", a);
       return;
     }
     // Once your arrow's result has had its moment, the hall turns to Antinous.
@@ -507,7 +507,7 @@ export class HallOverlay {
     if (options.coach && !L.compact) {
       const x = 32, y = 560, w = 452, h = 218;
       panel(c, x, y, w, h);
-      text(c, "HOW TO SHOOT", x + 20, y + 26, `11px ${PIXEL}`, GOLD);
+      text(c, "HOW TO SHOOT", x + 20, y + 26, `600 17px ${PIXEL}`, GOLD);
       const steps: [string, string][] = options.touch
         ? [["AIM", "Drag anywhere on the hall"], ["DRAW", "Hold the DRAW button"], ["LOOSE", "Let go. A full draw flies flattest"]]
         : [["AIM", "Point down the line of holes (mouse / arrows)"], ["DRAW", "Hold the mouse button or SPACE"], ["LOOSE", "Let go. A full draw flies flattest"]];
@@ -518,7 +518,7 @@ export class HallOverlay {
         c.fillStyle = GOLD; c.fill();
         c.restore();
         text(c, String(i + 1), x + 34, sy + 1, `bold 15px ${SANS}`, "#2a1a08", "center");
-        text(c, verb, x + 58, sy, `11px ${PIXEL}`, CREAM);
+        text(c, verb, x + 58, sy, `600 17px ${PIXEL}`, CREAM);
         text(c, how, x + 140, sy, `17px ${SANS}`, CREAM);
       });
       text(c, "Hold too long and your arm trembles.", x + 20, y + h - 22, `15px ${SANS}`, "rgba(246,234,203,0.7)");

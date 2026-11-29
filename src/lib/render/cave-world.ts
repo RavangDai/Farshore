@@ -69,7 +69,7 @@ const STALACTITE_STEP = 1.7;
 const SHAFT_STEP = 44;
 /** Where a thrown boulder lands, metres ahead of Odysseus. */
 const IMPACT_AHEAD = 1.2;
-const PIXEL_FONT = `"Pixel", "Press Start 2P", monospace`;
+const PIXEL_FONT = `"Cinzel Variable", "Cinzel", serif`;
 
 const laneCentre = (lane: number) => (lane - 1) * LANE_WIDTH;
 const HURT = new THREE.Color(0xff6a5a);
@@ -111,10 +111,10 @@ const mood = (m: { fog: number; near: number; far: number; sky: number; ground: 
   motes: new THREE.Color(m.motes),
 });
 
-/** Inside the grotto: teal haze, torchlit stone, the sea glowing below. */
-const GROTTO = mood({ fog: 0x173a42, near: 16, far: 96, sky: 0x7fb6bb, ground: 0x3e2c18, hemi: 1.7, sun: 0xc8ecea, sunI: 1.25, water: 0x0e4750, caustic: 0x46d8cc, torch: 1, hero: 0xeadfce, motes: 0xc6f7ef, shafts: 1 });
-/** The roof coming down: dust, ember light, a red sea. */
-const COLLAPSE = mood({ fog: 0x3d2416, near: 12, far: 84, sky: 0xd09a62, ground: 0x3c1c0e, hemi: 1.45, sun: 0xffb074, sunI: 1.1, water: 0x1d3134, caustic: 0xb98452, torch: 1.3, hero: 0xf2d6be, motes: 0xffaf62, shafts: 0.35 });
+/** Inside the volcano: smoky haze, torchlit stone, lava glowing below the causeway. */
+const GROTTO = mood({ fog: 0x26150f, near: 16, far: 92, sky: 0xd99a68, ground: 0x3e1c0c, hemi: 1.6, sun: 0xffc290, sunI: 1.2, water: 0x2e0a03, caustic: 0xff6a1c, torch: 1.15, hero: 0xf2dcc8, motes: 0xffa65a, shafts: 0.7 });
+/** The roof coming down: dust, ember light, the lava brightening. */
+const COLLAPSE = mood({ fog: 0x3d1d10, near: 12, far: 80, sky: 0xe39a5a, ground: 0x3c160a, hemi: 1.45, sun: 0xffa060, sunI: 1.1, water: 0x3a0c02, caustic: 0xff4a0c, torch: 1.35, hero: 0xf2d0b4, motes: 0xffaf62, shafts: 0.3 });
 /** Out through the mouth: open sky and the bright sea. */
 const DAYLIGHT = mood({ fog: 0x9fd4e0, near: 34, far: 170, sky: 0xd4f0fb, ground: 0x957040, hemi: 1.55, sun: 0xfff1d2, sunI: 2.7, water: 0x168c98, caustic: 0x9ff5ea, torch: 0.3, hero: 0xffffff, motes: 0xfff6dc, shafts: 0 });
 
@@ -645,7 +645,10 @@ export class CaveWorld {
     this.sun.color.copy(mo.sun);
     this.sun.intensity = mo.sunI;
     (this.water.material as THREE.MeshBasicMaterial).color.copy(mo.water);
-    for (const layer of this.caustics) (layer.material as THREE.MeshBasicMaterial).color.copy(mo.caustic).multiplyScalar(0.42);
+    // Lava glows hotter than surf: its cracks are brighter until the sea outside takes over.
+    for (const layer of this.caustics) (layer.material as THREE.MeshBasicMaterial).color.copy(mo.caustic).multiplyScalar(0.42 + (1 - outside) * 0.38);
+    // Where the causeway meets the lava the surf becomes a molten seam.
+    for (const strip of this.foam) (strip.material as THREE.MeshBasicMaterial).color.setRGB(1, lerp(0.45, 1, outside), lerp(0.2, 1, outside));
     this.heroMaterial.color.copy(mo.hero);
     (this.sky.material as THREE.MeshBasicMaterial).opacity = outside;
     this.sky.visible = outside > 0.01;

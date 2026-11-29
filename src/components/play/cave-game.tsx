@@ -5,6 +5,8 @@ import type { CaveWorld } from "../../lib/render/cave-world";
 import { VIEW_H, VIEW_W, prepareCanvas } from "../../lib/render/stage";
 import { caveStatus, type CaveState } from "../../lib/encounters/cave-runner";
 import { useFarshoreItems, useFarshoreSprites } from "../../lib/render/farshore-rendering";
+import { CyclopsLoom } from "./scenes/cyclops-loom";
+import type { SceneQuality } from "../../lib/render/scene-kit";
 
 /**
  * The Cyclops' Cave view.
@@ -22,20 +24,29 @@ import { useFarshoreItems, useFarshoreSprites } from "../../lib/render/farshore-
 export function CaveGame({
   state,
   active,
+  paused = false,
+  quality = "cinematic",
   still,
   shakeStrength,
   effectStrength,
   overlay,
   onAction,
+  onReady,
 }: {
   state: CaveState;
   active: boolean;
+  paused?: boolean;
+  quality?: SceneQuality;
   still: boolean;
   shakeStrength: number;
   effectStrength: number;
   overlay: CaveOverlay;
   onAction: (action: { type: "move"; dx: number } | { type: "jump" } | { type: "slide" }) => void;
+  /** Called once the cave has drawn its first real frame (the world is built and its shaders compiled). */
+  onReady?: () => void;
 }) {
+  const ready = useRef(onReady);
+  ready.current = onReady;
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(state);
@@ -58,6 +69,7 @@ export function CaveGame({
     let handle = 0;
     let previous = 0;
     let decorative = 0;
+    let announced = false;
     // The world module carries three.js, so it is fetched only for this encounter.
     import("../../lib/render/cave-world")
       .then(({ CaveWorld }) => {
@@ -88,6 +100,10 @@ export function CaveGame({
       };
       if (world) {
         world.render(latest.current, { now: decorative, dt }, settings);
+        if (!announced) {
+          announced = true;
+          ready.current?.();
+        }
       } else if (flat) {
         const context = prepareCanvas(node);
         if (context) flat.draw(context, latest.current, { now: decorative, dt }, settings);
@@ -129,6 +145,7 @@ export function CaveGame({
   return (
     <div className="fs-cave-view">
       <div className="fs-cave-stage" ref={stage}>
+        <CyclopsLoom state={state} paused={paused} still={still} effects={effectStrength} quality={quality} />
         <canvas
           ref={canvas}
           width={VIEW_W}

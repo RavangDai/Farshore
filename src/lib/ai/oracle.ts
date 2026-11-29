@@ -14,7 +14,12 @@ export type { OracleCheck, OracleQuestion };
 export type OracleState =
   | { status: "idle"; trial: null }
   | { status: "loading"; trial: TrialId; started: number }
-  | { status: "ready"; trial: TrialId; item: OracleQuestion }
+  /**
+   * `origin` says where the question came from: written for this visit
+   * ("live"), written ahead while the player sailed ("cached"), or one asked
+   * before, shown as a labelled fallback because the model is slow ("repeat").
+   */
+  | { status: "ready"; trial: TrialId; item: OracleQuestion; origin?: "live" | "cached" | "repeat" }
   | { status: "error"; trial: TrialId; error: string };
 
 const PREF = "farshore-oracle-key";

@@ -1,0 +1,398 @@
+{
+ "odysseus-stand": {
+  "folder": "characters",
+  "w": 222,
+  "h": 357,
+  "atlas": "art.png",
+  "cell": [
+   0,
+   0,
+   362,
+   362
+  ]
+ },
+ "odysseus-run": {
+  "folder": "characters",
+  "w": 297,
+  "h": 316,
+  "atlas": "art.png",
+  "cell": [
+   362,
+   0,
+   333,
+   362
+  ]
+ },
+ "odysseus-leap": {
+  "folder": "characters",
+  "w": 324,
+  "h": 312,
+  "atlas": "art.png",
+  "cell": [
+   695,
+   0,
+   391,
+   362
+  ]
+ },
+ "sailor": {
+  "folder": "characters",
+  "w": 213,
+  "h": 315,
+  "atlas": "art.png",
+  "cell": [
+   1086,
+   0,
+   362,
+   362
+  ]
+ },
+ "lotus": {
+  "folder": "objects",
+  "w": 341,
+  "h": 274,
+  "atlas": "art.png",
+  "cell": [
+   0,
+   362,
+   362,
+   357
+  ]
+ },
+ "maze-wall": {
+  "folder": "objects",
+  "w": 290,
+  "h": 352,
+  "atlas": "art.png",
+  "cell": [
+   362,
+   362,
+   333,
+   357
+  ]
+ },
+ "ship": {
+  "folder": "objects",
+  "w": 361,
+  "h": 321,
+  "atlas": "art.png",
+  "cell": [
+   695,
+   362,
+   391,
+   357
+  ]
+ },
+ "cyclops": {
+  "folder": "enemies",
+  "w": 354,
+  "h": 340,
+  "atlas": "art.png",
+  "cell": [
+   1086,
+   362,
+   362,
+   357
+  ]
+ },
+ "boulder": {
+  "folder": "objects",
+  "w": 316,
+  "h": 309,
+  "atlas": "art.png",
+  "cell": [
+   0,
+   719,
+   362,
+   367
+  ]
+ },
+ "brazier": {
+  "folder": "objects",
+  "w": 153,
+  "h": 353,
+  "atlas": "art.png",
+  "cell": [
+   362,
+   719,
+   333,
+   367
+  ]
+ },
+ "wind-compass": {
+  "folder": "objects",
+  "w": 356,
+  "h": 347,
+  "atlas": "art.png",
+  "cell": [
+   695,
+   719,
+   391,
+   367
+  ]
+ },
+ "wind-bag": {
+  "folder": "objects",
+  "w": 330,
+  "h": 288,
+  "atlas": "art.png",
+  "cell": [
+   1086,
+   719,
+   362,
+   367
+  ]
+ },
+ "cauldron": {
+  "folder": "objects",
+  "w": 308,
+  "h": 337,
+  "atlas": "art 2.png",
+  "cell": [
+   0,
+   0,
+   400,
+   355
+  ]
+ },
+ "potion": {
+  "folder": "objects",
+  "w": 194,
+  "h": 345,
+  "atlas": "art 2.png",
+  "cell": [
+   400,
+   0,
+   290,
+   355
+  ]
+ },
+ "lyre": {
+  "folder": "objects",
+  "w": 285,
+  "h": 340,
+  "atlas": "art 2.png",
+  "cell": [
+   690,
+   0,
+   393,
+   355
+  ]
+ },
+ "siren": {
+  "folder": "characters",
+  "w": 315,
+  "h": 342,
+  "atlas": "art 2.png",
+  "cell": [
+   1083,
+   0,
+   365,
+   355
+  ]
+ },
+ "scylla-head": {
+  "folder": "enemies",
+  "w": 349,
+  "h": 340,
+  "atlas": "art 2.png",
+  "cell": [
+   0,
+   355,
+   400,
+   352
+  ]
+ },
+ "shield": {
+  "folder": "objects",
+  "w": 206,
+  "h": 340,
+  "atlas": "art 2.png",
+  "cell": [
+   400,
+   355,
+   290,
+   352
+  ]
+ },
+ "whirlpool": {
+  "folder": "effects",
+  "w": 348,
+  "h": 338,
+  "atlas": "art 2.png",
+  "cell": [
+   690,
+   355,
+   393,
+   352
+  ]
+ },
+ "driftwood": {
+  "folder": "objects",
+  "w": 342,
+  "h": 326,
+  "atlas": "art 2.png",
+  "cell": [
+   1083,
+   355,
+   365,
+   352
+  ]
+ },
+ "raft": {
+  "folder": "objects",
+  "w": 357,
+  "h": 338,
+  "atlas": "art 2.png",
+  "cell": [
+   0,
+   707,
+   400,
+   379
+  ]
+ },
+ "lightning": {
+  "folder": "effects",
+  "w": 190,
+  "h": 347,
+  "atlas": "art 2.png",
+  "cell": [
+   400,
+   707,
+   290,
+   379
+  ]
+ },
+ "bow": {
+  "folder": "objects",
+  "w": 126,
+  "h": 363,
+  "atlas": "art 2.png",
+  "cell": [
+   690,
+   707,
+   393,
+   379
+  ]
+ },
+ "axe-target": {
+  "folder": "objects",
+  "w": 258,
+  "h": 360,
+  "atlas": "art 2.png",
+  "cell": [
+   1083,
+   707,
+   365,
+   379
+  ]
+ },
+ "lotus-warden": {
+  "folder": "enemies",
+  "w": 133,
+  "h": 123,
+  "source": "e6a230f9-31d4-4649-9d7f-e02557ea7030.png",
+  "box": [
+   905,
+   290,
+   1080,
+   450
+  ]
+ },
+ "odysseus-lotus": {
+  "folder": "characters",
+  "w": 116,
+  "h": 128,
+  "source": "e6a230f9-31d4-4649-9d7f-e02557ea7030.png",
+  "box": [
+   335,
+   455,
+   470,
+   600
+  ]
+ },
+ "sailor-bound-a": {
+  "folder": "characters",
+  "w": 78,
+  "h": 100,
+  "source": "e6a230f9-31d4-4649-9d7f-e02557ea7030.png",
+  "box": [
+   675,
+   180,
+   760,
+   292
+  ]
+ },
+ "sailor-bound-b": {
+  "folder": "characters",
+  "w": 87,
+  "h": 106,
+  "source": "e6a230f9-31d4-4649-9d7f-e02557ea7030.png",
+  "box": [
+   990,
+   640,
+   1085,
+   755
+  ]
+ },
+ "olive-tree": {
+  "folder": "objects",
+  "w": 207,
+  "h": 208,
+  "source": "e6a230f9-31d4-4649-9d7f-e02557ea7030.png",
+  "box": [
+   95,
+   80,
+   320,
+   300
+  ]
+ },
+ "rowboat": {
+  "folder": "objects",
+  "w": 147,
+  "h": 164,
+  "source": "e6a230f9-31d4-4649-9d7f-e02557ea7030.png",
+  "box": [
+   1505,
+   325,
+   1672,
+   520
+  ]
+ },
+ "laurel": {
+  "folder": "objects",
+  "w": 54,
+  "h": 50,
+  "source": "e6a230f9-31d4-4649-9d7f-e02557ea7030.png",
+  "box": [
+   752,
+   232,
+   815,
+   292
+  ]
+ },
+ "lotus-bloom": {
+  "folder": "objects",
+  "w": 77,
+  "h": 57,
+  "source": "e6a230f9-31d4-4649-9d7f-e02557ea7030.png",
+  "box": [
+   1380,
+   185,
+   1470,
+   250
+  ]
+ },
+ "torch-stand": {
+  "folder": "objects",
+  "w": 38,
+  "h": 64,
+  "source": "e6a230f9-31d4-4649-9d7f-e02557ea7030.png",
+  "box": [
+   360,
+   50,
+   410,
+   165
+  ]
+ }
+}

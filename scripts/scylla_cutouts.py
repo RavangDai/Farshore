@@ -175,6 +175,12 @@ def cut_rocks(ref: np.ndarray):
     fg = cv2.bitwise_and(region, keep)
     fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    # Moss keyed out with the sea leaves pinholes in the rock: fill the small ones.
+    holes = cv2.bitwise_and(cv2.bitwise_not(fg), region)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(holes)
+    for i in range(1, n):
+        if stats[i, cv2.CC_STAT_AREA] < 900:
+            fg[labels == i] = 255
     return soften(fg, 1.2)
 
 

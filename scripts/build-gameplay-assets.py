@@ -248,6 +248,16 @@ def main() -> int:
             meta[name] = {"folder": folder, "w": trimbox[2], "h": trimbox[3], "source": REFERENCE, "box": list(box)}
             print(f"{folder}/{name}.webp {trimbox[2]}x{trimbox[3]} (cut from the reference)")
 
+    # Scylla & Charybdis: layers cut from the encounter's own target reference.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import scylla_cutouts
+
+    def save_layer(sprite, folder, name):
+        save_webp(Image.fromarray(cv2.cvtColor(sprite, cv2.COLOR_BGRA2RGBA), "RGBA"), os.path.join(OUT, folder, f"{name}.webp"), quality=92)
+        print(f"{folder}/{name}.webp {sprite.shape[1]}x{sprite.shape[0]} (cut from the Scylla reference)")
+
+    meta.update(scylla_cutouts.build(ROOT, OUT, save_layer))
+
     with open(os.path.join(OUT, "sprites.json"), "w", newline="\n") as f:
         json.dump(meta, f, indent=1)
         f.write("\n")

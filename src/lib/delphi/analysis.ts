@@ -184,7 +184,8 @@ export function evidenceFor(p: TrialProfile): Evidence[] {
       break;
     }
     case "scylla":
-      if (m.deflected !== undefined) add("deflected", `${m.deflected} heads deflected, on average`, ["head", "deflect", "shield", "guard", "parr"]);
+      if (m.deflected !== undefined) add("deflected", `${m.deflected} strikes blocked, on average`, ["head", "deflect", "block", "shield", "guard", "parr"]);
+      if (m.perfectParries !== undefined) add("perfect", `${m.perfectParries} perfect parries, on average`, ["perfect", "parr", "timing"]);
       if (m.rowing !== undefined) add("rowing", `Rowing ${m.rowing}% of the time`, ["row", "oar", "vortex", "whirlpool", "pull"]);
       break;
     case "calypso":

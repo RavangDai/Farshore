@@ -1,7 +1,7 @@
 import { useFarshoreAtlas, useFarshoreSprites, drawFarshoreTile, drawFarshoreSprite } from "../../lib/render/farshore-rendering";
 import { sceneFrame } from "../../lib/render/scene-details";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { columnHeight, rotatePiece, tierOf, TILE_NAMES, type Action, type GridState, type MythicState, type PotionState, type StraitState, type Tile } from "../../lib/encounters/mythic";
+import { columnHeight, rotatePiece, tierOf, TILE_NAMES, type Action, type GridState, type MythicState, type PotionState, type Tile } from "../../lib/encounters/mythic";
 
 type Controls = { active: boolean; act: (action: Action) => void };
 function Sheep() { return <svg viewBox="0 0 40 32" aria-hidden="true"><path fill="#d9d7bd" d="M5 8h25v18H5zM10 3h16v7H10z"/><path fill="#66727a" d="M26 9h11v14H26zM8 24h5v8H8zM22 24h5v8h-5z"/><path fill="#142732" d="M33 12h3v3h-3z"/></svg>; }
@@ -46,44 +46,12 @@ function sea(ctx: CanvasRenderingContext2D, t: number) {
   ctx.strokeStyle = "#86c6bf30"; ctx.lineWidth = 2;
   for (let y = 30; y < 400; y += 28) for (let x = 0; x < 800; x += 90) { ctx.beginPath(); ctx.moveTo(x + Math.sin(t + y) * 7, y); ctx.lineTo(x + 35 + Math.sin(t + y) * 7, y); ctx.stroke(); }
 }
-export function StraitGame({ state: s, active, act, still }: { state: StraitState; still: boolean } & Controls) {
-  const atlas = useFarshoreAtlas(), sprites = useFarshoreSprites();
-  const canvas = useCanvas(ctx => {
-    sea(ctx, still ? 0 : s.elapsed / 1400);
-    drawFarshoreTile(ctx, atlas, 5, 0, 0, 800, 400, .4);
-    ctx.save(); ctx.translate(78, 210); ctx.rotate(still ? 0 : -s.elapsed / 900);
-    for (let i = 0; i < 5; i++) { ctx.strokeStyle = i % 2 ? "#73a9a8" : "#153440"; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(0, 0, 16 + i * 15, i, i + Math.PI * 1.65); ctx.stroke(); } ctx.restore();
-    ctx.fillStyle = "#061e2f"; ctx.beginPath(); ctx.ellipse(78, 210, 15, 21, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#364753"; ctx.fillRect(760, 0, 40, 400);
-    for (let i = 0; i < 6; i++) { const y = 50 + i * 60; ctx.strokeStyle = i === s.head && s.telegraph ? "#efd29a" : "#8aa2a1"; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(790, y + 15); ctx.quadraticCurveTo(750, y - 20, 725, y); ctx.stroke(); ctx.fillStyle = i === s.head && s.telegraph ? "#ecc579" : "#709493"; ctx.fillRect(704, y - 8, 25, 16); ctx.fillStyle = "#efddaa"; ctx.fillRect(706, y - 6, 5, 3); }
-    if (s.telegraph > 0) { ctx.setLineDash([8, 8]); ctx.strokeStyle = "#ebc57999"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(720, 50 + s.head * 60); ctx.lineTo(300, s.targetY); ctx.stroke(); ctx.setLineDash([]); ctx.strokeRect(284, s.targetY - 16, 32, 32); }
-    const boatX = 155 + s.boat;
-    ctx.fillStyle = "#b67e55"; ctx.beginPath(); ctx.moveTo(boatX - 35, 220); ctx.lineTo(boatX + 40, 220); ctx.lineTo(boatX + 22, 243); ctx.lineTo(boatX - 20, 243); ctx.closePath(); ctx.fill(); ctx.fillStyle = "#efddb2"; ctx.fillRect(boatX - 2, 155, 4, 65); ctx.beginPath(); ctx.moveTo(boatX + 4, 162); ctx.lineTo(boatX + 4, 209); ctx.lineTo(boatX + 31, 209); ctx.fill();
-    if (sprites) { drawFarshoreSprite(ctx, sprites, 3, boatX - 53, 145, 106, 106); }
-    if (s.rowing) { ctx.strokeStyle = "#a7d8d3"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(boatX - 15, 236); ctx.lineTo(boatX - 45, 253); ctx.moveTo(boatX + 15, 236); ctx.lineTo(boatX + 48, 253); ctx.stroke(); }
-    ctx.fillStyle = "#f1d08b"; ctx.fillRect(288, s.paddle - 38, 15, 76); ctx.fillStyle = "#fff0c4"; ctx.fillRect(292, s.paddle - 34, 3, 68);
-    ctx.strokeStyle = "#50d5f5"; ctx.lineWidth = 2; ctx.strokeRect(285, s.paddle - 39, 20, 78); ctx.fillStyle = "#e9fbff"; ctx.fillRect(286, s.paddle - 12, 18, 24);
-    for (let i = 0; i < 6; i++) {
-      const y = 50 + i * 60, aiming = i === s.head && s.telegraph > 0;
-      const scales = ctx.createLinearGradient(700, y - 16, 740, y + 16); scales.addColorStop(0, aiming ? "#cb814c" : "#284b69"); scales.addColorStop(.5, aiming ? "#e4b16c" : "#5d879a"); scales.addColorStop(1, "#152a40");
-      ctx.fillStyle = scales; ctx.beginPath(); ctx.ellipse(717, y, 23, 15, -.15, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#08101c"; ctx.beginPath(); ctx.moveTo(695, y + 1); ctx.lineTo(720, y + 6); ctx.lineTo(698, y + 10); ctx.fill();
-      ctx.fillStyle = "#f5dfac"; for (let tooth = 0; tooth < 3; tooth++) { ctx.beginPath(); ctx.moveTo(697 + tooth * 6, y + 2); ctx.lineTo(701 + tooth * 6, y + 2); ctx.lineTo(699 + tooth * 6, y + 8); ctx.fill(); }
-      ctx.fillStyle = aiming ? "#ffdb87" : "#4cd8ee"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = aiming ? 14 : 5; ctx.beginPath(); ctx.ellipse(712, y - 7, 5, 3, -.3, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-    }
-    for (const a of s.strikes) { ctx.fillStyle = a.reflected ? "#98e1bb" : "#ed977e"; ctx.beginPath(); ctx.arc(a.x, a.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = a.reflected ? "#98e1bb70" : "#ed977e70"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x - a.vx * .09, a.y - a.vy * .09); ctx.stroke(); }
-    for (const a of s.strikes) { const g = ctx.createRadialGradient(a.x, a.y, 1, a.x, a.y, 24); g.addColorStop(0, "#fff0bbee"); g.addColorStop(.25, a.reflected ? "#7fffcabb" : "#ff9a31bb"); g.addColorStop(1, "#f6540000"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a.x, a.y, 24, 0, Math.PI * 2); ctx.fill(); }
-    ctx.font = "14px monospace"; ctx.fillStyle = "#cbddd8"; ctx.fillText("CHARYBDIS", 24, 30); ctx.fillText("SCYLLA", 686, 30); ctx.fillText("SHIELD", 270, 387); sceneFrame(ctx, 800, 400);
-  });
-  function paddle(e: React.PointerEvent<HTMLCanvasElement>) { const r = e.currentTarget.getBoundingClientRect(); if (active) act({ type: "paddle", y: (e.clientY - r.top) / r.height * 400 }); }
-  return <div className="m-strait-game"><canvas ref={canvas} width={800} height={400} className="m-canvas m-strait-canvas" aria-label={`Shield at ${Math.round(s.paddle)}. Ship distance from vortex ${Math.round(s.boat)}. ${s.strikes.filter(a => !a.reflected).length} strikes incoming. Move with Up and Down; hold Space to row.`} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); paddle(e); }} onPointerMove={e => { if (e.buttons) paddle(e); }}>Twin-paddle game board. Use the controls below.</canvas><div className="m-vortex-meter"><span>Vortex</span><meter min="0" max="85" value={s.boat}/><span>Open sea</span></div><div className="m-controls m-button-row"><button className="a-btn" disabled={!active} onClick={() => act({ type: "paddle", y: s.paddle - 32 })}>Shield ↑</button><button className={"a-btn a-primary m-row-hold" + (s.rowing ? " m-held" : "")} disabled={!active} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); act({ type: "row", held: true }); }} onPointerUp={() => act({ type: "row", held: false })} onPointerCancel={() => act({ type: "row", held: false })} onLostPointerCapture={() => act({ type: "row", held: false })} onKeyDown={e => { if ([" ", "Enter"].includes(e.key)) { e.preventDefault(); act({ type: "row", held: true }); } }} onKeyUp={e => { if ([" ", "Enter"].includes(e.key)) { e.preventDefault(); act({ type: "row", held: false }); } }} onBlur={() => act({ type: "row", held: false })}>{s.rowing ? "Rowing!" : "Hold to row"}<kbd>SPACE</kbd></button><button className="a-btn" disabled={!active} onClick={() => act({ type: "paddle", y: s.paddle + 32 })}>Shield ↓</button></div><p className="m-help">Up / Down for shield · Hold Space to row · Drag on the sea to aim the shield</p></div>;
-}
 
 export function MythicGame({ state, active, act, still }: { state: MythicState; still: boolean } & Controls) {
   if (state.id === "cyclops") return <GridGame state={state} active={active} act={act}/>;
   if (state.id === "circe") return <PotionGame state={state} active={active} act={act}/>;
   // The Sirens' rhythm passage is drawn by scenes/sirens-scene.tsx.
-  if (state.id === "scylla") return <StraitGame state={state} active={active} act={act} still={still}/>;
+  // Scylla & Charybdis is drawn by scenes/strait-scene.tsx.
   // The bow is drawn in the 3D hall (hall-game.tsx), never here.
   return null;
 }

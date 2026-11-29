@@ -38,7 +38,7 @@ export const encounterSounds: Record<TrialId, SoundName[]> = {
   aeolus: [...round, "flap", "blessing", "precise", "hull-crack", "wind", "sea", "creak"],
   circe: [...round, "glass-tick", "clink", "plop", "fizz", "coin", "curse", "hall-air", "torch"],
   sirens: [...round, "siren-note", "lyre", "song-won", "song-lost", "sea", "creak", "beat-drum", "beat-tick", "beat-pad", "perfect-chime", "note-miss"],
-  scylla: [...round, "hiss", "strike", "clang", "ting", "hull-crack", "splash", "oar", "sea", "whirlpool", "creak"],
+  scylla: [...round, "hiss", "strike", "clang", "ting", "hull-crack", "splash", "oar", "sea", "whirlpool", "creak", "thunder"],
   calypso: [...round, "hop", "driftwood", "rescue", "charge", "thunder", "hit", "splash-big", "rain", "wind", "distant-thunder"],
   bow: [...round, "bow-draw", "bow-release", "arrow", "thunk", "ting", "gust", "hall-air", "torch"],
 };
@@ -78,7 +78,10 @@ export function danger(s: GameState, frame: AudioFrame): { tension: number; peri
   }
   if (s.id === "cyclops") return { tension: s.phase === "warning" ? 0.9 : 0.4, peril: hitPeril(s.hits, 3) };
   if (s.id === "sirens") return { tension: clamp01(0.2 + s.temptation / 100), peril: clamp01((s.temptation - 60) / 35) };
-  if (s.id === "scylla") return { tension: clamp01(Math.max((frame.loops.whirlpool ?? 0) * 0.8, s.telegraph > 0 ? 0.75 : 0.35)), peril: Math.max(hitPeril(s.hits, 5), clamp01((22 - s.boat) / 18)) };
+  if (s.id === "scylla") {
+    const warned = s.attacks.some(a => !a.result && s.clock >= a.warnAt);
+    return { tension: clamp01(Math.max((frame.loops.whirlpool ?? 0) * 0.8, warned ? 0.75 : 0.35, s.phase / 3.5)), peril: Math.max(hitPeril(s.hits, 5), clamp01((14 - s.escape) / 12)) };
+  }
   // Circe's brew and Antinous at the bow: a rival ahead tightens the music, and more so as the end nears.
   const behind = s.rivalScore > s.score;
   if (s.id === "circe") {
@@ -167,12 +170,24 @@ function mythic(prev: MythicState | null, s: MythicState, frame: AudioFrame) {
   } else if (s.id === "scylla") {
     frame.scene = "strait";
     loops.row = s.rowing && !s.done ? 1 : 0;
-    loops.whirlpool = clamp01(s.pull / 16);
+    // Charybdis grows louder as her undertow strengthens, and roars when she surges.
+    loops.whirlpool = s.done ? 0 : clamp01(0.25 + s.pull / 2.2 + (s.surging ? 0.2 : 0));
     if (!prev || prev.id !== "scylla") return;
-    if (s.telegraph > 0 && prev.telegraph <= 0) cues.push({ sound: "hiss", pan: 0.6 });
-    if (s.strikes.length > prev.strikes.length) cues.push({ sound: "strike", pan: 0.5 });
-    if (s.successes > prev.successes) cues.push({ sound: "clang", pan: -0.2 }, ...(s.score - prev.score >= 200 ? [{ sound: "ting" as const, delay: 0.05 }] : []));
-    if (s.hits > prev.hits) cues.push({ sound: "hull-crack" }, { sound: "splash", delay: 0.06 });
+    // Each head is heard from its side of the cliff: the warning hiss as it rears, the strike as it lunges.
+    const side = (head: number) => 0.35 + (head % 2) * 0.3;
+    for (const a of s.attacks) {
+      if (a.warnAt > prev.clock && a.warnAt <= s.clock) cues.push({ sound: "hiss", pan: side(a.head), gain: a.phase ? 1 : 0.8 });
+      if (a.launchAt > prev.clock && a.launchAt <= s.clock) cues.push({ sound: "strike", pan: side(a.head) });
+    }
+    if (s.judged > prev.judged && s.judge) {
+      const pan = -0.25;
+      if (s.judge.grade === "perfect") cues.push({ sound: "clang", pan }, { sound: "ting", delay: 0.04 }, { sound: "ting", delay: 0.12, rate: 1.5, gain: 0.7 });
+      else if (s.judge.grade === "blocked") cues.push({ sound: "clang", pan, gain: 0.85 });
+      else cues.push({ sound: "hull-crack", pan }, { sound: "splash", delay: 0.06, pan });
+    }
+    // A new phase: thunder over the strait.
+    if (s.phase > prev.phase && s.phase >= 1) cues.push({ sound: "thunder", gain: s.phase === 1 ? 0.5 : 0.8 });
+    if (s.rowing && !prev.rowing) cues.push({ sound: "oar", gain: 0.8 });
   } else {
     frame.scene = "hall";
     if (!prev || prev.id !== "bow") return;

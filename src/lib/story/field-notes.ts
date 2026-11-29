@@ -9,7 +9,7 @@ export const fieldNotes: Record<TrialId, { region: string; bonus: string; lesson
   aeolus: { region: "THE KEEPER OF WINDS", bonus: "Collect a blessing without clipping the gate", lesson: "Short taps maintain altitude. Center the opening for a perfect passage. Green amphorae repair the hull.", keys: ["SPACE", "W / ↑"] },
   circe: { region: "THE ENCHANTED ISLE OF AEAEA", bonus: "Build chain reactions to send curses", lesson: "Match three. Moly purifies adjacent swine. The faint piece shows exactly where your stack will land.", keys: ["A / D", "W", "SPACE"] },
   sirens: { region: "THE SINGING ROCKS", bonus: "Finish the song without a missed note", lesson: "Strike each string as its note reaches the golden line. Unbroken hits raise your multiplier; a miss raises temptation.", keys: ["A", "S", "D", "F"] },
-  scylla: { region: "THE STRAIT OF TWO TERRORS", bonus: "Center a parry · +200 and a rowing boost", lesson: "Gold lines reveal the next attack. Catch a strike at the shield's center for a perfect parry. Keep rowing away from Charybdis.", keys: ["↑ / ↓", "SPACE", "DRAG"] },
+  scylla: { region: "THE STRAIT OF TWO TERRORS", bonus: "Perfect parry · +250 and a surge of escape", lesson: "A glowing mouth and a purple lane mark each strike. Move the shield to that lane and release Space before it lands; raise it at the last moment for a perfect parry. Row between strikes, or Charybdis drags you back.", keys: ["↑ / ↓", "SPACE"] },
   calypso: { region: "THE STORM BEYOND OGYGIA", bonus: "Three driftwood pieces repair one life at shore", lesson: "Hop toward the bright driftwood bundles. Each current offers one bundle per crossing. Red marks warn of a locked lightning strike.", keys: ["WASD", "SPACE"] },
   bow: { region: "THE GREAT HALL OF ITHACA", bonus: "Send one arrow through all twelve axes", lesson: "Aim into the draught: the gauge shows which way it blows. Draw fully for the flattest flight, and let go before your arm trembles. Antinous wins ties.", keys: ["AIM: MOUSE / ARROWS", "DRAW: HOLD CLICK / SPACE"] },
 };
@@ -64,7 +64,11 @@ export function encounterCue(s: GameState): { title: string; detail: string; val
   }
   if (s.id === "circe") return { title: s.bank > 0 ? "CURSES READY TO SEND" : "BREAK CIRCE'S SPELL", detail: "Match three, purify swine with moly, and chain clears to pressure Circe.", value: `${s.chains} chains · ${s.bank} curses`, fill: Math.min(1, s.bank / 4) };
   if (s.id === "sirens") return { title: s.phase === "tutorial" ? "PRACTICE · FOUR NOTES" : `SECTION ${s.section} OF ${s.sections}`, detail: "Press the matching key when a note reaches the golden line.", value: `Combo ${s.combo}`, fill: Math.min(1, s.temptation / 100), danger: s.temptation >= 70 };
-  if (s.id === "scylla") return { title: s.telegraph ? `HEAD ${s.head + 1} IS AIMING` : s.rowing ? "OARS IN THE WATER" : "KEEP ROWING · SPACE", detail: "Meet a strike at the shield's center for a perfect parry and a burst of distance.", value: `${s.successes} deflected`, fill: s.boat / 85, danger: s.boat < 22 };
+  if (s.id === "scylla") {
+    const warned = s.attacks.filter(a => !a.result && s.clock >= a.warnAt).sort((a, b) => a.hitAt - b.hitAt)[0];
+    const lanes = ["HIGH", "MIDDLE", "LOW"];
+    return { title: warned ? `${lanes[warned.lane]} STRIKE COMING` : s.rowing ? "OARS IN THE WATER" : "ROW · HOLD SPACE", detail: warned ? "Move the shield to the glowing lane and release Space before it lands." : "Row between strikes; the undertow drags you back while the oars rest.", value: `Escape ${Math.round(s.escape)}%`, fill: s.escape / 100, danger: s.escape < 12 || s.hits >= 4 };
+  }
   if (s.id === "bow") {
     const turns = s.practice ? 1 : BOW.turns, value = `You ${s.score} · Antinous ${s.rivalScore}`, fill = (s.shots.length + s.rivalShots.length) / (turns * 2);
     if (s.phase === "player") return {

@@ -1,5 +1,5 @@
 import { type TrialId, type LegacyTrialId, type Difficulty, type OpponentPlan, type AttemptSummary } from "./arcade.ts";
-import { newMythic, mythicAction, tickMythic, mythicSummary, type BowState, type MythicState, type SongState, type Action } from "../encounters/mythic.ts";
+import { newMythic, mythicAction, tickMythic, mythicSummary, type BowState, type MythicState, type SongState, type Action, type StraitState } from "../encounters/mythic.ts";
 import { newAdventure, adventureAction, tickAdventure, adventureSummary, mazePath, type AdventureState, type AdventureAction, type AdventureId } from "../encounters/odyssey-games.ts";
 import {
   newCave,
@@ -73,11 +73,12 @@ export function gameSummary(s: GameState): AttemptSummary {
 
 /** The AI runtime for engines that expose one, for the inspector to read. */
 export const isSong = (s: GameState): s is SongState => s.id === "sirens";
-export const aiRuntimeOf = (s: GameState): AIRuntime | null => (isCave(s) || isBow(s) || isSong(s) ? s.ai : null);
+export const isStrait = (s: GameState): s is StraitState => s.id === "scylla";
+export const aiRuntimeOf = (s: GameState): AIRuntime | null => (isCave(s) || isBow(s) || isSong(s) || isStrait(s) ? s.ai : null);
 
 /** The menu an engine is waiting on the model to choose from, if any. */
 export function pendingMenu(s: GameState): DecisionMenu | null {
-  const pending = isBow(s) || isSong(s) || isCave(s) ? s.decision : null;
+  const pending = isBow(s) || isSong(s) || isCave(s) || isStrait(s) ? s.decision : null;
   return pending && !pending.choice && !pending.failed ? pending.menu : null;
 }
 

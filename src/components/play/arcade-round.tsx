@@ -3,19 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, LogOut, Play, RotateCcw, Settings as SettingsIcon } from "lucide-react";
 import { difficultyNames, planLabel, planNames, trialFor, trials, type Difficulty, type OpponentPlan, type TrialId } from "../../lib/arcade/arcade";
 import { statusLabel } from "../../lib/encounters/mythic";
-import {
-  createGame,
-  gameAction,
-  tickGame,
-  isAdventure,
-  isBow,
-  isCave,
-  isSong,
-  demonstrate,
-  pendingMenu,
-  type GameAction,
-  type GameState,
-} from "../../lib/arcade/arcade-runtime";
+import { createGame, gameAction, tickGame, isAdventure, isBow, isCave, isSong, demonstrate, pendingMenu, type GameAction, type GameState, isStrait } from "../../lib/arcade/arcade-runtime";
 import { DecisionDirector, type ChoiceAction } from "../../lib/arcade/decisions";
 import { AthenaCounsel } from "./athena-counsel";
 import { adventureStatus } from "../../lib/encounters/odyssey-games";
@@ -42,7 +30,7 @@ import { AIInspector, nextMode, type InspectorMode } from "../ai/ai-inspector";
 import { InsightsDrawer } from "../ai/insights-drawer";
 import { TrialCinematic } from "./trial-cinematic";
 import { useTrialAssets } from "../../lib/assets/preload";
-import { PLAN_EFFECTS, bowFeed, caveFeed, planFeed, planRuntime, songFeed } from "../../lib/ai/feeds";
+import { PLAN_EFFECTS, bowFeed, caveFeed, planFeed, planRuntime, songFeed, straitFeed } from "../../lib/ai/feeds";
 import { CommentarySubtitle, EncounterCodex } from "./encounter-codex";
 import { emptyLog, logEvent, logLine, type RoundLog } from "../../lib/arcade/report";
 import { TrialRecorder, type AttemptDraft } from "../../lib/delphi/telemetry";
@@ -395,10 +383,6 @@ export function ArcadeRound({
             const dy = Number(held.current.has("arrowdown") || held.current.has("s")) - Number(held.current.has("arrowup") || held.current.has("w"));
             if (dx || dy) next = gameAction(next, { type: "move", dx: dx ? dx : 0, dy: dx ? 0 : dy });
           }
-          if (next.id === "scylla" && "paddle" in next) {
-            const direction = Number(held.current.has("arrowdown") || held.current.has("s")) - Number(held.current.has("arrowup") || held.current.has("w"));
-            if (direction) next = gameAction(next, { type: "paddle", y: next.paddle + direction * 310 * pending / 1000 });
-          }
           if (isBow(next) && next.phase === "player") {
             // Held arrows or WASD steer the sight about 90 stage pixels a second; Shift slows it to 22 for fine adjustment.
             const dx = Number(held.current.has("arrowright") || held.current.has("d")) - Number(held.current.has("arrowleft") || held.current.has("a"));
@@ -457,9 +441,11 @@ export function ArcadeRound({
         e.preventDefault();
       if (k === " " && (e.target as HTMLElement).closest("button")) return;
       if (state.id === "scylla" && ["arrowup", "arrowdown", "w", "s", " "].includes(k)) {
+        // The shield steps one lane per press; Space holds the oars.
         e.preventDefault();
-        held.current.add(k);
+        if (e.repeat) return;
         if (k === " ") act({ type: "row", held: true });
+        else act({ type: "guard-step", dir: k === "arrowup" || k === "w" ? -1 : 1 });
         return;
       }
       if (isAdventure(state) && state.id === "lotus" && ["arrowleft", "arrowright", "arrowup", "arrowdown", "w", "a", "s", "d"].includes(k)) {
@@ -548,7 +534,7 @@ export function ArcadeRound({
     };
   }, [phase, inspector]);
 
-  const feed = isCave(round) ? caveFeed(round) : isBow(round) ? bowFeed(round) : isSong(round) ? songFeed(round) : planFeed(planned, difficulty, round.elapsed, [{ key: "now", label: "Right now", value: round.rivalLine || "Watching" }]);
+  const feed = isCave(round) ? caveFeed(round) : isBow(round) ? bowFeed(round) : isSong(round) ? songFeed(round) : isStrait(round) ? straitFeed(round) : planFeed(planned, difficulty, round.elapsed, [{ key: "now", label: "Right now", value: round.rivalLine || "Watching" }]);
   const status = statusOf(round);
   // The HUD's one-line rival indicator: the live feed's headline for the rivals that decide
   // in play, otherwise the engine's own current line, shortened to its first sentence.
@@ -563,7 +549,7 @@ export function ArcadeRound({
     : practice
       ? "Practice · not saved"
       : modelPrepared
-        ? decisions && (id === "bow" || id === "sirens" || id === "cyclops")
+        ? decisions && (id === "bow" || id === "sirens" || id === "cyclops" || id === "scylla")
           ? "Your rival picks each move live, from options the game has checked. F3 shows its reasoning."
           : `The game chose this tactic from your last attempts.${effect ? ` ${effect}` : ""}`
         : "The rival reacts as you play.";
@@ -662,14 +648,14 @@ export function ArcadeRound({
           mode={inspector}
           onMode={chooseInspector}
           onPause={pause}
-          intent={phase === "active" && !demo && id !== "sirens" ? { who: trial.character, text: intentText } : null}
+          intent={phase === "active" && !demo && id !== "sirens" && id !== "scylla" ? { who: trial.character, text: intentText } : null}
           scene={scene || isBow(round)}
         />
       }
       overlay={
         <>
           {veil}
-          {phase === "active" && id !== "sirens" && <CommentarySubtitle line={latest} id={id} still={still} />}
+          {phase === "active" && id !== "sirens" && id !== "scylla" && <CommentarySubtitle line={latest} id={id} still={still} />}
           {phase === "active" && isBow(round) && decisions && (
             <AthenaCounsel
               state={round}

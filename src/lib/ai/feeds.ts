@@ -16,6 +16,8 @@ import type { PlanId, TrialId } from "../arcade/arcade.ts";
 import type { CaveState } from "../encounters/cave-runner.ts";
 import { BOW, draughtAllowance, songBeat, type BowState, type SongState } from "../encounters/mythic.ts";
 import { laneRecords, noteName, weakestLane } from "./sirens.ts";
+import { guardName, landingChance, restingShares } from "./scylla.ts";
+import type { StraitState } from "../encounters/scylla-boss.ts";
 
 /** What each pre-round plan changes in the five encounters without live in-game decisions. */
 export const PLAN_EFFECTS: Partial<Record<TrialId, Partial<Record<PlanId, string>>>> = {
@@ -40,9 +42,9 @@ export const PLAN_EFFECTS: Partial<Record<TrialId, Partial<Record<PlanId, string
     hoard: "Circe plans two drops ahead and banks her curses until your board is crowded.",
   },
   scylla: {
-    patrol: "Each head strikes in turn along a fixed ladder.",
-    pincer: "Heads strike around your shield while Charybdis pulls.",
-    undertow: "Charybdis pulls hardest while a head is striking.",
+    patrol: "Scylla's phase planner leans toward ladders and strikes around your resting guard.",
+    pincer: "Scylla's phase planner leans toward twin-head alternation and combinations.",
+    undertow: "Scylla's phase planner leans toward plans where Charybdis surges during warnings.",
   },
 };
 
@@ -196,4 +198,23 @@ export function caveFeed(s: CaveState): InspectorFeed {
     });
   }
   return { runtime: s.ai, difficulty: s.difficulty, metrics, distribution, headline, lanes, elapsed: s.elapsed, ...(pending ? { pending } : {}) };
+}
+
+/**
+ * Scylla. While a phase plays, the plan her phase planner chose and the record
+ * it was chosen from; between phases, the plans it is weighing for the next.
+ */
+export function straitFeed(s: StraitState): InspectorFeed {
+  const pending = s.decision && !s.decision.choice && !s.decision.failed ? s.decision.menu : undefined;
+  const judged = s.laneHits.map((h, l) => h + s.laneBlocks[l]);
+  const chance = landingChance(s);
+  const rest = restingShares(s.model);
+  const metrics: AIMetric[] = [
+    { key: "record", label: "Strikes landed per lane", value: judged.some(n => n) ? [0, 1, 2].map(l => `${guardName(l)} ${s.laneHits[l]}/${judged[l]}`).join(" · ") : "none judged yet", detail: `the planner's landing estimate: ${[0, 1, 2].map(l => `${Math.round(chance[l] * 100)}%`).join(" / ")}` },
+    { key: "rest", label: "Where your shield rests", value: rest.total >= 1000 ? [0, 1, 2].map(l => `${guardName(l)} ${Math.round(rest.shares[l] * 100)}%`).join(" · ") : "not measured yet", detail: "time-weighted; older habits fade" },
+    { key: "undertow", label: "Charybdis", value: `${s.pull.toFixed(2)}% escape a second${s.surging ? " (surging)" : ""}`, detail: "while the oars rest; a third of it while you row" },
+    { key: "plan", label: "This phase", value: s.strategy ? s.strategy.label : "practice strikes", detail: s.strategy ? `chosen once, at the start of phase ${s.phase}` : "the plan for phase 1 is weighed during practice" },
+  ];
+  const headline = pending ? `Weighing ${pending.options.length} plans for phase ${s.nextPhase > s.phase ? s.nextPhase : 1}` : s.done ? "The strait is behind you" : s.phase ? `Phase ${s.phase}: ${s.strategy?.label ?? ""}` : "Practice strikes";
+  return { runtime: s.ai, difficulty: s.difficulty, metrics, headline, elapsed: s.elapsed, ...(pending ? { pending } : {}) };
 }

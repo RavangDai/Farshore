@@ -56,10 +56,10 @@ export function trackersFor(s: GameState): Track[] {
     { icon: <Target size={13} />, label: "Perfect strikes", value: String(s.perfects) },
   ];
   if (s.id === "scylla") return [
-    { icon: <Ship size={13} />, label: "From the vortex", value: `${Math.round(s.boat)}`, fill: s.boat / 85, warn: s.boat < 25 },
-    { icon: <Shield size={13} />, label: "Deflections", value: String(s.successes) },
-    { icon: <Timer size={13} />, label: "Strait clears in", value: clock(s.duration - s.elapsed) },
-    { icon: <Heart size={13} />, label: "Hits taken", value: String(s.hits), warn: s.hits >= 2 },
+    { icon: <Ship size={13} />, label: "Escape", value: `${Math.round(s.escape)}%`, fill: s.escape / 100, warn: s.escape < 12 },
+    { icon: <Shield size={13} />, label: "Strikes blocked", value: `${s.blocks} (${s.perfects} perfect)` },
+    { icon: <Timer size={13} />, label: "Phase", value: s.phase ? `${s.phase} of 3` : "Practice" },
+    { icon: <Heart size={13} />, label: "Hull", value: `${5 - s.hits} of 5`, warn: s.hits >= 3 },
   ];
   if (s.id === "bow") return [
     { icon: <Target size={13} />, label: "Shot", value: `${Math.min(5, s.shots.length + (s.phase === "player" ? 1 : 0))} / 5`, pips: [s.shots.length, 5] },

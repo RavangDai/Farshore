@@ -258,22 +258,20 @@ class StraitProbe implements Probe<StraitState> {
   private struck = [0, 0, 0];
   private lowest = 100;
   seen(prev: StraitState, next: StraitState, dt: number, note: (cause: string, where?: string) => void) {
+    if (next.phase < 1) return;
     this.ms += dt;
     if (next.rowing) this.rowMs += dt;
-    this.lowest = Math.min(this.lowest, next.boat);
-    const band = (y: number) => (y < 133 ? 0 : y > 266 ? 2 : 1);
-    this.bands[band(next.paddle)] += dt;
-    if (next.hits > prev.hits) {
-      const missed = prev.strikes.find(p => !p.reflected && p.x > 300 && !next.strikes.some(n => n.head === p.head && Math.abs(n.x - p.x) < 40));
-      const at = missed ? band(missed.y) : -1;
-      if (at >= 0) this.struck[at]++;
-      note("one of Scylla's heads", at >= 0 ? ["high on the hull", "amidships", "low on the hull"][at] : undefined);
+    this.lowest = Math.min(this.lowest, next.escape);
+    this.bands[next.guard] += dt;
+    if (next.hits > prev.hits && next.judge) {
+      this.struck[next.judge.lane]++;
+      note("one of Scylla's heads", ["high on the hull", "amidships", "low on the hull"][next.judge.lane]);
     }
   }
   read(s: StraitState): Reading {
     const b = shares(["high", "middle", "low"], this.bands);
-    const metrics: Metrics = { deflected: s.successes, hitsTaken: s.hits, rowing: share(this.rowMs, this.ms), shieldHigh: b.pct[0], shieldMiddle: b.pct[1], shieldLow: b.pct[2], closestToVortex: Math.round(this.lowest), progress: share(Math.min(s.elapsed, s.duration), s.duration) };
-    return { metrics, labels: b.topName ? { favouriteShield: b.topName } : {}, rival: s.rivalLine };
+    const metrics: Metrics = { deflected: s.blocks, perfectParries: s.perfects, hitsTaken: s.hits, rowing: share(this.rowMs, this.ms), shieldHigh: b.pct[0], shieldMiddle: b.pct[1], shieldLow: b.pct[2], closestToVortex: Math.round(this.lowest), progress: Math.round(s.maxEscape), phaseReached: s.phase };
+    return { metrics, labels: b.topName ? { favouriteShield: b.topName } : {}, rival: s.strategy ? `Scylla's last plan: ${s.strategy.label}` : s.rivalLine };
   }
 }
 
@@ -316,7 +314,7 @@ function lossCause(s: GameState, last: Setback | undefined): string {
   if (isAdventure(s)) return s.hits >= 3 ? last?.cause ?? "three hits" : "the storm closing in as time ran out";
   if (s.id === "circe") return /time is over/i.test(s.feedback) ? "Circe's larger brew when time ran out" : "a board filled to the ceiling";
   if (s.id === "sirens") return "the song's temptation";
-  if (s.id === "scylla") return s.boat <= 0 ? "the whirlpool" : "five strikes on the hull";
+  if (s.id === "scylla") return s.escape <= 0 ? "the whirlpool" : "five strikes on the hull";
   if (s.id === "bow") return "Antinous' higher count of axes";
   return last?.cause ?? "";
 }

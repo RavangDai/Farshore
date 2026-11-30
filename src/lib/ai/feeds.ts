@@ -212,7 +212,7 @@ export function straitFeed(s: StraitState): InspectorFeed {
   const metrics: AIMetric[] = [
     { key: "record", label: "Strikes landed per lane", value: judged.some(n => n) ? [0, 1, 2].map(l => `${guardName(l)} ${s.laneHits[l]}/${judged[l]}`).join(" · ") : "none judged yet", detail: `the planner's landing estimate: ${[0, 1, 2].map(l => `${Math.round(chance[l] * 100)}%`).join(" / ")}` },
     { key: "rest", label: "Where your shield rests", value: rest.total >= 1000 ? [0, 1, 2].map(l => `${guardName(l)} ${Math.round(rest.shares[l] * 100)}%`).join(" · ") : "not measured yet", detail: "time-weighted; older habits fade" },
-    { key: "undertow", label: "Charybdis", value: `${s.pull.toFixed(2)}% escape a second${s.surging ? " (surging)" : ""}`, detail: "while the oars rest; a third of it while you row" },
+    { key: "undertow", label: "Charybdis", value: `current ${(-s.flow).toFixed(1)} m/s toward her eye${s.surging ? " (surging)" : ""}`, detail: `the ship ${s.vel >= 0 ? "pulls away" : "drifts in"} at ${Math.abs(s.vel).toFixed(1)} m/s, ${Math.round(s.pos)} m from the eye; she pulls harder the closer it drifts` },
     { key: "plan", label: "This phase", value: s.strategy ? s.strategy.label : "practice strikes", detail: s.strategy ? `chosen once, at the start of phase ${s.phase}` : "the plan for phase 1 is weighed during practice" },
   ];
   const headline = pending ? `Weighing ${pending.options.length} plans for phase ${s.nextPhase > s.phase ? s.nextPhase : 1}` : s.done ? "The strait is behind you" : s.phase ? `Phase ${s.phase}: ${s.strategy?.label ?? ""}` : "Practice strikes";

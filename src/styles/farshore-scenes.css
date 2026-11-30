@@ -934,7 +934,7 @@
 .hud2-escape .hud2-label { font-size: max(11px, 1.6cqh); letter-spacing: 0.18em; color: #e8f6f4; }
 .hud2-escape .hud2-label b { font-size: max(13px, 2.3cqh); color: #ffffff; }
 .hud2-escape-bar { position: relative; display: block; height: 9px; border-radius: 99px; background: #0009; box-shadow: inset 0 0 0 1.5px #d9b26a88; overflow: hidden; }
-.hud2-escape-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #12a7b8, #4ff0e8); box-shadow: 0 0 12px #4ff0e8aa; transition: width 0.25s linear; }
+.hud2-escape-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #12a7b8, #4ff0e8); box-shadow: 0 0 12px #4ff0e8aa; }
 .hud2-escape[data-low] .hud2-escape-bar > i { background: linear-gradient(90deg, #b8292b, #ff7a5a); box-shadow: 0 0 12px #ff5a4a; animation: fs-chase-pulse 0.8s ease-in-out infinite; }
 .hud2-strait-clock strong { font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {

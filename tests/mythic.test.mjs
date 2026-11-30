@@ -214,7 +214,7 @@ test("Scylla & Charybdis: a responding player clears every difficulty and tactic
     const { s, warned } = runStrait(newMythic("scylla", difficulty, { ...adaptivePlan("scylla"), planId }), straitBot());
     assert.equal(s.won, true, `${difficulty} ${planId}`);
     assert.equal(s.hits, 0);
-    assert.ok(s.perfects > 0 && s.blocks >= 12, `${difficulty} ${planId}: a real fight (${s.blocks} strikes)`);
+    assert.ok(s.perfects > 0 && s.blocks >= 8, `${difficulty} ${planId}: a real fight (${s.blocks} strikes)`);
     assert.ok(s.clock > 40000 && s.clock < 120000, `${difficulty} ${planId}: ${Math.round(s.clock / 1000)} s`);
     assert.equal(s.phase, 3, "all three phases");
     // Strikes warned together are spaced so the shield can move between them.

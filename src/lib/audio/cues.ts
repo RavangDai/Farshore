@@ -80,7 +80,7 @@ export function danger(s: GameState, frame: AudioFrame): { tension: number; peri
   if (s.id === "sirens") return { tension: clamp01(0.2 + s.temptation / 100), peril: clamp01((s.temptation - 60) / 35) };
   if (s.id === "scylla") {
     const warned = s.attacks.some(a => !a.result && s.clock >= a.warnAt);
-    return { tension: clamp01(Math.max((frame.loops.whirlpool ?? 0) * 0.8, warned ? 0.75 : 0.35, s.phase / 3.5)), peril: Math.max(hitPeril(s.hits, 5), clamp01((14 - s.escape) / 12)) };
+    return { tension: clamp01(Math.max((frame.loops.whirlpool ?? 0) * 0.8, warned ? 0.75 : 0.35, s.phase / 3.5)), peril: Math.max(hitPeril(s.hits, 5), clamp01((16 - s.escape) / 12)) };
   }
   // Circe's brew and Antinous at the bow: a rival ahead tightens the music, and more so as the end nears.
   const behind = s.rivalScore > s.score;
@@ -169,10 +169,13 @@ function mythic(prev: MythicState | null, s: MythicState, frame: AudioFrame) {
     if (s.done && !prev.done) cues.push({ sound: s.won ? "song-won" : "song-lost" });
   } else if (s.id === "scylla") {
     frame.scene = "strait";
-    loops.row = s.rowing && !s.done ? 1 : 0;
-    // Charybdis grows louder as her undertow strengthens, and roars when she surges.
-    loops.whirlpool = s.done ? 0 : clamp01(0.25 + s.pull / 2.2 + (s.surging ? 0.2 : 0));
+    // The oars are heard stroke by stroke (below), never on a clock of their own.
+    loops.row = 0;
+    // Charybdis grows louder as her current at the ship strengthens, and roars when she surges.
+    loops.whirlpool = s.done ? 0 : clamp01(0.2 + s.pull / 3.2 + (s.surging ? 0.2 : 0));
     if (!prev || prev.id !== "scylla") return;
+    // Each catch: the blades bite the water as the ship surges, louder the harder the crew pulls against the current.
+    if (s.strokes > prev.strokes) cues.push({ sound: "oar", pan: -0.3, gain: 0.7 + 0.3 * clamp01(s.pull / 2.5) });
     // Each head is heard from its side of the cliff: the warning hiss as it rears, the strike as it lunges.
     const side = (head: number) => 0.35 + (head % 2) * 0.3;
     for (const a of s.attacks) {
@@ -181,13 +184,13 @@ function mythic(prev: MythicState | null, s: MythicState, frame: AudioFrame) {
     }
     if (s.judged > prev.judged && s.judge) {
       const pan = -0.25;
-      if (s.judge.grade === "perfect") cues.push({ sound: "clang", pan }, { sound: "ting", delay: 0.04 }, { sound: "ting", delay: 0.12, rate: 1.5, gain: 0.7 });
+      // A perfect parry rings, and the ship's surge is heard as the water rushes past.
+      if (s.judge.grade === "perfect") cues.push({ sound: "clang", pan }, { sound: "ting", delay: 0.04 }, { sound: "ting", delay: 0.12, rate: 1.5, gain: 0.7 }, { sound: "swish", delay: 0.08, rate: 0.7, gain: 0.8 });
       else if (s.judge.grade === "blocked") cues.push({ sound: "clang", pan, gain: 0.85 });
       else cues.push({ sound: "hull-crack", pan }, { sound: "splash", delay: 0.06, pan });
     }
     // A new phase: thunder over the strait.
     if (s.phase > prev.phase && s.phase >= 1) cues.push({ sound: "thunder", gain: s.phase === 1 ? 0.5 : 0.8 });
-    if (s.rowing && !prev.rowing) cues.push({ sound: "oar", gain: 0.8 });
   } else {
     frame.scene = "hall";
     if (!prev || prev.id !== "bow") return;

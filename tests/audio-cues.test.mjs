@@ -118,7 +118,10 @@ test("Scylla hisses as a head rears, the strike swishes as it lunges, a parry cl
   assert.ok(heard(s, judged("blocked")).includes("clang"));
   assert.ok(heard(s, judged("perfect")).includes("ting"), "a perfect parry rings");
   assert.deepEqual(heard(s, judged("hit")), ["hull-crack", "splash"]);
-  assert.equal(audioFrame(null, { ...s, rowing: true }).loops.row, 1);
+  // The oars are heard at each catch of the stroke, never on a clock of their own.
+  assert.equal(audioFrame(null, { ...s, rowing: true }).loops.row, 0);
+  assert.ok(heard(s, { ...s, rowing: true, strokes: s.strokes + 1 }).includes("oar"), "a catch is heard");
+  assert.ok(!heard(s, { ...s, rowing: true }).includes("oar"), "holding Row between catches is silent");
   assert.ok(audioFrame(null, { ...s, pull: 2.4, surging: true }).loops.whirlpool > audioFrame(null, { ...s, pull: 0.4 }).loops.whirlpool, "Charybdis roars louder as she pulls harder");
 });
 

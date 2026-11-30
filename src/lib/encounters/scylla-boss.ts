@@ -8,9 +8,13 @@
 // a perfect parry, worth bonus points and a surge of escape. A strike that
 // finds no shield damages the hull.
 //
-// Escape progress is the ship's distance through the strait: rowing raises
-// it, Charybdis' undertow lowers it. The passage is won at 100%; it is lost
-// when the hull takes five strikes or the undertow drags escape to nothing.
+// Escape progress is the ship's position in the strait, measured from
+// Charybdis' eye (`strait-physics.ts`). The water runs toward her eye, faster
+// the nearer it is, so a ship at rest drifts in and drifts faster as it goes.
+// Rowing pushes the ship through the water once a stroke; drag fades its
+// momentum after the oars stop. Blocks and perfect parries kick the ship on, a
+// strike knocks it back. The passage is won at 100%; it is lost when the hull
+// takes five strikes or the ship reaches the eye.
 //
 // The encounter opens with two practice strikes (move the shield; row between
 // strikes) and then runs three phases, set by escape progress: slow single
@@ -26,6 +30,7 @@ import { acceptChoice, settle, type ChoiceAction, type PendingDecision } from ".
 import { newRuntime, type AIRuntime } from "../ai/types.ts";
 import { newPlayerModel, observeDwell, observeReaction, observeResolution, type PlayerModel } from "../ai/player-model.ts";
 import { closePhase, commitScylla, evaluateScylla, guardName, scyllaMenu, scyllaPolicy, type ScyllaEvaluation, type ScyllaStrategy, type ScyllaView } from "../ai/scylla.ts";
+import { STRAIT, catchStroke, escapeAt, liftOars, stepHull, type HullBody } from "./strait-physics.ts";
 
 type Base = {
   id: "scylla";
@@ -92,14 +97,16 @@ export type StraitState = Base & {
   /** When the shield last became ready in its lane (moved there, or Row released). */
   guardSince: number;
   rowing: boolean;
-  /** 0-1: how fast the oars are pulling; it builds while Row is held. */
-  speed: number;
-  /** 0-100: the passage. */
+  /** 0-100: the passage, always the ship's position over the strait's length. */
   escape: number;
   maxEscape: number;
-  /** Charybdis' current undertow, in escape % per second. */
+  /** Charybdis' current at the ship, in escape % per second toward her eye. */
   pull: number;
+  /** How hard Charybdis draws now (1 is phase 2 on Normal). */
+  strength: number;
   surging: boolean;
+  /** The last kick a judgement gave the ship (m/s), for the view. */
+  kick: { seq: number; dv: number };
   attacks: Attack[];
   nextId: number;
   group: number;
@@ -122,7 +129,7 @@ export type StraitState = Base & {
   warnedRowMs: number;
   judge: StraitJudge | null;
   judged: number;
-} & StraitMind;
+} & HullBody & StraitMind;
 
 export const HULL = 5;
 export const LANES = 3;
@@ -132,8 +139,8 @@ export function straitTuning(difficulty: Difficulty, practice = false) {
   const tier = ["easy", "normal", "hard"].indexOf(difficulty);
   return {
     tier,
-    startEscape: 15,
-    phaseAt: [0, 0, 40, 70],
+    startEscape: (STRAIT.start / STRAIT.length) * 100,
+    phaseAt: [0, 0, 50, 75],
     /** Warning (rear and glow) before the strike, by phase 1-3. */
     warn: [[1750, 1350, 1150], [1450, 1150, 950], [1200, 950, 800]][tier],
     /** The bolt's flight from the mouth to the shield line. */
@@ -144,14 +151,18 @@ export function straitTuning(difficulty: Difficulty, practice = false) {
     spacing: [700, 560, 460][tier],
     /** How recently the shield must have been raised in the lane for a perfect parry. */
     perfectMs: [320, 260, 200][tier],
-    /** Charybdis' undertow, escape % per second, by phase 1-3. */
-    pull: [0.45, 0.7, 0.95].map(p => p * [0.85, 1, 1.15][tier]),
-    surge: 2,
-    rowGain: [1.25, 1.15, 1.05][tier] * (practice ? 2.6 : 1),
-    /** Escape for holding the line: a block steadies the ship, a perfect parry drives it on. */
-    blockEscape: 1.3,
-    perfectEscape: 2.2,
-    hitEscape: 3,
+    /** Charybdis' strength by phase 1-3 (it scales the whole current), and during the practice strikes. */
+    pull: [0.85, 1, 1.2].map(p => p * [0.85, 1, 1.15][tier] * (practice ? 0.75 : 1)),
+    practicePull: 0.5,
+    /** Charybdis draws harder while a strike is warned, under the surge plan. */
+    surge: 1.7,
+    /** The crew's strength at the oars. */
+    power: [1.1, 1, 0.95][tier] * (practice ? 1.35 : 1),
+    /** During the practice strikes the ship stays between these (m): Charybdis cannot take it, nor can it row clear. */
+    practiceFloor: 16,
+    practiceCeiling: 72,
+    /** Extra rest Scylla takes after a perfect parry on the last strike of an attack (ms). */
+    reel: 350,
     lull: 2400,
   };
 }
@@ -182,11 +193,19 @@ export function newStrait(base: Base, options: { modelDecisions?: boolean }): St
     guard: 1,
     guardSince: 0,
     rowing: false,
-    speed: 0,
-    escape: t.startEscape,
-    maxEscape: t.startEscape,
+    pos: STRAIT.start,
+    vel: 0,
+    stroke: -1,
+    strokes: 0,
+    accel: 0,
+    push: 0,
+    flow: 0,
+    escape: escapeAt(STRAIT.start),
+    maxEscape: escapeAt(STRAIT.start),
     pull: 0,
+    strength: t.practicePull,
     surging: false,
+    kick: { seq: 0, dv: 0 },
     attacks: [],
     nextId: 1,
     group: 0,
@@ -349,8 +368,12 @@ export function straitAction(state: StraitState, action: StraitAction | ChoiceAc
   else if (action.type === "row") {
     if (action.held === s.rowing) return state;
     s.rowing = action.held;
-    // Lowering the oars raises the shield again, in whatever lane it waits.
-    if (!action.held) s.guardSince = s.clock;
+    if (action.held) catchStroke(s);
+    else {
+      liftOars(s);
+      // Lifting the oars raises the shield again, in whatever lane it waits.
+      s.guardSince = s.clock;
+    }
   } else return state;
   return s;
 }
@@ -377,10 +400,12 @@ function judge(s: StraitState, a: Attack) {
       if (perfect) {
         s.perfects++;
         s.score += 250 + Math.min(100, s.combo * 10);
-        s.escape = Math.min(100, s.escape + t.perfectEscape);
       } else s.score += 100 + Math.min(50, s.combo * 5);
-      if (!perfect) s.escape = Math.min(100, s.escape + t.blockEscape);
     }
+    // The parried strike drives the ship on; a perfect parry hardest.
+    kick(s, perfect ? STRAIT.perfectKick : STRAIT.blockKick);
+    // A head parried perfectly on the last strike of its attack reels, and Scylla rests a little longer.
+    if (perfect && s.phase >= 1 && !s.attacks.some(o => o !== a && !o.result && o.group === a.group)) s.schedule = Math.max(s.schedule, s.clock) + t.reel;
     s.feedback = perfect ? "Perfect parry! The head reels back and the ship surges ahead." : practice ? "Blocked. That is how it is done." : "Blocked.";
   } else {
     s.combo = 0;
@@ -388,7 +413,7 @@ function judge(s: StraitState, a: Attack) {
       s.hits++;
       s.misses++;
       s.laneHits[a.lane]++;
-      s.escape = Math.max(0, s.escape - t.hitEscape);
+      kick(s, STRAIT.hitKick);
       s.ai.stats.attacksLanded++;
       s.phaseLanded++;
     }
@@ -401,6 +426,11 @@ function judge(s: StraitState, a: Attack) {
     observeResolution(s.model, a.lane, ready);
   }
   if (a.readyAt >= 0 && !practice) observeReaction(s.model, a.readyAt - a.warnAt);
+}
+
+function kick(s: StraitState, dv: number) {
+  s.vel += dv;
+  s.kick = { seq: s.kick.seq + 1, dv };
 }
 
 function finish(s: StraitState, won: boolean, feedback: string) {
@@ -419,10 +449,6 @@ export function straitTick(state: StraitState, delta: number): StraitState {
   s.elapsed += dt;
   s.clock += dt;
 
-  // The oars build speed while Row is held and lose it when released.
-  s.speed += ((s.rowing ? 1 : 0) - s.speed) * Math.min(1, dt / (s.rowing ? 420 : 260));
-  if (s.speed < 0.001) s.speed = 0;
-
   // Warnings in progress: the habit measures and Charybdis' surge.
   const warned = s.attacks.filter(a => !a.result && s.clock >= a.warnAt && s.clock < a.launchAt);
   s.surging = !!s.strategy?.surge && s.phase >= 1 && warned.length > 0;
@@ -432,10 +458,19 @@ export function straitTick(state: StraitState, delta: number): StraitState {
   }
   for (const a of s.attacks) if (!a.result && a.readyAt < 0 && s.clock >= a.warnAt && !s.rowing && s.guard === a.lane) a.readyAt = s.clock;
 
-  // Charybdis and the oars.
-  const phasePull = s.phase >= 1 ? t.pull[s.phase - 1] : 0;
-  s.pull = phasePull * (s.surging ? t.surge : 1);
-  s.escape = clamp(s.escape + (t.rowGain * s.speed - s.pull * (s.rowing ? 0.35 : 1)) * (dt / 1000), 0, 100);
+  // Charybdis and the oars: the ship moves, and escape is where it is.
+  s.strength = (s.phase >= 1 ? t.pull[s.phase - 1] : t.practicePull) * (s.surging ? t.surge : 1);
+  stepHull(s, dt / 1000, s.rowing, s.strength, t.power);
+  if (s.phase === 0 && s.pos < t.practiceFloor) {
+    s.pos = t.practiceFloor;
+    s.vel = Math.max(0, s.vel);
+  } else if (s.phase === 0 && s.pos > t.practiceCeiling) {
+    s.pos = t.practiceCeiling;
+    s.vel = Math.min(0, s.vel);
+  }
+  s.pos = Math.min(STRAIT.length, Math.max(0, s.pos));
+  s.escape = escapeAt(s.pos);
+  s.pull = (-s.flow / STRAIT.length) * 100;
   s.maxEscape = Math.max(s.maxEscape, s.escape);
   if (s.phase >= 1) observeDwell(s.model, s.guard, dt);
 
@@ -479,7 +514,7 @@ export function straitTick(state: StraitState, delta: number): StraitState {
   }
 
   if (s.hits >= HULL) finish(s, false, "Five strikes breach the hull. Raise the shield into the glowing lane before each strike.");
-  else if (s.escape <= 0 && s.phase >= 1) finish(s, false, "Charybdis drags the ship into her maw. Row between strikes.");
+  else if (s.pos <= 0 && s.phase >= 1) finish(s, false, "Charybdis drags the ship into her maw. Row between strikes.");
   else if (s.escape >= 100) finish(s, true, "The ship slips beyond the six heads and the whirlpool.");
   return s;
 }

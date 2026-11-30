@@ -44,7 +44,7 @@ test("holding Row accelerates the ship away from Charybdis, a surge for every st
   assert.ok(frames[0].vel < 0, "the ship starts in the current's grip");
   const away = frames.find(f => f.vel > 0);
   assert.ok(away && away.t < 2, `moving away within ${away?.t.toFixed(2)} s`);
-  assert.ok(frames.at(-1).pos > 60 + 8, `rowed out to ${frames.at(-1).pos.toFixed(1)} m`);
+  assert.ok(frames.at(-1).pos > 60 + 5, `rowed out to ${frames.at(-1).pos.toFixed(1)} m`);
   // The oars push only while the blades are in the water, and the ship gains speed only then.
   for (const f of frames) {
     if (f.push > 0) assert.ok(inDrive(f.stroke), "push only in the drive");

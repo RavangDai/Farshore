@@ -304,12 +304,12 @@ export type NeckStyle = {
 
 /** One look per head, after the six heads of the reference. */
 export const NECK_STYLES: NeckStyle[] = [
-  { back: [44, 66, 128], lit: [96, 136, 214], belly: [176, 182, 206], eye: "#5ff5d0", crest: "frill", crestColor: "#5d8ee8" },
-  { back: [74, 58, 138], lit: [132, 112, 210], belly: [196, 186, 172], eye: "#b8f5a0", crest: "ridge", crestColor: "#d8ccb0" },
-  { back: [58, 76, 112], lit: [110, 140, 186], belly: [170, 178, 196], eye: "#6fe8ff", crest: "spots", crestColor: "#6fe8ff" },
-  { back: [70, 46, 128], lit: [140, 98, 214], belly: [188, 172, 204], eye: "#ff9a5a", crest: "fins", crestColor: "#a65cf0" },
-  { back: [92, 96, 138], lit: [156, 162, 206], belly: [206, 200, 196], eye: "#ffc04a", crest: "scutes", crestColor: "#c9cde6" },
-  { back: [56, 56, 120], lit: [110, 110, 196], belly: [196, 190, 170], eye: "#ffd34a", crest: "bones", crestColor: "#e2d6b4" },
+  { back: [62, 78, 140], lit: [118, 142, 206], belly: [150, 156, 184], eye: "#5ff5d0", crest: "frill", crestColor: "#4f7fd6" },
+  { back: [80, 70, 146], lit: [140, 126, 206], belly: [168, 160, 176], eye: "#b8f5a0", crest: "ridge", crestColor: "#cfc3a6" },
+  { back: [70, 86, 126], lit: [124, 148, 190], belly: [150, 158, 178], eye: "#6fe8ff", crest: "spots", crestColor: "#6fe8ff" },
+  { back: [82, 62, 148], lit: [150, 118, 214], belly: [164, 150, 186], eye: "#ff9a5a", crest: "fins", crestColor: "#9a5ae6" },
+  { back: [100, 104, 146], lit: [160, 166, 206], belly: [178, 174, 180], eye: "#ffc04a", crest: "scutes", crestColor: "#b9bdd8" },
+  { back: [70, 70, 136], lit: [126, 126, 200], belly: [172, 166, 156], eye: "#ffd34a", crest: "bones", crestColor: "#d8ccaa" },
 ];
 
 /**
@@ -320,70 +320,65 @@ export const NECK_STYLES: NeckStyle[] = [
 export function neckSkin(i: number) {
   const style = NECK_STYLES[i];
   return cachedLayer(`strait-neck-${i}`, 256, 64, (g, w, h) => {
-    // Round body: dark at both edges, lit a third of the way from the back.
+    // Round body: shadowed at both edges, the back catching the light a third of the way in.
     const body = g.createLinearGradient(0, 0, 0, h);
-    body.addColorStop(0, rgb(style.belly, 0.42));
-    body.addColorStop(0.1, rgb(style.belly, 0.82));
-    body.addColorStop(0.3, rgb(style.belly, 0.96));
-    body.addColorStop(0.42, rgb(style.belly, 0.7));
-    body.addColorStop(0.46, rgb(style.back, 0.55));
-    body.addColorStop(0.62, rgb(style.back, 1.05));
-    body.addColorStop(0.8, rgb(style.lit, 0.95));
-    body.addColorStop(0.93, rgb(style.back, 0.8));
-    body.addColorStop(1, rgb(style.back, 0.35));
+    body.addColorStop(0, rgb(style.belly, 0.38));
+    body.addColorStop(0.12, rgb(style.belly, 0.78));
+    body.addColorStop(0.28, rgb(style.belly, 0.92));
+    body.addColorStop(0.4, rgb(style.belly, 0.7));
+    body.addColorStop(0.47, rgb(style.back, 0.62));
+    body.addColorStop(0.62, rgb(style.back, 0.95));
+    body.addColorStop(0.76, rgb(style.lit, 0.92));
+    body.addColorStop(0.86, rgb(style.back, 0.82));
+    body.addColorStop(1, rgb(style.back, 0.36));
     g.fillStyle = body;
     g.fillRect(0, 0, w, h);
-    // Belly plates: broad bands across the pale side, each shaded like a lapped plate.
-    for (let x = 0; x < w; x += 11) {
-      const plate = g.createLinearGradient(x, 0, x + 11, 0);
-      plate.addColorStop(0, "rgba(40,30,40,0.32)");
-      plate.addColorStop(0.25, "rgba(255,250,240,0.16)");
-      plate.addColorStop(1, "rgba(40,30,40,0.05)");
-      g.fillStyle = plate;
-      g.fillRect(x, 3, 11, h * 0.4);
+    // The grain of scales: painted texture, not a pattern of dots.
+    const grain = g.createPattern(grainTile(), "repeat");
+    if (grain) {
+      g.save();
+      g.globalCompositeOperation = "overlay";
+      g.globalAlpha = 0.55;
+      g.setTransform(0.5, 0, 0, 0.35, i * 37, 0);
+      g.fillStyle = grain;
+      g.fillRect(-i * 80, 0, w * 3, h * 3);
+      g.restore();
     }
-    // Scales on the back: offset rows of lapped arcs, lit on their upper edge.
-    for (let row = 0; row < 5; row++) {
-      const y = h * 0.47 + row * 6.2;
-      const size = 7 - row * 0.4;
-      for (let x = (row % 2) * size; x < w + size; x += size * 1.7) {
-        g.fillStyle = rgb(style.back, 0.82 + hash(x * 0.37 + row) * 0.25);
-        g.beginPath();
-        g.ellipse(x % w, y, size, size * 0.72, 0, 0, Math.PI);
-        g.fill();
-        g.strokeStyle = rgb(style.lit, 1.05, 0.55);
-        g.lineWidth = 1;
-        g.beginPath();
-        g.ellipse(x % w, y, size, size * 0.72, 0, Math.PI * 0.15, Math.PI * 0.85);
-        g.stroke();
-        g.strokeStyle = "rgba(8,6,24,0.45)";
-        g.beginPath();
-        g.ellipse(x % w, y + 1.5, size, size * 0.72, 0, Math.PI * 0.05, Math.PI * 0.4);
-        g.stroke();
-      }
+    // Scales on the back, irregular and soft.
+    for (let k = 0; k < 140; k++) {
+      const x = hash(k * 1.31 + i) * w, y = h * (0.5 + hash(k * 2.17 + i) * 0.42);
+      const sz = 3 + hash(k * 3.7 + i) * 4;
+      g.fillStyle = `rgba(10,8,30,${0.1 + hash(k * 5.3) * 0.12})`;
+      g.beginPath();
+      g.ellipse(x, y + 1.2, sz, sz * 0.6, 0, 0, Math.PI);
+      g.fill();
+      g.fillStyle = rgb(style.lit, 1, 0.12 + hash(k * 7.9) * 0.14);
+      g.beginPath();
+      g.ellipse(x, y - 0.6, sz * 0.8, sz * 0.4, 0, Math.PI, Math.PI * 2);
+      g.fill();
+    }
+    // Belly plates: broad and faint.
+    for (let x = 0; x < w; x += 16) {
+      g.strokeStyle = "rgba(40,30,50,0.2)";
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(x, 3);
+      g.quadraticCurveTo(x + 3, h * 0.22, x, h * 0.42);
+      g.stroke();
     }
     if (style.crest === "spots")
       for (let x = 6; x < w; x += 23) {
-        g.fillStyle = "rgba(111,232,255,0.75)";
+        g.fillStyle = "rgba(111,232,255,0.55)";
         g.beginPath();
-        g.ellipse(x, h * 0.74 + (x % 3) * 2, 4, 2.6, 0, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = "rgba(220,255,255,0.6)";
-        g.beginPath();
-        g.ellipse(x - 1, h * 0.73, 1.6, 1, 0, 0, Math.PI * 2);
+        g.ellipse(x, h * 0.72 + (x % 3) * 2, 3.5, 2.2, 0, 0, Math.PI * 2);
         g.fill();
       }
-    if (style.crest === "ridge")
-      for (let x = 0; x < w; x += 32) {
-        g.fillStyle = "rgba(30,20,60,0.25)";
-        g.fillRect(x, h * 0.48, 9, h * 0.5);
-      }
-    // A seam between belly and back.
-    g.strokeStyle = "rgba(14,10,30,0.6)";
-    g.lineWidth = 1.5;
+    // A soft seam between belly and back.
+    g.strokeStyle = "rgba(14,10,30,0.32)";
+    g.lineWidth = 2;
     g.beginPath();
-    g.moveTo(0, h * 0.445);
-    g.lineTo(w, h * 0.445);
+    g.moveTo(0, h * 0.455);
+    g.lineTo(w, h * 0.455);
     g.stroke();
   });
 }

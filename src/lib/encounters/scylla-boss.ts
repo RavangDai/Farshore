@@ -153,11 +153,11 @@ export function straitTuning(difficulty: Difficulty, practice = false) {
     perfectMs: [320, 260, 200][tier],
     /** Charybdis' strength by phase 1-3 (it scales the whole current), and during the practice strikes. */
     pull: [0.85, 1, 1.2].map(p => p * [0.85, 1, 1.15][tier] * (practice ? 0.75 : 1)),
-    practicePull: 0.5,
+    practicePull: 0.65,
     /** Charybdis draws harder while a strike is warned, under the surge plan. */
     surge: 1.7,
     /** The crew's strength at the oars. */
-    power: [1.1, 1, 0.95][tier] * (practice ? 1.35 : 1),
+    power: [1, 1, 0.95][tier] * (practice ? 1.35 : 1),
     /** During the practice strikes the ship stays between these (m): Charybdis cannot take it, nor can it row clear. */
     practiceFloor: 16,
     practiceCeiling: 72,

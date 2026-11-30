@@ -906,6 +906,30 @@
 .st2-guard i { display: block; width: 9px; height: 5px; border-radius: 3px; background: #ffffff22; }
 .st2-guard i[data-on] { background: #ffd36a; box-shadow: 0 0 8px #ffd36a; }
 .st2-guard i[data-down] { background: #8a6a2a; box-shadow: none; }
+/* Row while Scylla recovers; stop and block when she gathers a strike. */
+.st2-space[data-safe]:not([data-on]) { box-shadow: 0 0 0 1px #6ff0e4aa, 0 0 16px #3fd8cc66; }
+.st3-cue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(2.2cqh + 3.4em);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  border-radius: 99px;
+  font: 600 clamp(11px, 1.8cqh, 15px)/1.2 var(--fs-font-ui);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+  background: rgba(4, 12, 22, 0.66);
+  box-shadow: inset 0 0 0 1px #6ff0e455;
+  color: #c8f5f0;
+  transition: color 0.15s, box-shadow 0.15s;
+}
+.st3-cue i { width: 8px; height: 8px; border-radius: 50%; background: #4ff0e0; box-shadow: 0 0 8px #4ff0e0; }
+.st3-cue[data-mode="defend"] { color: #ead8ff; box-shadow: inset 0 0 0 1px #b46bffaa, 0 0 18px #8b3dff55; }
+.st3-cue[data-mode="defend"] i { background: #c77dff; box-shadow: 0 0 10px #c77dff; }
 @container (max-aspect-ratio: 5/4) {
   .st2-tutorial { top: 4cqh; }
   .st2-controls { font-size: clamp(14px, 3.2cqw, 20px); bottom: 1.5cqh; }

@@ -26,16 +26,16 @@ export const STRAIT = {
   near: 6.5,
   reach: 36,
   /** Water drag on the speed through the water: linear (1/s) and quadratic (1/m). */
-  drag: 0.7,
-  dragQuad: 0.02,
+  drag: 0.45,
+  dragQuad: 0.025,
   /** One stroke (s), the share of it that is the drive, and the oars' peak push (m/s²). */
   strokeSeconds: 0.9,
   drive: 0.45,
-  push: 14,
+  push: 10.5,
   /** Speed kicks (m/s): a perfect parry and a block drive the ship on; a strike knocks it back toward the eye. */
-  perfectKick: 2.5,
-  blockKick: 1,
-  hitKick: -4,
+  perfectKick: 2.2,
+  blockKick: 0.9,
+  hitKick: -3,
   /** The physics substep (s). */
   substep: 1 / 120,
 } as const;

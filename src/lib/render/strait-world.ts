@@ -50,15 +50,15 @@ export const WATERLINE: V[] = [
   { x: 680, y: 676 },
 ];
 /** The ship's size at the ship line. */
-export const SHIP_SCALE = 0.62;
+export const SHIP_SCALE = 0.66;
 
-/** Charybdis' eye on the stage. */
-export const EYE: V = { x: 104, y: 806 };
-/** The ship's course: the hull's heading on the stage (up and to the right, toward the open strait). */
-const HEADING = (-8 * Math.PI) / 180;
+/** Charybdis' eye on the stage: on the ship's own row of water, at the left of the strait. */
+export const EYE: V = { x: 70, y: 742 };
+/** The ship's course: level across the strait, so its distance from the eye reads directly. */
+const HEADING = 0;
 export const COURSE: V = { x: Math.cos(HEADING), y: Math.sin(HEADING) };
-/** Stage pixels the ship's anchor moves from the eye's grip (0%) to open water (100%). */
-export const TRAVEL = 470;
+/** Stage pixels the ship's anchor moves from the eye's grip (0%) to open water (100%): its bow ends under Scylla's crag. */
+export const TRAVEL = 525;
 
 const STERN = WATERLINE[0];
 /** Where the anchor sits when the stern touches the eye: the moment Charybdis takes the ship. */
@@ -95,6 +95,14 @@ export const LANE_NAMES = ["High", "Middle", "Low"] as const;
 export function lanePoints(anchor: V, scale: number): V[] {
   return SHIELD_REF.lanes.map(y => ({ x: anchor.x + (SHIELD_REF.x - HULL_ANCHOR.x) * scale, y: anchor.y + (y - HULL_ANCHOR.y) * scale }));
 }
+
+// ---------------------------------------------------------------------------
+// Scylla's crag
+// ---------------------------------------------------------------------------
+
+/** Where the crag's sea-facing edge runs at stage row `y` (the water shader paints the rock right of it with the same line). */
+export const cragEdge = (y: number) =>
+  1050 + Math.max(0, 560 - y) * 0.42 + Math.max(0, 230 - y) * 0.9 + Math.sin(y / 37) * 9 + Math.sin(y / 17 + 1.3) * 5 + Math.sin(y / 71 + 0.4) * 12;
 
 // ---------------------------------------------------------------------------
 // The swell: the long waves the hull rides. The water shader sums the same waves.

@@ -1,0 +1,81 @@
+{
+  "assets": [
+    {
+      "path": "public/assets/aeolus/ocean.webp",
+      "width": 1672,
+      "height": 941,
+      "alpha": false,
+      "description": "Scrolling water background, use mirrored or overlapped tiling if edges show seams."
+    },
+    {
+      "path": "public/assets/aeolus/coastline-01.png",
+      "width": 887,
+      "height": 377,
+      "alpha": true,
+      "description": "Decorative coastline with a Greek arch; collision must follow the solid rock edge."
+    },
+    {
+      "path": "public/assets/aeolus/coastline-02.png",
+      "width": 887,
+      "height": 302,
+      "alpha": true,
+      "description": "Alternate coastline segment for the channel."
+    },
+    {
+      "path": "public/assets/aeolus/island.png",
+      "width": 667,
+      "height": 431,
+      "alpha": true,
+      "description": "Small standalone rocky island obstacle."
+    },
+    {
+      "path": "public/assets/aeolus/harbor.png",
+      "width": 884,
+      "height": 425,
+      "alpha": true,
+      "description": "Destination island with dock."
+    },
+    {
+      "path": "public/assets/aeolus/ship.png",
+      "width": 818,
+      "height": 708,
+      "alpha": true,
+      "description": "Player ship facing screen right. Rotate slightly around the hull center."
+    },
+    {
+      "path": "public/assets/aeolus/buoy.png",
+      "width": 355,
+      "height": 568,
+      "alpha": true,
+      "description": "One gate marker; place two together to define a navigable gate."
+    },
+    {
+      "path": "public/assets/aeolus/aeolus.png",
+      "width": 780,
+      "height": 550,
+      "alpha": true,
+      "description": "Cloud-shaped wind god antagonist, decorative upper background."
+    },
+    {
+      "path": "public/assets/aeolus/wind-blue.png",
+      "width": 511,
+      "height": 203,
+      "alpha": true,
+      "description": "Optional normal current effect; direction must match simulation."
+    },
+    {
+      "path": "public/assets/aeolus/wind-gold.png",
+      "width": 487,
+      "height": 206,
+      "alpha": true,
+      "description": "Optional speed boost effect."
+    },
+    {
+      "path": "public/assets/aeolus/wind-purple.png",
+      "width": 525,
+      "height": 214,
+      "alpha": true,
+      "description": "Optional crosswind effect."
+    }
+  ]
+}

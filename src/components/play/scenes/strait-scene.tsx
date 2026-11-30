@@ -79,7 +79,7 @@ const MASTHEAD: V = { x: 331, y: 266 };
 const HAND: V = { x: 553, y: 557 };
 const LOWERED: V = { x: 590, y: 606 };
 const FEET: V[] = [{ x: 445, y: 648 }, { x: 552, y: 629 }];
-const OAR_LENGTH = 160;
+const OAR_LENGTH = 168;
 
 type Pop = { text: string; sub: string; at: V; born: number; color: string; big: boolean };
 type Reflect = { from: V; head: number; born: number };
@@ -442,13 +442,13 @@ function strokeNow(s: StraitState, sinceMs: number) {
 
 /** One oar's geometry in reference coordinates: the port, the loom's end and the blade. */
 function oarGeometry(port: V, sweep: number, lift: number, i: number) {
-  const ang = 1.12 - 0.34 * sweep + (i - 2) * 0.015;
+  const ang = 0.98 - 0.3 * sweep + (i - 2) * 0.012;
   const dir = { x: Math.cos(ang), y: Math.sin(ang) };
   const tip = { x: port.x + dir.x * OAR_LENGTH, y: port.y + dir.y * OAR_LENGTH - lift };
   const bdir = { x: tip.x - port.x, y: tip.y - port.y };
   const bl = Math.hypot(bdir.x, bdir.y) || 1;
   const u = { x: bdir.x / bl, y: bdir.y / bl };
-  return { tip, dir: u, blade: { x: tip.x + u.x * 22, y: tip.y + u.y * 22 } };
+  return { tip, dir: u, blade: { x: tip.x + u.x * 34, y: tip.y + u.y * 34 } };
 }
 
 // ---------------------------------------------------------------------------
@@ -474,6 +474,7 @@ function drawStrait(f: SceneFrame, s: StraitState, fx: StraitFx, now: number, sh
   const anchorFlat = shipAnchor(pos);
   const scale = shipScaleAt(anchorFlat);
   const danger = clamp01(1 - pos / 70);
+  const maw = clamp01(1 - pos / 42) ** 2;
 
   // The swell under the stern and the bow; the hull follows it on a spring, so it rides the waves a moment behind them.
   const stern = shipPoint(WATERLINE[0], anchorFlat, scale, 0), bow = shipPoint(WATERLINE[WATERLINE.length - 1], anchorFlat, scale, 0);
@@ -485,7 +486,7 @@ function drawStrait(f: SceneFrame, s: StraitState, fx: StraitFx, now: number, sh
   const length = Math.hypot(bow.x - stern.x, bow.y - stern.y);
   const heaveTarget = ((hs + hb) / 2) * move;
   // The bow lifts on a crest and as the oars drive; a kick jolts it.
-  const tiltTarget = (-(hb - hs) / length) * 0.9 * move - s.accel * 0.0032 * move + Math.sin(t / 1900) * 0.006 * move;
+  const tiltTarget = (-(hb - hs) / length) * 0.9 * move - s.accel * 0.005 * move + Math.sin(t / 1900) * 0.006 * move - 0.13 * maw;
   const ship = fx.ship;
   if (!ship.ready) {
     ship.heave = heaveTarget;
@@ -498,8 +499,8 @@ function drawStrait(f: SceneFrame, s: StraitState, fx: StraitFx, now: number, sh
     return [x + nv * step, nv];
   };
   [ship.heave, ship.heaveV] = spring(ship.heave, ship.heaveV, heaveTarget, 5);
-  [ship.tilt, ship.tiltV] = spring(ship.tilt, ship.tiltV, Math.max(-0.08, Math.min(0.08, tiltTarget)), 6);
-  const anchor = { x: anchorFlat.x, y: anchorFlat.y - ship.heave };
+  [ship.tilt, ship.tiltV] = spring(ship.tilt, ship.tiltV, Math.max(-0.08 - 0.13 * maw, Math.min(0.08, tiltTarget)), 6);
+  const anchor = { x: anchorFlat.x, y: anchorFlat.y - ship.heave + 22 * scale * maw };
   const tilt = ship.tilt;
   const toShip = (p: V) => shipPoint(p, anchor, scale, tilt);
   const lanes = lanePoints(anchor, scale);
@@ -645,7 +646,8 @@ function drawStrait(f: SceneFrame, s: StraitState, fx: StraitFx, now: number, sh
   c.translate(-HULL_ANCHOR.x, -HULL_ANCHOR.y);
   drawShip(f, fx, s, T, move, through);
   c.restore();
-  drawWaterline(f, anchorFlat, scale, tilt, ship.heave, hs, hb, T, through);
+  drawWaterline(f, anchorFlat, scale, tilt, ship.heave - 22 * scale * maw, hs, hb, T, through);
+  if (maw > 0.02) drawMaw(f, toShip(WATERLINE[0]), maw, T, s.strength);
   drawOars(f, fx, oars, toShip, bladeIn, scale, T);
   drawShield(f, fx, lanes, toShip(HAND), toShip(LOWERED), scale);
   drawBolts(f, s, fx, now, impactX, lanes, pose);
@@ -774,7 +776,7 @@ function drawSky(f: SceneFrame, fx: StraitFx, left: number, right: number, top: 
   g.addColorStop(1, "#2b3e52");
   c.fillStyle = g;
   c.fillRect(left, top, right - left, HORIZON + 1 - top);
-  const clouds = cachedLayer("strait-clouds", 1100, 300, (g2, cw, ch) => {
+  const clouds = cachedLayer("strait-clouds-tiled", 1100, 300, (g2, cw, ch) => {
     for (let i = 0; i < 46; i++) {
       const x = hash(i * 3.7) * cw, y = 30 + hash(i * 9.1) ** 1.4 * ch * 0.8, r = 50 + hash(i * 5.3) * 110;
       const grad = g2.createRadialGradient(x, y, r * 0.1, x, y, r);
@@ -782,9 +784,15 @@ function drawSky(f: SceneFrame, fx: StraitFx, left: number, right: number, top: 
       grad.addColorStop(0, dark ? "rgba(14,18,32,0.75)" : "rgba(70,82,110,0.45)");
       grad.addColorStop(1, "rgba(14,18,32,0)");
       g2.fillStyle = grad;
-      g2.beginPath();
-      g2.ellipse(x, y, r * 1.6, r * 0.55, 0, 0, Math.PI * 2);
-      g2.fill();
+      for (const shift of [-cw, 0, cw]) {
+        g2.save();
+        g2.translate(shift, 0);
+        g2.fillStyle = grad;
+        g2.beginPath();
+        g2.ellipse(x, y, r * 1.6, r * 0.55, 0, 0, Math.PI * 2);
+        g2.fill();
+        g2.restore();
+      }
     }
   });
   const drift = (f.still ? 0 : t * 0.004) % 1100;
@@ -906,7 +914,7 @@ function drawDebris(f: SceneFrame, fx: StraitFx, s: StraitState, step: number, s
     c.ellipse(st.x, st.y + 2 * depth, img.width * 0.6 * depth, img.height * 0.35 * depth, 0, 0, Math.PI * 2);
     c.fill();
     c.translate(st.x, st.y);
-    c.scale(1, 0.62);
+    c.scale(1, 0.42);
     c.rotate(d.angle);
     c.drawImage(img, (-img.width / 2) * depth, (-img.height / 2) * depth, img.width * depth, img.height * depth);
     c.restore();
@@ -1003,7 +1011,7 @@ const bez = (p: Pt[], u: number): Pt => {
 function drawNeck(c: CanvasRenderingContext2D, i: number, p: Pt[], w0: number, w1: number, breathe: number, glow: number, T: number) {
   const style = NECK_STYLES[i];
   const skin = neckSkin(i);
-  const N = 44;
+  const N = 48;
   const pts: { q: Pt; len: number }[] = [];
   let len = 0;
   for (let k = 0; k <= N; k++) {
@@ -1026,11 +1034,13 @@ function drawNeck(c: CanvasRenderingContext2D, i: number, p: Pt[], w0: number, w
     const a = pts[k].q, b = pts[k + 1].q;
     const seg = Math.hypot(b.x - a.x, b.y - a.y);
     const wd = width((k + 0.5) / N);
-    const tex = Math.min(250, (pts[k].len * 0.9) % 252);
+    // The skin is read as far along the strip as the slice runs along the neck, so it never steps.
+    const tex = (pts[k].len * 0.9) % 250;
+    const span = Math.max(0.5, Math.min(255.5 - tex, seg * 0.9));
     c.setTransform(base);
     c.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
     c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
-    c.drawImage(skin, tex, 0, 4, 64, -seg / 2 - 0.9, -wd / 2, seg + 1.8, wd);
+    c.drawImage(skin, tex, 0, span, 64, -seg / 2 - 0.7, -wd / 2, seg + 1.4, wd);
   }
   c.setTransform(base);
   // An inked edge on both sides, and the cold light catching the outer one.
@@ -1105,7 +1115,7 @@ function drawNeck(c: CanvasRenderingContext2D, i: number, p: Pt[], w0: number, w
       c.strokeStyle = `rgba(185,110,255,${al * glow})`;
       c.lineWidth = lw;
       c.beginPath();
-      for (let k = 2; k <= N; k++) {
+      for (let k = 3; k <= N; k++) {
         const sp = spine(k, -6);
         if (k === 2) c.moveTo(sp.x, sp.y);
         else c.lineTo(sp.x, sp.y);
@@ -1216,15 +1226,15 @@ function drawLanes(f: SceneFrame, s: StraitState, now: number, impactX: number, 
   const { c, t } = f;
   // The three lanes, faint, from the bow to the foot of the crag.
   c.save();
-  c.setLineDash([16, 14]);
-  c.lineWidth = 2.2;
+  c.lineWidth = 1.6;
+  c.strokeStyle = "rgba(220,240,255,0.1)";
+  c.beginPath();
   for (let lane = 0; lane < 3; lane++) {
-    c.strokeStyle = "rgba(220,240,255,0.16)";
-    c.beginPath();
     c.moveTo(impactX + 30, lanes[lane].y);
     c.lineTo(joinX(lanes[lane].y), lanes[lane].y);
-    c.stroke();
   }
+  c.stroke();
+  c.setLineDash([16, 14]);
   // A warned lane burns violet, its dashes running toward the ship.
   const warned = s.attacks.filter(a => !a.result && now >= a.warnAt);
   for (const a of warned) {
@@ -1419,30 +1429,43 @@ function drawWaterline(f: SceneFrame, anchorFlat: V, scale: number, tilt: number
     const hullAt = shipPoint(p, { x: anchorFlat.x, y: anchorFlat.y - heave }, scale, tilt);
     return { x: hullAt.x, y: Math.max(hullAt.y - 6 * scale, flat.y - water) };
   });
-  const depth = 20 * scale / 0.62;
+  const depth = (12 * scale) / 0.62;
   c.save();
-  const g = c.createLinearGradient(0, pts[pts.length - 1].y - 4, 0, pts[0].y + depth);
-  g.addColorStop(0, "rgba(8,38,50,0.92)");
-  g.addColorStop(1, "rgba(5,26,36,0.96)");
-  c.fillStyle = g;
-  c.beginPath();
-  pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
-  for (let i = pts.length - 1; i >= 0; i--) c.lineTo(pts[i].x + 4, pts[i].y + depth + i * 1.5);
-  c.closePath();
-  c.fill();
+  // A band of sea over the hull's foot, solid at the surface and gone a few pixels down.
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const g = c.createLinearGradient(0, Math.min(a.y, b.y), 0, Math.max(a.y, b.y) + depth);
+    g.addColorStop(0, "rgba(7,36,48,0.9)");
+    g.addColorStop(0.55, "rgba(7,36,48,0.55)");
+    g.addColorStop(1, "rgba(7,36,48,0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(a.x - 0.5, a.y);
+    c.lineTo(b.x + 0.5, b.y);
+    c.lineTo(b.x + 0.5, b.y + depth);
+    c.lineTo(a.x - 0.5, a.y + depth);
+    c.closePath();
+    c.fill();
+  }
   // Foam along the line, churning harder with speed.
   const speed = clamp01(through / 5);
   c.lineCap = "round";
-  for (let pass = 0; pass < 2; pass++) {
-    c.strokeStyle = pass ? "rgba(236,252,250,0.85)" : "rgba(150,220,220,0.45)";
-    c.lineWidth = (pass ? 2.4 : 6) * scale / 0.62;
-    c.setLineDash(pass ? [10 + 8 * speed, 7] : []);
-    c.lineDashOffset = f.still ? 0 : -T * (20 + 70 * speed);
-    c.beginPath();
-    pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y + 1) : c.moveTo(p.x, p.y + 1)));
-    c.stroke();
+  // Foam breaking along the line in uneven clots that stream aft as the ship drives.
+  const run = f.still ? 0 : T * (18 + 60 * speed);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    for (let x = 0; x < len; x += 7) {
+      const u = (x + ((run * 7) % 7)) / len;
+      if (u > 1) continue;
+      const k = i * 31 + Math.floor((x + run * 7) / 7);
+      const sz = (1.5 + 2.6 * hash(k * 1.7)) * (0.8 + 0.6 * speed) * (scale / 0.62);
+      c.fillStyle = `rgba(232,252,250,${0.35 + 0.5 * hash(k * 2.9)})`;
+      c.beginPath();
+      c.ellipse(lerp(a.x, b.x, u), lerp(a.y, b.y, u) + 1 + hash(k * 4.3) * 2, sz * 1.8, sz * 0.7, -0.24, 0, Math.PI * 2);
+      c.fill();
+    }
   }
-  c.setLineDash([]);
   // The bow wave.
   const b = pts[pts.length - 1];
   if (speed > 0.05) {
@@ -1453,6 +1476,27 @@ function drawWaterline(f: SceneFrame, anchorFlat: V, scale: number, tilt: number
       c.ellipse(b.x - 6 + Math.cos(a) * 6, b.y + 2 + Math.sin(a) * 2, (6 + 10 * speed) * scale / 0.62, 3 * scale / 0.62, -0.25, 0, Math.PI * 2);
       c.fill();
     }
+  }
+  c.restore();
+}
+
+/** Charybdis closing on the stern: arcs of foam wheeling round her eye and over the hull's foot. */
+function drawMaw(f: SceneFrame, stern: V, grip: number, T: number, strength: number) {
+  const { c } = f;
+  const r = Math.max(40, Math.hypot(stern.x - EYE.x, (stern.y - EYE.y) / 0.36));
+  const spin = f.still ? 0 : T * (1.2 + strength);
+  c.save();
+  c.translate(EYE.x, EYE.y);
+  c.scale(1, 0.36);
+  c.lineCap = "round";
+  for (let k = 0; k < 7; k++) {
+    const rr = r * (0.55 + k * 0.12);
+    const a0 = -spin * (1.4 - k * 0.1) + k * 1.7;
+    c.strokeStyle = `rgba(220,250,248,${(0.55 - k * 0.05) * grip})`;
+    c.lineWidth = (9 - k * 0.8) * (0.6 + 0.4 * grip);
+    c.beginPath();
+    c.arc(0, 0, rr, a0, a0 + 0.9 + 0.5 * grip);
+    c.stroke();
   }
   c.restore();
 }
@@ -1485,35 +1529,44 @@ function drawOars(f: SceneFrame, fx: StraitFx, oars: ReturnType<typeof oarGeomet
     c.moveTo(port.x + 1.5 * s, port.y - 1.5 * s);
     c.lineTo(tip.x + 1.5 * s, tip.y - 1.5 * s);
     c.stroke();
-    // The blade.
+    // The blade: a long flat paddle, half under the surface while it pulls.
     const d = { x: blade.x - tip.x, y: blade.y - tip.y };
     const dl = Math.hypot(d.x, d.y) || 1;
     const n = { x: -d.y / dl, y: d.x / dl };
-    const bw = 8 * s;
+    const bw = 6.5 * s;
+    c.save();
+    c.globalAlpha = bladeIn ? 0.5 : 1;
     c.fillStyle = "#7a4d27";
     c.strokeStyle = "#3d2511";
-    c.lineWidth = 1.4 * s;
+    c.lineWidth = 1.3 * s;
     c.beginPath();
-    c.moveTo(tip.x + n.x * 2, tip.y + n.y * 2);
-    c.quadraticCurveTo(tip.x + d.x * 0.5 + n.x * bw, tip.y + d.y * 0.5 + n.y * bw, blade.x + d.x * 0.25, blade.y + d.y * 0.25);
-    c.quadraticCurveTo(tip.x + d.x * 0.5 - n.x * bw, tip.y + d.y * 0.5 - n.y * bw, tip.x - n.x * 2, tip.y - n.y * 2);
+    c.moveTo(tip.x + n.x * 2.5 * s, tip.y + n.y * 2.5 * s);
+    c.lineTo(tip.x + d.x * 0.25 + n.x * bw, tip.y + d.y * 0.25 + n.y * bw);
+    c.quadraticCurveTo(blade.x + n.x * bw, blade.y + n.y * bw, blade.x + d.x * 0.06, blade.y + d.y * 0.06);
+    c.quadraticCurveTo(blade.x - n.x * bw, blade.y - n.y * bw, tip.x + d.x * 0.25 - n.x * bw, tip.y + d.y * 0.25 - n.y * bw);
+    c.lineTo(tip.x - n.x * 2.5 * s, tip.y - n.y * 2.5 * s);
     c.closePath();
     c.fill();
     c.stroke();
-    // Under the surface: the water closes over the blade and boils white behind it as it pulls.
+    c.restore();
+    // Where the loom enters the water: a lip of foam, and white water churned aft as the blade pulls.
     if (bladeIn) {
-      const mid = { x: (tip.x + blade.x) / 2, y: (tip.y + blade.y) / 2 };
-      c.fillStyle = "rgba(8,44,56,0.62)";
+      const e = { x: tip.x + d.x * 0.15, y: tip.y + d.y * 0.15 };
+      c.save();
+      c.strokeStyle = "rgba(232,252,250,0.9)";
+      c.lineWidth = 2.2 * s;
+      c.lineCap = "round";
       c.beginPath();
-      c.ellipse(mid.x + 4 * s, mid.y + 6 * s, 16 * s, 7 * s, -0.3, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = "rgba(225,250,250,0.75)";
+      c.ellipse(e.x, e.y, 11 * s, 3.6 * s, -0.24, 0.15 * Math.PI, 0.95 * Math.PI);
+      c.stroke();
+      c.fillStyle = "rgba(225,250,250,0.55)";
       for (let k = 0; k < 4; k++) {
-        const a = (f.still ? 0 : T * 11) + k * 1.6 + i;
+        const a = (f.still ? 0 : T * 9) + k * 1.7 + i;
         c.beginPath();
-        c.ellipse(mid.x - 8 * s + Math.cos(a) * 7 * s, mid.y + 4 * s + Math.sin(a) * 2 * s, 5 * s, 2.2 * s, -0.25, 0, Math.PI * 2);
+        c.ellipse(e.x - (8 + k * 7) * s, e.y + (2 + Math.sin(a) * 1.5) * s, (5 - k * 0.8) * s, 1.8 * s, -0.24, 0, Math.PI * 2);
         c.fill();
       }
+      c.restore();
     }
     c.fillStyle = "#d8a441";
     c.beginPath();

@@ -202,13 +202,13 @@ vec3 crag(vec2 st, float edge) {
   // Shade under each block's overhang; light on its upper-left lip.
   col *= 1.0 - 0.3 * smoothstep(-0.05, 0.45, inCell.y);
   // Cracks: deep between the masses, finer and broken between blocks.
-  float width = 0.02 + 0.05 * noise(st / 40.0);
+  float width = 0.012 + 0.035 * noise(st / 40.0);
   float crack = (1.0 - smoothstep(0.004, width, v.y)) * smoothstep(0.25, 0.5, noise(st / 26.0 + 3.0));
-  float rift = 1.0 - smoothstep(0.006, 0.05, mass.y);
+  float rift = 1.0 - smoothstep(0.004, 0.032, mass.y);
   float lip = (1.0 - smoothstep(0.02, 0.12, v.y)) * step(inCell.y + inCell.x * 0.4, -0.12);
   col += vec3(0.20, 0.22, 0.24) * lip * 0.5;
-  col *= 1.0 - 0.7 * crack;
-  col *= 1.0 - 0.85 * rift;
+  col *= 1.0 - 0.5 * crack;
+  col *= 1.0 - 0.7 * rift;
   // Hairline fractures running down the faces.
   float fracture = smoothstep(0.93, 0.985, noise(vec2(st.x / 2.2 + noise(st / 30.0) * 6.0, st.y / 40.0)));
   col *= 1.0 - 0.45 * fracture * (1.0 - up);

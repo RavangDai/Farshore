@@ -144,9 +144,10 @@ export const UNITS_PER_METRE = TRAVEL / STRAIT.length;
  * feels (`currentAt`), plus the swirl that turns it into a whirlpool. The
  * swirl is drawn only; the ship's keel holds its course through it.
  */
+const EYE_WORLD = toWorld(EYE.x, EYE.y);
+
 export function flowAt(x: number, z: number, strength: number) {
-  const eye = toWorld(EYE.x, EYE.y);
-  const dx = x - eye.x, dz = z - eye.z;
+  const dx = x - EYE_WORLD.x, dz = z - EYE_WORLD.z;
   const d = Math.max(1, Math.hypot(dx, dz));
   // Distance from the eye in metres, measured as the ship's path measures it.
   const metres = d / UNITS_PER_METRE;

@@ -271,21 +271,6 @@ export function cragLayer() {
   });
 }
 
-/** A cluster of blocks to stand in front of a neck where it leaves the rock. */
-export function lipLayer(i: number, width: number) {
-  const w = Math.round(width * 2.6), h = Math.round(width * 1.9);
-  return cachedLayer(`strait-lip-${i}-${w}`, w, h, g => {
-    const grain = g.createPattern(grainTile(), "repeat");
-    const s = width / 110;
-    const parts = [
-      makeBlock(w * 0.3, h * 0.48, s * 0.95, 400 + i * 31, 0.6),
-      makeBlock(w * 0.62, h * 0.52, s * 1.05, 401 + i * 31, 0.5),
-      makeBlock(w * 0.46, h * 0.62, s * 0.8, 402 + i * 31, 0.7),
-    ];
-    for (const b of parts) drawBlock(g, b, grain);
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Scylla's necks
 // ---------------------------------------------------------------------------

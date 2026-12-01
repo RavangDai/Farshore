@@ -37,8 +37,8 @@ test("Lotus: the pincer and the undertow move the second guardian differently on
 });
 
 test("Aeolus: the pincer swings the gates, the undertow brings the counter-gusts", () => {
-  const lift = (s, t) => (t % 450 === 0 ? { type: "lift" } : null);
-  const [pincer, undertow] = aiPlans("aeolus").map(plan => runAdventure("aeolus", "normal", plan, 20000, lift));
+  const helm = (s, t) => (t % 450 === 0 ? { type: "steer", dir: [-1, 0, 1, 0][(t / 450) % 4] } : null);
+  const [pincer, undertow] = aiPlans("aeolus").map(plan => runAdventure("aeolus", "normal", plan, 20000, helm));
   assert.notDeepEqual(pincer, undertow);
   const swing = trace => Math.max(...trace.flatMap(entry => JSON.parse(entry)[1]).map(c => Math.abs(c - 200)));
   assert.ok(swing(pincer) > swing(undertow), "wider gate swings under the pincer");

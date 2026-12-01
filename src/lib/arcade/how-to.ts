@@ -25,10 +25,13 @@ export const HOW_TO: Record<TrialId, HowTo> = {
     watch: "Each hazard shows what it needs. His target ring follows you while he winds up; when it turns red he has locked on: leave that lane. Three hits ends the run.",
   },
   aeolus: {
-    goal: "Steer the ship through the gaps in the wind gates to open sea.",
-    controls: [{ id: "lift", keys: ["Space", "W"], does: "Tap to lift the ship; between taps it sinks" }],
-    win: "Reach open sea.",
-    watch: "Short taps hold a steady line. Touching a gate's rocks costs a hull point; three ends the voyage.",
+    goal: "Sail Aeolus's channel to the harbour, through every gate between the golden buoys.",
+    controls: [
+      { id: "steer", keys: ["↑", "↓"], does: "Steer north or south across the channel (or W and S)" },
+      { id: "sail", keys: ["Space"], does: "Hold for full sail: faster, but every wind pushes harder" },
+    ],
+    win: "Reach the harbour.",
+    watch: "Golden gusts speed you on and score; Aeolus's purple crosswinds shove you toward the rocks, so let go of Space and steer against them. Touching rock costs a hull point; three ends the voyage.",
   },
   circe: {
     goal: "Drop potions to match three of a colour and clear them before your board fills.",

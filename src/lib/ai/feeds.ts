@@ -27,9 +27,9 @@ export const PLAN_EFFECTS: Partial<Record<TrialId, Partial<Record<PlanId, string
     undertow: "From Medium up, the second guardian takes the junction ahead of you, or the path home while you carry a sailor.",
   },
   aeolus: {
-    patrol: "The wind gates follow a gentle wave.",
-    pincer: "The wind-gate openings swing higher and lower.",
-    undertow: "From Medium up, counter-gusts answer the rhythm of your lifts.",
+    patrol: "The gates follow a gentle wave; crosswinds shove toward the nearer shore.",
+    pincer: "The gate openings swing further north and south, and Aeolus lays his crosswinds just before the narrows, shoving you off the gate.",
+    undertow: "From Medium up, the steady wind leans against your helm, and Aeolus's crosswinds shove against the way you are steering.",
   },
   calypso: {
     patrol: "Lightning is telegraphed and ignores where you are heading.",

@@ -6,6 +6,7 @@ import { PROGRESSION } from "../../lib/encounters/progression";
 import { passageProgress } from "../../lib/encounters/sirens-rhythm";
 import { caveProgress, START_GAP } from "../../lib/encounters/cave-runner";
 import { BOW, bowScoreShown, type SongState, type StraitState } from "../../lib/encounters/mythic";
+import { windEtaMs } from "../../lib/encounters/odyssey-games";
 import { encounterCue, fieldNotes } from "../../lib/story/field-notes";
 import { ART } from "../../lib/art";
 import type { InspectorMode } from "../ai/ai-inspector";
@@ -73,7 +74,9 @@ export function ArcadeHUD({
   const lives = cave ? 3 - state.hits : lotus ? 3 - lotus.hits : null;
   const progress = cave ? caveProgress(state) : isBow(state) ? (state.shots.length + state.rivalShots.length) / ((state.practice ? 1 : BOW.turns) * 2) : 0;
   const timed = "duration" in state ? state.duration : null;
-  const seconds = timed === null ? null : Math.ceil(Math.max(0, timed - state.elapsed) / 1000);
+  // Aeolus counts down to the harbour at the voyage's own pace: full sail and golden gusts bring it closer.
+  const voyage = isAdventure(state) && state.id === "aeolus" ? state : null;
+  const seconds = voyage ? Math.ceil(windEtaMs(voyage) / 1000) : timed === null ? null : Math.ceil(Math.max(0, timed - state.elapsed) / 1000);
   const open = mode !== "immersive";
   const score = (isBow(state) ? bowScoreShown(state).score : state.score).toLocaleString();
 
@@ -135,7 +138,7 @@ export function ArcadeHUD({
             </div>
           )}
           {seconds !== null && (
-            <div className="hud2-clock" aria-label={`${seconds} seconds left`}>
+            <div className="hud2-clock" aria-label={voyage ? `Harbour in ${seconds} seconds` : `${seconds} seconds left`}>
               <Hourglass size={16} />
               <strong>{`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</strong>
             </div>
@@ -176,8 +179,9 @@ export function ArcadeHUD({
             <p>{cue.detail}</p>
           </div>
         </div>
+        {/* The Aeolus scene shows its own Steer / Sail keys at the foot of the frame. */}
         <div className="fs-hud-keys" aria-hidden="true">
-          {notes.keys.map(key => (
+          {(voyage ? [] : notes.keys).map(key => (
             <kbd key={key}>{key}</kbd>
           ))}
         </div>

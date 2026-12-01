@@ -48,7 +48,7 @@ When a stage begins, the round says so: a banner names it with one line ("The ga
 |---|---|---|
 | Lotus-Eaters | sailors brought home | wardens step faster (Hard 315 → 250 ms since 2026-12-01) and chase from further off and for longer; Medium gains a third warden for the last sailor |
 | Cyclops' Cave | its three sections | Polyphemus' pause between attacks (Hard 2.3 → 1.75 s) and the spacing of hazard waves (35 → 28 m); his warnings are unchanged |
-| Aeolus | time at sea | gates narrow (Hard 155 → 130 px), move faster, come closer together and swing wider; the wind strengthens, and Easy gains a light wind in the storm |
+| Aeolus | distance sailed | gates narrow (Hard 155 → 130 px), the ship sails faster, gates come closer together and swing wider; the steady wind strengthens and Aeolus's crosswinds come more often and shove harder |
 | Circe | thirds of the clock | your time to place a potion (Hard 4.6 → 3.6 s) and Circe's pace |
 | Sirens' Passage | verses of the song | later verses add pickups, eighth-note runs and chords, and a miss costs more temptation; the tempo never changes mid-song |
 | Scylla & Charybdis | its three phases (unchanged) | shorter warnings and rests, a stronger pull |
@@ -142,15 +142,22 @@ Odysseus steps every 170 ms, so he always stays quicker; Hard is won by route ch
 
 ## 3 · Island of Aeolus — wind sailing
 
-**Genre**: Flappy-Bird-style vertical navigation. **File**: `src/lib/encounters/odyssey-games.ts` (`WindState`).
+**Genre**: a 2.5D sailing run (rebuilt 2026-12-01 from the supplied reference "Aeolus Wind Gauntlet: Aegean Run" and its sprite sheets; it replaced a Flappy-Bird-style lift game). **Files**: `src/lib/encounters/odyssey-games.ts` (`WindState`, `windTick`), `src/lib/encounters/aeolus-course.ts` (the channel's geometry, shared by engine and scene), `src/components/play/scenes/wind-scene.tsx` (the canvas scene).
 
-**Objective**: keep the ship inside a series of gate openings until reaching open water.
+**Objective**: sail the channel to the harbour, threading every gate between its golden buoys. The course is a distance: at half sail and with no wind it takes the trial's 75 s (20 s in practice); full sail and golden gusts get there sooner. The HUD clock counts down to the harbour at the current pace, and "Gate n/N" counts the gates laid out for the voyage at its start.
 
-**Controls**: Space / Up / W to lift; gravity pulls the ship down otherwise.
+**Controls**: Up / Down (or W / S) put the helm over while held; the ship accelerates across the channel (helm 1000 field units/s², drag 4/s). Space held is full sail: 1.25× speed, a 15% heavier helm, and every wind pushes 100% instead of 60%. Touch has a ▲ ▼ helm and a Sail button.
 
-**AI**: fixed wind (Easy), a time-varying wind field (Medium) and adaptive counter-gusts (Hard). The briefing tactic chooses the pressure: *pincer* swings the gate openings higher and lower, while *undertow* brings counter-gusts that answer your lift rhythm from Medium up.
+**The channel**: 400 field units across, the ship held at x 155 while the sea, coasts and gates stream past. Each gate is a narrows between a far headland (a coast piece reaching down from the northern shore) and a near one (rising from the southern), with golden buoys on their tips. The pieces are the supplied coastline and islet sprites; `scripts/build-aeolus-assets.py` traces each one's outline (`aeolus-shores.ts`) and the engine collides the hull (±48 along, ±15 across) against that outline, so the rock on screen is the rock the hull strikes. The narrowest water anywhere on the course is a gate's own opening (`tests/aeolus.test.mjs`). The open shores bound the channel at 24 and 376.
 
-**Win/lose**: colliding with a gate's edge costs a life; three hits ends the attempt. Collecting a blessing while passing a gate untouched earns a perfect-passage bonus.
+**The winds** (drawn procedurally on the canvas):
+- **Blue, the steady current**: Aeolus's breath across the channel, a slow sine of the table's `windPush`; from Medium (and always on Hard or under the undertow) it leans against the helm's motion and rhythm.
+- **Gold, the golden gust**: a lane on each gate's centre line, 300 units upstream of its buoys. Entering it catches the gate's blessing once (+125; every fourth gate's gust mends a hull point instead of scoring a plain blessing), gives 1.35× speed while in it and 0.6 s after, and draws the ship toward its centre.
+- **Purple, Aeolus's crosswinds**: he draws breath (the band shimmers on the water for 1.3 s), then blows a band across the whole channel that shoves the ship north or south (`crossPush`) with a headwind (0.82× speed). Never across a gate's buoy line (±60). How often and how hard ramp with the stage (`crossEveryMs`, `crossPush`).
+
+**AI**: where and which way Aeolus shoves decides the round. Easy and Medium shove toward the nearer shore; Hard predicts where your course will carry you and shoves you off the next gate from there. The briefing tactic: *pincer* swings the gate openings further and lays the crosswind just before the next gate's buoys, shoving you off its centre; *undertow* turns the steady wind against your helm (from Medium) and blows each crosswind against the way you are steering. Aeolus's mood (watch, inhale, blow) is in the state, so the scene animates him and the AI Lab reads his decision.
+
+**Win/lose**: touching rock costs a hull point (1.8 s of grace, the ship set back into clear water); three ends the voyage. Each gate passed scores 50, or 125 for a perfect passage (its gust caught and no rock touched); the harbour adds 150 per unspent hull point. Measured over 12 seeds per tier and tactic: a careful pilot wins everywhere with under one hit on Hard; a sloppy one (320 ms reactions, no lead, never reefs) loses some Hard pincer runs; an idle ship is wrecked on every tier.
 
 ---
 

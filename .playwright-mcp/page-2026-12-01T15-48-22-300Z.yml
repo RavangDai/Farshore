@@ -1,0 +1,15 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]: FARSHORE ONLINE
+      - status [ref=e5]: Loading your voyage
+      - button "Sign in" [ref=e7] [cursor=pointer]:
+        - text: Sign in
+        - generic [aria-hidden] [ref=e8]: ↗
+    - main [ref=e10]:
+      - heading [level=1] [ref=e11]:
+        - generic "FARSHORE" [ref=e12]:
+          - generic [aria-hidden] [ref=e13]: FARSHORE
+      - generic [ref=e17]: Eight Trials. One Journey Home.
+      - paragraph [ref=e19]: Loading your voyage...
+  - alert [ref=e20]

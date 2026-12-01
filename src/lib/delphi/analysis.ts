@@ -144,7 +144,7 @@ export function evidenceFor(p: TrialProfile): Evidence[] {
   if (p.wins) add("won", `${plural(p.wins, "victory", "victories")} recorded`, ["won", "win", "victor", "escap", "clear", "master", "overc", "conquer", "bested"]);
   if (p.habit && p.trial === "cyclops") add("habit", `${p.habit.share}% ${p.habit.name}-lane usage`, [p.habit.name, "lane", "path", "side", "habit", "familiar", "predict", "favour", "favor"]);
   if (p.habit && p.trial === "lotus") add("habit", `${p.habit.share}% of your time in ${p.habit.name}`, [...p.habit.name.split(" ").slice(1), "garden", "path", "corner", "wander", "area"]);
-  if (p.habit && p.trial === "aeolus") add("habit", `${p.habit.share}% of the flight held ${p.habit.name}`, [p.habit.name, "height", "wind", "sail", "climb", "fly", "flew"]);
+  if (p.habit && p.trial === "aeolus") add("habit", `${p.habit.share}% of the voyage kept to the ${({ high: "north side", middle: "middle", low: "south side" } as Record<string, string>)[p.habit.name] ?? p.habit.name} of the channel`, [p.habit.name, "north", "south", "middle", "channel", "wind", "sail", "steer"]);
   if (p.habit && p.trial === "scylla") add("habit", `${p.habit.share}% of the time your shield was ${p.habit.name}`, [p.habit.name, "shield", "guard"]);
   if (p.habit && p.trial === "circe") add("habit", `${p.habit.share}% of potions dropped in the ${p.habit.name} columns`, [p.habit.name, "column", "potion", "board"]);
   if (p.losses && p.averageLossSeconds !== null && SURVIVAL.includes(p.trial)) add("survival", `Average survival when defeated: ${p.averageLossSeconds} seconds`, ["second", "surviv", "last", "endur", "time", "soon", "long"]);
@@ -169,7 +169,7 @@ export function evidenceFor(p: TrialProfile): Evidence[] {
       break;
     case "aeolus":
       if (m.perfectGates !== undefined) add("gates", `${m.perfectGates} perfect gates, on average`, ["gate", "pass", "wind"]);
-      if (m.liftEveryMs !== undefined) add("lift", `A lift every ${m.liftEveryMs} ms`, ["lift", "rhythm", "tap", "rise"]);
+      if (m.liftEveryMs !== undefined) add("lift", `A turn of the helm every ${m.liftEveryMs} ms`, ["helm", "steer", "rhythm", "turn", "course"]);
       break;
     case "circe":
       if (m.margin !== undefined) add("margin", `Brew margin: ${m.margin > 0 ? "+" : ""}${m.margin}, on average`, ["brew", "potion", "circe", "behind", "ahead", "margin"]);
@@ -212,7 +212,9 @@ const ANSWERS: Record<string, string> = {
   "falling rubble": "Jump the falling rubble, or change lanes before it lands.",
   "a guardian's grasp": "Let the guardians pass before you cross their path.",
   "a storm gate": "Aim for the centre of each opening between the rocks.",
-  "the storm's edge": "Use short taps to hold a steady height.",
+  "the storm's edge": "Keep to the middle of the channel.",
+  "a gate's headland": "Steer for the golden gust early, so you meet each gate on its centre line.",
+  "the open shore": "Keep to open water; let go of Space when a crosswind shoves you toward the shore.",
   "a missed landing": "Wait for a broad timber and lead its drift before you hop.",
   "a marked lightning strike": "Hop away from a marked timber while the warning lasts.",
   "Circe's curses": "Match moly to purify the curses on your board.",
@@ -223,7 +225,7 @@ const ANSWERS: Record<string, string> = {
 const GENERAL: Record<TrialId, string[]> = {
   lotus: ["Bring one sailor back before you go for the next.", "Take gold moly before you lead a sailor home."],
   cyclops: ["Leave a marked lane early.", "Jump broken floors and slide beneath beams.", "Catch a sheep to restore a life."],
-  aeolus: ["Use short taps to hold a steady height.", "Catch the green repairs to mend the hull."],
+  aeolus: ["Steer for each gate's golden gust before the narrows.", "Let go of Space under a purple crosswind, and steer against it."],
   circe: ["Match three moly to send curses to Circe's board.", "Keep your columns low; a board filled to the top is lost."],
   sirens: ["Strike as each note crosses the golden line.", "Keep the combo unbroken: every ten hits raise the multiplier."],
   scylla: ["Hold Row to resist the whirlpool.", "Move the shield to the gold warning, not to the head."],
@@ -243,7 +245,7 @@ export function counselFor(p: TrialProfile): string[] {
   if (p.trial === "cyclops" && p.endings.some(e => e.name.startsWith("the giant"))) out.push("Keep a clean streak; the giant gains ground on a runner who stumbles.");
   if (p.trial === "lotus" && m.routeEfficiency !== undefined && m.routeEfficiency < 80) out.push("Walk straight to one sailor and straight back; wandering costs the most time.");
   if (p.trial === "lotus" && m.caughtCarrying) out.push("Take gold moly before you lead a sailor home.");
-  if (p.trial === "aeolus" && p.habit && p.habit.name !== "middle") out.push(p.habit.name === "high" ? "Lift less often; you fly too high." : "Lift more often; you fly too low.");
+  if (p.trial === "aeolus" && p.habit && p.habit.name !== "middle") out.push(p.habit.name === "high" ? "Come back toward mid-channel; you hug the north shore." : "Come back toward mid-channel; you hug the south shore.");
   if (p.trial === "circe" && m.margin !== undefined && m.margin < 0) out.push("Build chains; each one multiplies the brew.");
   if (p.trial === "sirens" && m.notesMissed) { const worst = ([["red", m.missedRed ?? 0], ["blue", m.missedBlue ?? 0], ["green", m.missedGreen ?? 0], ["gold", m.missedGold ?? 0]] as [string, number][]).sort((a, b) => b[1] - a[1])[0]; if (worst[1] > 0) out.push(`Watch the ${worst[0]} lane; most of your missed notes are there.`); }
   if (p.trial === "scylla" && m.rowing !== undefined && m.rowing < 55) out.push("Hold Row more; the whirlpool takes a ship that does not pull.");

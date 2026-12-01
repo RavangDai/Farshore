@@ -106,7 +106,9 @@ test("every narrated line has its recorded audio, and no recording is left over"
 
 test("a key the player presses finds its keycap", () => {
   assert.equal(keyLabel(" "), "Space");
-  assert.equal(keyLabel("ArrowLeft"), "Arrows");
+  assert.equal(keyLabel("ArrowLeft"), "←");
+  assert.equal(keyLabel("ArrowUp"), "↑");
+  assert.ok(keyMatches("Arrows", "←") && keyMatches("↑", "↑") && !keyMatches("↓", "↑"), "an arrow lights its own cap, or the bow's Arrows cap");
   assert.equal(keyLabel("a"), "A");
   assert.equal(keyLabel("Enter"), null);
   assert.equal(keyLabel("Shift"), null);

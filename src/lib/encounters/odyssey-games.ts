@@ -1,5 +1,6 @@
 import { validPlan, type AttemptSummary, type Difficulty, type OpponentPlan } from "../arcade/arcade.ts";
 import { AEOLUS, CALYPSO, LOTUS, LOTUS_TRAINED, PROGRESSION, stageOfCount, stageOfShare, tuned, type Stage } from "./progression.ts";
+import { FIELD_H, HULL, LOOK_COUNT, PASS_X, REACH, SHIP_X, SPAWN_X, channelAtShip, struck } from "./aeolus-course.ts";
 
 export type AdventureId = "lotus" | "cyclops" | "aeolus" | "calypso";
 export type Point = { x: number; y: number };
@@ -28,12 +29,46 @@ export type LotusState = Base & { id: "lotus"; layout: LotusLayout; player: Poin
 export type WardenMode = "patrol" | "pursuit" | "intercept" | "guard" | "search";
 export type Obstacle = { lane: number; kind: "rock" | "crate" | "beam" | "gap" | "sheep" | "coin"; remaining: number; warning: number };
 export type RunnerState = Base & { id: "cyclops"; lane: number; history: number[]; jump: number; slide: number; gap: number; obstacles: Obstacle[]; spawn: number; wave: number; coins: number; precision: number };
-export type WindGate = { x: number; center: number; gap: number; passed: boolean; pickup: "wind" | "repair"; collected: boolean; hit?: boolean };
-export type WindState = Base & { id: "aeolus"; y: number; vy: number; gates: WindGate[]; spawn: number; wave: number; blessings: number; gust: number; gustClock: number; liftHistory: number[]; lastCenter: number; perfectPasses: number };
+/** A gate: the narrows between a far and a near headland, marked by two golden buoys, with a golden gust leading into it. */
+export type WindGate = { x: number; center: number; gap: number; passed: boolean; pickup: "wind" | "repair"; collected: boolean; hit?: boolean; /** Which coast pieces form its narrows (aeolus-course.ts). */ look?: number };
+/** A crosswind Aeolus lays across the channel from x to x + len. It shoves the ship toward `dir` (-1 north, 1 south) once its warning has run out. */
+export type Crosswind = { x: number; len: number; dir: -1 | 1; push: number; warn: number; id: number };
+/** What Aeolus is doing: watching, drawing breath for a crosswind (its warning), or blowing it. */
+export type AeolusMood = "watch" | "inhale" | "blow";
+export type WindState = Base & {
+  id: "aeolus";
+  /** Across the channel, 0 (far shore) to 400 (near shore), and its rate. */
+  y: number; vy: number;
+  gates: WindGate[];
+  /** ms at the table's pace until the next gate's narrows comes into view. */
+  spawn: number; wave: number;
+  /** Golden gusts caught (each gate's gust is caught once). */
+  blessings: number;
+  /** The steady wind across the channel (the blue current): positive pushes south. */
+  gust: number; gustClock: number;
+  /** When (elapsed ms) the helm was last put over: the rhythm the counter-gusts read. */
+  liftHistory: number[];
+  lastCenter: number; perfectPasses: number;
+  /** The helm (-1 north, 1 south, 0 amidships) and whether the sail is full (Space held). */
+  steer: -1 | 0 | 1; sail: boolean;
+  /** Field units sailed, and the course's length to the harbour. */
+  distance: number; course: number;
+  /** Where along the course the next gate reaches the ship. */
+  nextGateAt: number;
+  gatesTotal: number; gatesPassed: number;
+  /** Speed along the channel right now, field units a second. */
+  speed: number;
+  /** ms of golden-gust speed left. */
+  boost: number;
+  winds: Crosswind[];
+  crossClock: number;
+  mood: AeolusMood; moodAt: number;
+  windCount: number;
+};
 export type RaftRow = { offset: number; speed: number; width: number };
 export type RaftState = Base & { id: "calypso"; x: number; row: number; progress: number; rows: RaftRow[]; moveClock: number; crossing: number; stormClock: number; lightning: { x: number; row: number; warning: number; age: number } | null; wood: number; gatheredRows: number[] };
 export type AdventureState = LotusState | RunnerState | WindState | RaftState;
-export type AdventureAction = { type: "move"; dx: number; dy: number } | { type: "jump" } | { type: "slide" } | { type: "lift" };
+export type AdventureAction = { type: "move"; dx: number; dy: number } | { type: "jump" } | { type: "slide" } | { type: "steer"; dir: number } | { type: "sail"; held: boolean };
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const tier = (s: Base) => ["easy", "normal", "hard"].indexOf(s.difficulty);
 /** The stage a round has reached (progression.ts). Practice, and rounds without the ramp, stay in stage 1. */
@@ -41,6 +76,7 @@ export function adventureStage(s: AdventureState): Stage {
   if (!s.ramp || s.practice) return 1;
   if (s.id === "lotus") return Math.min(3, s.rescued + 1) as Stage;
   if (s.id === "calypso") return stageOfCount(s.crossing, 5);
+  if (s.id === "aeolus") return stageOfShare(s.distance / s.course);
   return stageOfShare(s.elapsed / s.duration);
 }
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
@@ -104,7 +140,7 @@ export function newAdventure(id: AdventureId, difficulty: Difficulty, plan: Oppo
     return s;
   }
   if (id === "cyclops") return { ...b, id, coins: 0, precision: 0, lane: 1, history: [1], jump: 0, slide: 0, gap: 70, obstacles: [], spawn: 1700, wave: 0, feedback: "Watch the horizon. Change lanes, jump crates, and slide under beams.", rivalLine: "Polyphemus is closing in. Every attack is warned before it reaches you." };
-  if (id === "aeolus") return { ...b, id, perfectPasses: 0, y: 200, vy: 0, gates: [], spawn: 1200, wave: 0, blessings: 0, gust: 0, gustClock: 0, liftHistory: [], lastCenter: 200, feedback: "Tap Lift in short bursts. Sail through the clear water between the rocks.", rivalLine: "Aeolus sends a gentle breeze. Read the next opening." };
+  if (id === "aeolus") return newWind(b);
   return { ...b, id: "calypso", duration: practice ? 60000 : 150000, x: 3.5, row: 0, progress: 0, rows: newRows(b), moveClock: 0, crossing: 1, stormClock: 5000, lightning: null, wood: 0, gatheredRows: [], feedback: "Hop onto a timber. Cross seven currents, then rest on the far shore.", rivalLine: "The current carries every timber. Choose your landing before you jump." };
 }
 /**
@@ -399,7 +435,16 @@ export function adventureAction(state: AdventureState, action: AdventureAction):
     if (action.type === "move" && action.dx) { s.lane = clamp(s.lane + Math.sign(action.dx), 0, 2); s.history = [...s.history, s.lane].slice(-6); }
     if ((action.type === "jump" || action.type === "move" && action.dy < 0) && !s.jump && !s.slide) s.jump = 1000;
     if ((action.type === "slide" || action.type === "move" && action.dy > 0) && !s.jump && !s.slide) s.slide = 1000;
-  } else if (s.id === "aeolus" && action.type === "lift") { s.vy = -205; s.liftHistory = [...s.liftHistory, s.elapsed].slice(-8); }
+  } else if (s.id === "aeolus" && action.type === "steer") {
+    const dir = (Math.sign(action.dir) || 0) as -1 | 0 | 1;
+    if (dir === s.steer) return state;
+    // Each time the helm goes over is one beat of the rhythm the counter-gusts read.
+    if (dir !== 0) s.liftHistory = [...s.liftHistory, s.elapsed].slice(-8);
+    s.steer = dir;
+  } else if (s.id === "aeolus" && action.type === "sail") {
+    if (s.sail === action.held) return state;
+    s.sail = action.held;
+  }
   else if (s.id === "calypso" && action.type === "move" && s.moveClock <= 0) {
     if (Math.abs(action.dx) + Math.abs(action.dy) !== 1) return state;
     s.x = clamp(s.x + action.dx, 0.3, 6.7); s.row = clamp(s.row - action.dy, 0, 8); s.moveClock = 210;
@@ -427,9 +472,9 @@ export function tickAdventure(state: AdventureState, delta: number): AdventureSt
   if (state.done || !Number.isFinite(delta) || delta <= 0) return state;
   const s = structuredClone(state), dt = Math.min(100, delta);
   if (s.id === "lotus") { lotusTickInPlace(s, dt); return s; }
-  const t = tier(s), before = adventureStage(s); s.elapsed += dt; s.invulnerable = Math.max(0, s.invulnerable - dt);
+  if (s.id === "aeolus") { windTick(s, dt); return s; }
+  const t = tier(s); s.elapsed += dt; s.invulnerable = Math.max(0, s.invulnerable - dt);
   const stage = adventureStage(s), d = s.difficulty;
-  if (s.id === "aeolus" && stage > before) s.feedback = PROGRESSION.aeolus.announce[stage - 2];
   if (s.id === "cyclops") {
     s.jump = Math.max(0, s.jump - dt); s.slide = Math.max(0, s.slide - dt); s.spawn -= dt; s.gap = Math.min(100, s.gap + dt * .001);
     if (s.spawn <= 0) {
@@ -456,32 +501,6 @@ export function tickAdventure(state: AdventureState, delta: number): AdventureSt
     }
     s.obstacles = s.obstacles.filter(o => o.remaining > 0);
     if (s.gap <= 0) end(s, false, "Polyphemus catches up. Dodge early to keep your lead.");
-  } else if (s.id === "aeolus") {
-    s.gustClock -= dt;
-    if (s.gustClock <= 0) {
-      const interval = s.liftHistory.length > 1 ? (s.liftHistory.at(-1)! - s.liftHistory[0]) / (s.liftHistory.length - 1) : 1000;
-      const undertow = s.plan.source === "ai" && s.plan.planId === "undertow", reach = undertow ? 38 : 32;
-      const push = s.ramp ? tuned(AEOLUS.windPush, d, stage, s.adapt) : t === 0 ? 0 : 22;
-      s.gust = Math.sin(s.elapsed / 1900) * push + (t > 0 && (t === 2 || undertow) ? clamp((-s.vy * .16 + (700 - interval) * .025) * (undertow ? 1.25 : 1), -reach, reach) : 0);
-      s.gustClock = 500;
-      s.debug = { algorithm: t === 0 ? "Fixed wind" : t === 1 ? "Variable wind field" : "Adaptive counter-gust", state: s.vy < 0 ? "Ascent" : "Descent", target: `Opening ${Math.round(s.lastCenter)} px`, prediction: `Lift interval ${Math.round(interval)} ms`, confidence: Math.min(.9, s.liftHistory.length / 8), pathLength: 0, decision: `Wind force ${s.gust.toFixed(1)}; adjustment bounded to 54` };
-    }
-    s.vy = clamp(s.vy + (440 + s.gust) * dt / 1000, -240, 270); s.y += s.vy * dt / 1000; s.spawn -= dt;
-    if (s.y < 24 || s.y > 376) { if (damage(s, "The hull meets the storm. Short taps help you hold a steady course.")) { s.y = clamp(s.y, 45, 355); s.vy = 0; } else s.y = clamp(s.y, 24, 376); }
-    if (s.spawn <= 0) {
-      const swing = (s.ramp ? tuned(AEOLUS.swingPx, d, stage, s.adapt) : 65) + (s.plan.source === "ai" && s.plan.planId === "pincer" ? 25 : 0);
-      const desired = 200 + Math.sin(s.wave * .85) * swing;
-      const center = clamp(desired, s.lastCenter - 54, s.lastCenter + 54); s.lastCenter = center;
-      s.gates.push({ x: 850, center, gap: s.ramp ? tuned(AEOLUS.gapPx, d, stage, s.adapt) : [200, 175, 155][t], passed: false, pickup: s.wave % 4 === 3 ? "repair" : "wind", collected: false }); s.wave++; s.spawn = s.ramp ? tuned(AEOLUS.gateEveryMs, d, stage, s.adapt) : 2900;
-      s.rivalLine = `Wind gate ${s.wave} · the clear passage is ${center < 170 ? "high" : center > 230 ? "low" : "central"}. Read ahead.`;
-    }
-    for (const gate of s.gates) {
-      gate.x -= (s.ramp ? tuned(AEOLUS.speed, d, stage, s.adapt) : [135, 150, 165][t]) * dt / 1000;
-      if (Math.abs(gate.x - 155) < 38 && Math.abs(s.y - gate.center) > gate.gap / 2 - 15) { gate.hit = true; damage(s, "Rock and storm strike the hull. Aim for the center of the next opening."); }
-      if (!gate.collected && Math.abs(gate.x - 155) < 30 && Math.abs(s.y - gate.center) < 35) { gate.collected = true; s.blessings++; reward(s, 125); if (gate.pickup === "repair") s.hits = Math.max(0, s.hits - 1); s.feedback = gate.pickup === "repair" ? "Shipwright’s blessing. One hull point restored." : "A wind blessing! Keep the sail steady."; }
-      if (!gate.passed && gate.x < 110) { gate.passed = true; const perfect = !gate.hit && gate.collected; reward(s, perfect ? 125 : 50); if (perfect) { s.perfectPasses++; s.feedback = "Perfect passage! Blessing collected, hull untouched. +125 points."; } }
-    }
-    s.gates = s.gates.filter(g => g.x > -60);
   } else {
     s.moveClock = Math.max(0, s.moveClock - dt);
     s.rows.forEach(r => { r.offset += r.speed * dt / 1000; });
@@ -510,7 +529,7 @@ export function tickAdventure(state: AdventureState, delta: number): AdventureSt
     }
   }
   if (!s.done && s.elapsed >= s.duration) {
-    const survival = s.id === "cyclops" || s.id === "aeolus";
+    const survival = s.id === "cyclops";
     end(s, survival, survival ? "Open sea! The last danger falls behind you." : "The storm closes in. Try a shorter route and keep moving.");
   }
   return s;
@@ -521,6 +540,220 @@ export function adventureSummary(s: AdventureState): AttemptSummary {
 export function adventureStatus(s: AdventureState) {
   if (s.id === "lotus") return `${s.rescued}/${s.practice ? 1 : 3} crew aboard${s.carrying ? " · Sailor following" : ""}${s.protection ? ` · Protection ${Math.ceil(s.protection / 1000)}s` : ""}`;
   if (s.id === "cyclops") return `${Math.min(100, Math.floor(s.elapsed / s.duration * 100))}% to daylight · Chase gap ${Math.round(s.gap)}m`;
-  if (s.id === "aeolus") return `${s.blessings} wind blessings · ${Math.floor(s.elapsed / s.duration * 100)}% to open sea`;
+  if (s.id === "aeolus") return `Gate ${Math.min(s.gatesTotal, s.gatesPassed)}/${s.gatesTotal} · ${s.blessings} golden ${s.blessings === 1 ? "gust" : "gusts"} · ${Math.min(100, Math.floor(s.distance / s.course * 100))}% to harbour`;
   return `Crossing ${s.crossing}/${s.practice ? 1 : 5} · ${s.progress}/${s.practice ? 1 : 5} shores reached · ${s.wood} driftwood`;
+}
+
+/* ------------------------------------------------------ the Island of Aeolus */
+
+/** The helm's push across the channel, field units/s², and the water's drag on that motion. */
+export const HELM = 1000;
+const HELM_DRAG = 4;
+/** Full sail (Space held): faster, a heavier helm, and every wind pushes harder. */
+export const FULL_SAIL = 1.25;
+const FULL_SAIL_HELM = 0.85;
+const sailCatch = (s: WindState) => (s.sail ? 1 : 0.6);
+/** A golden gust's speed, and how long it lasts once the ship leaves the gust. */
+export const GUST_BOOST = 1.35;
+const GUST_LINGER_MS = 600;
+/** The golden gust runs this far upstream of its gate, this far either side of the gate's centre line. */
+export const GOLD_LANE = 300;
+export const GOLD_HALF = 26;
+/** A crosswind's headwind slows the ship to this share of its speed. */
+const HEADWIND = 0.82;
+/** How long Aeolus draws breath (a crosswind shimmers on the water) before it blows. */
+export const WIND_WARN_MS = 1300;
+const CROSS_LEN = 120;
+/** The first gate reaches the ship this long into the voyage, at the table's pace. */
+const FIRST_GATE_MS = 4000;
+/** A gate is only laid if it passes the ship this far before the harbour. */
+const HARBOUR_CLEAR = 120;
+
+/** The stage at a point along the course (stage 1 throughout without the ramp, or in practice). */
+function windStageAt(s: WindState, distance: number): Stage {
+  if (!s.ramp || s.practice) return 1;
+  return stageOfShare(distance / s.course);
+}
+/** The table's sailing speed at a point along the course (half sail, no wind). */
+const windPace = (s: WindState, distance = s.distance) => tuned(AEOLUS.speed, s.difficulty, windStageAt(s, distance), s.adapt);
+/** Field units between one gate and the next, from a gate reaching the ship at `at`. */
+const windSpacing = (s: WindState, at: number) => {
+  const st = windStageAt(s, at);
+  return tuned(AEOLUS.gateEveryMs, s.difficulty, st, s.adapt) * tuned(AEOLUS.speed, s.difficulty, st, s.adapt) / 1000;
+};
+
+function newWind(b: Base): WindState {
+  const s: WindState = {
+    ...b, id: "aeolus", perfectPasses: 0, y: 200, vy: 0, gates: [], spawn: 0, wave: 0, blessings: 0, gust: 0, gustClock: 0, liftHistory: [], lastCenter: 200,
+    steer: 0, sail: false, distance: 0, course: 1, nextGateAt: 0, gatesTotal: 0, gatesPassed: 0, speed: 0, boost: 0, winds: [], crossClock: 0, mood: "watch", moodAt: 0, windCount: 0,
+    feedback: "Steer with Up and Down. Hold Space for full sail. Sail between the golden buoys.",
+    rivalLine: "Aeolus watches from his cloud. The breeze is gentle, for now.",
+  };
+  // The harbour lies where the table's pace, stage by stage, arrives in `duration`: each stage is a third of the way.
+  const pace = [1, 2, 3].map(st => tuned(AEOLUS.speed, b.difficulty, (b.ramp && !b.practice ? st : 1) as Stage, b.adapt));
+  s.course = 3 * (b.duration / 1000) / pace.reduce((sum, v) => sum + 1 / v, 0);
+  s.speed = windPace(s);
+  s.nextGateAt = FIRST_GATE_MS * windPace(s, 0) / 1000;
+  for (let at = s.nextGateAt; at + HARBOUR_CLEAR <= s.course; at += windSpacing(s, at)) s.gatesTotal++;
+  s.crossClock = tuned(AEOLUS.crossEveryMs, b.difficulty, 1, b.adapt) * 0.7;
+  return s;
+}
+
+/** The gate whose golden gust the ship is in, if any. */
+export function goldenGustAt(s: WindState): WindGate | undefined {
+  return s.gates.find(g => !g.passed && SHIP_X >= g.x - GOLD_LANE && SHIP_X <= g.x + 10 && Math.abs(s.y - g.center) < GOLD_HALF);
+}
+/** The crosswind blowing over the ship now, if any (a warned one does not blow yet). */
+export function crosswindAt(s: WindState): Crosswind | undefined {
+  return s.winds.find(w => w.warn <= 0 && w.x < SHIP_X + HULL && w.x + w.len > SHIP_X - HULL);
+}
+/** Time to the harbour at the table's pace (half sail, no wind), for the clock. */
+export function windEtaMs(s: WindState): number {
+  return Math.max(0, (s.course - s.distance) / Math.max(1, windPace(s)) * 1000);
+}
+/** The first gate still ahead of the ship. */
+export const nextWindGate = (s: WindState) => s.gates.filter(g => !g.passed && g.x > SHIP_X - HULL).sort((a, b) => a.x - b.x)[0];
+
+/** A crosswind never blows across a gate's buoy line: this far either side of it stays calm. */
+export const BUOY_CALM = 60;
+
+/**
+ * Aeolus lays a crosswind on the water ahead, anywhere but across a gate's
+ * buoy line. Where and which way it shoves depends on the plan and the tier:
+ * the pincer lays it just before the next gate's buoys and shoves you away
+ * from the gate's centre; the undertow shoves against your helm; Hard reads
+ * where your course will carry you and shoves you off the gate from there;
+ * otherwise it shoves you toward the nearer shore. Returns false when there
+ * is no room ahead.
+ */
+function sendCrosswind(s: WindState, stage: Stage): boolean {
+  const t = tier(s), ai = s.plan.source === "ai";
+  const pincer = ai && s.plan.planId === "pincer", undertow = ai && s.plan.planId === "undertow";
+  const spans = s.gates.map(g => ({ gate: g, from: g.x - BUOY_CALM, to: g.x + BUOY_CALM }));
+  const free = (x: number) => spans.every(sp => x + CROSS_LEN < sp.from || x > sp.to) && s.winds.every(w => x + CROSS_LEN < w.x - 40 || x > w.x + w.len + 40);
+  const candidates: number[] = [];
+  for (let x = SHIP_X + 380; x <= SHIP_X + 760; x += 20) if (free(x)) candidates.push(x);
+  if (!candidates.length) return false;
+  let x = candidates[0];
+  if (pincer) {
+    // Just before the first narrows that has open water in front of it.
+    const before = spans.filter(sp => sp.gate.x > SHIP_X).sort((a, b) => a.from - b.from).map(sp => candidates.filter(c => c + CROSS_LEN < sp.from).pop()).find(c => c !== undefined);
+    if (before !== undefined) x = before;
+  }
+  const after = s.gates.filter(g => !g.passed && g.x > x).sort((a, b) => a.x - b.x)[0];
+  let dir: -1 | 1, how: string;
+  if (undertow) { dir = s.vy > 20 ? -1 : s.vy < -20 ? 1 : s.y < FIELD_H / 2 ? -1 : 1; how = "Counter-gust: shoves against your helm"; }
+  else if (pincer && after) { dir = s.y < after.center ? -1 : 1; how = "Shifting winds: shoves you off the next gate"; }
+  else if (t === 2 && after) {
+    const arrive = Math.min(1, (x - SHIP_X) / Math.max(60, s.speed));
+    const predicted = clamp(s.y + s.vy * arrive, 40, FIELD_H - 40);
+    dir = predicted < after.center ? -1 : 1; how = "Predicted course: shoves you off the next gate from where you will be";
+  } else { dir = s.y < FIELD_H / 2 ? -1 : 1; how = "Toward the nearer shore"; }
+  const push = Math.min(400, tuned(AEOLUS.crossPush, s.difficulty, stage, s.adapt) * (pincer ? 1.1 : 1));
+  s.windCount++;
+  s.winds.push({ x, len: CROSS_LEN, dir, push, warn: WIND_WARN_MS, id: s.windCount });
+  s.rivalLine = `Aeolus draws breath · a crosswind will shove you ${dir < 0 ? "north" : "south"}${pincer && after ? " just before the next gate" : ""}.`;
+  s.debug = { algorithm: t === 0 ? "Telegraphed crosswinds" : t === 1 ? "Variable wind field" : "Adaptive counter-gust + predicted crosswinds", state: "Inhale", target: `Shove ${dir < 0 ? "north" : "south"} at ${Math.round(x - SHIP_X)} ahead`, prediction: after ? `Next gate centre ${Math.round(after.center)}` : "No gate ahead", confidence: t === 2 || ai ? 0.8 : 0.4, pathLength: 0, decision: `${how}; force ${Math.round(push)}; warned ${WIND_WARN_MS} ms` };
+  return true;
+}
+
+function windTick(s: WindState, dt: number) {
+  const t = tier(s), d = s.difficulty, before = adventureStage(s);
+  s.elapsed += dt; s.invulnerable = Math.max(0, s.invulnerable - dt);
+  const ai = s.plan.source === "ai", pincer = ai && s.plan.planId === "pincer", undertow = ai && s.plan.planId === "undertow";
+
+  // Along the channel: the table's pace, full sail, a golden gust, a crosswind's headwind.
+  const cross = crosswindAt(s);
+  s.boost = Math.max(0, s.boost - dt);
+  s.speed = windPace(s) * (s.sail ? FULL_SAIL : 1) * (s.boost > 0 ? GUST_BOOST : 1) * (cross ? HEADWIND : 1);
+  const move = s.speed * dt / 1000;
+  s.distance += move;
+  for (const g of s.gates) g.x -= move;
+  for (const w of s.winds) { w.x -= move; w.warn = Math.max(0, w.warn - dt); }
+  const stage = adventureStage(s);
+  if (stage > before) s.feedback = PROGRESSION.aeolus.announce[stage - 2];
+
+  // The steady wind across the channel, re-read every half second. From Medium
+  // (always on Hard, or under the undertow) it leans against the helm's motion and rhythm.
+  s.gustClock -= dt;
+  if (s.gustClock <= 0) {
+    const h = s.liftHistory, interval = h.length > 1 ? (h[h.length - 1] - h[0]) / (h.length - 1) : 1000;
+    const reach = undertow ? 38 : 32, push = tuned(AEOLUS.windPush, d, stage, s.adapt);
+    s.gust = Math.sin(s.elapsed / 1900) * push + (t > 0 && (t === 2 || undertow) ? clamp((-s.vy * .16 + (700 - interval) * .025) * (undertow ? 1.25 : 1), -reach, reach) : 0);
+    s.gustClock = 500;
+    if (s.mood === "watch") {
+      const g = nextWindGate(s);
+      s.debug = { algorithm: t === 0 ? "Telegraphed crosswinds" : t === 1 ? "Variable wind field" : "Adaptive counter-gust + predicted crosswinds", state: s.vy < -20 ? "Helm north" : s.vy > 20 ? "Helm south" : "Holding", target: g ? `Gate centre ${Math.round(g.center)}` : "Harbour", prediction: `Helm every ${Math.round(interval)} ms`, confidence: Math.min(.9, h.length / 8), pathLength: 0, decision: `Steady wind ${s.gust.toFixed(1)} ${s.gust >= 0 ? "south" : "north"}` };
+    }
+  }
+
+  // Across the channel: the helm, the water's drag, the steady wind, a crosswind, and a golden gust's pull to its centre.
+  const k = sailCatch(s), gold = goldenGustAt(s);
+  let ay = s.steer * HELM * (s.sail ? FULL_SAIL_HELM : 1) - s.vy * HELM_DRAG + s.gust * 5 * k;
+  if (cross) ay += cross.dir * cross.push * k;
+  if (gold) ay += (gold.center - s.y) * 5;
+  s.vy = clamp(s.vy + ay * dt / 1000, -300, 300);
+  s.y += s.vy * dt / 1000;
+
+  // Land: the rock on screen is the rock the hull strikes. The ship is set back into clear water.
+  const channel = channelAtShip(s.gates), side = struck(s.y, channel);
+  if (side) {
+    const gi = side === "north" ? channel.northGate : channel.southGate;
+    if (gi >= 0) s.gates[gi].hit = true;
+    damage(s, gi < 0 ? "The hull grinds on the shore. Keep to open water." : "The hull strikes the headland. Line up with the golden buoys before the narrows.");
+    if (channel.south - channel.north < 2 * REACH + 12) s.y = (channel.north + channel.south) / 2;
+    else s.y = side === "north" ? channel.north + REACH + 6 : channel.south - REACH - 6;
+    s.vy = side === "north" ? 60 : -60;
+    if (s.done) return;
+  }
+
+  // A golden gust: caught once per gate (a blessing, or a repair every fourth gate), and speed while in it.
+  if (gold) {
+    s.boost = Math.max(s.boost, GUST_LINGER_MS);
+    if (!gold.collected) {
+      gold.collected = true; s.blessings++; reward(s, 125);
+      if (gold.pickup === "repair" && s.hits > 0) { s.hits--; s.feedback = "A shipwright's gust! One hull point restored."; }
+      else s.feedback = "Golden gust! The wind is with you. +125.";
+    }
+  }
+  if (cross && !s.feedback.startsWith("Crosswind")) s.feedback = "Crosswind! Let go of Space to reef the sail, and steer against it.";
+
+  for (const g of s.gates) {
+    if (g.passed || g.x >= PASS_X) continue;
+    g.passed = true; s.gatesPassed++;
+    const perfect = !g.hit && g.collected;
+    reward(s, perfect ? 125 : 50);
+    if (perfect) { s.perfectPasses++; s.feedback = `Gate ${s.gatesPassed} of ${s.gatesTotal}: a perfect passage! +125.`; }
+    else if (!g.hit) s.feedback = `Gate ${s.gatesPassed} of ${s.gatesTotal} cleared. Catch the golden gust for a perfect passage.`;
+  }
+  s.gates = s.gates.filter(g => g.x > -360);
+
+  // New gates come into view on the schedule laid out at the start, so the count is known from the first gate.
+  while (s.nextGateAt - (SPAWN_X - SHIP_X) <= s.distance && s.nextGateAt + HARBOUR_CLEAR <= s.course) {
+    const at = s.nextGateAt, st = windStageAt(s, at);
+    const swing = tuned(AEOLUS.swingPx, d, st, s.adapt) + (pincer ? 25 : 0);
+    const desired = FIELD_H / 2 + Math.sin(s.wave * .85) * swing;
+    const center = clamp(desired, s.lastCenter - 54, s.lastCenter + 54); s.lastCenter = center;
+    s.gates.push({ x: SHIP_X + (at - s.distance), center, gap: tuned(AEOLUS.gapPx, d, st, s.adapt), passed: false, pickup: s.wave % 4 === 3 ? "repair" : "wind", collected: false, look: (s.wave * 5 + s.seed) % LOOK_COUNT });
+    s.wave++;
+    s.nextGateAt = at + windSpacing(s, at);
+    if (s.mood === "watch") s.rivalLine = `Gate ${s.wave} · the clear passage lies ${center < 170 ? "north" : center > 230 ? "south" : "mid-channel"}. Read ahead.`;
+  }
+  s.spawn = Math.max(0, (s.nextGateAt - (SPAWN_X - SHIP_X) - s.distance) / Math.max(1, windPace(s)) * 1000);
+
+  // Aeolus draws breath, then blows. Spent crosswinds blow away behind the ship.
+  s.crossClock -= dt;
+  if (s.crossClock <= 0) {
+    const placed = sendCrosswind(s, stage);
+    s.crossClock = placed ? tuned(AEOLUS.crossEveryMs, d, stage, s.adapt) : 600;
+  }
+  s.winds = s.winds.filter(w => w.x + w.len > -200);
+  const mood: AeolusMood = s.winds.some(w => w.warn > 0) ? "inhale" : s.winds.some(w => w.x < SHIP_X + 700 && w.x + w.len > SHIP_X - HULL) ? "blow" : "watch";
+  if (mood !== s.mood) {
+    s.mood = mood; s.moodAt = s.elapsed;
+    if (mood === "blow") { const w = s.winds.find(q => q.warn <= 0 && q.x + q.len > SHIP_X - HULL); if (w) s.rivalLine = `Aeolus blows · the crosswind shoves ${w.dir < 0 ? "north" : "south"}. Reef and steer against it.`; }
+    if (mood === "watch") s.rivalLine = "Aeolus watches from his cloud, choosing his next wind.";
+  }
+
+  if (!s.done && s.distance >= s.course) end(s, true, "Safe harbour! Aeolus's winds fall behind you.");
 }

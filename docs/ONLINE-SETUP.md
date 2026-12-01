@@ -19,6 +19,12 @@ Your existing `.env` local model configuration is preserved. Development startup
 
 Earlier mystery and advice modes remain available from Settings.
 
+### Sign in on this PC
+
+The development account launcher runs MongoDB and a local verification inbox. Place the [Mailpit executable](https://mailpit.axllent.org/docs/install/) in `.cache/local-accounts/` or set `FARSHORE_MAILPIT_BINARY` to its path. Stop the regular Farshore dev server and run `npm.cmd run dev:accounts`. Open `http://localhost:3000`, create an account, and open `http://127.0.0.1:8025` to confirm it before signing in.
+
+The launcher binds the game, database, and inbox to this PC. It keeps accounts and saves in `.cache/local-accounts/mongo` across restarts. The inbox captures Farshore messages locally. Hosted sign-in uses the Atlas and sign-in provider settings below.
+
 ## Connect MongoDB later
 
 1. Create a MongoDB Atlas cluster or use another MongoDB replica set. A standalone MongoDB process does not support the transactions this app requires. Atlas provides replica sets.

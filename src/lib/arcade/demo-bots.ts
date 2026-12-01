@@ -9,7 +9,7 @@
 
 import { AVOIDANCE, HIT_DEPTH, JUMP_MS, SLIDE_MS, type CaveState } from "../encounters/cave-runner.ts";
 import { bestAim, potionChoice, rotatePiece, type BowState, type PotionState } from "../encounters/mythic.ts";
-import { distanceGrid, gridAt, lotusGuardStepMs, lotusMoveInPlace, lotusTickInPlace, walkable, type RaftState, type WindState, type LotusState } from "../encounters/odyssey-games.ts";
+import { distanceGrid, gridAt, lotusGuardStepMs, lotusMoveInPlace, lotusTickInPlace, nextWindGate, walkable, type RaftState, type WindState, type LotusState } from "../encounters/odyssey-games.ts";
 import type { SongState, StraitState } from "../encounters/mythic.ts";
 import { gameAction, isAdventure, isBow, isCave, isSong, isStrait, tickGame, type GameAction, type GameState } from "./arcade-runtime.ts";
 
@@ -253,12 +253,21 @@ function lotusDemo(s: LotusState, mem: DemoMemory, apply: Apply) {
   apply({ type: "move", dx, dy }, "move", LOTUS_DEMO_MS - 170, dx < 0 ? "A" : dx > 0 ? "D" : dy < 0 ? "W" : "S");
 }
 
-/** Aeolus: tap to lift whenever the ship has sunk below the next opening. */
+/**
+ * Aeolus: steer for the next gate's golden gust, aiming a little ahead of where
+ * the ship's drift will carry it; full sail in open water, reefed (Space let
+ * go) under a crosswind.
+ */
 function windDemo(s: WindState, mem: DemoMemory, apply: Apply) {
   if (mem.wait > 0) return;
-  const gate = s.gates.find(g => g.x > 120);
-  const target = (gate?.center ?? 200) + 6;
-  if (s.y > target && s.vy > -60) apply({ type: "lift" }, "lift", 120, "Space");
+  const gate = nextWindGate(s);
+  const target = gate ? gate.center : 200;
+  const err = target - (s.y + s.vy * 0.22);
+  const dir = Math.abs(err) < 7 ? 0 : err < 0 ? -1 : 1;
+  if (dir !== s.steer) { apply({ type: "steer", dir }, "steer", 90, dir < 0 ? "↑" : dir > 0 ? "↓" : null); return; }
+  const shoved = s.winds.some(w => w.x < 155 + 140 && w.x + w.len > 155 - 60);
+  const sail = !shoved || asked(mem, "sail");
+  if (sail !== s.sail) apply({ type: "sail", held: sail }, "sail", 160, "Space");
 }
 
 /** How deep a point sits inside a timber, in tiles from its nearer end (negative: in the water). */

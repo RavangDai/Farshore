@@ -148,7 +148,8 @@ test("lotus, aeolus, calypso and the original cave each have their sounds", () =
   const step = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => gameAction(lotus, { type: "move", dx, dy })).find(n => n !== lotus);
   assert.ok(heard(lotus, step).includes("step-grass"));
   const aeolus = game("aeolus");
-  assert.ok(heard(aeolus, gameAction(aeolus, { type: "lift" })).includes("flap"));
+  assert.ok(heard(aeolus, gameAction(aeolus, { type: "sail", held: true })).includes("flap"), "the sail fills with a flap of canvas");
+  assert.ok(heard(aeolus, { ...aeolus, windCount: 1 }).includes("costly"), "Aeolus drawing breath for a crosswind is heard");
   assert.ok(audioFrame(null, { ...aeolus, gust: 32 }).loops.gust === 1);
   const raft = game("calypso");
   assert.ok(heard(raft, gameAction(raft, { type: "move", dx: 0, dy: -1 })).includes("hop"));
@@ -167,7 +168,7 @@ test("a round ends with a victory or a defeat, once", () => {
 });
 
 test("every sound an encounter makes is rendered while its briefing is read", () => {
-  const presses = { lotus: [{ type: "move", dx: 1, dy: 0 }, { type: "move", dx: 0, dy: -1 }], aeolus: [{ type: "lift" }], calypso: [{ type: "move", dx: 0, dy: -1 }], cyclops: [{ type: "jump" }, { type: "move", dx: 1 }, { type: "slide" }], circe: [{ type: "column", direction: 1 }, { type: "rotate" }, { type: "drop" }], scylla: [{ type: "row", held: true }], bow: [{ type: "draw", held: true }, { type: "draw", held: false }], sirens: [{ type: "note", lane: 1 }] };
+  const presses = { lotus: [{ type: "move", dx: 1, dy: 0 }, { type: "move", dx: 0, dy: -1 }], aeolus: [{ type: "sail", held: true }, { type: "steer", dir: -1 }, { type: "sail", held: false }, { type: "steer", dir: 1 }], calypso: [{ type: "move", dx: 0, dy: -1 }], cyclops: [{ type: "jump" }, { type: "move", dx: 1 }, { type: "slide" }], circe: [{ type: "column", direction: 1 }, { type: "rotate" }, { type: "drop" }], scylla: [{ type: "row", held: true }], bow: [{ type: "draw", held: true }, { type: "draw", held: false }], sirens: [{ type: "note", lane: 1 }] };
   for (const id of Object.keys(encounterSounds)) {
     let step = 0;
     const { cues } = play(game(id), 30000, s => (++step % 9 === 0 ? gameAction(s, presses[id][step % presses[id].length]) : s));

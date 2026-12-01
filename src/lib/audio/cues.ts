@@ -35,7 +35,7 @@ const round: SoundName[] = ["countdown", "go", "victory", "defeat"];
 export const encounterSounds: Record<TrialId, SoundName[]> = {
   cyclops: [...round, "jump", "land", "slide", "swish", "coin", "rescue", "precise", "hit", "pass-by", "windup", "throw", "roar", "crash", "giant-step", "step-stone", "wool", "cave-air", "torch", "drip", "rumble", "wind", "sea"],
   lotus: [...round, "step-grass", "ui-confirm", "rescue", "blessing", "relic", "hit", "costly", "garden-air", "bird"],
-  aeolus: [...round, "flap", "blessing", "precise", "hull-crack", "wind", "sea", "creak"],
+  aeolus: [...round, "flap", "blessing", "precise", "hull-crack", "costly", "wind", "sea", "creak"],
   circe: [...round, "glass-tick", "clink", "plop", "fizz", "coin", "curse", "hall-air", "torch"],
   sirens: [...round, "siren-note", "lyre", "song-won", "song-lost", "sea", "creak", "beat-drum", "beat-tick", "beat-pad", "perfect-chime", "note-miss"],
   scylla: [...round, "hiss", "strike", "clang", "ting", "hull-crack", "splash", "oar", "sea", "whirlpool", "creak", "thunder"],
@@ -72,7 +72,7 @@ export function danger(s: GameState, frame: AudioFrame): { tension: number; peri
   }
   if (isAdventure(s)) {
     if (s.id === "lotus") return { tension: /^(Pursuit|Intercept|Pincer|Undertow)/.test(s.rivalLine) ? 0.75 : s.carrying ? 0.45 : 0.25, peril: hitPeril(s.hits, 3) };
-    if (s.id === "aeolus") return { tension: clamp01(0.25 + Math.abs(s.gust) / 40), peril: hitPeril(s.hits, 3) };
+    if (s.id === "aeolus") return { tension: clamp01(0.25 + Math.abs(s.gust) / 40 + (s.mood === "blow" ? 0.3 : s.mood === "inhale" ? 0.2 : 0)), peril: hitPeril(s.hits, 3) };
     if (s.id === "calypso") return { tension: s.lightning ? 0.85 : clamp01(0.3 + late(s.elapsed, s.duration) * 0.4), peril: hitPeril(s.hits, 3) };
     return { tension: 0.5, peril: hitPeril(s.hits, 3) };
   }
@@ -223,9 +223,12 @@ function adventure(prev: AdventureState | null, s: AdventureState, frame: AudioF
     if (pursuing(s.rivalLine) && !pursuing(prev.rivalLine)) cues.push({ sound: "costly", gain: 0.6 });
   } else if (s.id === "aeolus") {
     frame.scene = "gale";
-    loops.gust = clamp01(Math.abs(s.gust) / 32);
+    // The gale loop swells under a crosswind and a golden gust as well as the steady wind.
+    loops.gust = clamp01(Math.abs(s.gust) / 32 + (s.mood === "blow" ? 0.45 : 0) + (s.boost > 0 ? 0.25 : 0));
     if (!prev || prev.id !== "aeolus") return;
-    if (s.liftHistory[s.liftHistory.length - 1] !== prev.liftHistory[prev.liftHistory.length - 1]) cues.push({ sound: "flap" });
+    // The sail fills (Space pressed) with a flap of canvas.
+    if (s.sail && !prev.sail) cues.push({ sound: "flap" });
+    if (s.windCount > prev.windCount) cues.push({ sound: "costly", gain: 0.55 });
     if (s.blessings > prev.blessings) cues.push({ sound: "blessing" });
     if (s.perfectPasses > prev.perfectPasses) cues.push({ sound: "precise" });
     if (s.hits > prev.hits) cues.push({ sound: "hull-crack" });

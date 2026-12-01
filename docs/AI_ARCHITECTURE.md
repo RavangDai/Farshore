@@ -92,7 +92,7 @@ In every campaign round the rival's tactic comes from `gamePlan` and its moves f
 |---|---|
 | Lotus-Eaters | Guardians patrol waypoints and, from Medium up, chase with A* once they detect you. The tactic shapes the second guardian (*pincer* cuts you off, *undertow* takes the junction ahead or the path home). |
 | Cyclops' Cave | Polyphemus tracks your lane on Easy and forecasts it with a Markov model on Medium and Hard. Every throw is telegraphed and leaves an escape lane (`patternIsFair`, `escapeLanes`). |
-| Aeolus | Fixed wind on Easy, a changing wind field on Medium, counter-gusts on Hard; the tactic swings the gate openings (*pincer*) or brings gusts that answer your lift rhythm (*undertow*). |
+| Aeolus | Aeolus sends telegraphed crosswinds: toward the nearer shore on Easy and Medium, off the next gate from your predicted course on Hard; the steady wind leans against your helm from Medium. The tactic swings the gate openings and lays crosswinds just before the buoys (*pincer*) or blows them against your helm (*undertow*). |
 | Circe | A two-move potion search; the tactic spends curses at once (*chain*) or banks them until your board is crowded (*hoard*). |
 | Sirens' Passage | The composition controller (`src/lib/ai/sirens.ts`) learns from each verse and plays its top fair pattern for the next. |
 | Scylla & Charybdis | The phase planner (`src/lib/ai/scylla.ts`) plays its top-scored attack plan at each phase's start. |
@@ -123,7 +123,7 @@ The sections from here to *The Oracle's Key* describe the design in which the la
 | **Sirens' Passage** | Which of the best fair patterns to sing in the next verse | While the current verse plays; the controller's own pick is used if no answer arrives before the verse is placed | The fixed song tempo, the 50% cap on the player's weakest lane, chart layout by difficulty, timing and scoring |
 | **Palace of Ithaca** | Each of Antinous' five shots: full draught, steady half allowance, a showy half-draw, or a block shot at a named axe | While the player's arrow flies | Flight physics, his seeded aim error, the block cap, scoring |
 | Lotus-Eaters | Plan: *pincer* (second guardian cuts you off) or *undertow* (it takes the junction ahead or the path home) | Briefing | Pathfinding, step times, detection, a 4-step limit on holding one spot |
-| Aeolus | Plan: *pincer* (wider gate swings) or *undertow* (counter-gusts that answer your lift rhythm) | Briefing | Gate gaps, collision, gust bounds |
+| Aeolus | Plan: *pincer* (wider gate swings, crosswinds before the buoys) or *undertow* (wind against your helm) | Briefing | Gate gaps, traced-outline collision, crosswinds warned 1.3 s and never across a buoy line, gust bounds |
 | Circe | Plan: *chain* (spend curses at once) or *hoard* (bank them until your board is crowded) | Briefing | Two-ply potion search, drop timing |
 | **Scylla & Charybdis** | Each boss phase's attack plan, from the phase planner's checked menu (lanes, order, combinations, undertow surges); the briefing plan leans the scores | At each phase's start, during a 2.4 s lull; the planner's own top plan otherwise | Every strike's lane by the plan's rules, warning and flight times, the 50% lane cap, combination spacing, judgement, scoring |
 | Calypso | Plan: *pincer* (storm watch: more frequent strikes where you stand) or *undertow* (strikes where the current will carry you) | Briefing | A verified safe hop for every strike |

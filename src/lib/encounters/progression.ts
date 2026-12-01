@@ -106,7 +106,11 @@ export const AEOLUS = {
   /** How far an opening swings from the middle, px (each gate still moves at most 54 px from the last). */
   swingPx: [[65, 70, 76], [65, 78, 88], [65, 82, 95]] as ByTier,
   /** The steady wind's push. */
-  windPush: [[0, 0, 8], [22, 26, 30], [22, 28, 34]] as ByTier,
+  windPush: [[12, 14, 16], [22, 26, 30], [22, 28, 34]] as ByTier,
+  /** Between Aeolus's crosswinds, ms (each is shown on the water 1.3 s before it blows). */
+  crossEveryMs: [[11000, 9500, 8000], [8500, 7200, 6000], [7000, 5800, 4800]] as ByTier,
+  /** How hard a crosswind shoves the ship across the channel, field units/s² (the helm answers with 1000). */
+  crossPush: [[150, 170, 190], [210, 240, 270], [250, 290, 330]] as ByTier,
 };
 
 export const CIRCE = {
@@ -176,15 +180,17 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
   },
   aeolus: {
     trial: "aeolus",
-    driver: "Time at sea",
+    driver: "Distance sailed",
     stages: ["Light airs", "A rising gale", "The storm"],
     announce: ["The gale rises. The gates narrow.", "The storm. Hold your course through the last gates."],
     tunings: [
-      { key: "gapPx", label: "Gate opening", unit: "px", harder: "lower", table: AEOLUS.gapPx, note: "Clear water in each gate. The ship needs 30 px.", limit: 120 },
-      { key: "speed", label: "Gate speed", unit: "px/s", harder: "higher", table: AEOLUS.speed, note: "How fast the gates come on.", limit: 215 },
-      { key: "gateEveryMs", label: "Between gates", unit: "ms", harder: "lower", table: AEOLUS.gateEveryMs, note: "Time between one gate and the next.", limit: 2200 },
-      { key: "swingPx", label: "Opening swing", unit: "px", harder: "higher", table: AEOLUS.swingPx, note: "How far openings swing from the middle; no gate moves more than 54 px from the last.", limit: 105 },
-      { key: "windPush", label: "Wind", unit: "", harder: "higher", table: AEOLUS.windPush, note: "The steady wind's push on the sail.", limit: 40 },
+      { key: "gapPx", label: "Gate opening", unit: "px", harder: "lower", table: AEOLUS.gapPx, note: "Clear water between a gate's headlands, where they reach furthest. The hull needs 30.", limit: 120 },
+      { key: "speed", label: "Sailing speed", unit: "px/s", harder: "higher", table: AEOLUS.speed, note: "How fast the ship sails at half sail; full sail and golden gusts add to it.", limit: 215 },
+      { key: "gateEveryMs", label: "Between gates", unit: "ms", harder: "lower", table: AEOLUS.gateEveryMs, note: "Time between one gate and the next, at half sail.", limit: 2200 },
+      { key: "swingPx", label: "Opening swing", unit: "px", harder: "higher", table: AEOLUS.swingPx, note: "How far openings swing from mid-channel; no gate moves more than 54 px from the last.", limit: 105 },
+      { key: "windPush", label: "Steady wind", unit: "", harder: "higher", table: AEOLUS.windPush, note: "The blue current's push across the channel.", limit: 40 },
+      { key: "crossEveryMs", label: "Between crosswinds", unit: "ms", harder: "lower", table: AEOLUS.crossEveryMs, note: "Time between Aeolus's purple crosswinds. Each shimmers on the water 1.3 s before it blows.", limit: 4000 },
+      { key: "crossPush", label: "Crosswind force", unit: "", harder: "higher", table: AEOLUS.crossPush, note: "How hard a crosswind shoves the ship; the helm answers with 1000, and a reefed sail feels 60% of it.", limit: 380 },
     ],
   },
   circe: {

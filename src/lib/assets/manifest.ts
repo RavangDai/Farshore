@@ -77,6 +77,26 @@ export const environmentPreviewUrl = (trial: TrialId) => `${ASSET_ROOT}/environm
  */
 export const cinematicUrl = (trial: TrialId) => `${ASSET_ROOT}/cinematics/${trial}.webp`;
 
+/**
+ * The Island of Aeolus art, cut from its own supplied sheets by
+ * `scripts/build-aeolus-assets.py`: the seamless sea, four coast pieces whose
+ * traced outlines the engine collides against (encounters/aeolus-shores.ts),
+ * the ship, the gate buoy and Aeolus himself.
+ */
+export const AEOLUS_ROOT = "/assets/aeolus";
+export const AEOLUS_ART = {
+  ocean: "ocean.webp",
+  "coastline-01": "coastline-01.png",
+  "coastline-02": "coastline-02.png",
+  island: "island.png",
+  harbor: "harbor.png",
+  ship: "ship.png",
+  buoy: "buoy.png",
+  aeolus: "aeolus.png",
+} as const;
+export type AeolusArt = keyof typeof AEOLUS_ART;
+export const aeolusUrl = (id: AeolusArt) => `${AEOLUS_ROOT}/${AEOLUS_ART[id]}`;
+
 /** The painted plates are all 1672 x 941, as is the Scylla reference the strait's layers are placed on. */
 export const PLATE = { w: 1672, h: 941 } as const;
 
@@ -84,10 +104,11 @@ export const PLATE = { w: 1672, h: 941 } as const;
  * What each trial draws. The preloader fetches a trial's bundle while the
  * player reads the map and briefing, so the round opens on decoded pixels.
  */
-export const TRIAL_ASSETS: Record<TrialId, { sprites: SpriteId[]; environment: boolean }> = {
+export const TRIAL_ASSETS: Record<TrialId, { sprites: SpriteId[]; environment: boolean; /** Art outside the shared sprite set. */ extra?: readonly string[] }> = {
   lotus: { sprites: ["odysseus-lotus", "lotus-warden", "sailor-bound-a", "sailor-bound-b", "olive-tree", "rowboat", "laurel", "lotus-bloom", "torch-stand"], environment: true },
   cyclops: { sprites: ["cyclops", "boulder", "brazier", "odysseus-run", "odysseus-leap"], environment: true },
-  aeolus: { sprites: ["ship", "wind-compass", "wind-bag", "lightning"], environment: true },
+  // The compass is the opening film's; everything in play is the trial's own art.
+  aeolus: { sprites: ["wind-compass"], environment: true, extra: (Object.keys(AEOLUS_ART) as AeolusArt[]).map(aeolusUrl) },
   circe: { sprites: ["cauldron", "potion", "lotus"], environment: true },
   sirens: { sprites: ["lyre", "siren", "ship"], environment: true },
   scylla: { sprites: ["ship-hull", "ship-sail", "ship-pennant", "scylla-0", "scylla-1", "scylla-2", "scylla-3", "scylla-4", "scylla-5", "strait-rocks", "whirlpool"], environment: true },
@@ -98,5 +119,5 @@ export const TRIAL_ASSETS: Record<TrialId, { sprites: SpriteId[]; environment: b
 /** Every URL a trial needs, plate first (it is the largest and the first thing seen). */
 export function trialUrls(trial: TrialId): string[] {
   const bundle = TRIAL_ASSETS[trial];
-  return [...(bundle.environment ? [environmentUrl(trial)] : []), ...bundle.sprites.map(spriteUrl)];
+  return [...(bundle.environment ? [environmentUrl(trial)] : []), ...bundle.sprites.map(spriteUrl), ...(bundle.extra ?? [])];
 }

@@ -177,11 +177,11 @@ class WindProbe implements Probe<WindState> {
     if (lift !== undefined && lift !== prev.liftHistory.at(-1)) { this.lifts++; if (this.lastLift) this.gaps.push(lift - this.lastLift); this.lastLift = lift; }
     this.bands[next.y < 140 ? 0 : next.y > 260 ? 2 : 1] += dt;
     for (const g of next.gates) if (g.passed && prev.gates.some(p => p.x >= g.x && p.center === g.center && !p.passed)) this.gates++;
-    if (next.hits > prev.hits) note(/rock and storm/i.test(next.feedback) ? "a storm gate" : "the storm's edge", next.y < 200 ? "flying high" : "flying low");
+    if (next.hits > prev.hits) note(/headland/i.test(next.feedback) ? "a gate's headland" : "the open shore", next.y < 200 ? "on the north side" : "on the south side");
   }
   read(s: WindState): Reading {
     const b = shares(["high", "middle", "low"], this.bands);
-    const metrics: Metrics = { lifts: this.lifts, gatesPassed: this.gates, perfectGates: s.perfectPasses, blessings: s.blessings, hitsTaken: s.damageTaken, flownHigh: b.pct[0], flownMiddle: b.pct[1], flownLow: b.pct[2], progress: share(Math.min(s.elapsed, s.duration), s.duration) };
+    const metrics: Metrics = { lifts: this.lifts, gatesPassed: this.gates, perfectGates: s.perfectPasses, blessings: s.blessings, hitsTaken: s.damageTaken, flownHigh: b.pct[0], flownMiddle: b.pct[1], flownLow: b.pct[2], progress: share(Math.min(s.distance, s.course), s.course) };
     if (this.gaps.length) metrics.liftEveryMs = Math.round(this.gaps.reduce((a, c) => a + c, 0) / this.gaps.length);
     return { metrics, labels: b.topName ? { favouriteHeight: b.topName } : {}, rival: s.debug.algorithm ? `The winds used ${s.debug.algorithm}` : "" };
   }

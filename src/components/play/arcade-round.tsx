@@ -127,6 +127,7 @@ export function ArcadeRound({
 }: Props) {
   const [round, setRound] = useState(() => createGame(id, difficulty, plan, practice, seed, originalCave, decisions, { adapt }));
   const current = useRef(round), finished = useRef(false), held = useRef(new Set<string>());
+  const lastHelm = useRef<-1 | 1>(-1);
   // Development only: browser checks read the live round (the wardens' catches, the Cyclops' lock).
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
@@ -340,7 +341,8 @@ export function ArcadeRound({
     if (next.done && !finished.current) {
       finished.current = true;
       trace(next.won ? "won" : "lost");
-      if (next.id === "lotus" && next.won) finishTimer.current = window.setTimeout(() => callbacks.current.onFinish(next, report.current), still ? 500 : 2400);
+      // A won Lotus garden or Aeolus voyage plays its arrival (the ship away, the ship into harbour) before the results.
+      if ((next.id === "lotus" || next.id === "aeolus") && next.won) finishTimer.current = window.setTimeout(() => callbacks.current.onFinish(next, report.current), still ? 500 : 2400);
       else callbacks.current.onFinish(next, report.current);
     }
   }
@@ -350,8 +352,17 @@ export function ArcadeRound({
     commit(gameAction(current.current, action));
   }
 
+  /** Aeolus: the helm from the steering keys held now (both held: the last pressed). */
+  function helm() {
+    const k = held.current, north = k.has("arrowup") || k.has("w"), south = k.has("arrowdown") || k.has("s");
+    act({ type: "steer", dir: north && south ? lastHelm.current : north ? -1 : south ? 1 : 0 });
+  }
   function release() {
     held.current.clear();
+    if (current.current.id === "aeolus") {
+      commit(gameAction(current.current, { type: "steer", dir: 0 }));
+      commit(gameAction(current.current, { type: "sail", held: false }));
+    }
     if (current.current.id === "scylla") commit(gameAction(current.current, { type: "row", held: false }));
     // Pausing mid-draw lets the string down rather than loosing an arrow nobody aimed.
     if (current.current.id === "bow") commit(gameAction(current.current, { type: "letdown" }));
@@ -578,6 +589,14 @@ export function ArcadeRound({
         e.preventDefault();
         held.current.add(k);
       }
+      if (isAdventure(state) && state.id === "aeolus" && ["arrowup", "arrowdown", "w", "s"].includes(k)) {
+        // The helm stays over while the key is held; the last key pressed wins.
+        e.preventDefault();
+        held.current.add(k);
+        lastHelm.current = k === "arrowup" || k === "w" ? -1 : 1;
+        helm();
+        return;
+      }
       if (e.repeat) return;
       if (isCave(state)) {
         // A / D or arrows change lane, W / Up / Space jump, S / Down slide.
@@ -599,9 +618,9 @@ export function ArcadeRound({
           arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0],
           arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
         };
-        if (state.id === "aeolus" && [" ", "arrowup", "w"].includes(k)) {
+        if (state.id === "aeolus" && k === " ") {
           e.preventDefault();
-          act({ type: "lift" });
+          act({ type: "sail", held: true });
         } else if (k === " " && state.id === "calypso") {
           e.preventDefault();
           act({ type: "move", dx: 0, dy: -1 });
@@ -638,6 +657,10 @@ export function ArcadeRound({
     }
     function keyUp(e: KeyboardEvent) {
       held.current.delete(e.key.toLowerCase());
+      if (current.current.id === "aeolus") {
+        if (["arrowup", "arrowdown", "w", "s"].includes(e.key.toLowerCase())) helm();
+        if (e.key === " ") act({ type: "sail", held: false });
+      }
       if (e.key === " " && current.current.id === "scylla") act({ type: "row", held: false });
       // Letting go of Space looses the arrow.
       if (e.key === " " && current.current.id === "bow") act({ type: "draw", held: false });

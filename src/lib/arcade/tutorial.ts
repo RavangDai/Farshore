@@ -36,8 +36,8 @@ export const TUTORIAL: Record<TrialId, TutorialBeat[]> = {
   ],
   aeolus: [
     { id: "aeolus-1", text: "Aeolus guards these waters with gates of wind and rock.", control: null },
-    { id: "aeolus-2", text: "Tap Space to lift the ship. Between taps, she falls.", control: "lift" },
-    { id: "aeolus-3", text: "Short, steady taps carry her through each gap.", control: "lift" },
+    { id: "aeolus-2", text: "Steer with the up and down arrows. Ride the golden gust between the buoys.", control: "steer" },
+    { id: "aeolus-3", text: "Hold Space for full sail. When his purple crosswind blows, let it go.", control: "sail" },
     { id: "aeolus-4", text: "Strike the rocks three times, and the voyage ends. Your turn.", control: null },
   ],
   circe: [
@@ -79,7 +79,7 @@ export const readingMs = (text: string) => 900 + text.split(/\s+/).length * 330;
 
 /** The word under a line's keys, short enough to read at a glance. */
 export const VERB: Record<string, string> = {
-  move: "Walk", lane: "Change lane", jump: "Jump", slide: "Slide", lift: "Lift", column: "Move", rotate: "Turn", drop: "Drop",
+  move: "Walk", lane: "Change lane", jump: "Jump", slide: "Slide", steer: "Steer", sail: "Sail", column: "Move", rotate: "Turn", drop: "Drop",
   "string-0": "Red", "string-1": "Blue", "string-2": "Green", "string-3": "Gold", row: "Row", guard: "Shield",
   hop: "Hop", side: "Step", back: "Back", aim: "Aim", draw: "Draw", loose: "Loose",
 };
@@ -90,12 +90,14 @@ export const teaches = (beat: TutorialBeat, control: string) => beat.control !==
 /** The controls a line shows as keys: its own, or all four lyre strings. */
 export const shownControls = (beat: TutorialBeat, controls: HowToControl[]) => (beat.control ? controls.filter(c => teaches(beat, c.id)) : []);
 
-/** A pressed key as the keycaps name it ("Space", "Arrows", "W"), or null for a key no keycap shows. */
+const ARROWS: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
+
+/** A pressed key as the keycaps name it ("Space", "↑", "W"), or null for a key no keycap shows. */
 export function keyLabel(key: string): string | null {
   if (key === " ") return "Space";
-  if (key.startsWith("Arrow")) return "Arrows";
+  if (ARROWS[key]) return ARROWS[key];
   return /^[a-z]$/i.test(key) ? key.toUpperCase() : null;
 }
 
-/** Is this keycap the key that was pressed? ("Hold Space" is Space.) */
-export const keyMatches = (cap: string, label: string) => cap === label || cap.endsWith(` ${label}`);
+/** Is this keycap the key that was pressed? ("Hold Space" is Space; an "Arrows" cap is any arrow.) */
+export const keyMatches = (cap: string, label: string) => cap === label || cap.endsWith(` ${label}`) || (cap === "Arrows" && "↑↓←→".includes(label));

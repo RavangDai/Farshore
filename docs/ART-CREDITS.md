@@ -4,6 +4,10 @@
 
 The 2026 illustrated FARSHORE assets are original images generated with the built-in Image Generation tool using the user-provided FARSHORE UI concept as a style reference. `public/art/farshore/` contains the moonlit sea backdrop, eight-trial/four-character atlas, and transparent Odysseus/ship sprites. Saved paths and the production prompt set are documented in [FARSHORE-VISUAL-DESIGN.md](FARSHORE-VISUAL-DESIGN.md). The reference screenshot is not used as the interface.
 
+## Island of Aeolus (2026-12-01)
+
+`public/assets/aeolus/` is cut from the five user-supplied images in `docs/` ("Aeolus Wind Gauntlet: Aegean Run" gameplay reference, the coastline/islet/harbour sheet, the ship/buoy/Aeolus sheet, the sailing sprite atlas and the painterly water texture) by `scripts/build-aeolus-assets.py`: the sea made seamless, four coast pieces with their matting haze cleared and their painted sea kept as translucent shallows, and the ship, buoy and Aeolus with their alpha. The wind ribbons are drawn in code, not taken from the atlas. The gameplay reference itself is not shown in play.
+
 ## Voyage map
 
 The Mediterranean chart uses Natural Earth’s public-domain [1:50m land polygons](https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/), clipped and simplified into `src/lib/story/map-land.ts`. See the [terms of use](https://www.naturalearthdata.com/about/terms-of-use/). The chart styling, labels, markers, and route lines were made for Farshore. Coordinates for legendary locations are illustrative, not evidence of their historical position. Oceanus is shown symbolically. The coastline is modern and is not a Bronze Age reconstruction.

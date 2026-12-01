@@ -90,11 +90,13 @@ test('wind gates are traversable by a bounded feedback controller', () => {
   for (const difficulty of difficulties) {
     let game = createGame('aeolus', difficulty, adaptivePlan('aeolus'), false, 19);
     while (!game.done) {
-      const next = game.gates.find(g => g.x > 105), target = next?.center ?? 200;
-      if (game.y > target + 8 && game.vy > -80) game = gameAction(game, { type: 'lift' });
+      const next = game.gates.filter(g => !g.passed && g.x > 107).sort((a, b) => a.x - b.x)[0], target = next?.center ?? 200;
+      const err = target - (game.y + game.vy * 0.22);
+      game = gameAction(game, { type: 'steer', dir: Math.abs(err) < 8 ? 0 : Math.sign(err) });
       game = tickGame(game, 50);
     }
     assert.equal(game.won, true, difficulty);
+    assert.equal(game.gatesPassed, game.gatesTotal, `${difficulty}: every gate on the schedule is passed before the harbour`);
   }
 });
 test('raft rows have legal timbers and standing still eventually fails', () => {

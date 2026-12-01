@@ -108,14 +108,16 @@ test("stages split rounds and counts the way the tables are labelled", () => {
 test("Aeolus narrows its gates and speeds them up in the storm", () => {
   for (const d of TIERS) {
     let s = createGame("aeolus", d, standardPlan("aeolus"), false, 1);
-    s = { ...s, elapsed: s.duration * 0.8, invulnerable: 1e9, gates: [], spawn: 0 };
+    // Four fifths of the way to the harbour, with the next gate due to come into view.
+    const at = s.course * 0.8;
+    s = { ...s, distance: at, nextGateAt: at + 965, invulnerable: 1e9, gates: [], winds: [], crossClock: 1e9 };
     s = tickGame(s, 16);
     assert.equal(adventureStage(s), 3);
     assert.equal(s.gates.at(-1).gap, tuned(AEOLUS.gapPx, d, 3), d);
-    assert.equal(s.spawn, tuned(AEOLUS.gateEveryMs, d, 3) - 0, d);
+    assert.ok(Math.abs(s.nextGateAt - (at + 965) - tuned(AEOLUS.gateEveryMs, d, 3) * tuned(AEOLUS.speed, d, 3) / 1000) < 0.01, `${d}: the next gate follows at the storm's spacing`);
     const x = s.gates.at(-1).x;
     s = tickGame(s, 100);
-    assert.ok(Math.abs((x - s.gates.at(-1).x) - tuned(AEOLUS.speed, d, 3) / 10) < 0.01, `${d} gates move at the storm's speed`);
+    assert.ok(Math.abs((x - s.gates.at(-1).x) - tuned(AEOLUS.speed, d, 3) / 10) < 0.01, `${d} the ship sails at the storm's speed (half sail)`);
   }
 });
 

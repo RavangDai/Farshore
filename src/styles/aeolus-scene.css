@@ -1,0 +1,96 @@
+/* Island of Aeolus: the in-frame readouts over the sailing canvas, after the
+   supplied gameplay reference. A bronze-rimmed plaque under the trial title
+   (hull as three ships, the gate, the wind), Steer / Sail keycaps at the foot,
+   and a touch helm on coarse pointers. Loaded after farshore-scenes.css. */
+
+.sc-scene.aeo { --aeo-bronze: #c9a25a; --aeo-ink: #fff3d6; --aeo-plate: rgba(22, 14, 6, 0.74); }
+
+.aeo-bar {
+  position: absolute;
+  top: 12.6cqh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  padding: 0.7cqh 2.2cqw;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(48, 30, 12, 0.8), var(--aeo-plate));
+  border: 1px solid color-mix(in srgb, var(--aeo-bronze) 70%, transparent);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 230, 170, 0.25);
+  color: var(--aeo-ink);
+  font: 600 max(12px, 2.3cqh)/1 var(--fs-font-display, "Cinzel Variable", serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.aeo-sep { width: 1px; height: 2.6cqh; background: linear-gradient(transparent, var(--aeo-bronze), transparent); }
+.aeo-ships { display: flex; gap: 0.3cqw; color: #f4e3bd; }
+.aeo-ships svg { width: max(22px, 3.6cqh); height: auto; color: #5b4a35; transition: color 0.3s; }
+.aeo-ships svg[data-on] { color: #f6e6c2; filter: drop-shadow(0 0 4px rgba(255, 220, 150, 0.5)); }
+.aeo-gate { padding: 0.3cqh 1cqw; border-inline: 1px solid color-mix(in srgb, var(--aeo-bronze) 45%, transparent); color: #ffe2a2; }
+.aeo-wind { display: inline-flex; align-items: center; gap: 0.6cqw; color: #d8f2ff; transition: color 0.2s, text-shadow 0.2s; }
+.aeo-wind svg { width: max(20px, 3.2cqh); height: auto; }
+.aeo-wind[data-cross] { color: #e2c4ff; text-shadow: 0 0 12px #b57dff; }
+
+.aeo-keys {
+  position: absolute;
+  bottom: 3.2cqh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.8cqw;
+  padding: 0.8cqh 1.8cqw;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(40, 26, 10, 0.55), rgba(20, 12, 4, 0.7));
+  border: 1px solid color-mix(in srgb, var(--aeo-bronze) 55%, transparent);
+  color: var(--aeo-ink);
+  font: 600 max(11px, 2.1cqh)/1 var(--fs-font-display, "Cinzel Variable", serif);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+/* Scoped under the scene: the cinema skin styles every kbd (.cn-app[data-skin] kbd) more specifically than .aeo-keys kbd. */
+.sc-scene.aeo .aeo-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: max(24px, 4.2cqh);
+  height: max(24px, 4.2cqh);
+  padding: 0 0.6cqw;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #fff9ea, #e6d3ad);
+  color: #2b1d0c;
+  font: 700 max(11px, 2cqh)/1 var(--fs-font-ui, "Inter Variable", sans-serif);
+  border: 0;
+  text-shadow: none;
+  box-shadow: 0 3px 0 #8f7445, 0 4px 10px rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s, box-shadow 0.08s, background 0.08s;
+}
+.sc-scene.aeo .aeo-keys kbd.aeo-space { min-width: max(64px, 11cqh); letter-spacing: 0.08em; }
+.sc-scene.aeo .aeo-keys kbd[data-on] { transform: translateY(2px); color: #2b1d0c; box-shadow: 0 1px 0 #8f7445, 0 0 16px rgba(255, 214, 120, 0.8); background: linear-gradient(180deg, #fff3c4, #ffd77a); }
+.aeo-keys > i { width: 1px; height: 3cqh; margin: 0 0.6cqw; background: linear-gradient(transparent, var(--aeo-bronze), transparent); }
+
+.aeo-touch { display: none; }
+@media (pointer: coarse) {
+  .aeo-keys { display: none; }
+  .aeo-touch { position: absolute; inset: auto 0 3cqh 0; display: flex; justify-content: space-between; padding: 0 3cqw; pointer-events: none; }
+  .aeo-helm { display: grid; gap: 10px; }
+  .aeo-touch button {
+    pointer-events: auto;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 1px solid #e3c27a99;
+    background: rgba(20, 13, 5, 0.78);
+    color: #ffe6ad;
+    font: 700 20px/1 var(--fs-font-display, serif);
+    touch-action: none;
+  }
+  .aeo-touch button.aeo-sail { width: 88px; height: 88px; align-self: end; letter-spacing: 0.1em; text-transform: uppercase; font-size: 15px; }
+  .aeo-touch button[data-on] { background: rgba(120, 86, 24, 0.9); box-shadow: 0 0 22px #ffd77a99; }
+}
+
+/* The Aeolus scene draws its own key hints; the shared foot keeps only the cue. */
+.fs-stage-frame:has(.sc-wind.aeo) .fs-hud-keys { display: none; }

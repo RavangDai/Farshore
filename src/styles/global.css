@@ -933,12 +933,8 @@ a {
   flex-shrink: 0;
 }
 .game-dialog {
-  border: 3px solid #c7ab72 !important;
+  border: 3px solid var(--fs-glass-rim) !important;
   border-radius: 0 !important;
-  background: #0b2032 !important;
-  box-shadow:
-    inset 0 0 0 3px #051322,
-    8px 8px 0 #020b14 !important;
   padding: 30px !important;
   max-width: min(700px, calc(100% - 32px)) !important;
   max-height: 88svh;

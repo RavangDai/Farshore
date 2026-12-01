@@ -33,7 +33,7 @@ export const mutationSchema = z.object({ expectedRevision: z.number().int().nonn
 export type OnlineRecord = { revision: number; save: ArcadeSave; preferences: OnlinePreferences; updatedAt: string };
 export type OnlinePlayer = { id: string; displayName: string; email: string };
 export type OnlineGame = {
-  initialSave: ArcadeSave; initialPreferences: OnlinePreferences; storageKey: string;
+  initialSave: ArcadeSave; initialPreferences: OnlinePreferences; storageKey: string; playerId: string;
   command: (command: ProgressCommand) => void;
 };
 /** The account and save status, shown by the game as a chip that opens the account dialog. */

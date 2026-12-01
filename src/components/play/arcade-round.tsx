@@ -5,6 +5,10 @@ import { difficultyNames, planLabel, planNames, trialFor, trials, type Difficult
 import { statusLabel } from "../../lib/encounters/mythic";
 import { createGame, gameAction, tickGame, isAdventure, isBow, isCave, isSong, demonstrate, pendingMenu, roundStage, type GameAction, type GameState, isStrait } from "../../lib/arcade/arcade-runtime";
 import { PROGRESSION, type Stage } from "../../lib/encounters/progression";
+import { HOW_TO, howToSeen, markHowToSeen } from "../../lib/arcade/how-to";
+import { demoDone, demoStep, demoWant, newDemoMemory, type DemoMemory } from "../../lib/arcade/demo-bots";
+import { TutorialFilm, type Press, type Tutor } from "./tutorial-film";
+import { TUTORIAL, keyLabel } from "../../lib/arcade/tutorial";
 import { DecisionDirector, type ChoiceAction } from "../../lib/arcade/decisions";
 import { AthenaCounsel } from "./athena-counsel";
 import { adventureStatus } from "../../lib/encounters/odyssey-games";
@@ -36,18 +40,6 @@ import { CommentarySubtitle, EncounterCodex } from "./encounter-codex";
 import { emptyLog, logEvent, logLine, type RoundLog } from "../../lib/arcade/report";
 import { TrialRecorder, type AttemptDraft } from "../../lib/delphi/telemetry";
 
-const INSPECTOR_KEY = "farshore-ai-inspector-mode";
-
-function loadInspectorMode(): InspectorMode {
-  try {
-    const stored = localStorage.getItem(INSPECTOR_KEY);
-    if (stored === "immersive" || stored === "insights" || stored === "lab") return stored;
-  } catch {
-    /* Storage is optional. */
-  }
-  // Gameplay opens clean; F3 or the HUD's AI button shows the rival's reasoning.
-  return "immersive";
-}
 
 const statusOf = (s: GameState) => (isCave(s) ? caveStatus(s) : isAdventure(s) ? adventureStatus(s) : statusLabel(s));
 
@@ -57,6 +49,8 @@ type Props = {
   plan: OpponentPlan;
   practice: boolean;
   seed: number;
+  /** Adaptive pressure from the player's last five rounds of this trial, 0-1 (arcade/adaptive.ts). */
+  adapt?: number;
   still: boolean;
   /** 0 disables screen shake, 1 is full. */
   shake?: number;
@@ -92,6 +86,12 @@ type Props = {
   onSilence?: () => void;
   /** The AI Lab's recorder: shown every engine step of a lab run. */
   onLabFrame?: (s: GameState) => void;
+  /** The bard's voice for the narrated "How to play". Without it the film is read from its subtitles. */
+  tutor?: Tutor;
+  /** The player's subtitle setting. */
+  subtitles?: boolean;
+  /** Told when the narrated "How to play" starts and ends, so the rival's lines wait for it. */
+  onTutorial?: (on: boolean) => void;
 };
 
 export function ArcadeRound({
@@ -100,6 +100,7 @@ export function ArcadeRound({
   plan,
   practice,
   seed,
+  adapt = 0,
   still,
   shake = 1,
   effects = 1,
@@ -120,10 +121,21 @@ export function ArcadeRound({
   onSpeak,
   onSilence,
   onLabFrame,
+  tutor,
+  subtitles = true,
+  onTutorial,
 }: Props) {
-  const [round, setRound] = useState(() => createGame(id, difficulty, plan, practice, seed, originalCave, decisions));
+  const [round, setRound] = useState(() => createGame(id, difficulty, plan, practice, seed, originalCave, decisions, { adapt }));
   const current = useRef(round), finished = useRef(false), held = useRef(new Set<string>());
-  const [phase, setPhase] = useState<"countdown" | "active" | "paused">("countdown");
+  // Development only: browser checks read the live round (the wardens' catches, the Cyclops' lock).
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    const w = window as unknown as { __round?: unknown };
+    w.__round = { state: () => current.current };
+    return () => { delete w.__round; };
+  }, []);
+  // A first-time player meets each trial with the bard's narrated "How to play" over a live demonstration; demonstrations and lab runs go straight in.
+  const [phase, setPhase] = useState<"howto" | "countdown" | "active" | "paused">(() => (!demo && !labOverlay && !originalCave && HOW_TO[id] && TUTORIAL[id] && !howToSeen(id) ? "howto" : "countdown"));
   const [count, setCount] = useState(3);
   const countdown = useRef(3000);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -142,11 +154,46 @@ export function ArcadeRound({
   callbacks.current = { onFinish, onAudio, onSpeak, onSilence, onTrace };
   const labFrame = useRef(onLabFrame);
   labFrame.current = onLabFrame;
+  // The demonstration behind "How to play": the real engine, played by a steady hand, heard but never recorded.
+  const demoRun = useRef<{ state: GameState; mem: DemoMemory; since: number; hold: number } | null>(null);
+  const [demoView, setDemoView] = useState<GameState | null>(null);
+  const [demoPress, setDemoPress] = useState<Press | null>(null);
+  const [tried, setTried] = useState<{ label: string; at: number } | null>(null);
+  const howtoFromPause = useRef(false);
+  // A demonstrated move slows the game for a moment while the camera moves in.
+  const slowAt = useRef(-1e9);
+  const [focusAt, setFocusAt] = useState(0);
+  function emphasize() {
+    const at = performance.now();
+    slowAt.current = at;
+    setFocusAt(at);
+    window.setTimeout(() => setFocusAt(f => (f === at ? 0 : f)), 1200);
+  }
+  // The director holds the rival's lines while the bard teaches.
+  const tutorialCallback = useRef(onTutorial);
+  tutorialCallback.current = onTutorial;
+  // The control the bard is describing: the demonstration shows it soon, waiting first for a natural chance.
+  const wanted = useRef<string | null>(null);
+  function wantLine(control: string | null) {
+    wanted.current = control;
+    if (demoRun.current) demoWant(demoRun.current.mem, control);
+  }
+  function newDemo() {
+    let state = createGame(id, difficulty, plan, false, 9000 + Math.floor(Math.random() * 1000), originalCave, false);
+    const mem = newDemoMemory();
+    if (wanted.current) demoWant(mem, wanted.current);
+    // The cave's first hazard is five seconds down the tunnel: start the demonstration closer to it.
+    for (let t = 0; t < (id === "cyclops" ? 3200 : 0); t += 32) state = demoStep(state, mem, 32).state;
+    demoRun.current = { state, mem, since: 0, hold: 0 };
+    setDemoView(state);
+  }
   // A new stage of the trial's climb is announced across the stage for a few seconds, like a new wave.
   const [stageBanner, setStageBanner] = useState<{ stage: Stage; key: number } | null>(null);
   const seenStage = useRef<Stage>(1);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  useEffect(() => { tutorialCallback.current?.(phase === "howto"); }, [phase]);
+  useEffect(() => () => tutorialCallback.current?.(false), []);
   const director = useRef<CommentaryDirector | null>(null);
   const decider = useRef<DecisionDirector | null>(null);
   const spoken = useRef(-100);
@@ -194,16 +241,14 @@ export function ArcadeRound({
   const chapter = trials.findIndex(t => t.id === id) + 1;
   const planned = useMemo(() => planRuntime(id, trial.character, plan.planId, strategy), [id, plan.planId, strategy, trial.character]);
 
-  // A lab run opens straight into the expanded panel — that is the point of
-  // the demonstration — rather than the player's own remembered preference.
-  useEffect(() => setInspector(labOverlay ? "lab" : loadInspectorMode()), [labOverlay]);
+  // The rival's reasoning (the AI Insights drawer, its HUD button, F3, the
+  // intent line and the cave's forecast marks) belongs to the AI Lab. A lab
+  // run opens straight into the expanded panel; every other round is played
+  // with the AI out of sight.
+  const labRun = !!labOverlay;
+  useEffect(() => setInspector(labRun ? "lab" : "immersive"), [labRun]);
   function chooseInspector(mode: InspectorMode) {
-    setInspector(mode);
-    try {
-      localStorage.setItem(INSPECTOR_KEY, mode);
-    } catch {
-      /* Storage is optional. */
-    }
+    if (labRun) setInspector(mode);
   }
 
   useEffect(() => {
@@ -312,6 +357,8 @@ export function ArcadeRound({
     if (current.current.id === "bow") commit(gameAction(current.current, { type: "letdown" }));
   }
   function pause() {
+    // The demonstration is not the round: nothing to pause.
+    if (phaseRef.current === "howto") return;
     release();
     director.current?.hold();
     callbacks.current.onSilence?.();
@@ -320,7 +367,7 @@ export function ArcadeRound({
   }
   function restartRound() {
     if (!finished.current) trace("abandoned");
-    const next = createGame(id, difficulty, plan, practice, seed, originalCave, decisions);
+    const next = createGame(id, difficulty, plan, practice, seed, originalCave, decisions, { adapt });
     recorder.current = record(next);
     decider.current?.reset();
     current.current = next;
@@ -330,6 +377,29 @@ export function ArcadeRound({
     setLog([]);
     report.current = emptyLog();
     resume();
+  }
+  /** From "How to play" into the round: its first countdown (with the title film), or back to where a pause left it. */
+  function startTrial() {
+    if (phaseRef.current !== "howto") return;
+    markHowToSeen(id);
+    tutor?.hush();
+    demoRun.current = null;
+    wanted.current = null;
+    setDemoView(null);
+    setDemoPress(null);
+    setTried(null);
+    setFocusAt(0);
+    // The demonstration's sounds stop with it; the round's own begin with its countdown.
+    callbacks.current.onAudio?.({ ...audioFrame(null, current.current), loops: {} });
+    if (howtoFromPause.current) { howtoFromPause.current = false; resume(); return; }
+    countdown.current = 3000;
+    setPhase("countdown");
+  }
+  function openHowTo() {
+    howtoFromPause.current = true;
+    setConfirmLeave(false);
+    newDemo();
+    setPhase("howto");
   }
   function resume() {
     countdown.current = 3000;
@@ -356,6 +426,33 @@ export function ArcadeRound({
         return;
       }
       const delta = Math.min(100, gap);
+      if (phase === "howto") {
+        // Slow motion: a third of the speed for 0.65 s, easing back over half a second.
+        const since = now - slowAt.current;
+        const speed = since < 650 ? 0.3 : since < 1150 ? 0.3 + 0.7 * ((since - 650) / 500) : 1;
+        pending += delta * speed;
+        // Slowed, the demonstration steps every frame so the motion stays smooth.
+        if (pending >= (speed < 1 ? 6 : 32)) {
+          if (!demoRun.current) newDemo();
+          const d = demoRun.current!, before = d.state;
+          // A demonstration that has shown what it is for holds still while it rests, like a finished round.
+          const resting = demoDone(d.state) || d.since > 26000;
+          const step = resting ? { state: d.state, control: null, key: null } : demoStep(d.state, d.mem, pending);
+          d.state = step.state;
+          d.since += pending;
+          if (step.control) setDemoPress({ id: step.control, key: step.key, at: now });
+          // Heard as a round is heard, but its ending is not a victory or a defeat.
+          const sound = audioFrame(before, d.state);
+          sound.cues = sound.cues.filter(c => c.sound !== "victory" && c.sound !== "defeat");
+          callbacks.current.onAudio?.(sound);
+          // A finished (or, in the garden, two sailors home) or long demonstration rests a moment, then begins again.
+          if (resting || demoDone(d.state)) { d.hold += pending; if (d.hold > 1600) newDemo(); }
+          setDemoView(demoRun.current!.state);
+          pending = 0;
+        }
+        handle = requestAnimationFrame(frame);
+        return;
+      }
       if (phase === "countdown") {
         // The opening film holds on its first beat until the trial is really
         // ready (at most 12 s, so a failed image can never strand the round).
@@ -420,10 +517,25 @@ export function ArcadeRound({
     }
     function key(e: KeyboardEvent) {
       if (document.querySelector(".a-modal")) return;
-      // F3 cycles the AI inspector without interrupting play, in every phase.
-      if (e.key === "F3") {
+      // In the AI Lab, F3 cycles the AI inspector without interrupting play, in every phase.
+      if (labRun && e.key === "F3") {
         e.preventDefault();
         chooseInspector(nextMode(inspector));
+        return;
+      }
+      if (phase === "howto") {
+        // Enter or Escape leaves the film; a key it is teaching goes down on screen when the player tries it.
+        const onButton = !!(e.target as HTMLElement).closest("button");
+        if (e.key === "Escape" || (e.key === "Enter" && !onButton)) {
+          e.preventDefault();
+          startTrial();
+          return;
+        }
+        const label = keyLabel(e.key);
+        if (label && !onButton) {
+          e.preventDefault();
+          if (!e.repeat) setTried({ label, at: performance.now() });
+        }
         return;
       }
       if (e.key === "Escape") {
@@ -565,7 +677,7 @@ export function ArcadeRound({
         : "The rival reacts as you play.";
 
   const veil =
-    phase !== "active" ? (
+    phase !== "active" && phase !== "howto" ? (
       <div
         ref={overlay}
         className={`fs-stage-veil${phase === "countdown" && opening ? ` fs-title-veil${id === "lotus" ? " fs-title-veil-clear" : ""}` : ""}`}
@@ -625,10 +737,13 @@ export function ArcadeRound({
                       <RotateCcw size={17} />
                       <span><b>Restart</b></span>
                     </button>
-                    <details className="od-pause-controls">
+                    {HOW_TO[id] && !originalCave ? <button className="a-btn fs-rich" onClick={openHowTo}>
+                      <Keyboard size={17} />
+                      <span><b>How to play</b><small>Watch a demonstration</small></span>
+                    </button> : <details className="od-pause-controls">
                       <summary><Keyboard size={15} /> Controls</summary>
                       <p>{trial.controls}</p>
-                    </details>
+                    </details>}
                     <button className="a-btn fs-rich" onClick={onSettings}>
                       <SettingsIcon size={17} />
                       <span><b>Settings</b></span>
@@ -659,25 +774,45 @@ export function ArcadeRound({
   }, [stageNow]);
   const climb = PROGRESSION[id];
 
+  const view = phase === "howto" && demoView ? demoView : round;
+  const playing = phase === "active" || phase === "howto";
+
   return (
     <GameStage
       label={`${trial.title} ${practice ? "practice" : "challenge"}`}
-      labMode={!immersive && inspector === "lab" && !!feed}
-      hud={
+      fullscreenKey={id !== "sirens"}
+      labMode={labRun && !immersive && inspector === "lab" && !!feed}
+      hud={phase === "howto" ? null : (
         <ArcadeHUD
-          state={round}
+          state={view}
           difficulty={difficulty}
           practice={practice}
           mode={inspector}
-          onMode={chooseInspector}
+          onMode={labRun ? chooseInspector : undefined}
           onPause={pause}
-          intent={phase === "active" && !demo && id !== "sirens" && id !== "scylla" ? { who: trial.character, text: intentText } : null}
+          intent={labRun && phase === "active" && !demo && id !== "sirens" && id !== "scylla" ? { who: trial.character, text: intentText } : null}
           scene={scene || isBow(round)}
         />
-      }
+      )}
       overlay={
         <>
           {veil}
+          {phase === "howto" && HOW_TO[id] && TUTORIAL[id] && (
+            <TutorialFilm
+              title={trial.title}
+              beats={TUTORIAL[id]}
+              controls={HOW_TO[id].controls}
+              press={demoPress}
+              tried={tried}
+              tutor={tutor}
+              subtitles={subtitles}
+              still={still}
+              resuming={howtoFromPause.current}
+              onEmphasis={emphasize}
+              onLine={wantLine}
+              onDone={startTrial}
+            />
+          )}
           {stageBanner && climb && phase === "active" && <div className="fs-stage-banner" key={stageBanner.key} role="status" data-stage={stageBanner.stage} data-trial={id} data-still={still || undefined}>
             <span className="fs-stage-banner-count">Stage {stageBanner.stage} of 3</span>
             <b>{climb.stages[stageBanner.stage - 1]}</b>
@@ -692,33 +827,36 @@ export function ArcadeRound({
               onSpeak={text => callbacks.current.onSpeak?.(text, "athena")}
             />
           )}
-          {immersive && (
+          {immersive && labRun && (
             <InsightsDrawer id={id} mode={inspector} onMode={chooseInspector} feed={feed} plan={plan} strategy={strategy} intent={intentText} log={log} note={note} />
           )}
         </>
       }
-      inspector={!immersive && inspector === "lab" && feed ? <AIInspector mode="lab" feed={feed} onMode={chooseInspector} /> : null}
+      inspector={labRun && !immersive && inspector === "lab" && feed ? <AIInspector mode="lab" feed={feed} onMode={chooseInspector} /> : null}
     >
       <div
+        key={phase === "howto" ? "demo" : "play"}
         ref={arena}
-        tabIndex={0}
+        tabIndex={phase === "howto" ? -1 : 0}
+        data-film={phase === "howto" ? "" : undefined}
+        data-focus={phase === "howto" && focusAt ? "" : undefined}
         className={`fs-arena${perspective ? " fs-arena-perspective" : scene ? " fs-arena-scene" : " fs-legacy-scene"}`}
         aria-label={`${trial.kind}. ${trial.controls}`}
         data-trial={id}
       >
-        {isBow(round) ? (
+        {isBow(view) ? (
           <HallGame
-            state={round}
-            active={phase === "active"}
+            state={view}
+            active={playing}
             still={still}
             shakeStrength={shake}
             effectStrength={effects}
             onAction={act}
           />
-        ) : perspective && isCave(round) ? (
+        ) : perspective && isCave(view) ? (
           <CaveGame
-            state={round}
-            active={phase === "active"}
+            state={view}
+            active={playing}
             paused={phase === "paused"}
             quality={quality}
             onReady={markReady}
@@ -727,29 +865,29 @@ export function ArcadeRound({
             effectStrength={effects}
             overlay={{
               showTarget: true,
-              showPrediction: labOverlay ? labOverlay.showPrediction : inspector === "lab",
-              showHistory: labOverlay ? labOverlay.showHistory : inspector === "lab",
+              showPrediction: labOverlay ? labOverlay.showPrediction : false,
+              showHistory: labOverlay ? labOverlay.showHistory : false,
             }}
             onAction={act}
           />
-        ) : isSong(round) ? (
-          <SirensScene state={round} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} act={act} onReady={markReady} />
-        ) : isAdventure(round) && round.id === "lotus" ? (
-          <LotusScene state={round} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
-        ) : isAdventure(round) && round.id === "aeolus" ? (
-          <WindScene state={round} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
-        ) : isAdventure(round) && round.id === "calypso" ? (
-          <RaftScene state={round} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
-        ) : round.id === "circe" ? (
-          <CirceScene state={round as PotionState} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
-        ) : round.id === "scylla" ? (
-          <StraitScene state={round as StraitState} active={phase === "active"} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+        ) : isSong(view) ? (
+          <SirensScene state={view} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} act={act} onReady={markReady} />
+        ) : isAdventure(view) && view.id === "lotus" ? (
+          <LotusScene state={view} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
+        ) : isAdventure(view) && view.id === "aeolus" ? (
+          <WindScene state={view} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+        ) : isAdventure(view) && view.id === "calypso" ? (
+          <RaftScene state={view} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+        ) : view.id === "circe" ? (
+          <CirceScene state={view as PotionState} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+        ) : view.id === "scylla" ? (
+          <StraitScene state={view as StraitState} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : (
           <div className="fs-legacy-inner" inert={phase !== "active"}>
-            {isAdventure(round) ? (
-              <AdventureGame state={round} active={phase === "active"} act={act} still={still} />
+            {isAdventure(view) ? (
+              <AdventureGame state={view} active={playing} act={act} still={still} />
             ) : (
-              <MythicGame state={round} active={phase === "active"} act={act} still={still} />
+              <MythicGame state={view as Parameters<typeof MythicGame>[0]["state"]} active={playing} act={act} still={still} />
             )}
           </div>
         )}
@@ -760,7 +898,7 @@ export function ArcadeRound({
       </p>
       {!immersive && (
         <aside className="fs-legacy-support fs-codex" aria-label="Encounter details">
-          {inspector === "insights" && feed && live && <AIInspector mode="insights" feed={feed} onMode={chooseInspector} />}
+          {labRun && inspector === "insights" && feed && live && <AIInspector mode="insights" feed={feed} onMode={chooseInspector} />}
           <EncounterCodex
             state={round}
             character={trial.character}

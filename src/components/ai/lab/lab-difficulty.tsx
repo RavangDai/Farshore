@@ -20,7 +20,7 @@ const fmt = (t: Tuning, v: number) => {
   if (t.key === "chordChance") return `${Math.round(v * 100)}%`;
   if (t.key === "pickups") return v ? "on" : "off";
   if (t.key === "runs") return ["none", "every other bar", "every bar"][v] ?? `${v}`;
-  if (t.key === "chaseRange") return v ? `${v} tiles` : "patrol only";
+  if (t.key === "chaseRange") return v ? `${v} steps` : "patrol only";
   return `${Math.round(v * 100) / 100}${t.unit && t.unit !== "%" ? ` ${t.unit}` : t.unit}`;
 };
 const STAGE_X: Record<number, string> = { 1: "Stage 1", 2: "Stage 2", 3: "Stage 3" };

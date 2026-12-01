@@ -36,6 +36,8 @@ export type SongJudge = { seq: number; lane: number; grade: "perfect" | "good" |
 type Base = {
   id: "sirens";
   difficulty: Difficulty;
+  /** Adaptive pressure from the player's last five rounds, 0-1 (arcade/adaptive.ts). */
+  adapt?: number;
   plan: OpponentPlan;
   practice: boolean;
   seed: number;
@@ -220,13 +222,13 @@ function openSectionMenu(s: SongState, section: number) {
 }
 
 /** Lay `notes` out as a section of the chart starting at `start`. */
-export function chartSection(notes: SongNote[], section: number, start: number, beat: number, difficulty: Difficulty, practice: boolean, nextId: number, rand: () => number, sections = rhythmTuning(difficulty, practice).sections): ChartNote[] {
+export function chartSection(notes: SongNote[], section: number, start: number, beat: number, difficulty: Difficulty, practice: boolean, nextId: number, rand: () => number, sections = rhythmTuning(difficulty, practice).sections, adapt = 0): ChartNote[] {
   const t = rhythmTuning(difficulty, practice);
   // The song grows as it goes (progression.ts): later verses add pickups, runs and chords. Practice keeps the difficulty's own.
   const stage = practice ? 1 : stageOfCount(section, sections);
-  const pickups = practice ? t.pickups : tuned(SIRENS.pickups, difficulty, stage) > 0;
-  const runs = practice ? (t.runs ? 1 : 0) : tuned(SIRENS.runs, difficulty, stage);
-  const chordChance = practice ? (t.chords ? 0.75 : 0) : tuned(SIRENS.chordChance, difficulty, stage);
+  const pickups = practice ? t.pickups : tuned(SIRENS.pickups, difficulty, stage, adapt) > 0;
+  const runs = practice ? (t.runs ? 1 : 0) : tuned(SIRENS.runs, difficulty, stage, adapt);
+  const chordChance = practice ? (t.chords ? 0.75 : 0) : tuned(SIRENS.chordChance, difficulty, stage, adapt);
   const out: ChartNote[] = [];
   // Every difficulty opens gently: the first section is played at half density.
   const step = section === 1 ? 2 : 1 / t.density;
@@ -276,7 +278,7 @@ function placeNext(s: SongState) {
     const rhythm = {
       commitMs: lead,
       describe: (chosen: { notes: SirenNote[]; label: string; complexity: number }) => {
-        const preview = chartSection(chosen.notes, section, start, s.beat, s.difficulty, s.practice, 0, () => 0.5, s.sections);
+        const preview = chartSection(chosen.notes, section, start, s.beat, s.difficulty, s.practice, 0, () => 0.5, s.sections, s.adapt);
         const placed = preview.length;
         const lanes = NOTE_NAMES.map((name, lane) => `${name} ${placed ? Math.round((preview.filter(n => n.lane === lane).length / placed) * 100) : 0}%`).join(", ");
         return {
@@ -302,7 +304,7 @@ function placeNext(s: SongState) {
   }
   s.composition = null;
   s.decision = null;
-  const placed = chartSection(notes, section, start, s.beat, s.difficulty, s.practice, s.nextId, () => roll(s), s.sections);
+  const placed = chartSection(notes, section, start, s.beat, s.difficulty, s.practice, s.nextId, () => roll(s), s.sections, s.adapt);
   s.nextId += placed.length + 1;
   s.chart.push(...placed);
   s.written[section] = { notes, label, decisionId };
@@ -410,7 +412,7 @@ export function songTick(state: SongState, delta: number): SongState {
     s.laneMisses[note.lane]++;
     s.combo = 0;
     s.multiplier = 1;
-    s.temptation = Math.min(100, s.temptation + (s.practice ? t.missTemptation : tuned(SIRENS.missTemptation, s.difficulty, stageOfCount(Math.max(1, note.section), s.sections))));
+    s.temptation = Math.min(100, s.temptation + (s.practice ? t.missTemptation : tuned(SIRENS.missTemptation, s.difficulty, stageOfCount(Math.max(1, note.section), s.sections), s.adapt)));
     judge(s, note, note.lane, "miss", note.at, 0);
     s.feedback = "Missed. The song pulls at the ship.";
   }

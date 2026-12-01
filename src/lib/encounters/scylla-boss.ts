@@ -35,6 +35,8 @@ import { STRAIT, catchStroke, escapeAt, liftOars, stepHull, type HullBody } from
 type Base = {
   id: "scylla";
   difficulty: Difficulty;
+  /** Adaptive pressure from the player's last five rounds, 0-1 (arcade/adaptive.ts). */
+  adapt?: number;
   plan: OpponentPlan;
   practice: boolean;
   seed: number;
@@ -135,24 +137,28 @@ export const HULL = 5;
 export const LANES = 3;
 
 /** How the strait plays on each difficulty. */
-export function straitTuning(difficulty: Difficulty, practice = false) {
+export function straitTuning(difficulty: Difficulty, practice = false, adapt = 0) {
   const tier = ["easy", "normal", "hard"].indexOf(difficulty);
+  // Adaptive pressure (the player's last five rounds) shortens warnings and rests by up to 15% and
+  // strengthens the pull by up to 12%, never under 650 ms of warning or 520 ms of rest. Practice ignores it.
+  const a = practice ? 0 : Math.max(0, Math.min(1, adapt));
+  const sooner = (v: number, floor: number) => Math.round(Math.max(Math.min(v, floor), v * (1 - 0.15 * a)));
   return {
     tier,
     startEscape: (STRAIT.start / STRAIT.length) * 100,
     phaseAt: [0, 0, 50, 75],
     /** Warning (rear and glow) before the strike, by phase 1-3. */
-    warn: [[1750, 1350, 1150], [1450, 1150, 950], [1200, 950, 800]][tier],
+    warn: [[1750, 1350, 1150], [1450, 1150, 950], [1200, 950, 800]][tier].map(v => sooner(v, 650)),
     /** The bolt's flight from the mouth to the shield line. */
     flight: [700, 600, 520][tier],
     /** From one attack's impact to the next warning, by phase 1-3. */
-    gap: [[1500, 1150, 950], [1250, 950, 800], [1050, 780, 650]][tier],
+    gap: [[1500, 1150, 950], [1250, 950, 800], [1050, 780, 650]][tier].map(v => sooner(v, 520)),
     /** Between impacts within a combination. */
     spacing: [700, 560, 460][tier],
     /** How recently the shield must have been raised in the lane for a perfect parry. */
     perfectMs: [320, 260, 200][tier],
     /** Charybdis' strength by phase 1-3 (it scales the whole current), and during the practice strikes. */
-    pull: [0.85, 1, 1.2].map(p => p * [0.85, 1, 1.15][tier] * (practice ? 0.75 : 1)),
+    pull: [0.85, 1, 1.2].map(p => p * [0.85, 1, 1.15][tier] * (practice ? 0.75 : 1) * (1 + 0.12 * a)),
     practicePull: 0.65,
     /** Charybdis draws harder while a strike is warned, under the surge plan. */
     surge: 1.7,
@@ -181,7 +187,7 @@ const TUTORIAL = [
 const TUTORIAL_TAIL = 1300;
 
 export function newStrait(base: Base, options: { modelDecisions?: boolean }): StraitState {
-  const t = straitTuning(base.difficulty, base.practice);
+  const t = straitTuning(base.difficulty, base.practice, base.adapt);
   const s: StraitState = {
     ...base,
     id: "scylla",
@@ -320,7 +326,7 @@ function nextLane(s: StraitState, exclude = -1): number {
 
 /** Warn the next attack: a single strike, or a combination by the plan's rhythm. */
 function spawnGroup(s: StraitState) {
-  const t = straitTuning(s.difficulty, s.practice);
+  const t = straitTuning(s.difficulty, s.practice, s.adapt);
   const plan = s.strategy!;
   const phase = s.phase;
   s.group++;
@@ -383,7 +389,7 @@ export function straitAction(state: StraitState, action: StraitAction | ChoiceAc
 // ---------------------------------------------------------------------------
 
 function judge(s: StraitState, a: Attack) {
-  const t = straitTuning(s.difficulty, s.practice);
+  const t = straitTuning(s.difficulty, s.practice, s.adapt);
   const ready = !s.rowing && s.guard === a.lane;
   const perfect = ready && a.hitAt - s.guardSince <= t.perfectMs;
   a.result = ready ? (perfect ? "perfect" : "blocked") : "hit";
@@ -445,7 +451,7 @@ export function straitTick(state: StraitState, delta: number): StraitState {
   if (state.done || !Number.isFinite(delta) || delta <= 0) return state;
   const s = structuredClone(state);
   const dt = Math.min(100, delta);
-  const t = straitTuning(s.difficulty, s.practice);
+  const t = straitTuning(s.difficulty, s.practice, s.adapt);
   s.elapsed += dt;
   s.clock += dt;
 

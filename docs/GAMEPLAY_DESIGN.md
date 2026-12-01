@@ -2,6 +2,30 @@
 
 Eight encounters, each a distinct arcade genre, connected by a voyage from Troy to Ithaca. This document describes mechanics, controls, scoring and win/lose conditions as implemented. Where an encounter has been fully rebuilt this session, that is noted; the other seven retain their pre-existing, tested mechanics, described as they stand.
 
+## How to play: the narrated film (2026-12-01)
+
+The first time a player starts each trial, the round opens on a short narrated film. Letterbox bars close over a live demonstration of the trial, and the bard talks the player through it in four or five lines, about 20 to 25 seconds in all. The film replaced a glass card of written instructions, because a new player should see and hear the game before reading anything.
+
+- **The demonstration** is the real engine at the chosen difficulty, played by a steady demonstration player (`src/lib/arcade/demo-bots.ts`). It restarts when it ends or after 26 s, and the cave's starts 3 s in, so a hazard comes soon. It is heard (jumps, potions, lyre notes) but never recorded, scored or commented on, and its ending is not a victory or a defeat.
+- **The lines** (`src/lib/arcade/tutorial.ts`): one sets the scene, one per control says which key does what, and the last ends "Your turn." They are pre-rendered in the bard's own Kokoro voice (`scripts/audio/render-tutorial.mjs`, then `scripts/audio/master_tutorial.py`, which uses the same compressor and −18 LUFS target as the pack's voice lines). The files are in `public/audio/farshore/tutorial`: 36 lines, 2.1 MB as OGG and MP3. Letter keys are respelled for the voice ("Eigh" for A, which the British voice otherwise reads as "I"). Every line was transcribed back with Whisper to check what the voice really says.
+- **Keys on screen:** a line that teaches a control shows its keys as keycaps in the lower bar, with a short word under them ("Jump", "Change lane"). The key goes down in gold the moment the demonstration presses it, and it is the exact key (A for a lane to the left, D to the right). The Sirens' four keys carry their strings' colours. A key the player presses goes down too, in sea-glass, so trying the controls during the film gets an answer.
+- **Showing, not just saying:** as each line begins, the film tells the demonstration which control it describes (`demoWant`). The player waits 1.8 s for a natural chance to use it. Then it makes the move anyway where that is safe: a slide with nothing to trip over, a step along a broad stretch of timber. A line waits until the move has been shown (at most 6 s more). The first time it is shown, the game drops to a third of its speed for 0.65 s while the camera pushes in, so the move itself can be seen. Over the whole film the camera drifts slowly closer.
+- **A demonstration that does not stumble:** a first-time player should not watch the hero get hit.
+  - **In the cave**, the player crosses the middle lane to reach a clear far lane while there is time to pass through. It crosses a lane where Polyphemus is only winding up, but never one where his boulder is already flying. It never changes into a lane whose next hazard is too close to jump or slide.
+  - **In the Lotus garden**, it plans against the clock: a tile is safe if it gets there with a tile to spare before any guardian could. With no safe way home, it runs for the moly, and failing that waits at a junction rather than in a corridor the pincer can close.
+  - **Measured** over 10 seeds and 23 s on each difficulty: the cave went from 1, 4 and 11 hits (Easy, Normal, Hard) to none. The garden went from a catch on every Easy and Normal seed to none, and still brings all three sailors home within 26 s. Aeolus, Calypso and Scylla take no hits.
+- **Sound:** the line plays as a chapter narration, so the score steps back under the bard. While the film runs, the director holds the rival's opening line until the round itself begins, and the demonstration earns no character lines.
+- **Without a voice** (voice or narration off, or the audio locked), the subtitles carry the film at a reading pace. With the voice on, the subtitle follows the player's Subtitles setting.
+- **Leaving it:** *Skip*, Enter or Escape goes to the usual title film and countdown. The real round is untouched until then.
+- **Once per trial:** each trial shows it once per device (`farshore-how-to-v1`). The pause menu's *How to play* plays it again over a fresh demonstration, and *Back to the trial* resumes the round where it was.
+- **Skipped** for the menu's demonstration, AI Lab runs and the original cave tactics. The Rescue Race and the Lotus Hunt keep their own instructions.
+- **Reduced motion:** the bars and lines fade in without travelling, the keys light without moving, and the camera stays still.
+- **Tests:** `tests/how-to.test.mjs` plays every demonstration for 20 s on Easy, Medium and Hard. It checks that it never loses, that it scores, and that it presses only keys the film shows. It also checks:
+  - that each line's control appears within 30 s;
+  - that a requested slide, jump, lane change or step along the timber comes within 6 s and costs no hit, over 5 seeds per difficulty;
+  - that every line has its OGG and MP3;
+  - that letter keys are respelled for the voice.
+
 ## Progressive difficulty (2026-11-30)
 
 Every trial now grows harder as it is played, in three named stages, and Easy, Medium and Hard each climb at their own rate. One table per trial in `src/lib/encounters/progression.ts` holds, for each difficulty, the value of each tuning in stages 1, 2 and 3. The engines play by it, and the AI Lab's *Difficulty* tab draws the same table.
@@ -22,7 +46,7 @@ When a stage begins, the round says so: a banner names it with one line ("The ga
 
 | Trial | Stages advance with | What tightens |
 |---|---|---|
-| Lotus-Eaters | sailors brought home | guardians step faster (Hard 600 → 495 ms) and chase from further off; Easy's guardians, which only patrolled, begin to chase for the last two sailors |
+| Lotus-Eaters | sailors brought home | wardens step faster (Hard 315 → 250 ms since 2026-12-01) and chase from further off and for longer; Medium gains a third warden for the last sailor |
 | Cyclops' Cave | its three sections | Polyphemus' pause between attacks (Hard 2.3 → 1.75 s) and the spacing of hazard waves (35 → 28 m); his warnings are unchanged |
 | Aeolus | time at sea | gates narrow (Hard 155 → 130 px), move faster, come closer together and swing wider; the wind strengthens, and Easy gains a light wind in the storm |
 | Circe | thirds of the clock | your time to place a potion (Hard 4.6 → 3.6 s) and Circe's pace |
@@ -36,6 +60,20 @@ When a stage begins, the round says so: a banner names it with one line ("The ga
 - A careful raft-hopper clears Calypso on every difficulty and tactic; its log shows the currents quickening at crossings 3 and 5.
 - The shipped PPO policy still rescues every crew in the ramped Lotus garden on all three difficulties over 24 gardens. The ramp shows on Easy and Medium as more catches and slower rescues (Easy 13 s and no catches before, 29 s and 0.46 catches after).
 - The Antinous test still finds him sharper on Hard than on Easy.
+
+## Adaptive pressure: your last five rounds (2026-12-01)
+
+Every trial remembers the player's last five rounds and plays harder as they master it. The rounds are kept on the device and, when a database is connected, in MongoDB (`recentAttempts`, see `ONLINE-SETUP.md`). The AI Lab's *Your last 5* tab shows them.
+
+- **What is kept** (`src/lib/arcade/attempt-history.ts`): for each finished campaign or AI Lab round, when, where, the difficulty, won or lost, time, score, hits, the furthest stage, the pressure it was played under, the trial's own measurements (up to 12, from the Oracle's telemetry), up to 6 setbacks with cause and place, and the arcade summary the rival's tactic reads. Practice, demonstrations, the Rescue Race and the Lotus Hunt are not kept. Each trial keeps its newest five.
+- **Pressure** (`src/lib/arcade/adaptive.ts`), 0-100%:
+  - each round scores 1 for a clean win, less per hit taken, and little for a loss (a bit more the further it got);
+  - the recency-weighted mean (weights 1, .85, .7, .55, .4, newest first) above 50% becomes pressure, so a run of clean wins is full pressure;
+  - only rounds on the chosen difficulty or a harder one count, and it needs two of them;
+  - two losses in a row halve it, and it is never negative: the table is the floor, so a trial never plays easier than the difficulty chosen.
+- **What it does** (`tuned(table, d, stage, adapt)` in `progression.ts`): every tuning moves toward the next difficulty's value at the same stage, by the pressure. On Hard it moves beyond the table by up to 60% of Hard's own stage-1→3 climb. Each tuning has a **fairness limit** it never passes: Lotus wardens step no faster than 230 ms (Odysseus is 170 ms), cave throws come no closer than 1.5 s, wind gates stay 120 px wide (90 px beyond the ship), lightning is warned 1.5 s, Scylla warns 650 ms. Scylla's own phase tuning applies the same idea (warnings and rests up to 15% shorter, the pull up to 12% stronger). Medium gains the Lotus's third warden at 60% pressure.
+- The rival's tactic (`gamePlan`) now reads the same last five rounds (the save's last two are the fallback).
+- The briefing says it in one line, e.g. "The trial remembers you: warden step 9% shorter (pressing pressure)." Practice and AI Lab runs play the table as written; Lab rounds are still recorded.
 
 ## Shared structure
 
@@ -52,13 +90,24 @@ When a stage begins, the round says so: a banner names it with one line ("The ga
 
 **Genre**: Pac-Man-style top-down maze. **File**: `src/lib/encounters/odyssey-games.ts` (`LotusState`), rendered by `src/components/play/adventure-game.tsx`.
 
-**Objective**: find a sailor, carry them back to the ship at the maze's entrance, repeat (1 for practice, 3 for a full attempt). Laurel relics are optional bonus pickups (+125 each). A moly pickup grants 14 seconds of guardian immunity.
+**Objective**: find a sailor, carry them back to the ship at the maze's entrance, repeat (1 for practice, 3 for a full attempt). Laurel relics are optional bonus pickups (+125 each). At baseline, moly protects for 14 seconds on Easy, 10 on Medium and 7 on Hard.
 
 **Controls**: WASD / arrows, one tile per press (170ms move cooldown).
 
-**AI**: guardians patrol waypoints and, from Medium up, pursue with A* once they detect you. The briefing tactic shapes the second guardian from Medium up. Under *pincer* it circles round to cut you off from the far side; under *undertow* it takes the junction ahead, or the path home while you carry a sailor. It may hold one spot for at most four steps before it patrols again.
+**AI** (the campaign garden, rebuilt 2026-12-01): wardens sense you by steps along the paths, never through hedges, and keep hunting for a few steps after losing you (Medium 4, Hard 8-10). Each has a role: the first hunts you by A*; the second cuts ahead to the junction on your route to the next sailor or the ship (under *pincer* it flanks, under *undertow* it blocks the way home while you carry a sailor); the third, on Hard from the start and on Medium for the last sailor, guards the way home. Within two steps every warden simply comes for you, so none stands still beside you.
 
-**Win/lose**: win by delivering the required number of sailors before the duration elapses; a caught player (guardian collision without moly active) drops any carried sailor and returns to the ship, costing a life — three hits ends the attempt.
+| | Easy | Medium | Hard |
+|---|---|---|---|
+| Warden step, stage 1→3 | 760 → 620 ms | 480 → 390 ms | 315 → 250 ms |
+| Chase range (path steps) | 3 → 5 | 6 → 8 | 8 → 12 |
+| Wardens | 2 | 2, then 3 | 3 |
+| Moly ward | 14 s | 10 s | 7 s |
+
+Odysseus steps every 170 ms, so he always stays quicker; Hard is won by route choice, not by outrunning. Simulated (a warden-aware bot at human pace, 150-300 ms reactions): Easy and Medium are cleared every time, Hard 55-75% with 1.2-2.1 catches; a player who ignores the wardens loses Hard every time. Before the rebuild the same bot cleared Hard in 17 s without a catch.
+
+**Catches**: a warden's body covers the tile it is leaving for the first half of its stride, so stepping into a warden that is still drawn there is a catch, exactly as it looks. The 3D view glides each warden over exactly the engine's stride (`lotusGlideMs`), and wardens are drawn under one tile wide, so a warden on the next tile no longer looks like it touches you. After a catch the protection lasts only until your first step off the ship (at most 1.2 s), where it used to be a flat 1.8 s anywhere. The Rescue Race, the Lotus Hunt and PPO training keep the garden the policy learned: 2 wardens, `[1050, 780, 600]` ms, same-tile catches (`LOTUS_TRAINED`).
+
+**Win/lose**: win by delivering the required number of sailors before the duration elapses; a caught player (warden contact without moly active) drops any carried sailor and returns to the ship, costing a life — three catches ends the attempt.
 
 ---
 
@@ -83,9 +132,9 @@ When a stage begins, the round says so: a banner names it with one line ("The ga
 
 **Procedural generation**: waves are built from a weighted pattern table, then validated by `patternIsFair()` — any pattern that would close every lane without an answerable escape is rejected and retried (up to 8 attempts) or trimmed down to something survivable before it ever reaches the world. See `AI_ARCHITECTURE.md` §4 for the matching guarantee on the opponent's own attacks.
 
-**AI**: Polyphemus aims each throw by the game's rules: on Easy he tracks the lane you are in; on Medium and Hard he forecasts where you will be when the boulder lands (a Markov model of your lane changes) and weighs the lanes you escape worst. Every throw is telegraphed and always leaves an escape lane. The section doctrines (*Lane rotation*, *Hunt your lane*, *Cut off your next move*, *Press your weak spot*) belong to the switched-off design in which the model picked one per section; see `AI_ARCHITECTURE.md`.
+**AI** (re-aimed 2026-12-01): while Polyphemus winds up, his aim follows you; it **locks** 1.5 s (Easy), 1.2 s (Medium) or 0.95 s (Hard) before impact, never under 0.85 s, and never moves after. On Hard, when a pillar in your lane will reach you before the boulder, he aims at the lane you must dodge into. At the lock the fairness check runs again; with no fair lane he lowers the boulder. The reticle slides after you in amber and snaps red at the lock, and the boulder lands at your own depth, so a hit visibly hits you. Before, he chose the lane at the start of a 2-3 s wind-up and flight, by a lane-habit forecast that predicted you would leave: a runner who never reacted was hit by only 45-48% of Medium and Hard throws. Now 75-92% hit such a runner, and 2-15% hit one who moves 300-450 ms after the lock. The forecast no longer learns from dodges out of his own lane, counts staying put, and is only a tie-break. Every throw is telegraphed and always leaves an escape lane. The section doctrines (*Lane rotation*, *Hunt your lane*, *Cut off your next move*, *Press your weak spot*) belong to the switched-off design in which the model picked one per section; see `AI_ARCHITECTURE.md`.
 
-**Win/lose**: survive to the end of the duration (daylight) to win. Three hits, or the chase gap reaching zero, ends the attempt. A committed boulder throw is always telegraphed (1.25–2.05s depending on difficulty) and the target lane is locked for that whole window.
+**Win/lose**: survive to daylight to win. The attempt ends after three hits or when the chase gap reaches zero. The boulder lane is telegraphed. Tracking throws can follow lane changes throughout the wind-up, then hold their target from lock through impact.
 
 **Scoring**: dodges, precise jump/slide timing (+200, vs +100 for a lane-change dodge), sheep (+150), coins (+60), and a clear-run bonus on victory.
 
@@ -250,4 +299,4 @@ His close calls are broken with a little randomness so no single trap works ever
 
 ## Honest status summary
 
-All eight encounters are playable, with real win and lose conditions and real scoring. Every rival plays by the game's rules, with a briefing tactic chosen from your last two attempts. The language model writes the Oracle's question, the taunt, the live commentary and the closing recap, and never decides play. The one model that plays is the trained PPO Odysseus, in the Lotus Rescue Race and the Lotus Hunt. See `AI_ARCHITECTURE.md`.
+All eight encounters have win and loss conditions and scoring. The game chooses each rival's tactic from up to five recent attempts. The language model writes the Oracle's question, taunts, commentary and recaps. Trained PPO Odysseus competes in the Lotus Rescue Race and the Lotus Hunt. See `AI_ARCHITECTURE.md`.

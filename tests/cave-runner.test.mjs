@@ -16,12 +16,14 @@ import {
   MAX_GAP,
   HIT_DEPTH,
   caveSummary,
+  LOCK_FLOOR_MS,
 } from "../src/lib/encounters/cave-runner.ts";
 import {
   cavePolicy,
   escapeLanes,
   cleanEscapeLanes,
   decideCave,
+  caveAim,
   LANE_CHANGE_MS,
   CONFLICT_WINDOW_S,
   laneName,
@@ -422,25 +424,85 @@ test("every committed throw leaves at least one escape lane", () => {
   assert.ok(checks > 0, "the run produced no throws to verify");
 });
 
-test("the locked lane is never re-aimed once the telegraph begins", () => {
-  let s = newCave("hard", adaptive, false, 4242);
-  let locked = -1;
-  let observed = 0;
-  for (let t = 0; t < 30000 && !s.done; t += 32) {
-    s = tickCave(s, 32);
-    if (s.cyclops.state === "winding") {
-      if (locked < 0) locked = s.cyclops.windLane;
-      else assert.equal(s.cyclops.windLane, locked, "the target changed mid-telegraph");
-      // Move constantly: a tracking policy would want to follow.
-      s = caveAction(s, { type: "move", dx: t % 128 < 64 ? 1 : -1 });
-    } else if (locked >= 0) {
-      const boulder = s.boulders.find(b => !b.resolved);
-      if (boulder) assert.equal(boulder.lane, locked, "the released boulder left the locked lane");
-      locked = -1;
-      observed++;
+test("his aim follows Odysseus while he winds up, locks well before impact, and never moves after", () => {
+  for (const difficulty of ["normal", "hard"]) {
+    let s = newCave(difficulty, adaptive, false, 4242);
+    let locked = -1, observed = 0, followed = 0;
+    for (let t = 0; t < 40000 && !s.done; t += 32) {
+      s.hits = 0;
+      const before = s.cyclops.windLane;
+      s = tickCave(s, 32);
+      const c = s.cyclops;
+      if (c.state === "winding") {
+        if (c.locked) {
+          if (locked < 0) {
+            locked = c.windLane;
+            assert.ok(c.timer + c.flightMs >= LOCK_FLOOR_MS - 32, `${difficulty}: locked only ${c.timer + c.flightMs} ms before impact`);
+          } else assert.equal(c.windLane, locked, "the aim moved after the lock");
+        } else if (before >= 0 && c.windLane !== before) followed++;
+        // Weave: a tracking aim wants to follow.
+        if (!c.locked) s = caveAction(s, { type: "move", dx: t % 640 < 320 ? 1 : -1 });
+      } else if (locked >= 0) {
+        const boulder = s.boulders.find(b => !b.resolved);
+        if (boulder) assert.equal(boulder.lane, locked, "the released boulder left the locked lane");
+        locked = -1;
+        observed++;
+      }
     }
+    assert.ok(observed > 0, `${difficulty}: no throws were observed`);
+    assert.ok(followed > 0, `${difficulty}: the aim never followed Odysseus before the lock`);
   }
-  assert.ok(observed > 0, "no telegraphs were observed");
+});
+
+test("a lane change on the final frame of the wind-up is included in the lock", () => {
+  let s = newCave("normal", adaptive);
+  Object.assign(s.cyclops, { state: "winding", windLane: 1, timer: 420, lockAt: 400, flightMs: 780, tracking: true, locked: false });
+  s = caveAction(s, { type: "move", dx: 1 });
+  s = tickCave(s, 20);
+  assert.equal(s.cyclops.locked, true);
+  assert.equal(s.cyclops.windLane, 2);
+});
+
+/** Steers around hazards like a careful runner; `react` ms after a lock on his lane he leaves it (null: he ignores Polyphemus). */
+function steer(difficulty, seed, react) {
+  let s = newCave(difficulty, adaptive, false, seed);
+  let lockSeen = -1, wait = 0, target = -1;
+  for (let t = 0; t < 120000 && !s.done; t += 32) {
+    s.cyclops.gap = Math.max(s.cyclops.gap, 50);
+    const v = perceive(s), c = s.cyclops;
+    wait -= 32;
+    if (c.state === "winding" && c.locked && lockSeen < 0) { lockSeen = t; target = c.windLane; }
+    if (c.state !== "winding" && !s.boulders.some(b => !b.resolved)) lockSeen = -1;
+    if (wait <= 0) {
+      const threat = react !== null && lockSeen >= 0 && t - lockSeen >= react && target === s.lane;
+      const near = (lane, m) => (v.laneHazards[lane] ?? []).find(h => h.z > 0 && h.z < m);
+      const block = near(s.lane, 14);
+      if (threat || (block && !block.answerable)) {
+        const ways = [s.lane - 1, s.lane + 1].filter(l => l >= 0 && l <= 2 && !(near(l, 14) && !near(l, 14).answerable) && !(threat && l === target));
+        if (ways.length) { s = caveAction(s, { type: "move", dx: ways[0] - s.lane }); wait = 260; }
+      } else if (block && block.answerable && block.z < 7) {
+        const hazard = s.obstacles.find(o => !o.resolved && o.lane === s.lane && o.z > 0 && o.z < 8);
+        if (hazard) { s = caveAction(s, { type: AVOIDANCE[hazard.kind].slide ? "slide" : "jump" }); wait = 200; }
+      }
+    }
+    s = tickCave(s, 32);
+    s.hits = Math.min(s.hits, 1);
+  }
+  return s.ai.stats;
+}
+
+test("his throws land on a runner who ignores him, and miss one who moves after the lock", () => {
+  for (const difficulty of ["easy", "normal", "hard"]) {
+    let attacks = 0, landed = 0, dodgedAttacks = 0, dodgedLanded = 0;
+    for (const seed of [100, 113, 126, 139]) {
+      const ignores = steer(difficulty, seed, null), dodges = steer(difficulty, seed, 350);
+      attacks += ignores.attacks; landed += ignores.attacksLanded;
+      dodgedAttacks += dodges.attacks; dodgedLanded += dodges.attacksLanded;
+    }
+    assert.ok(attacks >= 20, `${difficulty}: ${attacks} throws`);
+    assert.ok(landed / attacks >= 0.7, `${difficulty}: only ${landed} of ${attacks} throws landed on a runner who ignored him`);
+    assert.ok(dodgedLanded / dodgedAttacks <= 0.25, `${difficulty}: ${dodgedLanded} of ${dodgedAttacks} landed on a runner who moved 350 ms after the lock`);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -452,7 +514,7 @@ test("each difficulty names a different algorithm", () => {
   assert.equal(new Set(names).size, 3, `expected three distinct policies, got ${names.join(" / ")}`);
   assert.match(names[0], /rotation/i);
   assert.match(names[1], /tracking/i);
-  assert.match(names[2], /forecast|predict/i);
+  assert.match(names[2], /lead/i);
 });
 
 test("easy ignores the player's position; normal tracks it", () => {
@@ -493,22 +555,37 @@ test("only the predictive policy reports a confidence value", () => {
   assert.ok(confidence > 0 && confidence <= 1, `confidence out of range: ${confidence}`);
 });
 
-test("the hard policy follows the observed lane habit", () => {
+test("every tracking policy aims at the lane Odysseus is in, whatever his habits", () => {
   const model = newPlayerModel(3, 1);
-  // A player who keeps returning to the left lane.
+  // A player who keeps returning to the left lane, now standing in the centre.
   for (let i = 0; i < 8; i++) {
     observeDwell(model, 0, 1400);
     observeChoice(model, 0);
     observeDwell(model, 1, 220);
     observeChoice(model, 1);
   }
-  observeReaction(model, 300);
-  observeReaction(model, 340);
-  const ai = newRuntime("p", "P", "t");
-  const action = decideCave(ai, model, view({ at: 20000, zone: "collapse" }), "hard", true, 0, () => 0.5);
-  assert.equal(action.kind, "boulder");
-  assert.equal(action.lane, 0, "the forecast should follow the left-lane habit");
-  assert.match(ai.decisions.at(-1).reason, /probability/i);
+  for (const difficulty of ["normal", "hard"]) {
+    const ai = newRuntime("p", "P", "t");
+    const action = decideCave(ai, model, view({ at: 20000, zone: "collapse" }), difficulty, true, 0, () => 0.5);
+    assert.equal(action.kind, "boulder");
+    assert.equal(action.lane, 1, `${difficulty}: he aims where Odysseus is, not where he used to go`);
+    assert.equal(action.tracking, true);
+  }
+});
+
+test("on Hard a runner whose lane is blocked is led to the lane he must dodge into", () => {
+  const model = newPlayerModel(3, 1);
+  const policy = cavePolicy("hard", true);
+  // A pillar in the centre arrives before the boulder would; only the right is clear.
+  const blocked = view({ lane: 1, laneBlocked: [12, 14, Infinity] });
+  assert.deepEqual(caveAim(model, blocked, policy, 1950), { lane: 2, why: "dodge" });
+  // Both sides clear: his habit picks the side.
+  for (let i = 0; i < 6; i++) { observeChoice(model, 0); observeChoice(model, 1); }
+  assert.equal(caveAim(model, view({ lane: 1, laneBlocked: [Infinity, 14, Infinity] }), policy, 1950).lane, 0);
+  // Nothing in his way: he stays the target.
+  assert.deepEqual(caveAim(model, view({ lane: 1 }), policy, 1950), { lane: 1, why: "here" });
+  // Medium does not lead.
+  assert.equal(caveAim(model, blocked, cavePolicy("normal", true), 1950).lane, 1);
 });
 
 test("the predictive policy can be wrong", () => {
@@ -530,9 +607,9 @@ test("the predictive policy can be wrong", () => {
     s.obstacles = [];
     s.hits = 0;
     const boulder = s.boulders.find(b => !b.resolved);
-    // Always sidestep the locked lane: the forecast must sometimes miss.
-    if (boulder && s.lane === boulder.lane) {
-      s = caveAction(s, { type: "move", dx: boulder.lane === 0 ? 1 : -1 });
+    // The predicted lane can differ from the target. Defy the recorded forecast.
+    if (boulder && s.lane === boulder.forecast) {
+      s = caveAction(s, { type: "move", dx: s.lane === 0 ? 1 : -1 });
     }
     if (s.cyclops.state === "winding" && s.lane === s.cyclops.windLane) {
       s = caveAction(s, { type: "move", dx: s.cyclops.windLane === 0 ? 1 : -1 });
@@ -755,17 +832,32 @@ test("the weakest lane needs real evidence before it is named", () => {
   assert.equal(weakestOption(model), 2);
 });
 
-test("reaction timing is only taken against a locked telegraph", () => {
+test("reaction timing is only taken for a move out of a locked lane", () => {
   let s = newCave("normal", plan);
   s.lockedAt = -1;
   s.answered = true;
   s = caveAction(s, { type: "move", dx: 1 });
   assert.equal(meanReaction(s.model), null, "a free move is not a reaction");
+  // Locked on the lane he is in; a jump does not answer it.
+  s.cyclops.state = "winding"; s.cyclops.locked = true; s.cyclops.windLane = s.lane; s.cyclops.timer = 900;
   s.lockedAt = s.elapsed;
   s.answered = false;
   s = step(s, 320);
+  s = caveAction(s, { type: "jump" });
+  assert.equal(meanReaction(s.model), null, "a jump does not leave the lane");
   s = caveAction(s, { type: "move", dx: -1 });
-  assert.ok(meanReaction(s.model) > 0, "answering a telegraph is a reaction");
+  assert.ok(meanReaction(s.model) > 0, "leaving the locked lane is a reaction");
+});
+
+test("a dodge out of his locked lane does not teach the forecast a habit", () => {
+  let s = newCave("hard", adaptive);
+  s.cyclops.state = "winding"; s.cyclops.locked = true; s.cyclops.windLane = 1; s.cyclops.timer = 900;
+  s = caveAction(s, { type: "move", dx: 1 });
+  assert.equal(s.model.transitions[1][2], 0, "the dodge is not counted as a move he likes");
+  s.cyclops.state = "chasing"; s.cyclops.locked = false; s.cyclops.windLane = -1;
+  s = step(s, 400);
+  s = caveAction(s, { type: "move", dx: -1 });
+  assert.equal(s.model.transitions[2][1], 1, "a free move is");
 });
 
 // ---------------------------------------------------------------------------

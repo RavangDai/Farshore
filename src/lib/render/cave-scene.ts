@@ -755,9 +755,9 @@ export class CaveScene {
       c.stroke();
       c.restore();
 
-      // Impact marker and countdown, set a little ahead of the runner so the
-      // ring reads as the ground he must not be standing on.
-      const mark = laneAt(cy.windLane, 5.5);
+      // Impact marker and countdown, close to the runner's own depth: the
+      // ground he must not be standing on when the boulder lands.
+      const mark = laneAt(cy.windLane, 1.2);
       c.save();
       c.translate(mark.x, mark.y + 10);
       c.globalAlpha = 0.55 + pulse * 0.45;

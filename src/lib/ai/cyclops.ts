@@ -10,8 +10,9 @@
 //   1. A throw is announced for at least `telegraphMs` before the boulder can
 //      reach the player, and `telegraphMs` always exceeds the measured time a
 //      lane change takes.
-//   2. The target lane is chosen once, at telegraph time, and the engine never
-//      lets it be re-aimed afterwards.
+//   2. While he winds up, his aim follows Odysseus (on Hard it leads to the lane
+//      a blocked runner must dodge into). It locks `lockMs` before impact, which
+//      always exceeds a reaction plus a lane change, and never moves after.
 //   3. A lane is only targeted when the player has a reachable escape given the
 //      obstacle layout that will exist at impact. With no escape, Polyphemus
 //      holds the throw.
@@ -37,6 +38,7 @@ import {
   meanReaction,
   occupancyPrior,
   predictAfter,
+  predictDistribution,
   weaknessOf,
   weakestOption,
   type PlayerModel,
@@ -96,8 +98,12 @@ export type CaveAction =
   | { kind: "sprint"; commitMs: number }
   | {
       kind: "boulder";
-      /** The locked lane. Never changes after this decision. */
+      /** The first aim. A tracking policy follows Odysseus until `lockMs` before impact. */
       lane: number;
+      /** ms before impact at which the aim locks. */
+      lockMs: number;
+      /** Whether the aim follows Odysseus during the wind-up. */
+      tracking: boolean;
       commitMs: number;
       /** Flight time once released, in ms. */
       flightMs: number;
@@ -150,6 +156,10 @@ export type CavePolicy = {
   predictive: boolean;
   /** Whether the policy consults the player's current position at all. */
   tracking: boolean;
+  /** Whether the aim leads a runner whose lane is blocked to the lane he must dodge into. */
+  leads: boolean;
+  /** When the aim locks, in ms before impact. A tracking policy follows Odysseus until then. */
+  lockMs: number;
   /** Bonus for the lane the player has escaped worst; doubled by the weak-spot doctrine. */
   weakBonus: number;
   /** The section doctrine in force, when a model planned one. */
@@ -167,21 +177,27 @@ export function cavePolicy(difficulty: Difficulty, adaptive: boolean, doctrine?:
       flightMs: byTier(difficulty, 900, 780, 700),
       predictive: doctrine === "cutoff" || doctrine === "press",
       tracking: doctrine !== "rotation",
+      leads: doctrine === "cutoff" || doctrine === "press",
+      lockMs: byTier(difficulty, 1500, 1200, 950),
       weakBonus: doctrine === "press" ? 24 : 12,
       doctrine,
     };
   }
   return {
-    algorithm: predictive
-      ? "Markov lane forecast + utility choice"
-      : tier >= 1 || adaptive
-        ? "Lane tracking (current position)"
-        : "Reactive rotation (fixed sequence)",
+    algorithm: tier === 2
+      ? "Tracking aim + forced-dodge lead, late lock"
+      : predictive
+        ? "Tracking aim + lane forecast, late lock"
+        : tier >= 1 || adaptive
+          ? "Lane tracking (current position)"
+          : "Reactive rotation (fixed sequence)",
     cooldownMs: byTier(difficulty, 3400, 2750, 2300),
     telegraphMs: byTier(difficulty, 2050, 1550, 1250),
     flightMs: byTier(difficulty, 900, 780, 700),
     predictive,
     tracking: tier >= 1 || adaptive,
+    leads: tier === 2,
+    lockMs: byTier(difficulty, 1500, 1200, 950),
     weakBonus: 12,
   };
 }
@@ -277,6 +293,39 @@ export function cleanEscapeLanes(view: CavePerception, targetLane: number, horiz
   return escapeLanes(view, targetLane, horizonMs, speed).filter(
     lane => !conflicts(view, lane, impactMetres, conflictMetres, true),
   );
+}
+
+/** Whether an un-answerable hazard in `lane` reaches Odysseus before the boulder (and its conflict window). */
+function blockedBefore(view: CavePerception, lane: number, impactMetres: number) {
+  return (view.laneHazards[lane] ?? []).some(h => !h.answerable && h.z > 0 && h.z <= impactMetres + view.speed * CONFLICT_WINDOW_S);
+}
+
+/**
+ * Where Polyphemus aims: the lane Odysseus is in (or changing into). A policy
+ * that leads looks further: when a hazard no jump or slide answers will reach
+ * Odysseus before the boulder, he has to leave his lane, so the aim goes to
+ * the lane he must dodge into (his own habit breaks a tie between two).
+ */
+export function caveAim(model: PlayerModel, view: CavePerception, policy: Pick<CavePolicy, "leads">, horizonMs: number): { lane: number; why: "here" | "dodge" } {
+  const here = view.lane;
+  if (!policy.leads) return { lane: here, why: "here" };
+  const impact = (view.speed * horizonMs) / 1000;
+  if (!blockedBefore(view, here, impact)) return { lane: here, why: "here" };
+  const ways = [here - 1, here + 1].filter(l => l >= 0 && l <= 2 && !blockedBefore(view, l, impact));
+  if (!ways.length) return { lane: here, why: "here" };
+  if (ways.length === 1) return { lane: ways[0], why: "dodge" };
+  const p = predictDistribution(model, here);
+  return { lane: p[ways[0]] > p[ways[1]] ? ways[0] : p[ways[1]] > p[ways[0]] ? ways[1] : ways.includes(1) ? 1 : ways[0], why: "dodge" };
+}
+
+/** Why a throw at `lane` would be unfair now, or null when it is fair (fairness invariant 3). */
+export function throwWithheld(view: CavePerception, lane: number, horizonMs: number): string | null {
+  const open = openLanes(view, horizonMs, view.speed);
+  if (open.length === 0) return "no lane stays open through the impact — withheld";
+  if (open.length === 1 && open[0] === lane) return "the only lane the next wave leaves open — withheld";
+  if (cleanEscapeLanes(view, lane, horizonMs, view.speed).length === 0)
+    return escapeLanes(view, lane, horizonMs, view.speed).length === 0 ? "no escape lane would remain — withheld" : "no action-free escape lane — withheld";
+  return null;
 }
 
 function perceptionReadings(view: CavePerception): Reading[] {
@@ -379,6 +428,7 @@ export function decideCave(
   // Throwing at each lane. Scores are utilities in the same arbitrary unit,
   // reported verbatim so the inspector shows the real comparison.
   const laneScores: number[] = [0, 0, 0];
+  const aim = policy.tracking ? caveAim(model, view, policy, horizonMs) : null;
   for (let lane = 0; lane < 3; lane++) {
     const escapes = escapeLanes(view, lane, horizonMs, view.speed);
     const clean = cleanEscapeLanes(view, lane, horizonMs, view.speed);
@@ -402,28 +452,16 @@ export function decideCave(
           : escapes.length === 0
             ? "no escape lane would remain — withheld"
             : "no action-free escape lane — withheld";
-    } else if (policy.predictive) {
-      const p = forecast.distribution[lane] ?? 0;
-      score = p * 100;
-      note = `P(lane) ${pct(p)}`;
-      if (weakest === lane) {
-        score += policy.weakBonus;
-        note += ` +${policy.weakBonus} weakest lane`;
+    } else if (policy.tracking && aim) {
+      // Aim at Odysseus. The forecast only separates the other lanes.
+      const onHim = lane === aim.lane;
+      score = onHim ? 80 : 30 - Math.abs(lane - aim.lane) * 10;
+      note = onHim ? (aim.why === "dodge" ? "the lane Odysseus must dodge into" : "Odysseus is here now") : "away from Odysseus";
+      if (policy.predictive) {
+        const p = forecast.distribution[lane] ?? 0;
+        score += p * 6;
+        note += ` +${(p * 6).toFixed(1)} forecast ${pct(p)}`;
       }
-      // Favour a lane the layout is already squeezing: fewer alternatives for
-      // the player means a throw there is worth more.
-      const squeeze = (3 - clean.length) * 6;
-      if (squeeze > 0) {
-        score += squeeze;
-        note += ` +${squeeze} layout squeeze`;
-      }
-      if (view.laneTargeted[lane]) {
-        score -= 40;
-        note += " -40 already targeted";
-      }
-    } else if (policy.tracking) {
-      score = lane === view.lane ? 70 : 20;
-      note = lane === view.lane ? "player is here now" : "not the current lane";
       if (view.laneTargeted[lane]) {
         score -= 40;
         note += " -40 already targeted";
@@ -472,12 +510,18 @@ export function decideCave(
     const clean = cleanEscapeLanes(view, lane, horizonMs, view.speed);
     const safety = { escapes: escapeLanes(view, lane, horizonMs, view.speed).length, actionFree: clean.length };
     const confidence = policy.predictive ? clamp01(forecast.distribution[lane] ?? 0) : undefined;
-    const reason = policy.predictive
+    const tracking = policy.tracking && !!aim;
+    const lockMs = Math.min(policy.lockMs, policy.telegraphMs + policy.flightMs);
+    const reason = tracking
+      ? `${aim!.why === "dodge" ? `A hazard blocks ${laneName(view.lane)} before the boulder lands, so Polyphemus aims at ${laneName(lane)}, where Odysseus must dodge.` : `Odysseus is in ${laneName(lane)}, so Polyphemus aims there.`} His aim follows Odysseus while he winds up and locks ${ms(lockMs)} before impact. ${clean.length} action-free escape lane${clean.length === 1 ? "" : "s"} stay open.`
+      : policy.predictive
       ? `${laneName(lane)} scored highest: the decayed lane history and the observed ${laneName(view.lane)}→? transitions put Odysseus there with probability ${pct(forecast.distribution[lane] ?? 0)} in ${ms(horizonMs)}${weakest === lane ? ", and that lane has the worst escape record" : ""}. ${clean.length} action-free escape lane${clean.length === 1 ? "" : "s"} stay open.`
       : policy.tracking
         ? `Odysseus is in ${laneName(view.lane)} right now, so the throw tracks that lane. ${clean.length} action-free escape lane${clean.length === 1 ? "" : "s"} stay open.`
         : `Fixed rotation reached step ${(wave % 3) + 1}, which targets ${laneName(lane)}. No player history is consulted on this difficulty.`;
-    const summary = policy.predictive
+    const summary = tracking
+      ? `He tracks you and locks on ${ms(lockMs)} before impact.`
+      : policy.predictive
       ? `Your recent moves point to the ${laneName(lane)} lane${weakest === lane ? ", where you escape least" : ""}.`
       : policy.tracking
         ? `You are in the ${laneName(view.lane)} lane, so the throw follows you there.`
@@ -501,10 +545,12 @@ export function decideCave(
     ai.commitRemaining = policy.telegraphMs;
     ai.stats.attacks++;
     if (policy.predictive) ai.stats.predictions++;
-    logEvent(ai, view.at, "telegraph", `Winding up — ${laneName(lane)} locked for ${ms(policy.telegraphMs)}`, decision.id);
+    logEvent(ai, view.at, "telegraph", tracking ? `Winding up — aiming at ${laneName(lane)}, lock ${ms(lockMs)} before impact` : `Winding up — ${laneName(lane)} locked for ${ms(policy.telegraphMs)}`, decision.id);
     return {
       kind: "boulder",
       lane,
+      lockMs: tracking ? lockMs : policy.telegraphMs + policy.flightMs,
+      tracking,
       commitMs: policy.telegraphMs,
       flightMs: policy.flightMs,
       predictedLane: forecast.option,
@@ -587,14 +633,16 @@ export function learnFromThrow(
   targetLane: number,
   actualLane: number,
   hit: boolean,
+  /** The forecast's own most likely lane at the lock, when the policy forecast one. */
+  forecastLane?: number,
 ) {
   const decision: AIDecision | undefined = ai.decisions.find(d => d.id === decisionId);
-  const correct = targetLane === actualLane;
+  const correct = (forecastLane ?? targetLane) === actualLane;
   if (decision && !decision.outcome) {
     decision.outcome = hit ? "hit" : "dodged";
     decision.outcomeNote = correct
       ? `Odysseus was in ${laneName(actualLane)} as forecast${hit ? " and the boulder landed" : ", but cleared it"}`
-      : `Forecast ${laneName(targetLane)}, actual ${laneName(actualLane)} — prediction failed`;
+      : `Forecast ${laneName(forecastLane ?? targetLane)}, actual ${laneName(actualLane)} — prediction failed`;
     if (hit) ai.stats.attacksLanded++;
     if (decision.confidence !== undefined && correct) ai.stats.predictionsCorrect++;
   }
@@ -603,7 +651,7 @@ export function learnFromThrow(
     ai,
     at,
     "learn",
-    `${hit ? "Boulder landed" : "Odysseus dodged"} — ${correct ? "forecast held" : `forecast missed (${laneName(targetLane)} vs ${laneName(actualLane)})`}; lane statistics updated`,
+    `${hit ? "Boulder landed" : "Odysseus dodged"} — ${correct ? "forecast held" : `forecast missed (${laneName(forecastLane ?? targetLane)} vs ${laneName(actualLane)})`}; lane statistics updated`,
     decisionId,
   );
 }

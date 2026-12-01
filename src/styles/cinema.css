@@ -51,12 +51,13 @@
 .cn-app[data-screen="map"] .cn-grade { display: none; }
 .cn-app[data-screen="result"] .cn-grade { background: radial-gradient(ellipse 85% 85% at 50% 50%, rgba(5, 8, 13, 0.32), rgba(5, 8, 13, 0.2) 55%, rgba(3, 5, 9, 0.62) 100%); }
 .cn-app:is([data-screen="ending"], [data-screen="howto"], [data-screen="credits"]) .cn-grade { background: radial-gradient(ellipse 70% 75% at 50% 52%, rgba(5, 8, 13, 0.58), rgba(5, 8, 13, 0.4) 55%, rgba(3, 5, 9, 0.78) 100%); }
-.cn-app[data-screen="lab"] .cn-grade { background: rgba(5, 8, 13, 0.72); }
+.cn-app[data-screen="lab"] .cn-grade { background: linear-gradient(180deg, rgb(5 8 12 / 0.32), rgb(5 8 12 / 0.18) 38%); }
+.o-shell:has(> .ga-root > .gl-scrim) .cn-app[data-screen="title"]:not(.od-contrast) .cn-grade { background: rgb(5 8 12 / 0.12); }
 .cn-app.od-contrast .cn-grade { background: linear-gradient(90deg, rgba(3, 5, 9, 0.92) 0%, rgba(3, 5, 9, 0.7) 40%, rgba(3, 5, 9, 0.35) 70%); }
 .cn-app.od-contrast { --cn-ivory-2: #fffaf0; --cn-ivory-3: #ece4d4; --cn-line: rgba(228, 191, 121, 0.75); --cn-line-soft: rgba(245, 232, 208, 0.4); }
 
 /* =============================================================== glass == */
-.cn-app .cn-glass { position: relative; isolation: isolate; color: var(--cn-ivory); background: var(--cn-glass-bg); border: 1px solid var(--cn-glass-edge); border-radius: 20px; box-shadow: var(--cn-glass-shadow); backdrop-filter: var(--cn-glass-blur); -webkit-backdrop-filter: var(--cn-glass-blur); }
+.cn-app .cn-glass { position: relative; color: var(--cn-ivory); background: var(--fs-glass-frosted); border: 1px solid var(--fs-glass-rim); border-radius: 20px; box-shadow: var(--fs-glass-shadow); -webkit-backdrop-filter: var(--fs-glass-frosted-filter); backdrop-filter: var(--fs-glass-frosted-filter); }
 .cn-app .cn-glass .cn-ceremonial { color: var(--cn-gold); }
 .cn-app .cn-ruled { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .cn-app .cn-ruled::before, .cn-app .cn-ruled::after { content: ""; flex: 0 1 60px; height: 1px; background: linear-gradient(90deg, transparent, rgba(228, 191, 121, 0.7)); }
@@ -64,9 +65,6 @@
 .cn-app .cn-divider { display: flex; align-items: center; justify-content: center; color: var(--cn-gold); }
 .cn-app .cn-divider i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(228, 191, 121, 0.45)); }
 .cn-app .cn-divider i:last-child { background: linear-gradient(90deg, rgba(228, 191, 121, 0.45), transparent); }
-@supports not (backdrop-filter: blur(1px)) {
-  .cn-app :is(.cn-glass, .cn-ghost, .cn-select, .cn-corner, .cn-subtitle) { background: rgba(8, 14, 21, 0.94); }
-}
 
 /* ============================================================== screens == */
 .cn-app .cn-view { position: relative; z-index: 2; }
@@ -106,7 +104,7 @@
 .cn-app .cn-link { color: var(--cn-gold); text-underline-offset: 4px; }
 
 /* ================================================ bronze-glass buttons == */
-.cn-app .cn-cta { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 9px 26px; overflow: hidden; border: 1px solid var(--cn-bronze-edge); border-radius: 14px; cursor: pointer; color: #fff1d7; font: 500 clamp(17px, 1.35vw, 20px)/1 var(--cn-font-title); letter-spacing: 0.03em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); background: var(--cn-bronze-glass); box-shadow: var(--cn-bronze-shadow); backdrop-filter: blur(10px) saturate(130%); -webkit-backdrop-filter: blur(10px) saturate(130%); transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.22s ease, opacity 0.22s; }
+.cn-app .cn-cta { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 9px 26px; overflow: hidden; border: 1px solid var(--cn-bronze-edge); border-radius: 14px; cursor: pointer; color: #fff1d7; font: 500 clamp(17px, 1.35vw, 20px)/1 var(--cn-font-title); letter-spacing: 0.03em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); background: var(--cn-bronze-glass); box-shadow: var(--cn-bronze-shadow); transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.22s ease, opacity 0.22s; }
 .cn-app .cn-cta::before { content: ""; position: absolute; left: 14%; right: 14%; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 236, 190, 0.95), transparent); pointer-events: none; }
 .cn-app .cn-cta-sheen { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(105deg, transparent 34%, rgba(255, 236, 196, 0.16) 47%, transparent 60%); transform: translateX(-130%); transition: transform 1s var(--cn-ease); }
 .cn-app .cn-cta:hover:not(:disabled) .cn-cta-sheen, .cn-app .cn-cta:focus-visible .cn-cta-sheen { transform: translateX(130%); }
@@ -120,13 +118,13 @@
 .cn-app .cn-cta > svg:not(.cn-cta-laurel) { flex: none; }
 .cn-app .cn-cta[data-wide] { width: 100%; }
 .cn-app .cn-kbd { margin-left: 2px; padding: 3px 6px; border: 1px solid rgba(245, 232, 208, 0.28); border-radius: 4px; color: rgba(245, 232, 208, 0.7); font: 600 10px/1 var(--cn-font-ui); letter-spacing: 0.04em; text-shadow: none; }
-.cn-app .cn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 16px; border: 1px solid var(--cn-glass-edge); border-radius: 12px; background: var(--cn-glass-bg); box-shadow: var(--cn-glass-shadow); color: var(--cn-ivory); font: 500 13.5px/1 var(--cn-font-ui); letter-spacing: 0.01em; text-decoration: none; cursor: pointer; backdrop-filter: var(--cn-glass-blur); -webkit-backdrop-filter: var(--cn-glass-blur); transition: border-color 0.25s, color 0.25s, box-shadow 0.25s; }
+.cn-app .cn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 16px; border: 1px solid var(--fs-glass-rim); border-radius: 12px; background: var(--fs-glass-control); box-shadow: var(--fs-glass-inset); color: var(--cn-ivory); font: 500 13.5px/1 var(--cn-font-ui); letter-spacing: 0.01em; text-decoration: none; cursor: pointer; transition: border-color 0.25s, color 0.25s, box-shadow 0.25s; }
 .cn-app .cn-ghost:hover:not(:disabled) { border-color: #ffe6ac; color: #fff1d7; box-shadow: var(--cn-glass-shadow), 0 0 18px rgba(232, 178, 93, 0.18); }
 .cn-app .cn-ghost > svg { color: var(--cn-gold); }
 .cn-app .cn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ======================================================== difficulty == */
-.cn-app .cn-select { position: relative; display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 36px 0 14px; border: 1px solid var(--cn-glass-edge); border-radius: 12px; background: var(--cn-glass-bg); color: var(--cn-ivory); backdrop-filter: var(--cn-glass-blur); -webkit-backdrop-filter: var(--cn-glass-blur); transition: border-color 0.3s; }
+.cn-app .cn-select { position: relative; display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 36px 0 14px; border: 1px solid var(--fs-glass-rim); border-radius: 12px; background: var(--fs-glass-recess); color: var(--cn-ivory); transition: border-color 0.3s; }
 .cn-app .cn-select:hover, .cn-app .cn-select:focus-within { border-color: #ffe6ac; }
 .cn-app .cn-select > svg:first-child { color: var(--cn-gold); flex: none; }
 .cn-app .cn-select select { position: absolute; inset: 0; width: 100%; padding: 0 36px 0 42px; border: 0; appearance: none; background: transparent; color: inherit; font: 500 14px/1 var(--cn-font-ui); letter-spacing: 0.01em; cursor: pointer; }
@@ -329,10 +327,10 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
 .cn-app .cn-retry:focus-visible { outline: 2px solid var(--cn-gold); outline-offset: 2px; }
 
 /* ============================================================== drawers == */
-.cn-app .cn-drawer-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(3, 5, 9, 0.5); backdrop-filter: blur(3px); }
-.cn-app .cn-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 94vw); display: flex; flex-direction: column; border-left: 1px solid var(--cn-line); background: linear-gradient(180deg, rgba(13, 18, 27, 0.96), rgba(7, 10, 16, 0.98)); box-shadow: -30px 0 80px rgba(0, 0, 0, 0.55); color: var(--cn-ivory); font-family: var(--cn-font-ui); }
+.cn-app .cn-drawer-backdrop { position: fixed; inset: 0; z-index: 80; background: var(--fs-glass-dim); }
+.cn-app .cn-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 94vw); display: flex; flex-direction: column; border-left: 1px solid var(--fs-glass-rim); background: var(--fs-glass-frosted); -webkit-backdrop-filter: var(--fs-glass-frosted-filter); backdrop-filter: var(--fs-glass-frosted-filter); box-shadow: var(--fs-glass-shadow); color: var(--cn-ivory); font-family: var(--cn-font-ui); }
 .cn-app .cn-drawer[data-wide] { width: min(640px, 96vw); }
-.cn-app .cn-drawer[data-side="left"] { left: 0; right: auto; border-left: 0; border-right: 1px solid var(--cn-line); }
+.cn-app .cn-drawer[data-side="left"] { left: 0; right: auto; border-left: 0; border-right: 1px solid var(--fs-glass-rim); }
 .cn-app .cn-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 20px 14px 28px; border-bottom: 1px solid var(--cn-line-soft); }
 .cn-app .cn-drawer-head h2 { margin: 0; color: var(--cn-ivory); font: 500 21px/1.2 var(--cn-font-title); letter-spacing: 0.08em; }
 .cn-app .cn-drawer-body { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 22px 28px 34px; overflow-y: auto; color: var(--cn-ivory-2); font: 400 15px/1.6 var(--cn-font-ui); }
@@ -460,8 +458,8 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
 .cn-app .cn-table thead th { color: var(--cn-ivory-3); font-weight: 600; font-size: 11.5px; }
 
 /* ========================================================= dialogs == */
-.cn-app .cn-modal-backdrop { position: fixed !important; inset: 0; z-index: 90 !important; display: grid !important; place-items: center; padding: 20px; background: rgba(3, 5, 9, 0.62) !important; backdrop-filter: blur(4px); }
-.cn-app .cn-modal { width: min(460px, 100%); padding: 30px 30px 26px; border: 1px solid var(--cn-line) !important; border-radius: 6px !important; background: linear-gradient(180deg, rgba(14, 19, 28, 0.97), rgba(7, 10, 16, 0.98)) !important; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6) !important; color: var(--cn-ivory); text-align: center; }
+.cn-app .cn-modal-backdrop { position: fixed !important; inset: 0; z-index: 90 !important; display: grid !important; place-items: center; padding: 20px; background: var(--fs-glass-dim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.cn-app .cn-modal { width: min(460px, 100%); padding: 30px 30px 26px; border: 1px solid var(--fs-glass-rim) !important; border-radius: 6px !important; background: var(--fs-glass-frosted) !important; box-shadow: var(--fs-glass-shadow) !important; -webkit-backdrop-filter: var(--fs-glass-frosted-filter); backdrop-filter: var(--fs-glass-frosted-filter); color: var(--cn-ivory); text-align: center; }
 .cn-app .cn-modal h2 { margin: 0 0 10px; color: var(--cn-ivory); font: 500 24px/1.2 var(--cn-font-title); letter-spacing: 0.04em; }
 .cn-app .cn-modal p { margin: 0 0 20px; color: var(--cn-ivory-2); font: 400 15px/1.55 var(--cn-font-ui); }
 .cn-app .cn-modal .a-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }

@@ -52,7 +52,7 @@
 }
 
 /* The password-reset page: the same glass, alone on the moonlit painting. */
-.ga-page[data-skin="cinema"] { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: linear-gradient(180deg, rgba(3, 7, 18, 0.25), rgba(3, 7, 18, 0.55)), url("/art/cinematic/environments/00-home.webp") center / cover no-repeat, #071222; }
+.ga-page[data-skin="cinema"] { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: linear-gradient(180deg, rgb(3 7 12 / 0.08), rgb(3 7 12 / 0.22)), url("/art/cinematic/environments/00-home.webp") center / cover no-repeat, var(--cn-obsidian); }
 .ga-page[data-skin="cinema"] .ga-card { --gl-r: 34px; width: min(460px, 100%); }
 .ga-page[data-skin="cinema"] .ga-card .ga-body { padding: 34px 36px 30px; }
 .ga-page[data-skin="cinema"] .ga-card a.gl-link { text-align: center; }

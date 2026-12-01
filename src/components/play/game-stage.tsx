@@ -20,6 +20,7 @@ export function GameStage({
   labMode = false,
   label,
   onFullscreenChange,
+  fullscreenKey = true,
 }: {
   children: ReactNode;
   hud?: ReactNode;
@@ -28,6 +29,8 @@ export function GameStage({
   labMode?: boolean;
   label: string;
   onFullscreenChange?: (active: boolean) => void;
+  /** F toggles fullscreen, except in a game that plays F (the Sirens' gold string); the button always works. */
+  fullscreenKey?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -82,6 +85,7 @@ export function GameStage({
   // F11 is the browser's own; F for the game keeps a keyboard route available
   // without fighting it.
   useEffect(() => {
+    if (!fullscreenKey) return;
     function key(e: KeyboardEvent) {
       if (e.key !== "f" && e.key !== "F") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -91,7 +95,7 @@ export function GameStage({
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [toggleFullscreen]);
+  }, [toggleFullscreen, fullscreenKey]);
 
   return (
     <div
@@ -109,7 +113,7 @@ export function GameStage({
               className="fs-stage-fullscreen-btn"
               onClick={toggleFullscreen}
               aria-label={fullscreen ? "Leave fullscreen" : "Play fullscreen"}
-              title={fullscreen ? "Leave fullscreen (F)" : "Play fullscreen (F)"}
+              title={fullscreenKey ? (fullscreen ? "Leave fullscreen (F)" : "Play fullscreen (F)") : fullscreen ? "Leave fullscreen" : "Play fullscreen"}
             >
               {fullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
             </button>

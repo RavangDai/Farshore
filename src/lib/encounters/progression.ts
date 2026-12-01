@@ -20,8 +20,19 @@ export type ByStage = readonly [number, number, number];
 export type ByTier = readonly [ByStage, ByStage, ByStage];
 
 const tierIndex = (d: Difficulty) => (d === "easy" ? 0 : d === "normal" ? 1 : 2);
-/** A tuning's value for this difficulty and stage. */
-export const tuned = (table: ByTier, d: Difficulty, stage: Stage) => table[tierIndex(d)][stage - 1];
+/**
+ * A tuning's value for this difficulty and stage. `adapt` (0-1) is the
+ * player's adaptive pressure, read from their last five rounds
+ * (arcade/adaptive.ts): 0 plays the table exactly; above 0 the value moves
+ * toward the next difficulty's (beyond the table on Hard), never past the
+ * tuning's fairness limit and never easier than the table.
+ */
+export const tuned = (table: ByTier, d: Difficulty, stage: Stage, adapt = 0) => {
+  const base = table[tierIndex(d)][stage - 1];
+  if (!(adapt > 0)) return base;
+  const t = TUNING_OF.get(table);
+  return t ? adapted(t, d, stage, adapt) : base;
+};
 /** Stage from a share of the round, split in thirds. */
 export const stageOfShare = (share: number): Stage => (share < 1 / 3 ? 1 : share < 2 / 3 ? 2 : 3);
 /** Stage from a count out of a total (crossings, arrows, verses): the first third, the middle, the last. */
@@ -40,6 +51,10 @@ export type Tuning = {
   table: ByTier;
   /** A line for the AI Lab on what the number does. */
   note: string;
+  /** How far adaptive pressure may push it: the fairness limit (a floor for "lower", a ceiling for "higher"). */
+  limit: number;
+  /** Whole numbers only (counts, on/off switches). */
+  integer?: boolean;
 };
 
 export type TrialProgression = {
@@ -54,12 +69,25 @@ export type TrialProgression = {
 
 /* ----------------------------------------------------------- the tables */
 
+/**
+ * The campaign garden (2026-12-01 rebalance: Odysseus steps every 170 ms, and
+ * the old 600 ms Hard wardens could never catch a player who kept moving).
+ * The Rescue Race, the Lotus Hunt and PPO training keep `LOTUS_TRAINED`.
+ */
 export const LOTUS = {
-  /** Between guardian steps, ms. */
-  guardStepMs: [[1050, 950, 860], [780, 700, 630], [600, 545, 495]] as ByTier,
-  /** How near (tiles) a guardian must be to give chase; 0 means it only patrols. */
-  chaseRange: [[0, 4, 5], [7, 7, 8], [7, 8, 9]] as ByTier,
+  /** Between warden steps, ms. */
+  guardStepMs: [[760, 690, 620], [480, 435, 390], [315, 280, 250]] as ByTier,
+  /** How near, in steps along the paths, a warden must be to give chase. */
+  chaseRange: [[3, 4, 5], [6, 7, 8], [8, 10, 12]] as ByTier,
+  /** Wardens in the garden. */
+  wardens: [[2, 2, 2], [2, 2, 3], [3, 3, 3]] as ByTier,
+  /** Steps a warden keeps hunting after losing you. */
+  memorySteps: [[0, 1, 2], [4, 4, 5], [8, 9, 10]] as ByTier,
+  /** How long a moly flower wards you, ms. */
+  molyMs: [[14000, 14000, 14000], [10000, 10000, 10000], [7000, 7000, 7000]] as ByTier,
 };
+/** The garden the PPO rival was trained and evaluated in. Never ramped. */
+export const LOTUS_TRAINED = { guardStepMs: [1050, 780, 600], chaseRange: [0, 7, 7], molyMs: 14000 } as const;
 
 export const CAVE = {
   /** Polyphemus' pause between attacks, ms. */
@@ -127,10 +155,13 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     trial: "lotus",
     driver: "Sailors brought home",
     stages: ["The first sailor", "The second sailor", "The last sailor"],
-    announce: ["The guardians quicken. They have seen the ship.", "The last sailor. The guardians hunt in earnest."],
+    announce: ["The wardens quicken. They have seen the ship.", "The last sailor. The wardens hunt in earnest."],
     tunings: [
-      { key: "guardStepMs", label: "Guardian step", unit: "ms", harder: "lower", table: LOTUS.guardStepMs, note: "Time between a guardian's steps: lower is faster." },
-      { key: "chaseRange", label: "Chase range", unit: "tiles", harder: "higher", table: LOTUS.chaseRange, note: "How near you must come before a guardian gives chase. 0: it only patrols." },
+      { key: "guardStepMs", label: "Warden step", unit: "ms", harder: "lower", table: LOTUS.guardStepMs, note: "Time between a warden's steps: lower is faster. Odysseus steps every 170 ms.", limit: 230 },
+      { key: "chaseRange", label: "Chase range", unit: "steps", harder: "higher", table: LOTUS.chaseRange, note: "How near, walking the paths, you must come before a warden gives chase. Hedges block its senses.", limit: 14, integer: true },
+      { key: "wardens", label: "Wardens", unit: "", harder: "higher", table: LOTUS.wardens, note: "Wardens in the garden. A third rises from the far ruins on Medium's last sailor.", limit: 3, integer: true },
+      { key: "memorySteps", label: "Chase memory", unit: "steps", harder: "higher", table: LOTUS.memorySteps, note: "How many steps a warden keeps hunting after you slip out of range.", limit: 12, integer: true },
+      { key: "molyMs", label: "Moly ward", unit: "ms", harder: "lower", table: LOTUS.molyMs, note: "How long a moly flower keeps the wardens off you.", limit: 5000 },
     ],
   },
   cyclops: {
@@ -139,8 +170,8 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     stages: ["The narrow passage", "The collapsing hall", "The run to daylight"],
     announce: ["The hall is collapsing. Polyphemus throws faster.", "Daylight ahead. He throws everything he has."],
     tunings: [
-      { key: "throwEveryMs", label: "Between attacks", unit: "ms", harder: "lower", table: CAVE.throwEveryMs, note: "Polyphemus' pause between attacks. Every attack keeps its full warning." },
-      { key: "spacingM", label: "Hazard spacing", unit: "m", harder: "lower", table: CAVE.spacingM, note: "Metres between hazard waves. Spacing is in metres, so a faster run keeps the same reaction distance." },
+      { key: "throwEveryMs", label: "Between attacks", unit: "ms", harder: "lower", table: CAVE.throwEveryMs, note: "Polyphemus' pause between attacks. Every attack keeps its full warning.", limit: 1500 },
+      { key: "spacingM", label: "Hazard spacing", unit: "m", harder: "lower", table: CAVE.spacingM, note: "Metres between hazard waves. Spacing is in metres, so a faster run keeps the same reaction distance.", limit: 25 },
     ],
   },
   aeolus: {
@@ -149,11 +180,11 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     stages: ["Light airs", "A rising gale", "The storm"],
     announce: ["The gale rises. The gates narrow.", "The storm. Hold your course through the last gates."],
     tunings: [
-      { key: "gapPx", label: "Gate opening", unit: "px", harder: "lower", table: AEOLUS.gapPx, note: "Clear water in each gate. The ship needs 30 px." },
-      { key: "speed", label: "Gate speed", unit: "px/s", harder: "higher", table: AEOLUS.speed, note: "How fast the gates come on." },
-      { key: "gateEveryMs", label: "Between gates", unit: "ms", harder: "lower", table: AEOLUS.gateEveryMs, note: "Time between one gate and the next." },
-      { key: "swingPx", label: "Opening swing", unit: "px", harder: "higher", table: AEOLUS.swingPx, note: "How far openings swing from the middle; no gate moves more than 54 px from the last." },
-      { key: "windPush", label: "Wind", unit: "", harder: "higher", table: AEOLUS.windPush, note: "The steady wind's push on the sail." },
+      { key: "gapPx", label: "Gate opening", unit: "px", harder: "lower", table: AEOLUS.gapPx, note: "Clear water in each gate. The ship needs 30 px.", limit: 120 },
+      { key: "speed", label: "Gate speed", unit: "px/s", harder: "higher", table: AEOLUS.speed, note: "How fast the gates come on.", limit: 215 },
+      { key: "gateEveryMs", label: "Between gates", unit: "ms", harder: "lower", table: AEOLUS.gateEveryMs, note: "Time between one gate and the next.", limit: 2200 },
+      { key: "swingPx", label: "Opening swing", unit: "px", harder: "higher", table: AEOLUS.swingPx, note: "How far openings swing from the middle; no gate moves more than 54 px from the last.", limit: 105 },
+      { key: "windPush", label: "Wind", unit: "", harder: "higher", table: AEOLUS.windPush, note: "The steady wind's push on the sail.", limit: 40 },
     ],
   },
   circe: {
@@ -162,8 +193,8 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     stages: ["The first brew", "The thickening spell", "The final curse"],
     announce: ["The spell thickens. Potions fall faster.", "The final curse. Circe brews as fast as she can."],
     tunings: [
-      { key: "yourDropMs", label: "Your time to place", unit: "ms", harder: "lower", table: CIRCE.yourDropMs, note: "How long you have to place a potion before it drops where it is." },
-      { key: "herDropMs", label: "Circe's pace", unit: "ms", harder: "lower", table: CIRCE.herDropMs, note: "Time between Circe's potions." },
+      { key: "yourDropMs", label: "Your time to place", unit: "ms", harder: "lower", table: CIRCE.yourDropMs, note: "How long you have to place a potion before it drops where it is.", limit: 3000 },
+      { key: "herDropMs", label: "Circe's pace", unit: "ms", harder: "lower", table: CIRCE.herDropMs, note: "Time between Circe's potions.", limit: 3200 },
     ],
   },
   sirens: {
@@ -172,10 +203,10 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     stages: ["The opening verses", "The middle verses", "The last verses"],
     announce: ["The song swells. Listen for the off-beats.", "The last verses. The Sirens sing their hardest."],
     tunings: [
-      { key: "pickups", label: "Off-beat pickups", unit: "", harder: "higher", table: SIRENS.pickups, note: "1: extra notes on the off-beat before a strong beat." },
-      { key: "runs", label: "Eighth-note runs", unit: "", harder: "higher", table: SIRENS.runs, note: "0: none. 1: every other bar. 2: every bar." },
-      { key: "chordChance", label: "Chords", unit: "", harder: "higher", table: SIRENS.chordChance, note: "The chance a chord slot is sung as two strings at once." },
-      { key: "missTemptation", label: "Temptation per miss", unit: "%", harder: "higher", table: SIRENS.missTemptation, note: "How much a missed note fills the Temptation gauge." },
+      { key: "pickups", label: "Off-beat pickups", unit: "", harder: "higher", table: SIRENS.pickups, note: "1: extra notes on the off-beat before a strong beat.", limit: 1, integer: true },
+      { key: "runs", label: "Eighth-note runs", unit: "", harder: "higher", table: SIRENS.runs, note: "0: none. 1: every other bar. 2: every bar.", limit: 2, integer: true },
+      { key: "chordChance", label: "Chords", unit: "", harder: "higher", table: SIRENS.chordChance, note: "The chance a chord slot is sung as two strings at once.", limit: 0.9 },
+      { key: "missTemptation", label: "Temptation per miss", unit: "%", harder: "higher", table: SIRENS.missTemptation, note: "How much a missed note fills the Temptation gauge.", limit: 15 },
     ],
   },
   scylla: {
@@ -184,9 +215,9 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     stages: ["Phase 1: single strikes", "Phase 2: faster heads", "Phase 3: all six heads"],
     announce: ["Scylla strikes faster, from every side.", "All six heads. Charybdis roars."],
     tunings: [
-      { key: "warnMs", label: "Warning before a strike", unit: "ms", harder: "lower", table: SCYLLA_VIEW.warnMs, note: "The rear and glow before a head strikes." },
-      { key: "restMs", label: "Rest between attacks", unit: "ms", harder: "lower", table: SCYLLA_VIEW.restMs, note: "From one attack's impact to the next warning." },
-      { key: "pull", label: "Charybdis' pull", unit: "×", harder: "higher", table: SCYLLA_VIEW.pull, note: "The strength of the current toward her eye." },
+      { key: "warnMs", label: "Warning before a strike", unit: "ms", harder: "lower", table: SCYLLA_VIEW.warnMs, note: "The rear and glow before a head strikes.", limit: 650 },
+      { key: "restMs", label: "Rest between attacks", unit: "ms", harder: "lower", table: SCYLLA_VIEW.restMs, note: "From one attack's impact to the next warning.", limit: 520 },
+      { key: "pull", label: "Charybdis' pull", unit: "×", harder: "higher", table: SCYLLA_VIEW.pull, note: "The strength of the current toward her eye.", limit: 1.6 },
     ],
   },
   calypso: {
@@ -195,9 +226,9 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     stages: ["Crossings 1-2", "Crossings 3-4", "The last crossing"],
     announce: ["The current strengthens. Time your hops.", "The storm breaks over the last crossing."],
     tunings: [
-      { key: "current", label: "Current speed", unit: "tiles/s", harder: "higher", table: CALYPSO.current, note: "How fast the timbers drift." },
-      { key: "stormEveryMs", label: "Between strikes", unit: "ms", harder: "lower", table: CALYPSO.stormEveryMs, note: "Time between lightning strikes. A strike is only thrown when a safe hop is verified." },
-      { key: "warningMs", label: "Strike warning", unit: "ms", harder: "lower", table: CALYPSO.warningMs, note: "How long the marked timber glows before the bolt." },
+      { key: "current", label: "Current speed", unit: "tiles/s", harder: "higher", table: CALYPSO.current, note: "How fast the timbers drift.", limit: 0.62 },
+      { key: "stormEveryMs", label: "Between strikes", unit: "ms", harder: "lower", table: CALYPSO.stormEveryMs, note: "Time between lightning strikes. A strike is only thrown when a safe hop is verified.", limit: 4500 },
+      { key: "warningMs", label: "Strike warning", unit: "ms", harder: "lower", table: CALYPSO.warningMs, note: "How long the marked timber glows before the bolt.", limit: 1500 },
     ],
   },
   bow: {
@@ -206,11 +237,34 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     stages: ["Arrows 1-2", "Arrows 3-4", "The last arrow"],
     announce: ["The draught rises through the hall.", "The last arrow. The hall holds its breath."],
     tunings: [
-      { key: "windRange", label: "Widest draught", unit: "", harder: "higher", table: BOW_RAMP.windRange, note: "How strong the draught across the hall can be, either way." },
-      { key: "rivalError", label: "Antinous' aim error", unit: "× opening", harder: "lower", table: BOW_RAMP.rivalError, note: "How far his hand can stray, as a share of an axe's opening: lower is steadier." },
+      { key: "windRange", label: "Widest draught", unit: "", harder: "higher", table: BOW_RAMP.windRange, note: "How strong the draught across the hall can be, either way.", limit: 160 },
+      { key: "rivalError", label: "Antinous' aim error", unit: "× opening", harder: "lower", table: BOW_RAMP.rivalError, note: "How far his hand can stray, as a share of an axe's opening: lower is steadier.", limit: 1.0 },
     ],
   },
 };
+
+/** Each table's tuning, so `tuned` can read its direction and fairness limit. */
+const TUNING_OF = new Map<ByTier, Tuning>(Object.values(PROGRESSION).flatMap(p => p.tunings.map(t => [t.table, t] as [ByTier, Tuning])));
+
+/** Share of Hard's own stage 1→3 climb that full pressure adds beyond the table. */
+export const BEYOND_HARD = 0.6;
+
+/**
+ * A tuning under adaptive pressure `adapt` (0-1). Easy and Medium move toward
+ * the next difficulty's value at the same stage; Hard moves past its table by
+ * up to `BEYOND_HARD` of its own climb. Never past `limit`, never easier than
+ * the table.
+ */
+export function adapted(t: Tuning, d: Difficulty, stage: Stage, adapt: number): number {
+  const i = tierIndex(d), row = t.table[i], base = row[stage - 1], a = Math.max(0, Math.min(1, adapt));
+  let target = i < 2 ? t.table[i + 1][stage - 1] : base + (row[2] - row[0]) * BEYOND_HARD;
+  // A tuning the next difficulty leaves unchanged still climbs by its own ramp.
+  if (target === base) target = base + (row[2] - row[0]) * BEYOND_HARD;
+  let v = base + (target - base) * a;
+  v = t.harder === "lower" ? Math.max(v, Math.min(base, t.limit)) : Math.min(v, Math.max(base, t.limit));
+  if (t.integer) v = Math.round(v);
+  return Math.round(v * 1000) / 1000;
+}
 
 /** How much harder a tuning is in stage 3 than in stage 1, as a signed share (0.2 = 20% harder). */
 export function climb(t: Tuning, d: Difficulty): number {

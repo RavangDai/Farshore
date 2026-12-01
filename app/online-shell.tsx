@@ -190,7 +190,7 @@ export function OnlineShell() {
     try { const result = await api("/api/ai-settings", "DELETE", {}); if (!result.response.ok) setAiMessage(result.data.error); else { setSettings(null); setApiKey(""); setModel(""); setAiMessage("The connection has been removed."); } }
     catch { setAiMessage("The connection could not be removed."); } finally { setAiBusy(false); }
   }
-  const gameOnline: OnlineGame | undefined = player && initial && mode === "arcade" ? { initialSave: initial.save, initialPreferences: initial.preferences, storageKey, command: enqueue } : undefined;
+  const gameOnline: OnlineGame | undefined = player && initial && mode === "arcade" ? { initialSave: initial.save, initialPreferences: initial.preferences, storageKey, playerId: player.id, command: enqueue } : undefined;
   const label = mode !== "arcade" ? "Earlier mode · saved on this device" : ({ device: "Saved on this device", loading: "Loading your voyage", saved: "Saved to your account", saving: "Saving your voyage...", pending: "Online save pending", conflict: "Another device changed this voyage", expired: "Sign in again to save" } as const)[status];
   // The arcade shows the account as a chip in its own chrome, so it fills the
   // window like a game. Earlier modes keep the bar. Wrapped, so the click event

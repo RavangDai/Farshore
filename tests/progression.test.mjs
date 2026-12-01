@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PROGRESSION, AEOLUS, CALYPSO, CAVE, CIRCE, LOTUS, SIRENS, BOW_RAMP, climb, stageOfCount, stageOfShare, tuned } from "../src/lib/encounters/progression.ts";
+import { PROGRESSION, AEOLUS, CALYPSO, CAVE, CIRCE, LOTUS, LOTUS_TRAINED, SIRENS, BOW_RAMP, BEYOND_HARD, adapted, climb, stageOfCount, stageOfShare, tuned } from "../src/lib/encounters/progression.ts";
 import { createGame, tickGame, gameAction } from "../src/lib/arcade/arcade-runtime.ts";
 import { adaptivePlan, standardPlan } from "../src/lib/arcade/arcade.ts";
 import { adventureStage, newAdventure } from "../src/lib/encounters/odyssey-games.ts";
@@ -40,8 +40,11 @@ test("at every stage, Medium is at least as hard as Easy and Hard at least as ha
 
 test("stage 1 is where each difficulty always started", () => {
   const first = table => table.map(row => row[0]);
-  assert.deepEqual(first(LOTUS.guardStepMs), [1050, 780, 600]);
-  assert.deepEqual(first(LOTUS.chaseRange), [0, 7, 7]);
+  // The Lotus campaign garden was rebalanced on 2026-12-01 (its old Hard wardens were three times slower than Odysseus);
+  // the garden the PPO rival learned keeps the original numbers.
+  assert.deepEqual([...LOTUS_TRAINED.guardStepMs], [1050, 780, 600]);
+  assert.deepEqual([...LOTUS_TRAINED.chaseRange], [0, 7, 7]);
+  assert.ok(first(LOTUS.guardStepMs).every((v, i) => v < LOTUS_TRAINED.guardStepMs[i]), "the campaign wardens are quicker than the trained garden's");
   assert.deepEqual(first(CAVE.throwEveryMs), [3400, 2750, 2300]);
   assert.deepEqual(first(CAVE.spacingM), [46, 40, 35]);
   assert.deepEqual(first(AEOLUS.gapPx), [200, 175, 155]);
@@ -60,6 +63,40 @@ test("the fairness floors hold at the hardest stage", () => {
   assert.ok(Math.min(...CALYPSO.warningMs.flat()) >= 1500, "a lightning strike is always warned 1.5 s or more");
   assert.ok(Math.min(...CAVE.spacingM.flat()) >= 28, "hazard waves stay at least 28 m apart");
   assert.ok(Math.max(...BOW_RAMP.windRange.flat()) / 2 * 0.009 / 0.043 < 60, "the strongest draught can still be aimed into with the sight");
+});
+
+test("adaptive pressure 0 plays the table exactly", () => {
+  for (const p of Object.values(PROGRESSION)) for (const t of p.tunings) for (const d of TIERS) for (const stage of [1, 2, 3])
+    assert.equal(tuned(t.table, d, stage, 0), tuned(t.table, d, stage), `${p.trial} ${t.key}`);
+});
+
+test("adaptive pressure only makes a tuning harder, more with more pressure, and never past its fairness limit", () => {
+  for (const p of Object.values(PROGRESSION)) for (const t of p.tunings) for (const d of TIERS) for (const stage of [1, 2, 3]) {
+    const base = tuned(t.table, d, stage);
+    let previous = hardness(t, base);
+    for (const a of [0.1, 0.25, 0.5, 0.75, 1]) {
+      const v = tuned(t.table, d, stage, a);
+      assert.ok(hardness(t, v) >= previous - 1e-9, `${p.trial} ${t.key} ${d} s${stage}: pressure ${a} gave ${v}, easier than ${previous}`);
+      assert.ok(t.harder === "lower" ? v >= Math.min(base, t.limit) : v <= Math.max(base, t.limit), `${p.trial} ${t.key} ${d} s${stage}: ${v} passes the limit ${t.limit}`);
+      if (t.integer) assert.equal(v, Math.round(v), `${p.trial} ${t.key} stays whole`);
+      previous = hardness(t, v);
+    }
+  }
+});
+
+test("full pressure brings Easy and Medium toward the next difficulty, and Hard beyond its table", () => {
+  const step = LOTUS.guardStepMs;
+  assert.equal(tuned(step, "easy", 1, 1), step[1][0], "Easy at full pressure steps like Medium");
+  assert.equal(tuned(step, "normal", 2, 1), step[2][1], "Medium at full pressure steps like Hard");
+  const hard = tuned(step, "hard", 1, 1);
+  assert.ok(hard < step[2][0], `Hard at full pressure is quicker than its table (${hard})`);
+  assert.equal(hard, Math.max(230, step[2][0] + (step[2][2] - step[2][0]) * BEYOND_HARD));
+  assert.equal(adapted(PROGRESSION.lotus.tunings[0], "hard", 3, 1), 230, "and stops at the 230 ms floor: Odysseus stays quicker");
+  // The fairness guarantees hold under full pressure too.
+  for (const d of TIERS) for (const stage of [1, 2, 3]) {
+    assert.ok(tuned(AEOLUS.gapPx, d, stage, 1) - 30 >= 90, "every wind gate still leaves 90 px beyond the ship");
+    assert.ok(tuned(CALYPSO.warningMs, d, stage, 1) >= 1500, "lightning is still warned 1.5 s");
+  }
 });
 
 test("stages split rounds and counts the way the tables are labelled", () => {

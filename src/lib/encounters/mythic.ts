@@ -11,7 +11,7 @@ export type { ChartNote, SongJudge, SongMind, SongNote, SongState } from "./sire
 
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 export const tierOf = (d: Difficulty) => ["easy", "normal", "hard"].indexOf(d);
-type Base = { id: TrialId; difficulty: Difficulty; plan: OpponentPlan; practice: boolean; seed: number; elapsed: number; done: boolean; won: boolean; feedback: string; rivalLine: string; score: number; rivalScore: number; hits: number; successes: number; misses: number; combo: number; bestCombo: number };
+type Base = { id: TrialId; difficulty: Difficulty; plan: OpponentPlan; practice: boolean; seed: number; /** Adaptive pressure from the player's last five rounds, 0-1 (arcade/adaptive.ts). */ adapt?: number; elapsed: number; done: boolean; won: boolean; feedback: string; rivalLine: string; score: number; rivalScore: number; hits: number; successes: number; misses: number; combo: number; bestCombo: number };
 export type Point = { x: number; y: number };
 export type GridState = Base & { id: "cyclops"; player: Point; sheep: Point[]; walls: Point[]; noise: Point[]; heat: number[]; target: Point; turn: number; phase: "player" | "warning"; timer: number; evaded: boolean; stance: "sneak" | "dash"; hidden: boolean };
 export type Tile = 0 | 1 | 2 | 3 | 4 | 5;
@@ -43,9 +43,9 @@ function end<T extends MythicState>(s: T, won: boolean, feedback: string): T { s
 function streak(s: Base, good: boolean) { s.combo = good ? s.combo + 1 : 0; s.bestCombo = Math.max(s.bestCombo, s.combo); }
 function clone<T extends MythicState>(s: T): T { return structuredClone(s); }
 
-export function newMythic(id: LegacyTrialId, difficulty: Difficulty, plan: OpponentPlan, practice = false, seed = 4200, options: { modelDecisions?: boolean } = {}): MythicState {
+export function newMythic(id: LegacyTrialId, difficulty: Difficulty, plan: OpponentPlan, practice = false, seed = 4200, options: { modelDecisions?: boolean; adapt?: number } = {}): MythicState {
   if (!validPlan(id, plan) || !["easy", "normal", "hard"].includes(difficulty)) throw new Error("Unsupported trial rules");
-  const b: Base = { id, difficulty, plan: { ...plan }, practice, seed, elapsed: 0, done: false, won: false, feedback: "", rivalLine: "", score: 0, rivalScore: 0, hits: 0, successes: 0, misses: 0, combo: 0, bestCombo: 0 };
+  const b: Base = { id, difficulty, plan: { ...plan }, practice, seed, ...(options.adapt && !practice ? { adapt: Math.max(0, Math.min(1, options.adapt)) } : {}), elapsed: 0, done: false, won: false, feedback: "", rivalLine: "", score: 0, rivalScore: 0, hits: 0, successes: 0, misses: 0, combo: 0, bestCombo: 0 };
   if (id === "cyclops") return { ...b, id, player: { x: 0, y: 7 }, sheep: [{ x: 1, y: 7 }, { x: 3, y: 5 }, { x: 5, y: 3 }, { x: 6, y: 7 }, { x: 4, y: 0 }], walls: [{ x: 2, y: 6 }, { x: 2, y: 5 }, { x: 4, y: 4 }, { x: 4, y: 3 }, { x: 1, y: 2 }, { x: 5, y: 1 }], noise: [], heat: Array(64).fill(0), target: { x: 3, y: 3 }, turn: 0, phase: "player", timer: 0, evaded: false, stance: "sneak", hidden: false, feedback: "Sneak toward either gold exit. Sheep conceal your footsteps.", rivalLine: "Nobody... where are you?" };
   if (id === "circe") {
     const s: PotionState = { ...b, id, board: Array(60).fill(0), rivalBoard: Array(60).fill(0), piece: [], rivalPiece: [], next: [], rivalNext: [], column: 2, rivalColumn: 2, rivalRotation: 0, timer: 0, rivalTimer: 0, bank: 0, turn: 0, chains: 0, feedback: "Match three potions. Moly clears swine and curses the other board.", rivalLine: "Your crew will make such lovely swine." };
@@ -302,7 +302,7 @@ export function bowScoreShown(s: BowState) {
 /** The bow's stage: arrows 1-2, 3-4, then the last (progression.ts). Practice keeps the first. */
 const bowStage = (s: BowState) => (s.practice ? 1 : stageOfCount(s.turn, BOW.turns));
 /** A new draught for the next arrow; it can blow harder as the contest goes on. */
-function setWind(s: BowState) { s.wind = Math.round((roll(s) - .5) * tuned(BOW_RAMP.windRange, s.difficulty, bowStage(s))); }
+function setWind(s: BowState) { s.wind = Math.round((roll(s) - .5) * tuned(BOW_RAMP.windRange, s.difficulty, bowStage(s), s.adapt)); }
 function letDown(s: BowState) { s.drawing = false; s.pull = 0; s.draw = 0; s.aim.tension = 0; }
 function loose(s: BowState) {
   const sway = bowSway(s);
@@ -364,7 +364,7 @@ function rivalShot(s: BowState) {
   // a steady half-allowance tighter.
   const openings = BOW.opening[tier] / BOW.perSight, widen = errorScale(intent.kind);
   // His hand steadies as the contest goes on (progression.ts), by the same share sideways and up.
-  const steadier = tuned(BOW_RAMP.rivalError, s.difficulty, bowStage(s)) / [2.6, 1.8, 1.4][tier];
+  const steadier = tuned(BOW_RAMP.rivalError, s.difficulty, bowStage(s), s.adapt) / [2.6, 1.8, 1.4][tier];
   aim.aim += (roll(s) - .5) * 2 * [2.6, 1.8, 1.4][tier] * steadier * openings * widen;
   aim.elevation += (roll(s) - .5) * 2 * [1.5, 1.1, 0.9][tier] * steadier * openings * widen;
   s.rivalAim = aim; s.shot = archeryShot(aim, s.wind, 0, "rival", s.difficulty);
@@ -451,8 +451,8 @@ export function tickMythic(state: MythicState, delta: number): MythicState {
     const length = s.practice ? 25000 : 120000, stage = s.practice ? 1 : stageOfShare(s.elapsed / length), was = s.practice ? 1 : stageOfShare((s.elapsed - dt) / length);
     if (stage > was) s.feedback = PROGRESSION.circe.announce[stage - 2];
     s.timer += dt; s.rivalTimer += dt;
-    if (s.timer >= tuned(CIRCE.yourDropMs, s.difficulty, stage)) potionDrop(s, false);
-    if (!s.done && s.rivalTimer >= tuned(CIRCE.herDropMs, s.difficulty, stage)) potionDrop(s, true);
+    if (s.timer >= tuned(CIRCE.yourDropMs, s.difficulty, stage, s.adapt)) potionDrop(s, false);
+    if (!s.done && s.rivalTimer >= tuned(CIRCE.herDropMs, s.difficulty, stage, s.adapt)) potionDrop(s, true);
     // Long duels finish on a visible score comparison; no unbounded demonstration.
     if (!s.done && s.elapsed >= (s.practice ? 25000 : 120000)) end(s, s.practice || s.score > s.rivalScore, `Brew time is over. You ${s.score}, Circe ${s.rivalScore}. ${s.score > s.rivalScore ? "Your crew is free." : "Circe holds the spell. A tie belongs to the defending enchantress."}`);
   } else if (s.id === "bow") {

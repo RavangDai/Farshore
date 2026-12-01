@@ -23,10 +23,12 @@ export function encounterCue(s: GameState): { title: string; detail: string; val
     const locked = s.cyclops.state === "winding" ? s.cyclops.windLane : s.boulders.find(b => !b.resolved)?.lane ?? -1;
     const laneName = ["LEFT", "CENTRE", "RIGHT"];
     const seconds = next ? Math.max(0, next.z / Math.max(1, s.speed)) : 0;
+    // While he winds up his aim follows you; it is only committed once it locks.
+    const aiming = s.cyclops.state === "winding" && !s.cyclops.locked;
     if (locked === s.lane) {
       return {
-        title: `BOULDER LOCKED · ${laneName[locked]}`,
-        detail: "Polyphemus has committed to this lane. Step aside before it lands.",
+        title: aiming ? `HE IS AIMING AT YOU · ${laneName[locked]}` : `BOULDER LOCKED · ${laneName[locked]}`,
+        detail: aiming ? "His aim follows you. When the ring turns red he has locked on: then step aside." : "Polyphemus has committed to this lane. Step aside before it lands.",
         value: `${s.sheepSaved} sheep · ${s.precision} precise`,
         fill: caveProgress(s),
         danger: true,

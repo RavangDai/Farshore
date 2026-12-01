@@ -19,6 +19,10 @@ export async function createIndexes(db: Db) {
     db.collection("oracleMemory").createIndex({ userId: 1, kind: 1, id: 1 }, { unique: true }),
     db.collection("oracleMemory").createIndex({ userId: 1, kind: 1, at: -1 }),
     db.collection("requestLimits").createIndex({ key: 1, bucket: 1 }, { unique: true }),
+    // Each player's last five rounds of every trial (attempts-repository.ts); guests' expire unplayed.
+    db.collection("recentAttempts").createIndex({ playerId: 1, id: 1 }, { unique: true }),
+    db.collection("recentAttempts").createIndex({ playerId: 1, trial: 1, at: -1, id: -1 }),
+    db.collection("recentAttempts").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("requestLimits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }

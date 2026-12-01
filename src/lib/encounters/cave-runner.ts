@@ -26,9 +26,14 @@ import {
   observeDwell,
   observeReaction,
   observeResolution,
+  observeStay,
+  predictAfter,
   type PlayerModel,
 } from "../ai/player-model.ts";
 import {
+  caveAim,
+  cavePolicy,
+  throwWithheld,
   decideCave,
   LANE_CHANGE_MS,
   laneName,
@@ -55,6 +60,8 @@ export const SPAWN_Z = 96;
 /** Lane half-spacing in world units. */
 export const LANE_SPAN = 1;
 export const JUMP_MS = 700;
+/** The aim never locks later than this before impact: a reaction plus a lane change, with room to spare. */
+export const LOCK_FLOOR_MS = 850;
 export const SLIDE_MS = 600;
 /** Grace window after leaving the ground where a jump still registers. */
 export const COYOTE_MS = 90;
@@ -130,6 +137,10 @@ export type Boulder = {
   total: number;
   decisionId: string;
   resolved: boolean;
+  /** The forecast's lane at the lock, or -1. */
+  forecast?: number;
+  /** Where Odysseus was (laneX) at release: the throw's arc starts from there. */
+  fromX?: number;
 };
 
 export type CyclopsEntity = {
@@ -140,9 +151,18 @@ export type CyclopsEntity = {
   timer: number;
   /** ms since the roar began, for the renderer's mouth animation. */
   roarAt: number;
-  /** Target lane of the throw being wound up, or -1. */
+  /** Target lane of the throw being wound up, or -1. Follows Odysseus until the lock. */
   windLane: number;
   windTotal: number;
+  /** Whether the aim follows Odysseus during this wind-up, and whether it has locked. */
+  tracking: boolean;
+  locked: boolean;
+  /** The aim locks when the wind-up has this many ms left. */
+  lockAt: number;
+  /** The boulder's flight time for this throw, ms. */
+  flightMs: number;
+  /** The forecast's most likely lane at the lock, or -1 when the policy made no forecast. */
+  forecast: number;
   decisionId: string;
   /** Rises as the player loses ground; drives animation intensity and audio. */
   aggression: number;
@@ -173,6 +193,8 @@ export type CaveState = {
   combo: number;
   bestCombo: number;
   invulnerable: number;
+  /** Adaptive pressure from the player's last five rounds, 0-1 (arcade/adaptive.ts). */
+  adapt?: number;
 
   // Runner body.
   lane: number;
@@ -224,6 +246,8 @@ export type CaveState = {
   lockedAt: number;
   /** Whether the player has already answered the current telegraph. */
   answered: boolean;
+  /** Odysseus' lane at the last decision cycle: staying put is evidence too. */
+  thinkLane: number;
 
   // Section plans. In a live round a pretrained model picks how Polyphemus
   // hunts each section from the doctrines the difficulty allows; the engine on
@@ -266,7 +290,7 @@ export function newCave(
   plan: OpponentPlan,
   practice = false,
   seed = 4200,
-  options: { modelDecisions?: boolean } = {},
+  options: { modelDecisions?: boolean; adapt?: number } = {},
 ): CaveState {
   if (!["easy", "normal", "hard"].includes(difficulty)) throw new Error("Unsupported encounter difficulty");
   const tier = tierOf(difficulty);
@@ -293,6 +317,7 @@ export function newCave(
     combo: 0,
     bestCombo: 0,
     invulnerable: 0,
+    ...(options.adapt && !practice ? { adapt: Math.max(0, Math.min(1, options.adapt)) } : {}),
     lane: 1,
     laneX: 0,
     changing: 0,
@@ -314,6 +339,11 @@ export function newCave(
       roarAt: -9999,
       windLane: -1,
       windTotal: 0,
+      tracking: false,
+      locked: false,
+      lockAt: 0,
+      flightMs: 0,
+      forecast: -1,
       decisionId: "",
       aggression: 0,
       stride: 0,
@@ -339,6 +369,7 @@ export function newCave(
     think: byTier(difficulty, 7000, 5400, 4200),
     lockedAt: -1,
     answered: true,
+    thinkLane: 1,
     doctrine,
     modelDecisions: !!options.modelDecisions,
     decision: null,
@@ -596,11 +627,15 @@ export function caveAction(state: CaveState, input: CaveInput): CaveState {
   if (input.type === "move" && input.dx) {
     const next = clamp(s.lane + Math.sign(input.dx), 0, 2);
     if (next !== s.lane) {
+      const from = s.lane, c = s.cyclops;
       s.lane = next;
       s.changing = LANE_CHANGE_MS;
-      observeChoice(s.model, next);
-      // Reaction timing is only meaningful against a telegraph that has locked.
-      if (!s.answered && s.lockedAt >= 0) {
+      // Leaving the lane he has locked onto answers his own warning: it says
+      // nothing about Odysseus' habits, so the forecast does not learn from it.
+      const dodge = (c.state === "winding" && c.locked && c.windLane === from) || s.boulders.some(b => !b.resolved && b.lane === from);
+      observeChoice(s.model, next, !dodge);
+      // Reaction timing is only meaningful for a move that leaves a locked lane.
+      if (dodge && !s.answered && s.lockedAt >= 0) {
         observeReaction(s.model, s.elapsed - s.lockedAt);
         s.answered = true;
       }
@@ -617,10 +652,6 @@ export function caveAction(state: CaveState, input: CaveInput): CaveState {
     s.grounded = false;
     s.coyote = 0;
     s.buffer = 0;
-    if (!s.answered && s.lockedAt >= 0) {
-      observeReaction(s.model, s.elapsed - s.lockedAt);
-      s.answered = true;
-    }
     return s;
   }
   if (s.jump > 0) {
@@ -630,13 +661,7 @@ export function caveAction(state: CaveState, input: CaveInput): CaveState {
     s.grounded = true;
     s.landedAt = s.elapsed;
   }
-  if (s.slide <= 0) {
-    s.slide = SLIDE_MS;
-    if (!s.answered && s.lockedAt >= 0) {
-      observeReaction(s.model, s.elapsed - s.lockedAt);
-      s.answered = true;
-    }
-  }
+  if (s.slide <= 0) s.slide = SLIDE_MS;
   return s;
 }
 
@@ -717,9 +742,18 @@ function applyAction(s: CaveState, action: CaveAction) {
     c.windTotal = action.commitMs;
     c.windLane = action.lane;
     c.decisionId = action.decisionId;
-    s.lockedAt = s.elapsed;
+    c.flightMs = action.flightMs;
+    c.tracking = action.tracking;
+    c.forecast = -1;
+    // Adaptive pressure locks the aim up to 100 ms later, never under 850 ms before impact.
+    const lockMs = action.tracking ? Math.max(LOCK_FLOOR_MS, action.lockMs - 100 * (s.adapt ?? 0)) : action.lockMs;
+    c.lockAt = clamp(lockMs - action.flightMs, 0, action.commitMs);
+    c.locked = !action.tracking;
+    s.lockedAt = c.locked ? s.elapsed : -1;
     s.answered = false;
-    s.rivalLine = `Polyphemus hefts a boulder toward the ${laneName(action.lane).toLowerCase()} lane.`;
+    s.rivalLine = action.tracking
+      ? "Polyphemus hefts a boulder and follows you with his eye. Move when he locks on."
+      : `Polyphemus hefts a boulder toward the ${laneName(action.lane).toLowerCase()} lane.`;
   } else if (action.kind === "roar") {
     c.state = "roaring";
     c.timer = action.commitMs;
@@ -737,12 +771,61 @@ function applyAction(s: CaveState, action: CaveAction) {
   }
 }
 
+/** What he sees while aiming: the lanes boulders already in the air have claimed, not his own wind-up. */
+function aimView(s: CaveState): CavePerception {
+  const view = perceive(s);
+  view.laneTargeted = [0, 1, 2].map(l => s.boulders.some(b => !b.resolved && b.lane === l));
+  return view;
+}
+
+/** During the wind-up his aim follows Odysseus, as far as a fair throw allows. */
+function trackAim(s: CaveState) {
+  const c = s.cyclops, view = aimView(s), horizon = c.timer + c.flightMs;
+  const aim = caveAim(s.model, view, cavePolicy(s.difficulty, s.plan.source === "ai", s.doctrine ?? undefined), horizon).lane;
+  if (aim !== c.windLane && !throwWithheld(view, aim, horizon)) c.windLane = aim;
+}
+
+/**
+ * The lock. From here the lane never moves. The fairness check runs again on
+ * the layout as it is now: if the aimed lane would leave no action-free
+ * escape, he takes the nearest fair lane to Odysseus, and with none he lowers
+ * the boulder and waits.
+ */
+function lockAim(s: CaveState) {
+  const c = s.cyclops, view = aimView(s), horizon = c.timer + c.flightMs;
+  const policy = cavePolicy(s.difficulty, s.plan.source === "ai", s.doctrine ?? undefined);
+  const aim = caveAim(s.model, view, policy, horizon).lane;
+  if (!throwWithheld(view, aim, horizon)) c.windLane = aim;
+  if (throwWithheld(view, c.windLane, horizon)) {
+    const fair = [0, 1, 2].filter(l => !throwWithheld(view, l, horizon)).sort((a, b) => Math.abs(a - s.lane) - Math.abs(b - s.lane));
+    if (!fair.length) {
+      const decision = s.ai.decisions.find(d => d.id === c.decisionId);
+      if (decision && !decision.outcome) { decision.outcome = "expired"; decision.outcomeNote = "Lowered at the lock: no lane was fair to throw at."; }
+      c.state = "recovering";
+      c.timer = byTier(s.difficulty, 700, 520, 420);
+      c.windLane = -1;
+      c.locked = false;
+      s.ai.state = "recovering";
+      s.ai.committed = null;
+      s.ai.commitRemaining = 0;
+      s.rivalLine = "Polyphemus lowers the boulder. No fair throw.";
+      return;
+    }
+    c.windLane = fair[0];
+  }
+  c.locked = true;
+  s.lockedAt = s.elapsed;
+  s.answered = false;
+  if (policy.predictive) c.forecast = predictAfter(s.model, s.lane, horizon).option;
+  s.rivalLine = `Polyphemus locks onto the ${laneName(c.windLane).toLowerCase()} lane. Move!`;
+}
+
 function resolveBoulder(s: CaveState, b: Boulder) {
   b.resolved = true;
   const hit = occupiesLane(s, b.lane);
   // Clearing the marked lane with the change still in flight is the tightest
-  // legal answer, and it scores as one.
-  const grazing = !hit && s.changing > 0 && s.lane === b.lane;
+  // legal answer, and it scores as one: leaving it, not arriving in it.
+  const grazing = !hit && s.changing > 0 && s.lane !== b.lane && Math.abs(s.laneX - (b.lane - 1) * LANE_SPAN) < 1;
   observeResolution(s.model, b.lane, !hit);
   if (hit) {
     damage(s, `The boulder lands in the ${laneName(b.lane).toLowerCase()} lane. Leave the marked lane before it falls.`);
@@ -753,7 +836,9 @@ function resolveBoulder(s: CaveState, b: Boulder) {
   }
   s.shake = Math.max(s.shake, hit ? 420 : 240);
   // Stage 6 scores the forecast against where Odysseus actually was.
-  if (b.decisionId) learnFromThrow(s.ai, s.model, s.elapsed, b.decisionId, b.lane, s.lane, hit);
+  // The lane he was really in (his body, not the key he pressed) scores the forecast.
+  const actual = clamp(Math.round(s.laneX / LANE_SPAN) + 1, 0, 2);
+  if (b.decisionId) learnFromThrow(s.ai, s.model, s.elapsed, b.decisionId, b.lane, actual, hit, b.forecast !== undefined && b.forecast >= 0 ? b.forecast : undefined);
 }
 
 function resolveObstacle(s: CaveState, o: Obstacle) {
@@ -767,7 +852,6 @@ function resolveObstacle(s: CaveState, o: Obstacle) {
   if (sameLane && !((rule.jump && s.jump > 0) || (rule.slide && s.slide > 0))) s.hazards[type].failed++;
   if (!sameLane) {
     reward(s, 100, "+100");
-    observeResolution(s.model, o.lane, true);
     return;
   }
   const cleared = (rule.jump && s.jump > 0) || (rule.slide && s.slide > 0);
@@ -775,10 +859,8 @@ function resolveObstacle(s: CaveState, o: Obstacle) {
     s.precision++;
     reward(s, 200, "+200 PRECISE");
     s.feedback = rule.slide ? "Under the beam with room to spare." : "Clean vault. Keep your rhythm.";
-    observeResolution(s.model, o.lane, true);
     return;
   }
-  observeResolution(s.model, o.lane, false);
   damage(s, `${o.kind === "beam" ? "The beam catches your shoulders — slide under it." : `A ${o.kind} stops you — ${rule.jump ? "jump it" : "change lanes"}.`}`);
 }
 
@@ -890,7 +972,7 @@ export function tickCave(state: CaveState, delta: number): CaveState {
   // --- Spawning ----------------------------------------------------------
   // Spacing is expressed in metres so a faster runner still gets the same
   // reaction distance, which is what keeps the ramp fair.
-  const spacing = s.practice ? byTier(s.difficulty, 46, 40, 35) * (s.zone === "collapse" ? 0.88 : 1) : tuned(CAVE.spacingM, s.difficulty, caveStage(s));
+  const spacing = s.practice ? byTier(s.difficulty, 46, 40, 35) * (s.zone === "collapse" ? 0.88 : 1) : tuned(CAVE.spacingM, s.difficulty, caveStage(s), s.adapt);
   const furthest = s.obstacles.reduce((max, o) => Math.max(max, o.z), -Infinity);
   if (!Number.isFinite(furthest) || s.spawnZ - furthest >= spacing) spawnWave(s);
 
@@ -903,14 +985,22 @@ export function tickCave(state: CaveState, delta: number): CaveState {
   if (c.timer > 0) c.timer = Math.max(0, c.timer - dt);
 
   if (c.state === "winding") {
+    if (!c.locked) {
+      if (c.timer <= c.lockAt) lockAim(s);
+      else trackAim(s);
+    }
+  }
+  if (c.state === "winding") {
     if (c.timer <= 0) {
       s.boulders.push({
         id: s.nextId++,
         lane: c.windLane,
         t: 0,
-        total: byTier(s.difficulty, 900, 780, 700),
+        total: c.flightMs || byTier(s.difficulty, 900, 780, 700),
         decisionId: c.decisionId,
         resolved: false,
+        forecast: c.forecast,
+        fromX: s.laneX,
       });
       c.state = "throwing";
       c.timer = 320;
@@ -941,6 +1031,9 @@ export function tickCave(state: CaveState, delta: number): CaveState {
   s.think -= dt;
   const idle = c.state === "chasing" || c.state === "recovering";
   if (s.think <= 0 && idle && !s.done) {
+    // A runner who kept his lane since the last cycle chose to stay.
+    if (s.thinkLane === s.lane && s.changing <= 0) observeStay(s.model, s.lane);
+    s.thinkLane = s.lane;
     const action = decideCave(
       s.ai,
       s.model,
@@ -952,7 +1045,7 @@ export function tickCave(state: CaveState, delta: number): CaveState {
       s.doctrine ?? undefined,
     );
     applyAction(s, action);
-    s.think = s.practice ? byTier(s.difficulty, 3400, 2750, 2300) : tuned(CAVE.throwEveryMs, s.difficulty, caveStage(s));
+    s.think = s.practice ? byTier(s.difficulty, 3400, 2750, 2300) : tuned(CAVE.throwEveryMs, s.difficulty, caveStage(s), s.adapt);
   }
 
   // --- Conclusion -------------------------------------------------------

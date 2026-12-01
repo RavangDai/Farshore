@@ -87,7 +87,7 @@ export function Briefing(props: Props) {
       <p className="cn-drawer-lead">{trial.controls}</p>
       <div className="cn-keys">{fieldNotes[id].keys.map(k => <kbd key={k}>{k}</kbd>)}</div>
       {exhibition && <p className="cn-note">{mode === "race" ? "Race on your own board while the trained rival runs its twin. Arrow keys or WASD move Odysseus." : "You steer the guardians; the trained Odysseus plays the garden. Arrows move your hunter, Tab swaps to the other, Space summons or dismisses the third."}</p>}
-      <p className="cn-note">Escape pauses. F toggles fullscreen.{(id === "cyclops" || id === "sirens" || id === "bow") ? " F3 shows how your rival is deciding." : ""}</p>
+      <p className="cn-note">Escape pauses. F toggles fullscreen. The AI Lab shows how your rival decides.</p>
     </Drawer>
     <Drawer open={drawer === "lore"} title={`${copy.short} · Book ${trial.book}`} onClose={() => setDrawer(null)}>
       <p className="cn-drawer-lead">{trial.story}</p>
@@ -108,7 +108,7 @@ export function Briefing(props: Props) {
         <p className="cn-drawer-lead"><strong>{rival.tactic}.</strong> {rival.effect}</p>
         <p className="cn-note">{rival.reason}</p>
         <dl className="cn-facts">
-          <div><dt>Tactic</dt><dd>Chosen by the game’s rules from your last two attempts. No model decides it.</dd></div>
+          <div><dt>Tactic</dt><dd>The game chooses it from up to five recent attempts.</dd></div>
           <div><dt>Commentary</dt><dd>{rival.models.commentary ?? "No model connected"}</dd></div>
           <div><dt>Oracle</dt><dd>{rival.models.oracle ?? "No model connected"}</dd></div>
           <div><dt>Difficulty</dt><dd>{difficultyNames[difficulty]}</dd></div>

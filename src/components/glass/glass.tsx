@@ -10,31 +10,6 @@ import { useEffect, useId, useRef, type CSSProperties, type ReactNode, type RefO
 /** The one spring every glass dialog and indicator uses. */
 export const GLASS_SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.9 } as const;
 
-/**
- * Lets a glass surface's sheen drift toward the pointer, by setting --gx/--gy
- * on it (the CSS eases them). Fine pointers only; still under reduced motion.
- */
-export function useGlassLight<T extends HTMLElement>(ref: RefObject<T | null>, enabled = true) {
-  const reduce = useReducedMotion();
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !enabled || reduce || !window.matchMedia("(pointer: fine)").matches) return;
-    let frame = 0, x = 0, y = 0;
-    const apply = () => {
-      frame = 0;
-      const r = el.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      el.style.setProperty("--gx", `${Math.round(((x - r.left) / r.width) * 100)}%`);
-      el.style.setProperty("--gy", `${Math.round(Math.min(60, Math.max(-10, ((y - r.top) / r.height) * 100)))}%`);
-    };
-    const move = (e: PointerEvent) => { x = e.clientX; y = e.clientY; if (!frame) frame = requestAnimationFrame(apply); };
-    const leave = () => { el.style.removeProperty("--gx"); el.style.removeProperty("--gy"); };
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerleave", leave);
-    return () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); if (frame) cancelAnimationFrame(frame); };
-  }, [ref, enabled, reduce]);
-}
-
 const FOCUSABLE = "button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex='-1'])";
 
 /** Keeps Tab inside `root` while `active`, closes on Escape, and gives focus back on close. */
@@ -83,8 +58,7 @@ export function GlassDialog({ open, onClose, title, label, width = 560, children
 }) {
   const panel = useRef<HTMLElement>(null), reduce = useReducedMotion(), titleId = useId();
   useFocusTrap(panel, open, onClose, initialFocus);
-  useGlassLight(panel, open);
-  return <AnimatePresence>{open && <motion.div key="scrim" className="gl-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0.01 : 0.28 }} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+  return <AnimatePresence>{open && <motion.div key="scrim" className="gl-scrim" data-skin="cinema" initial={{ backgroundColor: "transparent" }} animate={{ backgroundColor: "var(--fs-glass-dim)" }} exit={{ backgroundColor: "transparent" }} transition={{ duration: reduce ? 0.01 : 0.28 }} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
     <motion.section ref={panel} className={`gl gl-dialog ${className}`} style={{ "--gl-w": `${width}px` } as CSSProperties} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-label={label} tabIndex={-1}
       initial={reduce ? { opacity: 0 } : { opacity: 0, y: 22, scale: 0.955 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.975, transition: { duration: 0.18 } }} transition={reduce ? { duration: 0.01 } : GLASS_SPRING}>
       {showTitle && <header className="gl-dialog-head"><h2 id={titleId}>{title}</h2>{headExtra}<button type="button" className="gl-icon" onClick={onClose} aria-label="Close"><X size={22} strokeWidth={1.5} /></button></header>}

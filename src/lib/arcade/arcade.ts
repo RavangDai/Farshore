@@ -26,8 +26,8 @@ const legacyTrials = [
 ];
 const extraTrial = (id: TrialId, title: string, character: string, portrait: number, tile: number, book: string, kind: string, objective: string, controls: string, story: string, standard: string, adaptive: string) => ({ id, title, location: title, character, portrait, tile, book, kind, objective, controls, story, standard, adaptive, quote: "The way home is earned, one crossing at a time.", success: "The crossing is behind you. Ithaca is a little closer.", homer: story, adaptation: "The guardians, obstacles, pickups, and survival rules are an original arcade interpretation of this episode.", plans: ["patrol", "pincer", "undertow"] as PlanId[], focuses: ["balanced", "early", "late"] as Focus[] });
 export const trials = [
-  extraTrial("lotus", "Land of the Lotus-Eaters", "Lotus Guardians", 6, 1, "IX", "Maze rescue", "Find three sailors and bring each back to the ship before the lotus takes hold.", "Arrows / WASD to move, or use the compass. Touch a sailor to lead them home. Gold moly grants temporary protection.", "On the lotus shore, your companions forget their desire to return home. Odysseus brings them back to the waiting ship.", "Guardians patrol the garden. Rescue one sailor at a time and return to the ship.", "On Medium, guardians pursue along the maze after detecting you. On Hard, they predict your next junction and guard the way back."),
-  { ...legacyTrials[0], title: "Cyclops’ Cave", location: "Cyclops’ Cave", kind: "Three-lane runner", objective: "Escape the cave. Dodge boulders, jump broken floors, and slide beneath beams.", controls: "A / D or Left / Right switch lanes. W / Up / Space jumps. S / Down slides. Sheep restore one life. Watch the chase gap.", story: "Polyphemus has been blinded. Race beneath the sheep and through the collapsing cave before the giant catches up.", standard: "The Cyclops attacks in a predictable rotation. Every obstacle has at least two seconds of warning.", adaptive: "The Cyclops targets your current lane; Hard anticipates your recent lane choices. Attacks lock early enough to dodge." },
+  extraTrial("lotus", "Land of the Lotus-Eaters", "Lotus Guardians", 6, 1, "IX", "Maze rescue", "Find three sailors and bring each back to the ship before the lotus takes hold.", "Arrows / WASD to move, or use the compass. Touch a sailor to lead them home. Gold moly grants temporary protection.", "On the lotus shore, your companions forget their desire to return home. Odysseus brings them back to the waiting ship.", "Guardians patrol the garden. Rescue one sailor at a time and return to the ship.", "Wardens sense you along the paths, not through hedges. On Medium they hunt you and cut ahead on your route; on Hard three wardens hunt, intercept and guard the way home."),
+  { ...legacyTrials[0], title: "Cyclops’ Cave", location: "Cyclops’ Cave", kind: "Three-lane runner", objective: "Escape the cave. Dodge boulders, jump broken floors, and slide beneath beams.", controls: "A / D or Left / Right switch lanes. W / Up / Space jumps. S / Down slides. Sheep restore one life. Watch the chase gap.", story: "Polyphemus has been blinded. Race beneath the sheep and through the collapsing cave before the giant catches up.", standard: "The Cyclops attacks in a predictable rotation. Every obstacle has at least two seconds of warning.", adaptive: "Polyphemus aims at you while he winds up and locks on before he throws, early enough to dodge. On Hard he leads you into the lane you must dodge into." },
   extraTrial("aeolus", "Island of Aeolus", "The Unbound Winds", 9, 3, "X", "Wind sailing", "Keep your ship aloft through the wind gates until you reach open water.", "Space / Up / W or tap Lift to catch the wind. Release to descend. Cyan blessings score points; green repairs restore the hull.", "Aeolus gives Odysseus a bag of contrary winds. When the crew opens it, the escaping winds drive the ship away from Ithaca.", "Wind gates follow a gentle wave. Short taps keep your ship steady.", "Storm gates vary their altitude and currents. Their safe passages remain visible well before arrival."),
   { ...legacyTrials[1], title: "Circe’s Palace", location: "Circe’s Palace" },
   { ...legacyTrials[2], title: "Sirens’ Passage" },
@@ -62,10 +62,11 @@ export function adaptivePlan(id: TrialId): OpponentPlan { return { ...standardPl
 
 /**
  * The rival's tactic for the next round, chosen by the game from the player's
- * last two attempts: the gentler of the two adaptive tactics after two losses
- * in a row, the sharper one otherwise. The Sirens lean on a lane once you have
- * missed notes in it. No model is involved; the same history always gives the
- * same tactic, and `reason` says why in plain words.
+ * last attempts (up to five, oldest first): the gentler of the two adaptive
+ * tactics after two losses in a row, the sharper one otherwise. The cave's
+ * focus is the lane you spent longest in, and the Sirens lean on the lane you
+ * missed most, over all of them. No model is involved; the same history always
+ * gives the same tactic, and `reason` says why in plain words.
  */
 export function gamePlan(id: TrialId, recent: AttemptSummary[]): { plan: OpponentPlan; reason: string } {
   const t = trialFor(id), [, gentle, sharp] = t.plans;
@@ -73,7 +74,7 @@ export function gamePlan(id: TrialId, recent: AttemptSummary[]): { plan: Opponen
   const early = recent.reduce((n, a) => n + a.early, 0), late = recent.reduce((n, a) => n + a.late, 0);
   const missed = [0, 1, 2, 3].map(i => recent.reduce((n, a) => n + (a.laneMisses?.[i] ?? 0), 0)), worst = Math.max(...missed);
   const focus: Focus = id === "cyclops" ? (most > 0 ? (["left", "center", "right"] as const)[lanes.indexOf(most)] : "center") : early > late ? "early" : late > early ? "late" : "balanced";
-  const losses = recent.length === 2 && recent.every(a => !a.won);
+  const lastTwo = recent.slice(-2), losses = lastTwo.length === 2 && lastTwo.every(a => !a.won);
   if (id === "sirens") {
     const lane = ["red", "blue", "green", "gold"][missed.indexOf(worst)];
     return worst > 0

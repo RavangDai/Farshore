@@ -398,8 +398,11 @@ export type SimilarityModel = { embed(texts: string[]): Promise<Float32Array[]> 
 async function loadMiniLM(): Promise<SimilarityModel> {
   const { env, pipeline } = await import("@huggingface/transformers");
   env.cacheDir = process.env.FARSHORE_MODEL_CACHE || path.join(process.cwd(), ".cache", "models");
-  env.allowLocalModels = false;
-  env.allowRemoteModels = !isOffline();
+  // Offline: from the cache folder only (see kokoro.ts for why it is read as the local model folder).
+  const offline = isOffline();
+  env.allowRemoteModels = !offline;
+  env.allowLocalModels = offline;
+  env.localModelPath = env.cacheDir;
   const extract = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", { dtype: "q8", device: "cpu" });
   return {
     async embed(texts) {

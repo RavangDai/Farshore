@@ -21,7 +21,7 @@
 .cn-app .dl-screen .do-return:hover > svg { transform: translateX(-3px); }
 
 /* The conversation panel. */
-.cn-app .dl-screen .do-panel { position: absolute; top: calc(var(--do-gap) + var(--do-bar) + clamp(12px, 3vh, 30px)); right: clamp(12px, 2vw, 34px); bottom: clamp(12px, 3vh, 30px); z-index: 2; display: flex; flex-direction: column; width: min(44vw, 700px); --gl-r: 34px; }
+.cn-app .dl-screen .do-panel { position: absolute; top: calc(var(--do-gap) + var(--do-bar) + clamp(12px, 3vh, 30px)); right: clamp(12px, 2vw, 34px); bottom: clamp(12px, 3vh, 30px); z-index: 2; display: flex; flex-direction: column; width: min(44vw, 700px); --gl-r: 34px; --glass-filter: var(--fs-glass-frosted-filter) brightness(1.28); }
 .cn-app .dl-screen .do-head { display: flex; align-items: center; gap: 12px; min-height: 64px; margin: 0 26px; padding: 12px 0 10px; border-bottom: 1px solid var(--gl-hair); }
 .cn-app .dl-screen .do-grip { display: none; }
 .cn-app .dl-screen .do-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; }
@@ -64,8 +64,8 @@
 .cn-app .dl-screen .do-day::before, .cn-app .dl-screen .do-day::after { content: ""; flex: 1; height: 1px; background: var(--gl-hair); }
 .cn-app .dl-screen .do-msg { display: flex; align-items: flex-start; gap: 12px; max-width: 100%; animation: do-in var(--gl-t3) var(--gl-ease) both; }
 .cn-app .dl-screen .do-me { justify-content: flex-end; }
-.cn-app .dl-screen .do-bubble { position: relative; min-width: 0; padding: clamp(10px, 1.7vh, 15px) clamp(16px, 1.4vw, 22px); border-radius: 22px; background: var(--gl-body-thin); box-shadow: var(--gl-inner-thin), inset 0 0 0 1px rgba(226, 232, 245, 0.17); }
-.cn-app .dl-screen .do-me .do-bubble { display: flex; align-items: center; gap: 14px; max-width: 86%; padding-left: 12px; background: linear-gradient(170deg, rgba(214, 226, 250, 0.12), rgba(170, 186, 220, 0.06)); }
+.cn-app .dl-screen .do-bubble { position: relative; min-width: 0; padding: clamp(10px, 1.7vh, 15px) clamp(16px, 1.4vw, 22px); border-radius: 22px; background: var(--fs-glass-recess); box-shadow: var(--gl-inner-thin), inset 0 0 0 1px var(--fs-glass-rim); }
+.cn-app .dl-screen .do-me .do-bubble { display: flex; align-items: center; gap: 14px; max-width: 86%; padding-left: 12px; background: var(--fs-glass-control); }
 .cn-app .dl-screen .do-me p { color: var(--gl-text); font: 500 clamp(17px, min(1.4vw, 3vh), 21px)/1.35 var(--gl-serif); overflow-wrap: anywhere; }
 .cn-app .dl-screen .do-avatar { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgba(226, 232, 245, 0.12); color: var(--gl-text-2); }
 .cn-app .dl-screen .do-her .do-bubble { max-width: calc(100% - 56px); }
@@ -102,7 +102,7 @@
 .cn-app .dl-screen .do-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .cn-app .dl-screen .do-chips .gl-chip { min-height: 40px; padding: 0 18px; }
 .cn-app .dl-screen .do-issue { margin: 0 6px; color: #f3cf9a; font: 400 13.5px/1.4 var(--gl-ui); }
-.cn-app .dl-screen .do-composer { display: flex; align-items: center; gap: 8px; min-height: clamp(52px, 8.4vh, 62px); padding: 6px 7px 6px 22px; border-radius: 999px; background: linear-gradient(180deg, rgba(6, 10, 24, 0.42), rgba(26, 36, 62, 0.36)); box-shadow: inset 0 0 0 1px rgba(226, 232, 245, 0.2), inset 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 30px -16px rgba(0, 0, 0, 0.7); transition: box-shadow var(--gl-t2) var(--gl-ease); }
+.cn-app .dl-screen .do-composer { display: flex; align-items: center; gap: 8px; min-height: clamp(52px, 8.4vh, 62px); padding: 6px 7px 6px 22px; border-radius: 999px; background: var(--fs-glass-recess); box-shadow: inset 0 0 0 1px var(--fs-glass-rim), inset 0 1px 3px rgb(0 0 0 / 0.14); transition: box-shadow var(--gl-t2) var(--gl-ease); }
 .cn-app .dl-screen .do-composer:focus-within { box-shadow: inset 0 0 0 1px rgba(240, 206, 136, 0.85), 0 0 0 4px rgba(228, 191, 121, 0.12), 0 0 28px -6px rgba(236, 196, 120, 0.4); }
 .cn-app .dl-screen .do-composer[data-listening] { box-shadow: inset 0 0 0 1px rgba(147, 217, 171, 0.8), 0 0 0 4px rgba(147, 217, 171, 0.12); }
 .cn-app .dl-screen .do-composer[data-off] { opacity: 0.6; }

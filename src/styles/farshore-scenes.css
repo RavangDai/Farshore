@@ -166,7 +166,7 @@
   align-items: start;
   gap: 12px;
   padding: clamp(8px, 1.8cqh, 16px) clamp(10px, 1.6cqw, 22px) 0;
-  background: linear-gradient(rgba(2, 5, 10, 0.72), rgba(2, 5, 10, 0.32) 60%, rgba(2, 5, 10, 0));
+  background: var(--fs-glass-hud);
   font-family: var(--fs-font-ui, "Inter Variable", sans-serif);
   color: #f4e6c6;
 }
@@ -304,11 +304,10 @@
   border: 1px solid #d9b26a44;
   border-right: 0;
   border-radius: 14px 0 0 14px;
-  background:
-    radial-gradient(120% 60% at 100% 0%, #38d7e014, transparent 60%),
-    linear-gradient(180deg, rgba(8, 12, 20, 0.9), rgba(5, 8, 14, 0.94));
-  box-shadow: -18px 0 40px #000a;
-  backdrop-filter: blur(10px);
+  background: var(--fs-glass-readable);
+  box-shadow: var(--fs-glass-shadow);
+  -webkit-backdrop-filter: var(--fs-glass-readable-filter);
+  backdrop-filter: var(--fs-glass-readable-filter);
   color: #e9e1cf;
   transform: translateX(104%);
   opacity: 0;
@@ -690,7 +689,6 @@
 .fs-stage-frame:has(.sc-lotus) .hud2-crew, .fs-stage-frame:has(.sc-lotus) .hud2 .fs-hud-hearts { grid-row: 2; align-self: center; }
 .fs-stage-frame:has(.sc-lotus) .hud2-title { font-size: clamp(14px, 3.2cqh, 26px); }
 .fs-stage-frame:has(.sc-lotus) .hud2-objective { display: none; }
-.fs-stage-frame:has(.sc-lotus) .fs-arcade-hud.hud2 { background: linear-gradient(rgba(2, 5, 12, 0.62), rgba(2, 5, 12, 0)); }
 .sc-ward {
   position: absolute;
   left: 2.2cqw;
@@ -803,7 +801,6 @@
 .hud2-temptation[data-high] .hud2-temptation-bar > i { animation: fs-chase-pulse 0.8s ease-in-out infinite; }
 .fs-stage-frame:has(.sc-sirens2) .fs-hud-keys,
 .fs-stage-frame:has(.sc-sirens2) .hud2-intent { display: none; }
-.fs-stage-frame:has(.sc-sirens2) .fs-arcade-hud.hud2 { background: linear-gradient(rgba(2, 4, 14, 0.66), rgba(2, 4, 14, 0)); }
 @media (max-width: 700px), (max-height: 480px) {
   .hud2-song h2.hud2-song-title { display: none; }
   .hud2-temptation { min-width: 96px; }
@@ -940,7 +937,6 @@
 }
 
 /* The strait's HUD. */
-.fs-stage-frame:has(.sc-strait2) .fs-arcade-hud.hud2 { background: linear-gradient(rgba(3, 8, 18, 0.82), rgba(3, 8, 18, 0.35) 70%, rgba(3, 8, 18, 0)); }
 .fs-stage-frame:has(.sc-strait2) .fs-hud-keys,
 .fs-stage-frame:has(.sc-strait2) .hud2-intent { display: none; }
 .fs-arcade-hud.hud2.hud2-strait { grid-template-columns: auto minmax(0, 1fr) auto; gap: clamp(10px, 2cqw, 28px); }

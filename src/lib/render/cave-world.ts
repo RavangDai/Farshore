@@ -67,8 +67,8 @@ const CEILING_STEP = 26;
 const CEILING_Y = 15.5;
 const STALACTITE_STEP = 1.7;
 const SHAFT_STEP = 44;
-/** Where a thrown boulder lands, metres ahead of Odysseus. */
-const IMPACT_AHEAD = 1.2;
+/** Where a thrown boulder lands, metres ahead of Odysseus: at his own feet, so a hit visibly hits him and a dodge lands beside him. */
+const IMPACT_AHEAD = 0.25;
 const PIXEL_FONT = `"Cinzel Variable", "Cinzel", serif`;
 
 const laneCentre = (lane: number) => (lane - 1) * LANE_WIDTH;
@@ -247,6 +247,9 @@ export class CaveWorld {
   private arm: THREE.Group;
   private telegraph: THREE.Mesh;
   private target: THREE.Mesh;
+  /** The reticle's drawn lane position: it slides after his aim rather than jumping. */
+  private aimX = 0;
+  private aimSeen = false;
   private obstacles = new Map<number, THREE.Group>();
   private sheep = new Map<number, THREE.Group>();
   private coins = new Map<number, THREE.Group>();
@@ -1137,7 +1140,8 @@ export class CaveWorld {
       const t = clamp01(b.t / b.total);
       const endX = laneCentre(b.lane);
       const side = b.lane === 0 ? -1 : 1;
-      const startX = s.laneX * LANE_WIDTH * 0.55 + side * (b.lane === 1 ? 1.15 : 1.55);
+      // The arc starts where his fist was at release; it does not bend after Odysseus.
+      const startX = (b.fromX ?? s.laneX) * LANE_WIDTH * 0.55 + side * (b.lane === 1 ? 1.15 : 1.55);
       if (!b.resolved) {
         const x = lerp(startX, endX, t);
         const y = lerp(4.05, 0.8, t * t) + Math.sin(t * Math.PI) * 1.6;
@@ -1184,18 +1188,25 @@ export class CaveWorld {
     const winding = cy.state === "winding" && cy.windLane >= 0;
     const inFlight = s.boulders.find(b => !b.resolved);
     const lane = winding ? cy.windLane : inFlight ? inFlight.lane : -1;
-    this.telegraph.visible = winding;
+    // The stripe stays down the lane until the boulder lands.
+    this.telegraph.visible = lane >= 0;
     this.target.visible = lane >= 0;
-    if (lane < 0) return;
+    if (lane < 0) { this.aimSeen = false; return; }
+    const locked = !winding || cy.locked;
     const t = winding ? 1 - cy.timer / Math.max(1, cy.windTotal) : 1;
-    const pulse = 0.5 + Math.abs(Math.sin(t * Math.PI * 5)) * 0.5;
-    this.telegraph.position.set(laneCentre(lane), 0.02, -(44 / 2) + 1.5);
+    const pulse = locked ? 0.5 + Math.abs(Math.sin(now * 0.02)) * 0.5 : 0.5 + Math.abs(Math.sin(t * Math.PI * 5)) * 0.5;
+    // While he is aiming the ring slides after Odysseus; at the lock it snaps hard red.
+    const want = laneCentre(lane);
+    this.aimX = !this.aimSeen || locked ? want : this.aimX + (want - this.aimX) * Math.min(1, 0.25);
+    this.aimSeen = true;
+    this.telegraph.position.set(this.aimX, 0.02, -(44 / 2) + 1.5);
     this.textures.chevrons.offset.y = (now * 0.0016) % 1;
-    this.kit.m.telegraph.opacity = 0.32 + pulse * 0.4;
-    this.target.position.set(laneCentre(lane), 0.03, -IMPACT_AHEAD);
-    this.target.scale.setScalar(lerp(2.8, 1.5, t));
-    this.target.rotation.y = now * 0.002;
-    this.kit.m.target.opacity = 0.55 + pulse * 0.45;
+    this.kit.m.telegraph.opacity = (locked ? 0.45 : 0.22) + pulse * 0.4;
+    this.target.position.set(this.aimX, 0.03, -IMPACT_AHEAD);
+    this.target.scale.setScalar(locked ? 1.6 + pulse * 0.15 : lerp(2.8, 2.0, t));
+    this.target.rotation.y = now * (locked ? 0.006 : 0.002);
+    (this.kit.m.target as THREE.MeshBasicMaterial).color.setHex(locked ? 0xff2a1a : 0xffb347);
+    this.kit.m.target.opacity = (locked ? 0.7 : 0.45) + pulse * 0.3;
   }
 
   // -------------------------------------------------------------------------

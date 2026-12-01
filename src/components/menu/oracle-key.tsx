@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import type { OracleQuestion, OracleState } from "../../lib/ai/oracle";
 import { trials, type TrialId } from "../../lib/arcade/arcade";
 import { uiSound } from "../../lib/audio/ui-bus";
-import { GLASS_SPRING, useGlassLight } from "../glass/glass";
+import { GLASS_SPRING } from "../glass/glass";
 
 /**
  * The Oracle's Key: the question that opens an encounter.
@@ -165,7 +165,6 @@ export function OracleKey({ trialTitle, trialId, state, onSolved, onAnswer, onEn
   const [picked, setPicked] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const root = useRef<HTMLElement>(null), reduce = useReducedMotion();
-  useGlassLight(root);
   const item = state.status === "ready" ? state.item : null;
   const correct = item !== null && picked === item.answer;
   const index = trialId ? trials.findIndex(t => t.id === trialId) : -1;
@@ -204,7 +203,7 @@ export function OracleKey({ trialTitle, trialId, state, onSolved, onAnswer, onEn
   const keyState = state.status === "loading" ? "waiting" : picked === null ? "idle" : correct ? "turned" : "refused";
   return (
     <div className="gl-scrim gk-scrim" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
-      <motion.section ref={root} className="gl gk" role="dialog" aria-modal="true" aria-labelledby="gk-title" data-gold-edge data-state={state.status} data-verdict={picked === null ? undefined : correct ? "correct" : "wrong"}
+      <motion.section ref={root} className="gl gk" role="dialog" aria-modal="true" aria-labelledby="gk-title" data-state={state.status} data-verdict={picked === null ? undefined : correct ? "correct" : "wrong"}
         initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={reduce ? { duration: 0.01 } : GLASS_SPRING}>
         <aside className="gk-side">
           <GoldenKey state={keyState} />

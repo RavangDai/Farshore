@@ -34,6 +34,8 @@ export type LotusWorldView = {
   wardens: LotusActor[];
   /** The engine's own guardian state: patrolling, or pursuing after a detection. */
   pursuit: boolean;
+  /** Per warden: hunting you (pursuit, intercept, guard or search) rather than patrolling. Falls back to `pursuit`. */
+  hunting?: boolean[];
   rescued: number;
   done: boolean;
   won: boolean;
@@ -1018,7 +1020,7 @@ export class LotusWorld {
     this.applyQuality(this.quality);
 
     // Characters and pickups.
-    if (sprites.hero) this.hero = this.board(sprites.hero, 1.2);
+    if (sprites.hero) this.hero = this.board(sprites.hero, 1.1);
     if (sprites.sailorA) this.follower = this.board(sprites.sailorA, 0.92);
     if (this.follower) this.follower.mesh.visible = this.follower.shadow.visible = false;
     const ward = new THREE.Mesh(
@@ -1294,7 +1296,7 @@ export class LotusWorld {
       const flip = w.facing < 0 ? -1 : 1;
       const tip = new THREE.Vector3(w.x, step * 0.04, w.y + 0.05).addScaledVector(right, flip * b.w * 0.33).addScaledVector(up, b.h * 0.86);
       b.glow.position.copy(tip);
-      const hot = view.pursuit ? 1 : 0;
+      const hot = (view.hunting?.[i] ?? view.pursuit) ? 1 : 0;
       const pulse = f.still ? 1 : 0.8 + 0.2 * Math.sin(t * (hot ? 9 : 3) + i);
       b.glow.material.color.setHex(hot ? 0xff4fa8 : 0xc27bff);
       b.glow.scale.setScalar((0.55 + hot * 0.25) * pulse);
@@ -1303,7 +1305,7 @@ export class LotusWorld {
         b.light.color.setHex(hot ? 0xff5aa0 : 0xb36bff);
         b.light.intensity = (2.2 + hot * 2) * pulse;
       }
-      b.eye.visible = view.pursuit;
+      b.eye.visible = hot > 0;
       b.eye.position.copy(tip.clone().addScaledVector(up, 0.35).addScaledVector(right, -flip * b.w * 0.3));
       if (f.fx > 0 && !f.still && Math.random() < 0.05 * f.fx) this.motes.emit(tip.x, tip.y, tip.z, (Math.random() - 0.5) * 0.2, 0.2, (Math.random() - 0.5) * 0.2, 1.4, 0.05, new THREE.Color(hot ? 0xff7ac0 : 0xd6a0ff));
     });
@@ -1313,7 +1315,7 @@ export class LotusWorld {
   ensureWardens(count: number, img: HTMLImageElement | null) {
     if (!img || this.wardens.length >= count || !this.built) return;
     while (this.wardens.length < count) {
-      const b = this.board(img, 1.15);
+      const b = this.board(img, 1.0);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot, color: 0xc27bff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
       const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texFor(alarmEye()), transparent: true, depthWrite: false, depthTest: false }));
       eye.scale.set(0.32, 0.21, 1);

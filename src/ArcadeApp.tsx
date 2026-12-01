@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
 import { ArcadeRound } from "./components/play/arcade-round";
 import { RoundReport } from "./components/play/round-report";
@@ -31,6 +31,7 @@ import "./styles/delphi.css";
 import "./styles/glass-oracle.css";
 import "./styles/farshore-scenes.css";
 import "./styles/stage-banner.css";
+import "./styles/tutorial-film.css";
 import { VoyageCrossing } from "./components/menu/voyage-crossing";
 import { MythicCinema } from "./components/menu/mythic-cinema";
 import { OracleKey } from "./components/menu/oracle-key";
@@ -42,11 +43,14 @@ import { LotusHuntRound } from "./components/play/lotus-hunt";
 import { RACE_LAYOUTS, freshLayout } from "./lib/encounters/lotus-layouts";
 import type { LotusLayout } from "./lib/encounters/odyssey-games";
 import { labRunFrom, type LabSettings } from "./lib/ai/lab";
-import { AILab } from "./components/ai/lab/ai-lab";
+import { AILab, type LabTab } from "./components/ai/lab/ai-lab";
 import { addLabRun, addLatency, clearLabRuns, readLabStore, writeLabStore, type LabStore } from "./lib/ai/lab-store";
 import { LabRecorder } from "./lib/ai/lab-trace";
 import "./styles/glass-lab.css";
-import { aiRuntimeOf } from "./lib/arcade/arcade-runtime";
+import { aiRuntimeOf, roundStage } from "./lib/arcade/arcade-runtime";
+import { historyKeyFor, recentAttempt, tacticHistory } from "./lib/arcade/attempt-history";
+import { AttemptStore } from "./lib/arcade/attempt-store";
+import { pressureFor, pressureLine } from "./lib/arcade/adaptive";
 import { defaultPreferences, preferencesSchema, type AccountChip, type OnlineGame, type OnlinePreferences } from "./lib/online/online";
 import { CommentaryError, factsFor, fetchLine, requestLine } from "./lib/arcade/commentary";
 import { failureMessage, SERVER_DOWN } from "./lib/ai/call-errors";
@@ -85,7 +89,7 @@ type Prefs = OnlinePreferences;
 type AiState = "idle" | "loading" | "ready";
 /** Every encounter is played against a model-planned rival; this is the gate. */
 type Rival = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null; offline?: OfflineSwitch };
-type Run = { plan: OpponentPlan; practice: boolean; key: number; modelPrepared: boolean; withoutModel?: boolean; taunt?: string; tacticReason?: string; opening?: Promise<string>; originalCave?: boolean; demo?: boolean; lab?: boolean; seed?: number; race?: { layout: LotusLayout }; hunt?: { layout: LotusLayout } };
+type Run = { plan: OpponentPlan; practice: boolean; key: number; modelPrepared: boolean; withoutModel?: boolean; taunt?: string; tacticReason?: string; /** Adaptive pressure for this round, from the last five (adaptive.ts). */ adapt?: number; opening?: Promise<string>; originalCave?: boolean; demo?: boolean; lab?: boolean; seed?: number; race?: { layout: LotusLayout }; hunt?: { layout: LotusLayout } };
 function loadPrefs(): Prefs {
   const defaults: Prefs = { ...defaultPreferences(), still: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false };
   try { const v = JSON.parse(localStorage.getItem(ARCADE_PREFS) || "null"); if (v) { const parsed = preferencesSchema.safeParse({ ...defaults, ...v, revision: 2, difficulty: v.revision === 2 ? v.difficulty : "normal" }); if (parsed.success) return parsed.data; } } catch { /* Storage is optional. */ }
@@ -122,6 +126,8 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const [mixer, setMixer] = useState<MixerPrefs>(readMixer), [audioLive, setAudioLive] = useState(false);
   /** The Oracle of Delphi is consulting the model: the temple's music gathers. */
   const [oracleThinking, setOracleThinking] = useState(false);
+  /** A trial's narrated "How to play" is on the stage (the bard teaches; the rival waits). */
+  const [tutorialOn, setTutorialOn] = useState(false);
   /** The round just won cleared its trial for the first time. */
   const [achievement, setAchievement] = useState(false);
   const [run, setRun] = useState<Run | null>(null), [result, setResult] = useState<GameState | null>(null);
@@ -150,9 +156,20 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const quality = useMemo(() => resolveQuality(qualityChoice), [qualityChoice]);
   /** The trained rival's own description, for the briefing's honest label. */
   const [trainedMeta, setTrainedMeta] = useState<LotusModelMeta | null>(null);
-  const [labTab, setLabTab] = useState<"live" | "curve" | "models">("live");
+  const [labTab, setLabTab] = useState<LabTab>("live");
   /** What the Oracle of Delphi remembers: this player's rounds, conversations and prophecies, and no one else's. */
   const [delphi] = useState(() => new OracleMemory({ key: memoryKeyFor(online?.storageKey), remote: !!online }));
+  /** The player's last five rounds of every trial: kept here, saved to MongoDB, read by the adaptive pressure and the AI Lab. */
+  const [attempts] = useState(() => new AttemptStore(historyKeyFor(online?.storageKey), online?.playerId));
+  const lastFive = useSyncExternalStore(attempts.subscribe, attempts.snapshot, attempts.snapshot);
+  useEffect(() => {
+    const sync = () => { void attempts.connect(); };
+    sync();
+    window.addEventListener("online", sync);
+    return () => window.removeEventListener("online", sync);
+  }, [attempts]);
+  /** The finished round's telemetry, until the round's end is handled. */
+  const lastDraft = useRef<AttemptDraft | null>(null);
   /** Where leaving the temple returns to, and the moment of darkness on the way in. */
   const [oracleFrom, setOracleFrom] = useState<Screen>("map"), [passage, setPassage] = useState(false);
   const passageTimer = useRef<number | null>(null);
@@ -160,8 +177,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const [oracleKeys, setOracleKeys] = useState<TrialId[]>([]);
   const oracleKeysRef = useRef(oracleKeys), oracleRequest = useRef<AbortController | null>(null);
   oracleKeysRef.current = oracleKeys;
-  // AI Lab state. Lab runs never touch the campaign save: they launch as
-  // practice attempts, and their results are kept only in this table.
+  // Lab rounds use the selected difficulty's baseline for repeatable comparisons.
   const [lab, setLab] = useState<LabSettings>({ trial: "cyclops", difficulty: "hard", seeded: true, seed: 20250, showPrediction: true, showHistory: true });
   // The AI Lab's record: finished demonstration runs with every decision, and the latency of real model calls. Kept between visits.
   const [labStore, setLabStore] = useState<LabStore>(() => readLabStore());
@@ -173,8 +189,11 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const trial = trialFor(selected), completed = clearedCount(save);
   const nextTrial = trials.find(t => save.records[t.id].cleared === "pending");
   const rivalOnline = rival.status === "online";
-  // The rival's tactic is the game's own choice from the last two attempts: instant, and the same for the same history.
-  const tactic = gamePlan(selected, save.records[selected].recent);
+  // The rival's tactic is the game's own choice from the last five attempts: instant, and the same for the same history.
+  const tactic = gamePlan(selected, tacticHistory(lastFive.history, selected, save.records[selected].recent));
+  // How much harder the trial plays for this player, from the same five rounds (never easier than the chosen difficulty).
+  const pressure = pressureFor(selected, prefs.difficulty, lastFive.history[selected]);
+  const pressureNote = pressureLine(selected, prefs.difficulty, pressure);
   // The model asks the Oracle's question and voices the commentary, so online a round needs it to start.
   // In no-internet mode with no model on this computer, the trials play without AI instead.
   const modelFree = playsWithoutModel(rival.status, rival.offline);
@@ -304,7 +323,10 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     recap: recap === "pending" ? "pending" : recap ? "text" : "none", dialog: restart || assistance || oracleOpen,
     // Divine Wrath: the hardest difficulty, in a real round (not a practice, a demo or the lab).
     wrath: prefs.difficulty === "hard" && !run?.practice && !run?.demo && !run?.lab, oracleThinking, achievement,
+    tutorial: screen === "play" && tutorialOn,
   });
+  // The round's narrated "How to play": the bard's lines, and whether it is running.
+  const tutor = useMemo(() => ({ tell: director.tell, hush: director.hush, preload: director.preloadTutorial }), [director.tell, director.hush, director.preloadTutorial]);
   const speakLive = director.speakLive;
   // A live line waits for a recorded one to finish rather than talking over it.
   const speak = useCallback((text: string, id: VoiceId) => { if (voicePrefsRef.current.voice) speakLive(() => voice.current?.say(text, id)); }, [speakLive]);
@@ -312,7 +334,17 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   /** Pythia's lines queue in order and are all heard, unlike commentary. */
   const speakAsPythia = useCallback((text: string, options?: SayOptions) => { if (voicePrefsRef.current.voice) speakLive(() => voice.current?.say(text, "oracle", options)); }, [speakLive]);
   /** A round's telemetry goes to the Oracle's memory, which settles any prophecy it decides. */
-  const recordRound = useCallback((draft: AttemptDraft) => { delphi.recordAttempt(draft); }, [delphi]);
+  const recordRound = useCallback((draft: AttemptDraft) => { delphi.recordAttempt(draft); lastDraft.current = draft; }, [delphi]);
+  /** A finished campaign or AI Lab round joins the last five (and MongoDB). Practice, demos, the race and the hunt do not. */
+  function rememberRound(round: GameState, mode: "voyage" | "lab", adapt: number) {
+    const draft = lastDraft.current?.trial === round.id && lastDraft.current.outcome !== "abandoned" ? lastDraft.current : null;
+    lastDraft.current = null;
+    attempts.record(recentAttempt({
+      id: crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join("-"), trial: round.id as TrialId, at: Date.now(), mode, difficulty: round.difficulty, won: round.won,
+      seconds: (draft?.seconds ?? round.elapsed / 1000), score: round.score, stage: roundStage(round), adapt, summary: gameSummary(round),
+      metrics: draft?.metrics, setbacks: draft?.setbacks, reason: draft?.reason ?? round.feedback,
+    }));
+  }
   /** Drops the taunt being written; "idle" lets the next briefing ask again. */
   function cancelAi() { generation.current++; request.current?.abort(); request.current = null; setAiState("idle"); setAiTaunt(""); setTauntError(""); }
   async function checkModel(quiet = false) {
@@ -341,7 +373,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
    */
   async function prepare() {
     cancelAi(); const controller = new AbortController(), token = generation.current; request.current = controller;
-    const id = selected, difficulty = prefs.difficulty, t = trialFor(id), { plan } = gamePlan(id, save.records[id].recent);
+    const id = selected, difficulty = prefs.difficulty, t = trialFor(id), { plan } = gamePlan(id, tacticHistory(lastFive.history, id, save.records[id].recent));
     setAiState("loading");
     let line = "", failed = "";
     if (voicePrefsRef.current.commentary) {
@@ -463,7 +495,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     const taunt = reuse ? reuse.taunt : aiState === "ready" ? aiTaunt : trial.quote;
     wakeAudio(); cancelAi(); setRecap(null); setRecapError("");
     const openingLine = opening.current ?? undefined; opening.current = null;
-    setRun({ plan, practice, modelPrepared: true, withoutModel: !rivalOnline, originalCave, taunt, tacticReason: reuse ? reuse.tacticReason : tactic.reason, opening: openingLine, key: ++runKey.current }); setScreen("play"); audio.current?.cue("sail");
+    setRun({ plan, practice, modelPrepared: true, withoutModel: !rivalOnline, originalCave, taunt, tacticReason: reuse ? reuse.tacticReason : tactic.reason, adapt: practice || originalCave ? 0 : pressure.adapt, opening: openingLine, key: ++runKey.current }); setScreen("play"); audio.current?.cue("sail");
   }
   /** The briefing's Begin button, for whichever mode is chosen. */
   function begin() {
@@ -498,6 +530,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       const trace = labRecorder.current?.finish({ won: round.won, elapsed: Math.round(round.elapsed), score: Math.round(round.score), ...(misses ? { misses: { labels: ["Red", "Blue", "Green", "Gold"], values: [...misses], title: "Missed notes by lane" } } : {}), ...(runtime ? { forecast: { right: runtime.stats.predictionsCorrect, total: runtime.stats.predictions } } : {}) }) ?? null;
       labRecorder.current = null;
       setLabStore(old => addLabRun(old, runtime ? labRunFrom(round, runtime, run.seed ?? 0, id) : null, trace));
+      if (!round.practice) rememberRound(round, "lab", run.adapt ?? 0);
       setResult(round);
       setScreen("lab");
       return;
@@ -509,6 +542,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       setAchievement(round.won && clearedCount(finishAttempt(save, selected, summary)) > clearedCount(save));
       setSave(old => finishAttempt(old, selected, summary));
       online?.command({ type: "complete", trialId: selected, summary });
+      if (!run?.demo) rememberRound(round, "voyage", run?.adapt ?? 0);
     }
     setResult(round); setScreen("result");
   }
@@ -660,7 +694,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     ready={briefReady} holdLabel={rival.status === "checking" ? "Seeking the Oracle" : "Connect the Oracle"} oracleFirst={rivalOnline && oracleOn && !oracleKeys.includes(selected)} garden={raceGarden}
     taunt={aiState === "ready" && aiTaunt && !tauntError ? { speaker: trial.character, text: aiTaunt } : null}
     tauntError={aiState === "ready" ? tauntError : ""} onRetryTaunt={() => void prepare()}
-    rival={{ character: trial.character, tactic: planLabel(selected, tactic.plan), reason: tactic.reason, effect: PLAN_EFFECTS[selected]?.[tactic.plan.planId] ?? trial.adaptive, models: { commentary: rival.commentary, oracle: rival.oracle ?? rival.model } }}
+    rival={{ character: trial.character, tactic: planLabel(selected, tactic.plan), reason: pressureNote ? `${tactic.reason} ${pressureNote}` : tactic.reason, effect: PLAN_EFFECTS[selected]?.[tactic.plan.planId] ?? trial.adaptive, models: { commentary: rival.commentary, oracle: rival.oracle ?? rival.model } }}
     trainedMeta={trainedMeta ? { label: trainedMeta.label, steps: trainedMeta.steps } : null}
     onMode={setBriefMode} onGarden={setRaceGarden} onDifficulty={setDifficulty} onBegin={begin} onBlocked={() => (rival.status === "checking" ? void checkModel() : openSettings("ai"))}
     onBack={() => navigate(briefFrom)} onHear={() => aiTaunt && speak(aiTaunt, selected)} />;
@@ -688,7 +722,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   else if (screen === "ending") view = <Ending save={save} corner={corner} headingRef={heading} onMap={() => navigate("map")} onNewVoyage={() => setRestart(true)} onMenu={() => navigate("title")} />;
   else if (screen === "howto") view = <HowToPlay corner={corner} headingRef={heading} canDemo={canStart} onDemo={launchDemo} onLab={() => navigate("lab")} onMenu={() => navigate("title")} />;
   else if (screen === "credits") view = <Credits corner={corner} headingRef={heading} onMenu={() => navigate("title")} />;
-  else if (screen === "lab") view = <AILab tab={labTab} onTab={setLabTab} settings={lab} onSettings={setLab} store={labStore} memory={delphi} model={rival} modelFree={modelFree}
+  else if (screen === "lab") view = <AILab tab={labTab} onTab={setLabTab} settings={lab} onSettings={setLab} store={labStore} memory={delphi} attempts={attempts} difficulty={prefs.difficulty} model={rival} modelFree={modelFree}
     locked={canStart ? undefined : rival.status === "checking" ? "Looking for the AI model…" : "Connect a model in Settings to run a demo."} onLaunch={launchLab}
     onClear={id => setLabStore(old => clearLabRuns(old, id))} onMeasure={measureModel} corner={corner} headingRef={heading} onBack={() => navigate("title")} />;
 
@@ -720,7 +754,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       /> : null}
       {screen === "play" && run?.race && <LotusRaceRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.race.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
       {screen === "play" && run?.hunt && <LotusHuntRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.hunt.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
-      {screen === "play" && run && !run.race && !run.hunt && <ArcadeRound key={run.key} id={selected} difficulty={prefs.difficulty} plan={run.plan} practice={run.practice} seed={run.seed ?? 4200 + run.key * 19 + save.records[selected].attempts} still={sceneStill} shake={prefs.shake && !sceneStill ? 1 : 0} effects={sceneStill ? 0 : prefs.visuals} quality={quality} originalCave={run.originalCave} demo={run.demo} modelPrepared={run.modelPrepared} taunt={run.taunt} opening={run.opening} commentary={rivalOnline && voicePrefs.commentary} onSpeak={speak} onSilence={silence} onSettings={() => openSettings("sound")} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} onFinish={finish} onTrace={recordRound} onLeave={() => navigate(run.lab ? "lab" : "brief")} onLabFrame={run.lab ? onLabFrame : undefined} labOverlay={run.lab ? { showPrediction: lab.showPrediction, showHistory: lab.showHistory } : undefined} />}
+      {screen === "play" && run && !run.race && !run.hunt && <ArcadeRound key={run.key} id={selected} difficulty={prefs.difficulty} plan={run.plan} practice={run.practice} adapt={run.adapt ?? 0} seed={run.seed ?? 4200 + run.key * 19 + save.records[selected].attempts} still={sceneStill} shake={prefs.shake && !sceneStill ? 1 : 0} effects={sceneStill ? 0 : prefs.visuals} quality={quality} originalCave={run.originalCave} demo={run.demo} modelPrepared={run.modelPrepared} taunt={run.taunt} opening={run.opening} commentary={rivalOnline && voicePrefs.commentary} onSpeak={speak} onSilence={silence} onSettings={() => openSettings("sound")} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} onFinish={finish} onTrace={recordRound} onLeave={() => navigate(run.lab ? "lab" : "brief")} onLabFrame={run.lab ? onLabFrame : undefined} tutor={tutor} subtitles={mixer.subtitles} onTutorial={setTutorialOn} labOverlay={run.lab ? { showPrediction: lab.showPrediction, showHistory: lab.showHistory } : undefined} />}
       {passage && <div className="dl-passage" aria-hidden="true" />}
       {mixer.subtitles && <NarrationCaption caption={director.caption} />}
       {(storageError || audioError) && <div className="a-notice cn-notice" role="status">{storageError || audioError}</div>}

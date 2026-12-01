@@ -115,3 +115,5 @@ export function pickFormat(canPlay: (type: string) => string): AudioFormat {
 export const ambienceUrl = (place: AudioPlace, format: AudioFormat) => `${AUDIO_ROOT}/ambience/${place}.${format}`;
 export const lineUrl = (line: LineId, format: AudioFormat) => `${AUDIO_ROOT}/voice/${line}.${format}`;
 export const sampleUrl = (name: SampleName, format: AudioFormat) => `${AUDIO_ROOT}/sfx/${name}.${format}`;
+/** A line of a trial's narrated "How to play" (src/lib/arcade/tutorial.ts), in the bard's voice. */
+export const tutorialUrl = (id: string, format: AudioFormat) => `${AUDIO_ROOT}/tutorial/${id}.${format}`;

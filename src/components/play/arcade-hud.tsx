@@ -36,9 +36,9 @@ function Laurel({ flip = false }: { flip?: boolean }) {
 /**
  * The in-frame HUD: minimal and cinematic. Top-left, the captain and score;
  * top-centre, the trial's laurelled title and objective; top-right, the
- * clock, the AI Insights toggle and pause. Along the bottom, only what the
- * rival is doing right now. Detailed reasoning lives in the AI Insights
- * drawer, never on the playfield.
+ * clock and pause. In an AI Lab run only, the AI Insights toggle sits beside
+ * the clock and the bottom line says what the rival is doing right now; the
+ * detailed reasoning lives in the AI Insights drawer, never on the playfield.
  */
 export function ArcadeHUD({
   state,
@@ -54,7 +54,8 @@ export function ArcadeHUD({
   difficulty: Difficulty;
   practice: boolean;
   mode: InspectorMode;
-  onMode: (mode: InspectorMode) => void;
+  /** The AI Insights toggle, offered only in AI Lab runs. */
+  onMode?: (mode: InspectorMode) => void;
   onPause: () => void;
   /** What the rival is doing right now, read from the engine's own state (never invented). */
   intent?: { who: string; text: string } | null;
@@ -139,15 +140,17 @@ export function ArcadeHUD({
               <strong>{`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</strong>
             </div>
           )}
-          <button
-            className="hud2-btn hud2-ai"
-            aria-pressed={open}
-            onClick={() => onMode(open ? "immersive" : "insights")}
-            aria-label={open ? "Close AI insights (F3)" : "Open AI insights (F3)"}
-            title="AI insights (F3)"
-          >
-            <Brain size={17} />
-          </button>
+          {onMode && (
+            <button
+              className="hud2-btn hud2-ai"
+              aria-pressed={open}
+              onClick={() => onMode(open ? "immersive" : "insights")}
+              aria-label={open ? "Close AI insights (F3)" : "Open AI insights (F3)"}
+              title="AI insights (F3)"
+            >
+              <Brain size={17} />
+            </button>
+          )}
           <button className="hud2-btn" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)">
             <Pause size={17} fill="currentColor" strokeWidth={1} />
           </button>
@@ -201,7 +204,8 @@ function SongHUD({
   practice: boolean;
   difficulty: Difficulty;
   mode: InspectorMode;
-  onMode: (mode: InspectorMode) => void;
+  /** The AI Insights toggle, offered only in AI Lab runs. */
+  onMode?: (mode: InspectorMode) => void;
   onPause: () => void;
 }) {
   const open = mode !== "immersive";
@@ -249,15 +253,17 @@ function SongHUD({
             <i style={{ width: `${temptation}%` }} />
           </span>
         </div>
-        <button
-          className="hud2-btn hud2-ai"
-          aria-pressed={open}
-          onClick={() => onMode(open ? "immersive" : "insights")}
-          aria-label={open ? "Close AI insights (F3)" : "Open AI insights (F3)"}
-          title="AI insights (F3)"
-        >
-          <Brain size={17} />
-        </button>
+        {onMode && (
+          <button
+            className="hud2-btn hud2-ai"
+            aria-pressed={open}
+            onClick={() => onMode(open ? "immersive" : "insights")}
+            aria-label={open ? "Close AI insights (F3)" : "Open AI insights (F3)"}
+            title="AI insights (F3)"
+          >
+            <Brain size={17} />
+          </button>
+        )}
         <button className="hud2-btn" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)">
           <Pause size={17} fill="currentColor" strokeWidth={1} />
         </button>
@@ -299,7 +305,8 @@ function StraitHUD({
   state: StraitState;
   practice: boolean;
   mode: InspectorMode;
-  onMode: (mode: InspectorMode) => void;
+  /** The AI Insights toggle, offered only in AI Lab runs. */
+  onMode?: (mode: InspectorMode) => void;
   onPause: () => void;
 }) {
   const open = mode !== "immersive";
@@ -343,15 +350,17 @@ function StraitHUD({
           <Hourglass size={16} />
           <strong>{`${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`}</strong>
         </div>
-        <button
-          className="hud2-btn hud2-ai"
-          aria-pressed={open}
-          onClick={() => onMode(open ? "immersive" : "insights")}
-          aria-label={open ? "Close AI insights (F3)" : "Open AI insights (F3)"}
-          title="AI insights (F3)"
-        >
-          <Brain size={17} />
-        </button>
+        {onMode && (
+          <button
+            className="hud2-btn hud2-ai"
+            aria-pressed={open}
+            onClick={() => onMode(open ? "immersive" : "insights")}
+            aria-label={open ? "Close AI insights (F3)" : "Open AI insights (F3)"}
+            title="AI insights (F3)"
+          >
+            <Brain size={17} />
+          </button>
+        )}
         <button className="hud2-btn" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)">
           <Pause size={17} fill="currentColor" strokeWidth={1} />
         </button>

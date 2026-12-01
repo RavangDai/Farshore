@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BrainCircuit, Heart, LogOut, Pause, Play, RefreshCw, RotateCcw, Shuffle } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Heart, LogOut, Pause, Play, RefreshCw, RotateCcw, Shuffle } from "lucide-react";
 import { difficultyNames, planLabel, type Difficulty, type OpponentPlan } from "../../lib/arcade/arcade";
 import type { LotusLayout, LotusState } from "../../lib/encounters/odyssey-games";
 import { freshLayout } from "../../lib/encounters/lotus-layouts";
 import { aiAwaitingDecision, describeResult, newRace, raceTick, type LotusRace, type RaceResult } from "../../lib/encounters/lotus-race";
-import { ACTIONS, TICK_MS, liveLine, observe } from "../../lib/ai/lotus-agent";
+import { TICK_MS, observe } from "../../lib/ai/lotus-agent";
 import { loadLotusPolicy, type LotusModelMeta, type LotusPolicy } from "../../lib/ai/lotus-onnx";
 import { audioFrame, type AudioFrame } from "../../lib/audio/cues";
 import { useFarshoreItems, useFarshoreSprites } from "../../lib/render/farshore-rendering";
@@ -37,7 +37,7 @@ type Props = {
   onTrace?: (draft: AttemptDraft) => void;
 };
 type SideHud = { rescued: number; hits: number; carrying: boolean; out: boolean; won: boolean };
-type Hud = { tenths: number; left: number; human: SideHud; ai: SideHud; aiLine: string; aiAction: number | null; decisions: number; you: string; rival: string };
+type Hud = { tenths: number; left: number; human: SideHud; ai: SideHud; you: string; rival: string };
 
 const PAD = 6;
 const BOARD_W = 15 * LOTUS_UNIT + PAD * 2;
@@ -46,7 +46,7 @@ const KEYS: Record<string, [number, number]> = { arrowleft: [-1, 0], a: [-1, 0],
 
 const sideHud = (s: LotusState): SideHud => ({ rescued: s.rescued, hits: s.hits, carrying: s.carrying, out: s.done && !s.won && s.hits >= 3, won: s.won });
 function hudOf(r: LotusRace): Hud {
-  return { tenths: Math.floor(r.tick / 10), left: Math.max(0, Math.ceil((r.human.duration - r.tick * TICK_MS) / 1000)), human: sideHud(r.human), ai: sideHud(r.ai), aiLine: liveLine(r.ai, r.aiLastAction), aiAction: r.aiLastAction, decisions: r.aiDecisions, you: `${r.human.player.x},${r.human.player.y}`, rival: `${r.ai.player.x},${r.ai.player.y}` };
+  return { tenths: Math.floor(r.tick / 10), left: Math.max(0, Math.ceil((r.human.duration - r.tick * TICK_MS) / 1000)), human: sideHud(r.human), ai: sideHud(r.ai), you: `${r.human.player.x},${r.human.player.y}`, rival: `${r.ai.player.x},${r.ai.player.y}` };
 }
 const clock = (tenths: number) => `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}.${tenths % 10}`;
 
@@ -90,7 +90,6 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
   const [count, setCount] = useState(3);
   const [hud, setHud] = useState<Hud | null>(null);
   const [result, setResult] = useState<RaceResult | null>(null);
-  const [latency, setLatency] = useState<number | null>(null);
   const [showAi, setShowAi] = useState(true);
   const race = useRef<LotusRace | null>(null);
   const policy = useRef<LotusPolicy | null>(null);
@@ -125,12 +124,11 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
     const r = race.current, p = policy.current;
     if (!r || !p || inflight.current || !aiAwaitingDecision(r) || ready.current?.race === r) return;
     inflight.current = true;
-    const tick = r.tick, started = performance.now();
+    const tick = r.tick;
     p.act(observe(r.ai, p.meta.obsVersion)).then(({ action }) => {
       inflight.current = false;
       if (race.current !== r || r.tick !== tick) return;
       ready.current = { race: r, tick, action };
-      setLatency(performance.now() - started);
     }).catch(e => {
       inflight.current = false;
       setError(`The trained rival stopped responding: ${e instanceof Error ? e.message : String(e)}`);
@@ -350,13 +348,10 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
           <figure className="fs-race-board" data-side="ai">
             <figcaption>
               <span>{trained ? "TRAINED AI" : "RIVAL"}</span>
-              <small>{meta ? checkpoint : "No model loaded"}</small>
               <button className="fs-race-ai-toggle" onClick={() => setShowAi(v => !v)} aria-expanded={showAi}>{showAi ? "Hide board" : "Show board"}</button>
             </figcaption>
             <div className="fs-race-live" data-side="ai" aria-live="off">
-              <span className="fs-race-live-tag"><BrainCircuit size={13} /> AI LIVE</span>
-              <span className="fs-race-live-line" data-action={h?.aiAction === null || h?.aiAction === undefined ? "none" : ACTIONS[h.aiAction]}>{h?.aiLine ?? "Waiting for the model"}</span>
-              <small>{h?.decisions ?? 0} moves{latency !== null ? ` · ${latency < 1 ? "<1" : latency.toFixed(0)} ms` : ""}</small>
+              <span className="fs-race-live-line">{h?.ai.out ? "Out of the race" : h?.ai.won ? "All crew aboard" : h?.ai.carrying ? "Escorting sailor" : "Seeking crew"} · Crew aboard {h?.ai.rescued ?? 0}/3</span>
             </div>
             <canvas ref={aiCanvas} width={BOARD_W} height={BOARD_H} role="img" aria-label={`The trained rival's garden. ${h?.ai.rescued ?? 0} of 3 sailors aboard.`} />
           </figure>

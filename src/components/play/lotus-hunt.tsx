@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BrainCircuit, Footprints, LogOut, Pause, Play, RefreshCw, Repeat, RotateCcw, Shuffle, Sparkles, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, LogOut, Pause, Play, RefreshCw, Repeat, RotateCcw, Shuffle, Sparkles, UserPlus } from "lucide-react";
 import { difficultyNames, planLabel, type Difficulty, type OpponentPlan } from "../../lib/arcade/arcade";
 import type { LotusLayout, LotusState, Point } from "../../lib/encounters/odyssey-games";
 import { freshLayout } from "../../lib/encounters/lotus-layouts";
 import { HUNT, cycleHunter, describeHunt, huntAwaitingDecision, huntTick, leapLive, newHunt, pickAction, possess, toggleThird, type HuntEvent, type HuntResult, type LotusHunt, type ThirdPhase } from "../../lib/encounters/lotus-hunt";
-import { ACTIONS, TICK_MS, liveLine, observe } from "../../lib/ai/lotus-agent";
+import { TICK_MS, observe } from "../../lib/ai/lotus-agent";
 import { loadLotusPolicy, type LotusModelMeta, type LotusPolicy } from "../../lib/ai/lotus-onnx";
 import { audioFrame, type AudioFrame, type Cue } from "../../lib/audio/cues";
 import { useFarshoreItems, useFarshoreSprites } from "../../lib/render/farshore-rendering";
@@ -50,7 +50,6 @@ type Hud = {
   hunters: number; possessed: number; third: ThirdPhase; thirdS: number;
   leap: LeapState; cooldownS: number; leaps: number;
   sprint: SprintState; sprintS: number;
-  aiLine: string; aiAction: number | null; decisions: number;
 };
 
 const PAD = 6;
@@ -66,15 +65,12 @@ const recent = (h: LotusHunt, kind: HuntEvent["kind"], ms: number) => h.events.f
 
 function hudOf(h: LotusHunt): Hud {
   const b = h.board;
-  const leapt = h.lastLeap && (h.tick - h.lastLeap.tick) * TICK_MS < 1500;
   return {
     tenths: Math.floor(h.tick / 10), left: Math.max(0, Math.ceil((b.duration - h.tick * TICK_MS) / 1000)),
     rescued: h.aboard, carrying: b.carrying, hits: b.hits,
     hunters: b.guardians.length, possessed: h.possessed, third: h.third.phase, thirdS: Math.ceil(h.third.ms / 1000),
     leap: !leapLive(h) ? "sealed" : h.leapCooldown > 0 ? "cooling" : "ready", cooldownS: Math.ceil(h.leapCooldown / 1000), leaps: h.leaps,
     sprint: h.sprint > 0 ? "active" : h.sprintCooldown > 0 ? "cooling" : "ready", sprintS: Math.ceil(h.sprintCooldown / 1000),
-    aiLine: (leapt ? "LEAP! · " : h.sprint > 0 ? "SPRINT! · " : "") + liveLine(b, h.aiLastAction).replace(/ · Crew aboard \d+\/3$/, ""), // the crew dots carry the count
-    aiAction: h.aiLastAction, decisions: h.aiDecisions,
   };
 }
 const clock = (tenths: number) => `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}.${tenths % 10}`;
@@ -204,7 +200,6 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
   const [count, setCount] = useState(3);
   const [hud, setHud] = useState<Hud | null>(null);
   const [result, setResult] = useState<HuntResult | null>(null);
-  const [latency, setLatency] = useState<number | null>(null);
   const hunt = useRef<LotusHunt | null>(null);
   const policy = useRef<LotusPolicy | null>(null);
   const ready = useRef<{ hunt: LotusHunt; tick: number; action: number } | null>(null);
@@ -239,12 +234,11 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
     const h = hunt.current, p = policy.current;
     if (!h || !p || inflight.current || !huntAwaitingDecision(h) || ready.current?.hunt === h) return;
     inflight.current = true;
-    const tick = h.tick, started = performance.now();
+    const tick = h.tick;
     p.act(observe(h.board, p.meta.obsVersion)).then(({ logits }) => {
       inflight.current = false;
       if (hunt.current !== h || h.tick !== tick) return;
       ready.current = { hunt: h, tick, action: pickAction(logits) };
-      setLatency(performance.now() - started);
     }).catch(e => {
       inflight.current = false;
       setError(`The trained Odysseus stopped responding: ${e instanceof Error ? e.message : String(e)}`);
@@ -511,11 +505,6 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
           </figure>
         </div>
         <footer className="fs-hunt-foot">
-          <div className="fs-race-live" data-side="ai" aria-live="off">
-            <span className="fs-race-live-tag"><BrainCircuit size={13} /> AI LIVE</span>
-            <span className="fs-race-live-line" data-action={h?.aiAction === null || h?.aiAction === undefined ? "none" : ACTIONS[h.aiAction]}>{h?.aiLine ?? "Waiting for the model"}</span>
-            <small>{h?.decisions ?? 0} moves{latency !== null ? ` · ${latency < 1 ? "<1" : latency.toFixed(0)} ms` : ""}</small>
-          </div>
           <div className="fs-hunt-powers" aria-label="Odysseus's powers">
             <span className="fs-hunt-leap fs-hunt-sprint" data-state={h?.sprint ?? "ready"} title="Hermes' sandals: he sprints for a moment when a hunter comes within two steps"><Footprints size={13} /> {sprintText}</span>
             <span className="fs-hunt-leap" data-state={h?.leap ?? "sealed"} title="His leap is live while your third hunter is in the garden"><Sparkles size={13} /> {leapText}</span>

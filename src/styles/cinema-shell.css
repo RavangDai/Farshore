@@ -13,7 +13,8 @@ main.o-loading p { margin: 0; color: rgba(245, 232, 208, 0.56); font: 400 13px/1
 @keyframes cn-loading { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 
 .o-shell[data-skin="cinema"] { background: var(--cn-obsidian); color: var(--cn-ivory); font-family: var(--cn-font-ui); }
-.o-shell[data-skin="cinema"] .o-backdrop { background: rgba(3, 5, 9, 0.66); backdrop-filter: blur(5px); }
+.o-shell .o-account-bar { background: var(--fs-glass-clear); border-color: var(--fs-glass-rim); -webkit-backdrop-filter: var(--fs-glass-clear-filter); backdrop-filter: var(--fs-glass-clear-filter); }
+.o-shell[data-skin="cinema"] .o-backdrop { background: var(--fs-glass-dim); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .o-shell[data-skin="cinema"] .o-account-dialog.o-split { border-color: rgba(228, 191, 121, 0.4); border-radius: 8px; background: linear-gradient(180deg, #0e1520, #070a10); box-shadow: 0 40px 100px rgba(0, 0, 0, 0.65); }
 .o-shell[data-skin="cinema"] .o-split h2 { color: var(--cn-ivory); font: 500 clamp(26px, 4.4vh, 36px)/1.15 var(--cn-font-title); letter-spacing: 0.06em; text-transform: none; text-shadow: none; }
 .o-shell[data-skin="cinema"] .o-split :is(p, label, small) { font-family: var(--cn-font-ui); }

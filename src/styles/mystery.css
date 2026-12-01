@@ -152,8 +152,8 @@
 .m-play-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 14px; gap: 15px; color: #879fa9; font-size: 10px; }
 .m-play-footer > div { display: flex; gap: 20px; }
 .m-play-footer button { display: flex; align-items: center; gap: 5px; }
-.m-dialog { color: #f4ead5; background: #132633 !important; border: 1px solid #70838b !important; border-radius: 4px !important; padding: 27px !important; box-shadow: 0 25px 100px #0009 !important; max-height: 88svh; overflow-y: auto; font-family: "Trebuchet MS", Arial, sans-serif; font-size: 14px; line-height: 1.65; gap: 15px !important; animation: none !important; }
-.m-dialog-overlay { animation: none !important; background: #030a10b3 !important; }
+.m-dialog { color: #f4ead5; border: 1px solid var(--fs-glass-rim) !important; border-radius: 4px !important; padding: 27px !important; max-height: 88svh; overflow-y: auto; font-family: "Trebuchet MS", Arial, sans-serif; font-size: 14px; line-height: 1.65; gap: 15px !important; animation: none !important; }
+.m-dialog-overlay { animation: none !important; }
 .m-dialog-wide { max-width: min(720px, calc(100% - 32px)) !important; }
 .m-dialog [data-slot="dialog-title"] { font: normal 29px / 1.2 Georgia, serif; padding-right: 25px; color: #f2e5c4; }
 .m-dialog [data-slot="dialog-description"] { color: #a9c1c9; font-size: 12px; line-height: 1.7; }

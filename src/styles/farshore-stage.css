@@ -138,15 +138,16 @@ body.fs-stage-open {
   height: 42px;
   border: 1px solid #b18b4e66;
   border-radius: calc(var(--fs-round,1)*5px);
-  background: #061725cc;
+  background: var(--fs-glass-clear);
   color: var(--fs-gold);
   cursor: pointer;
-  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: var(--fs-glass-clear-filter);
+  backdrop-filter: var(--fs-glass-clear-filter);
   transition: background 0.16s, color 0.16s, transform 0.16s;
 }
 
 .fs-stage-fullscreen-btn:hover {
-  background: #0d3047dd;
+  background: var(--fs-glass-readable);
   color: var(--fs-gold-bright);
   transform: translateY(-1px);
 }
@@ -168,7 +169,7 @@ body.fs-stage-open {
   align-items: start;
   gap: var(--fs-space-3);
   padding: 14px var(--fs-space-4);
-  background: linear-gradient(#030a12cc, #030a1200);
+  background: var(--fs-glass-hud);
 }
 
 .fs-hud-block {

@@ -1,13 +1,10 @@
 "use client";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { CompassEmblem } from "../../../src/components/account/account-dialog";
-import { useGlassLight } from "../../../src/components/glass/glass";
 
 export function PasswordReset() {
   const [password, setPassword] = useState(""), [shown, setShown] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [done, setDone] = useState(false), [touched, setTouched] = useState(false);
-  const card = useRef<HTMLElement>(null);
-  useGlassLight(card);
   const short = touched && password.length < 12;
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setTouched(true);
@@ -23,7 +20,7 @@ export function PasswordReset() {
     } catch { setMessage("The connection failed. Try again."); } finally { setBusy(false); }
   }
   return <main className="ga-page" data-skin="cinema">
-    <section ref={card} className="gl ga-card" aria-labelledby="ga-reset-title">
+    <section className="gl ga-card" aria-labelledby="ga-reset-title">
       <div className="ga-body">
         <header className="ga-head"><CompassEmblem size={54} /><a className="ga-wordmark" href="/" style={{ textDecoration: "none" }}>FARSHORE</a><h2 id="ga-reset-title">Choose a new password</h2></header>
         {done ? <>

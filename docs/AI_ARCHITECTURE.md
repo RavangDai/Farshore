@@ -26,7 +26,7 @@ Around those jobs, the model also writes the rival's opening taunt and the closi
 
 The rivals themselves play by the game's rules:
 
-- **Before the round,** the game chooses the rival's tactic from the player's last two attempts. It picks the gentler tactic after two losses in a row and the sharper one otherwise. The Sirens lean on the lane the player misses most. The briefing says which tactic was chosen and why.
+- **Before the round,** the game chooses the rival's tactic from up to five recent attempts. It picks the gentler tactic after two losses in a row and the sharper one otherwise. The Sirens lean on the lane the player misses most. The briefing says which tactic was chosen and why.
 - **During play,** Antinous, the Sirens and Scylla weigh a menu of fair, measured options and play the best-scored one. Polyphemus forecasts the player's lane, the Lotus guardians use A* pathfinding, and the other rivals follow their engines' rules ([below](#how-the-rivals-play)).
 
 The model can't cheat or invent facts:
@@ -50,7 +50,7 @@ The model can't cheat or invent facts:
 | Retrieval models | Embedder (`qwen3-embedding:4b` on Kaggle, EmbeddingGemma offline), cross-encoder reranker, all-MiniLM-L6-v2 | Each Oracle question and each myth question to Pythia | Find the passages, reorder the shortlist, catch a repeated question in other words | `server/oracle/retrieval.ts`, `server/oracle/rerank.ts` |
 | Voice | Pretrained TTS (Kokoro-82M on the game server; browser speech as fallback) | Whenever a line is spoken | How each line sounds | `server/voice.ts`, `server/lib/kokoro.ts`, `src/lib/arcade/rivals.ts` |
 | Speech input | The browser's own speech recognition | When the player presses the microphone in Pythia's temple | Turns a spoken question into text | `src/lib/speech/dictation.ts` |
-| Rival tactic | Game rules | At the briefing | One of two adaptive tactics, from the last two attempts | `gamePlan` in `src/lib/arcade/arcade.ts` |
+| Rival tactic | Game rules | At the briefing | One of two tactics, chosen from up to five recent attempts | `gamePlan` in `src/lib/arcade/arcade.ts` |
 | Opponent mechanics | Hand-written algorithms | Every tick | Option menus scored by the engine, physics, timing, aim error, fairness vetoes, scoring | `src/lib/encounters/*.ts`, `src/lib/ai/*.ts` |
 | Round report | Game records | After the round | The events, the lines said about them, the stats and the AI's part | `src/lib/arcade/report.ts`, `src/components/play/round-report.tsx` |
 | Lotus Rescue Race and Lotus Hunt | Trained PPO policy (ONNX) | The two Lotus exhibitions | Odysseus' every move | `src/lib/ai/lotus-onnx.ts`, `src/lib/encounters/lotus-race.ts`, `src/lib/encounters/lotus-hunt.ts` |
@@ -348,7 +348,9 @@ After Cyclops, Sirens or Ithaca, the results screen shows **What the rival learn
 
 ## Explainability in the interface
 
-`src/components/ai/ai-inspector.tsx` has three modes, cycled with F3:
+**Since 2026-12-01 the AI's reasoning is shown only in the AI Lab.** In campaign, practice and demonstration rounds there is no AI Insights button, drawer, rival-intent line, F3 panel or cave forecast mark: only the in-world warnings (the cave's target ring, the wardens' glow, sounds) and the spoken commentary. An AI Lab run keeps all of it, opening on the expanded panel. The round report's *How the AI helped* tab is after the round and stays.
+
+In AI Lab runs, `src/components/ai/ai-inspector.tsx` has three modes, cycled with F3:
 
 | Mode | What it shows |
 |---|---|
@@ -358,7 +360,7 @@ After Cyclops, Sirens or Ithaca, the results screen shows **What the rival learn
 
 The five briefing-planned encounters describe their tactic in the encounter sidebar and in the AI Lab.
 
-The **AI Lab** screen on the main menu runs any encounter at any difficulty without touching the campaign. Its rivals play by the same rules as the campaign's. Every figure it shows is recorded, never estimated:
+The **AI Lab** screen on the main menu runs any encounter at any difficulty without touching the campaign. Its rivals play by the same rules as the campaign's. Its *Your last 5* tab shows each trial's five most recent rounds (kept in MongoDB, see `GAMEPLAY_DESIGN.md` "Adaptive pressure"), the pressure they set for the next round, and every tuning as written and under that pressure. Every figure it shows is recorded, never estimated:
 
 - **Decision logs.** While a lab run plays, `LabRecorder` (`src/lib/ai/lab-trace.ts`) is shown every engine step. It keeps every decision the rival commits (the engine itself keeps only its newest 14), with the options and the score of each, the reason, the readings, the forecast when one was made, and the outcome when it arrives. It also samples the score and accumulates where the player was (lane time in the cave and at the strait, cells walked in the lotus garden; missed notes by lane for the Sirens, from the engine's own count). At the end it takes the engine's forecast counts (`predictions`, `predictionsCorrect`). Lotus, Aeolus, Circe and Calypso have no decision recorder, and the lab says so instead of inventing one.
 - **Storage.** `src/lib/ai/lab-store.ts` keeps the last 30 runs and their traces, and the latency of real model calls, in `localStorage` (`farshore-lab-v2`). Latency comes from every commentary line spoken in a round, every live Oracle question answered, and *Measure now*, which times three commentary requests. Calls answered by the test service are not recorded.

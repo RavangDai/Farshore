@@ -13,7 +13,7 @@
 }
 
 /* ------------------------------------------------------------ buttons -- */
-.cn-app[data-skin="cinema"] .a-btn { min-height: 46px; padding: 10px 20px; border: 1px solid var(--cn-glass-edge); border-radius: 12px; background: var(--cn-glass-bg); color: var(--cn-ivory); font: 500 13.5px/1.2 var(--cn-font-ui); letter-spacing: 0.02em; text-transform: none; box-shadow: var(--cn-glass-shadow); backdrop-filter: var(--cn-glass-blur); -webkit-backdrop-filter: var(--cn-glass-blur); transition: border-color 0.25s, color 0.25s, box-shadow 0.25s, transform 0.25s; }
+.cn-app[data-skin="cinema"] .a-btn { min-height: 46px; padding: 10px 20px; border: 1px solid var(--fs-glass-rim); border-radius: 12px; background: var(--fs-glass-control); color: var(--cn-ivory); font: 500 13.5px/1.2 var(--cn-font-ui); letter-spacing: 0.02em; text-transform: none; box-shadow: var(--fs-glass-inset); transition: border-color 0.25s, color 0.25s, box-shadow 0.25s, transform 0.25s; }
 .cn-app[data-skin="cinema"] .a-btn:hover:not(:disabled) { border-color: #ffe6ac; color: #fff1d7; box-shadow: var(--cn-glass-shadow), 0 0 18px rgba(232, 178, 93, 0.18); }
 /* Primary actions in bronze glass, as in the asset pack's glass.css; never flat gold. */
 .cn-app[data-skin="cinema"] .a-btn.a-primary { border-color: var(--cn-bronze-edge); color: #fff1d7; background: var(--cn-bronze-glass); box-shadow: var(--cn-bronze-shadow); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
@@ -28,8 +28,8 @@
 
 /* ------------------------------------------------------- stage & veil -- */
 .cn-app[data-skin="cinema"] .fs-stage { background: #05080d; }
-.cn-app[data-skin="cinema"] .fs-stage-veil { background: radial-gradient(ellipse at 50% 50%, rgba(8, 12, 19, 0.55), rgba(3, 5, 9, 0.88)); backdrop-filter: blur(5px); }
-.cn-app[data-skin="cinema"] .fs-veil-panel { border: 1px solid var(--cn-line); border-radius: 6px; background: linear-gradient(180deg, rgba(14, 19, 28, 0.94), rgba(7, 10, 16, 0.97)); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); color: var(--cn-ivory); }
+.cn-app[data-skin="cinema"] .fs-stage-veil { background: var(--fs-glass-dim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.cn-app[data-skin="cinema"] .fs-veil-panel { border: 1px solid var(--fs-glass-rim); border-radius: 6px; background: var(--fs-glass-readable); box-shadow: var(--fs-glass-shadow); -webkit-backdrop-filter: var(--fs-glass-readable-filter); backdrop-filter: var(--fs-glass-readable-filter); color: var(--cn-ivory); }
 .cn-app[data-skin="cinema"] .fs-veil-panel h2 { color: var(--cn-ivory); font: 500 clamp(26px, 4vh, 34px)/1.15 var(--cn-font-title); letter-spacing: 0.1em; text-transform: uppercase; }
 .cn-app[data-skin="cinema"] .fs-veil-panel p { color: var(--cn-ivory-2); font-family: var(--cn-font-ui); }
 .cn-app[data-skin="cinema"] .fs-veil-count { color: var(--cn-gold); font-family: var(--cn-font-title); font-weight: 600; text-shadow: 0 0 40px rgba(228, 191, 121, 0.6); }
@@ -45,7 +45,7 @@
 
 /* --------------------------------------------------------------- HUD -- */
 .cn-app[data-skin="cinema"] .fs-arcade-hud { font-family: var(--cn-font-ui); }
-.cn-app[data-skin="cinema"] .fs-hud-block { border: 1px solid rgba(228, 191, 121, 0.22); border-radius: 6px; background: linear-gradient(180deg, rgba(10, 14, 22, 0.74), rgba(6, 9, 14, 0.82)); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); backdrop-filter: blur(8px); }
+.cn-app[data-skin="cinema"] .fs-hud-block { border: 1px solid var(--fs-glass-rim); border-radius: 6px; background: var(--fs-glass-readable); box-shadow: var(--fs-glass-inset); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .cn-app[data-skin="cinema"] .fs-hud-portrait { border: 1px solid var(--cn-gold); border-radius: 50%; box-shadow: 0 0 0 2px rgba(8, 12, 19, 0.8), 0 0 14px rgba(228, 191, 121, 0.35); image-rendering: auto; }
 .cn-app[data-skin="cinema"] .fs-hud-name { color: var(--cn-ivory); font: 600 11px/1 var(--cn-font-title); letter-spacing: 0.3em; }
 .cn-app[data-skin="cinema"] .fs-hud-hearts .full { color: #e8695a; filter: drop-shadow(0 0 4px rgba(232, 105, 90, 0.6)); }
@@ -59,7 +59,7 @@
 .cn-app[data-skin="cinema"] .fs-hud-stat > strong { color: var(--cn-gold); font: 500 16px/1 var(--cn-font-title); font-variant-numeric: tabular-nums; }
 .cn-app[data-skin="cinema"] .fs-hud-pause { border: 1px solid var(--cn-line); border-radius: 50%; background: rgba(8, 12, 19, 0.6); color: var(--cn-ivory); }
 .cn-app[data-skin="cinema"] .fs-hud-pause:hover { border-color: var(--cn-gold); color: var(--cn-gold); }
-.cn-app[data-skin="cinema"] .fs-hud-cue { border: 1px solid rgba(228, 191, 121, 0.2); border-radius: 6px; background: linear-gradient(90deg, rgba(6, 9, 14, 0.86), rgba(6, 9, 14, 0.6)); backdrop-filter: blur(8px); }
+.cn-app[data-skin="cinema"] .fs-hud-cue { border: 1px solid var(--fs-glass-rim); border-radius: 6px; background: var(--fs-glass-readable); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .cn-app[data-skin="cinema"] .fs-hud-cue strong { color: var(--cn-ivory); font: 600 12.5px/1.2 var(--cn-font-ui); letter-spacing: 0.08em; text-transform: uppercase; }
 .cn-app[data-skin="cinema"] .fs-hud-cue p { color: var(--cn-ivory-2); font: 400 13px/1.4 var(--cn-font-ui); }
 .cn-app[data-skin="cinema"] .fs-hud-cue[data-danger="true"] { border-color: rgba(232, 105, 90, 0.55); }
@@ -67,7 +67,7 @@
 .cn-app[data-skin="cinema"] .fs-chase-bar { border-radius: 999px; background: rgba(245, 232, 208, 0.12); }
 .cn-app[data-skin="cinema"] .fs-chase-bar > i { border-radius: inherit; background: linear-gradient(90deg, #e8743a, #f0a35c); }
 /* The rival's live intent, from the engine's own state. */
-.cn-app[data-skin="cinema"] .fs-hud-intent { display: inline-flex; align-items: center; gap: 8px; max-width: min(560px, 46vw); margin-top: 6px; padding: 5px 12px 5px 8px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--cn-accent) 45%, transparent); border-radius: 999px; background: rgba(6, 9, 14, 0.72); color: var(--cn-accent); font: 400 12.5px/1.2 var(--cn-font-ui); white-space: nowrap; backdrop-filter: blur(6px); }
+.cn-app[data-skin="cinema"] .fs-hud-intent { display: inline-flex; align-items: center; gap: 8px; max-width: min(560px, 46vw); margin-top: 6px; padding: 5px 12px 5px 8px; overflow: hidden; border: 1px solid var(--fs-glass-rim); border-radius: 999px; background: var(--fs-glass-recess); color: var(--cn-accent); font: 400 12.5px/1.2 var(--cn-font-ui); white-space: nowrap; }
 .cn-app[data-skin="cinema"] .fs-hud-intent .cn-sigil-glyph { flex: none; filter: drop-shadow(0 0 4px currentColor); }
 .cn-app[data-skin="cinema"] .fs-hud-intent .cn-sigil-eye { animation: cn-pulse 1.6s ease-in-out infinite; }
 .cn-app[data-skin="cinema"] .fs-hud-intent b { flex: none; color: var(--cn-ivory); font: 600 10.5px/1 var(--cn-font-title); letter-spacing: 0.18em; text-transform: uppercase; }

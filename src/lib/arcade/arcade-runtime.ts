@@ -34,14 +34,21 @@ export function createGame(
   originalCave = false,
   /** A live round, where a pretrained model makes the rival's in-game decisions. */
   modelDecisions = false,
+  /**
+   * `adapt`: the player's adaptive pressure, 0-1, from their last five rounds
+   * of this trial (adaptive.ts). It moves the stage tables toward harder
+   * values within each tuning's fairness limit. Practice ignores it.
+   */
+  options: { adapt?: number } = {},
 ): GameState {
+  const adapt = practice ? 0 : Math.max(0, Math.min(1, options.adapt ?? 0));
   // The cave is the perspective runner. Its predecessors stay reachable: the
   // original grid-stealth tactics remain playable from the briefing, and the
   // earlier lane engine is still covered by its own regression tests.
-  if (id === "cyclops" && !originalCave) return newCave(difficulty, plan, practice, seed, { modelDecisions });
+  if (id === "cyclops" && !originalCave) return newCave(difficulty, plan, practice, seed, { modelDecisions, adapt });
   return usesAdventure(id) && !(originalCave && id === "cyclops")
-    ? newAdventure(id as AdventureId, difficulty, plan, practice, seed, { ramp: true })
-    : newMythic(id as LegacyTrialId, difficulty, plan, practice, seed, { modelDecisions });
+    ? newAdventure(id as AdventureId, difficulty, plan, practice, seed, { ramp: true, adapt })
+    : newMythic(id as LegacyTrialId, difficulty, plan, practice, seed, { modelDecisions, adapt });
 }
 
 export const tickGame = (s: GameState, delta: number): GameState =>

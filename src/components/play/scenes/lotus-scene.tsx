@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { mazePath, type AdventureAction, type LotusState, type Point } from "../../../lib/encounters/odyssey-games";
+import { lotusGlideMs, mazePath, type AdventureAction, type LotusState, type Point } from "../../../lib/encounters/odyssey-games";
 import { loadImage, sprite, useTrialAssets } from "../../../lib/assets/preload";
 import { spriteUrl } from "../../../lib/assets/manifest";
 import { LotusIsoRenderer, type IsoActor } from "../../../lib/render/lotus-iso";
@@ -93,7 +93,8 @@ export function LotusScene({
     let world: LotusWorld | null = null, disposed = false, handle = 0, previous = 0, clock = 0, announced = false;
     const hero = glide(latest.current.player);
     const wardens = latest.current.guardians.map(glide);
-    let hurt = 0, lastHits = latest.current.hits, doneAt = -1;
+    // A catch holds Odysseus where the warden reached him for a moment before he is back at the ship.
+    let hurt = 0, lastHits = latest.current.hits, doneAt = -1, holdUntil = -1;
     import("../../../lib/render/lotus-world")
       .then(({ LotusWorld }) => {
         if (disposed) return;
@@ -114,11 +115,13 @@ export function LotusScene({
         const dt = moving ? Math.min(0.05, raw / 1000) : 0;
         if (moving) clock += raw;
         const s = latest.current;
-        approach(hero, s.player, dt || 0.016, 1000 / 170);
-        while (wardens.length < s.guardians.length) wardens.push(glide(s.guardians[wardens.length]));
-        s.guardians.forEach((g, i) => approach(wardens[i], g, dt || 0.016, 4.2));
-        if (s.hits > lastHits) hurt = 1;
+        if (s.hits > lastHits) { hurt = 1; holdUntil = clock + (o.still ? 0 : 320); }
         lastHits = s.hits;
+        if (clock >= holdUntil) approach(hero, s.player, dt || 0.016, 1000 / 170);
+        while (wardens.length < s.guardians.length) wardens.push(glide(s.guardians[wardens.length]));
+        // Wardens glide over exactly the engine's stride, so where one is drawn is where it can catch you.
+        const wardenSpeed = 1000 / lotusGlideMs(s);
+        s.guardians.forEach((g, i) => approach(wardens[i], g, dt || 0.016, wardenSpeed));
         hurt = Math.max(0, hurt - (dt || 0.016) * 2.2);
         if (s.done && s.won && doneAt < 0) doneAt = clock;
         const view: LotusWorldView = {
@@ -127,9 +130,10 @@ export function LotusScene({
           sailors: s.sailors,
           pickups: s.pickups,
           relics: s.relics,
-          hero: { ...hero, blink: s.invulnerable > 0 && Math.floor(clock / 100) % 2 === 1, carrying: s.carrying, ward: s.protection / 14000, hurt },
+          hero: { ...hero, blink: s.invulnerable > 0 && Math.floor(clock / 100) % 2 === 1, carrying: s.carrying, ward: s.protection / (s.molyMs ?? 14000), hurt },
           wardens,
-          pursuit: s.debug?.state === "Pursuit" || s.debug?.state === "Intercept",
+          pursuit: s.wardenModes ? s.wardenModes.some(m => m !== "patrol") : s.debug?.state === "Pursuit" || s.debug?.state === "Intercept",
+          ...(s.wardenModes ? { hunting: s.wardenModes.map(m => m !== "patrol") } : {}),
           rescued: s.rescued,
           done: s.done,
           won: s.won,
@@ -181,7 +185,7 @@ export function LotusScene({
         <div className="sc-ward" role="status">
           <span className="sc-label">Moly ward</span>
           <b>{Math.ceil(s.protection / 1000)}s</b>
-          <i style={{ width: `${(s.protection / 14000) * 100}%` }} />
+          <i style={{ width: `${Math.min(100, (s.protection / (s.molyMs ?? 14000)) * 100)}%` }} />
         </div>
       )}
       <div className="sc-dpad" aria-label="Walk">
@@ -206,7 +210,7 @@ function LotusFallback({ state, paused, still, effects, quality, onReady }: { st
   useSceneLoop(canvas, { paused, still, effects, quality }, f => {
     const s = latest.current, g = fx.current;
     approach(g.hero, s.player, f.dt || 0.016, 1000 / 170);
-    s.guardians.forEach((p, i) => approach(g.guards[i] ?? (g.guards[i] = glide(p)), p, f.dt || 0.016, 4.2));
+    s.guardians.forEach((p, i) => approach(g.guards[i] ?? (g.guards[i] = glide(p)), p, f.dt || 0.016, 1000 / lotusGlideMs(s)));
     let route: Point[] = [];
     if (s.difficulty === "easy" || s.practice) {
       const goal = s.carrying ? s.layout.ship : nearest(s.player, s.sailors);

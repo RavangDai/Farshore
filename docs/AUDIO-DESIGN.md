@@ -131,7 +131,7 @@ node --experimental-strip-types scripts/audio/render-whispers.mjs
 python -I scripts/audio/master_score.py
 ```
 
-The audio pack's ambience, voice lines and effects are mastered by `scripts/audio/master_audio.py` as before.
+The audio pack's ambience, voice lines and effects are mastered by `scripts/audio/master_audio.py` as before. The narrated "How to play" lines (`public/audio/farshore/tutorial`) get the same voice treatment from `scripts/audio/master_tutorial.py`. They play through `VoyageAudio.tutorial()` as chapter narration, so the score's motion steps back and the underscore holds the bard up, just as it does for his arrival lines.
 
 ## Licences and attribution
 

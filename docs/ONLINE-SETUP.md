@@ -28,6 +28,17 @@ Earlier mystery and advice modes remain available from Settings.
 5. Add your email provider's SMTP host, port, credentials, and sender address, Google sign-in (below), or both. Email accounts need real email delivery for verification and password recovery. Use port 465 with `SMTP_SECURE=true`, or your provider's STARTTLS settings on port 587.
 6. Restart Farshore. The first account request creates the required unique and expiry indexes. Better Auth uses the same MongoDB database as the game.
 
+### Your last five rounds in MongoDB (Atlas)
+
+The adaptive difficulty reads each player's last five rounds of every trial from MongoDB's `recentAttempts` collection (`/api/attempts`). This needs only `MONGODB_URI` and `MONGODB_DATABASE`. Guests have their own history under an anonymous HttpOnly cookie (`farshore_player`). Signed-in players have a separate history under their account.
+
+1. In [MongoDB Atlas](https://www.mongodb.com/cloud/atlas), create a free cluster (it is a replica set, which Farshore requires).
+2. Under *Database Access*, add a user with `readWrite` on the `farshore` database. Under *Network Access*, allow your current IP (or your host's).
+3. Under *Connect → Drivers*, copy the `mongodb+srv://…` string, put your user's password in it, and add to `.env` (never commit it): `MONGODB_URI=<that string>` and `MONGODB_DATABASE=farshore`.
+4. Restart `npm run dev`. The first request creates the indexes. Play a round; the AI Lab's *Your last 5* tab then reads **Saved to MongoDB**, and Atlas's *Browse Collections* shows one readable document per round in `recentAttempts`.
+
+Each player keeps at most five rounds per trial; a guest's expire after 400 days without play. Without a database, or in no-internet mode, the rounds stay in the browser and are sent once MongoDB answers.
+
 Preserve the encryption key: replacing it makes existing saved provider keys unreadable. Keep the MongoDB URI, authentication secret, SMTP password, Google client secret, and encryption key in the host's server secret settings.
 
 ## Add Google sign-in

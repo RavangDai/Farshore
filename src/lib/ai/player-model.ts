@@ -58,11 +58,15 @@ export function observeDwell(model: PlayerModel, option: number, dt: number, hal
   model.occupancy[option] += dt;
 }
 
-/** Fold in a deliberate change of option. */
-export function observeChoice(model: PlayerModel, option: number) {
+/**
+ * Fold in a deliberate change of option. `habit` false records where the
+ * player went without learning from it: a dodge out of the opponent's own
+ * locked target says nothing about the player's habits.
+ */
+export function observeChoice(model: PlayerModel, option: number, habit = true) {
   if (option < 0 || option >= model.options) return;
   const from = model.recent[model.recent.length - 1];
-  if (from !== undefined && from !== option) {
+  if (habit && from !== undefined && from !== option) {
     model.transitions[from][option]++;
     if (option < from) model.dodgeDown++;
     else model.dodgeUp++;
@@ -70,6 +74,12 @@ export function observeChoice(model: PlayerModel, option: number) {
   model.recent.push(option);
   if (model.recent.length > RECENT_LIMIT) model.recent.shift();
   model.samples++;
+}
+
+/** Fold in a decision interval in which the player kept their option: staying put is a choice too. */
+export function observeStay(model: PlayerModel, option: number) {
+  if (option < 0 || option >= model.options) return;
+  model.transitions[option][option]++;
 }
 
 /** Fold in how quickly the player answered a telegraph that had already locked. */

@@ -76,8 +76,8 @@
 .cn-app .dl-temple[data-moving] .dl-fog-front i:first-child { animation: dl-drift-b 96s linear infinite; }
 .cn-app .dl-temple[data-moving] .dl-fog-front i:last-child { animation: dl-drift-a 128s linear infinite; }
 
-.cn-app .dl-dim { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 46% 74% at 25% 44%, transparent 22%, rgba(2, 4, 10, 0.92) 100%); }
-.cn-app .dl-vignette { position: absolute; inset: 0; background: linear-gradient(90deg, transparent 46%, rgba(3, 5, 10, 0.66) 78%), radial-gradient(ellipse 120% 100% at 40% 46%, transparent 56%, rgba(2, 3, 7, 0.72) 100%), linear-gradient(0deg, rgba(2, 3, 7, 0.55), transparent 22%); }
+.cn-app .dl-dim { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 46% 74% at 25% 44%, transparent 22%, rgb(2 4 9 / 0.46) 100%); }
+.cn-app .dl-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 120% 100% at 40% 46%, transparent 56%, rgb(2 3 7 / 0.30) 100%), linear-gradient(0deg, rgb(2 3 7 / 0.24), transparent 22%); }
 .cn-app .dl-grain { position: absolute; inset: 0; opacity: 0.075; mix-blend-mode: overlay; background: url("/art/oracle/grain.png"); }
 .cn-app .dl-temple[data-moving] .dl-grain { animation: dl-grain 0.62s steps(1) infinite; }
 /* The dark before the brazier takes: light spreads from the fire as --open rises. */
@@ -245,14 +245,13 @@
 .cn-app .dl-saved { color: var(--cn-gold); font: italic 500 18px/1 var(--cn-font-serif); }
 
 /* =============================================================== journal == */
-.cn-app .dl-book-backdrop { position: absolute; inset: 0; display: grid; place-items: center; grid-template-rows: minmax(0, 1fr); padding: clamp(10px, 2.4vh, 26px) 16px; background: radial-gradient(ellipse 80% 80% at 50% 50%, rgba(3, 5, 9, 0.62), rgba(2, 3, 7, 0.9)); pointer-events: auto; }
-.cn-app .dl-book { position: relative; display: grid; grid-template-columns: clamp(34px, 3.4vw, 54px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); width: min(880px, 100%); height: min(760px, 100%); border-radius: 8px 22px 22px 8px; background: #17130f url("/art/oracle/leather.webp") 0 0 / 300px; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.8), inset 0 0 90px rgba(0, 0, 0, 0.7); border: 1px solid #3c2813; }
-.cn-app .dl-book::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 1px 0 rgba(230, 170, 100, 0.28), inset -2px 0 1px rgba(160, 100, 50, 0.35), inset 0 -2px 2px rgba(150, 92, 44, 0.35); }
+.cn-app .dl-book-backdrop { position: absolute; inset: 0; display: grid; place-items: center; grid-template-rows: minmax(0, 1fr); padding: clamp(10px, 2.4vh, 26px) 16px; background: var(--fs-glass-dim); pointer-events: auto; }
+.cn-app .dl-book { position: relative; display: grid; grid-template-columns: clamp(34px, 3.4vw, 54px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); width: min(880px, 100%); height: min(760px, 100%); border-radius: 8px 22px 22px 8px; background: var(--fs-glass-readable); -webkit-backdrop-filter: var(--fs-glass-readable-filter); backdrop-filter: var(--fs-glass-readable-filter); box-shadow: var(--fs-glass-shadow); border: 1px solid var(--fs-glass-rim); }
 .cn-app .dl-spine { position: relative; display: grid; place-items: center; border-radius: 8px 0 0 8px; background: linear-gradient(90deg, rgba(0, 0, 0, 0.6), rgba(112, 72, 38, 0.36) 42%, rgba(0, 0, 0, 0.75)); box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.8), 4px 0 10px rgba(0, 0, 0, 0.5); color: #a87b40; }
 .cn-app .dl-spine i { position: absolute; left: 0; right: 0; height: 13px; background: linear-gradient(180deg, rgba(0, 0, 0, 0.7), rgba(170, 112, 58, 0.5) 45%, rgba(0, 0, 0, 0.8)); }
 .cn-app .dl-spine i:nth-child(1) { top: 12%; } .cn-app .dl-spine i:nth-child(2) { top: 37%; } .cn-app .dl-spine i:nth-child(3) { top: 63%; } .cn-app .dl-spine i:nth-child(4) { top: 88%; }
 .cn-app .dl-spine svg { width: 72%; height: auto; transform: rotate(-8deg); }
-.cn-app .dl-page { position: relative; z-index: 2; display: flex; flex-direction: column; min-height: 0; margin: clamp(8px, 1.4vh, 14px) clamp(8px, 1vw, 14px) clamp(8px, 1.4vh, 14px) clamp(6px, 0.8vw, 12px); padding: clamp(12px, 2.4vh, 26px) clamp(14px, 2vw, 32px) clamp(10px, 1.6vh, 18px); border: 1px solid rgba(190, 140, 74, 0.34); border-radius: 3px 16px 16px 3px; background: linear-gradient(170deg, rgba(10, 12, 18, 0.5), rgba(6, 7, 11, 0.72)); }
+.cn-app .dl-page { position: relative; z-index: 2; display: flex; flex-direction: column; min-height: 0; margin: clamp(8px, 1.4vh, 14px) clamp(8px, 1vw, 14px) clamp(8px, 1.4vh, 14px) clamp(6px, 0.8vw, 12px); padding: clamp(12px, 2.4vh, 26px) clamp(14px, 2vw, 32px) clamp(10px, 1.6vh, 18px); border: 1px solid var(--gl-hair); border-radius: 3px 16px 16px 3px; background: var(--fs-glass-recess); }
 .cn-app .dl-book-close { position: absolute; right: 10px; top: 10px; z-index: 3; }
 .cn-app .dl-book-head { display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1.6vw, 24px); color: #a87b40; }
 .cn-app .dl-book-head h2 { color: #f3dcae; font: 500 clamp(27px, min(3.1vw, 6.4vh), 44px)/1.1 var(--cn-font-serif); letter-spacing: 0.01em; text-align: center; }
@@ -318,7 +317,7 @@
   .cn-app .dl-temple { inset: 0 0 auto; height: calc(var(--dl-scene) + 34px); transition: height 0.6s var(--cn-ease); }
   .cn-app .dl-stage { --sh: max(100cqh, 100cqw * 941 / 1672 * 2.05); --sw: calc(var(--sh) * 1672 / 941); left: calc((100cqw - var(--sw)) * 0.02); top: calc((100cqh - var(--sh)) * 0.16); }
   .cn-app .dl-screen[data-expanded] .dl-stage { --sh: 100cqw; top: -8cqw; }
-  .cn-app .dl-vignette { background: linear-gradient(0deg, #04070d, transparent 34%), linear-gradient(180deg, rgba(4, 7, 13, 0.75), transparent 24%); }
+  .cn-app .dl-vignette { background: linear-gradient(0deg, rgb(4 7 11 / 0.46), transparent 34%), linear-gradient(180deg, rgb(4 7 11 / 0.34), transparent 24%); }
   .cn-app .dl-topbar { grid-template-columns: auto 1fr auto; padding: 0 12px; gap: 8px; background: linear-gradient(180deg, rgba(4, 7, 13, 0.85), transparent); }
   .cn-app .dl-topbar::after, .cn-app .dl-place svg, .cn-app .dl-wordmark { display: none; }
   .cn-app .dl-topbar .cn-corner { display: none; }

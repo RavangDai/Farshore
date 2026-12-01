@@ -40,7 +40,7 @@ export function HowToPlay({ corner, headingRef, canDemo, onDemo, onLab, onMenu }
       <span className="cn-ceremonial cn-ceremonial-rule">How to play</span>
       <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-page-title">Every trial keeps its own rules.</h1>
       <div className="cn-pillars">{pillars.map(([icon, title, text]) => <article key={title}>{icon}<h2>{title}</h2><p>{text}</p></article>)}</div>
-      <p className="cn-note cn-center">Escape pauses and silences the voices. F toggles fullscreen. F3 shows how a rival decides.</p>
+      <p className="cn-note cn-center">Escape pauses and silences the voices. F toggles fullscreen. The AI Lab shows how a rival decides (F3 there).</p>
       <div className="cn-actions cn-center">
         <Cta onClick={onDemo} disabled={!canDemo} icon={<Play size={18} fill="currentColor" strokeWidth={0} />} sub={canDemo ? "Demonstration · not saved" : "Connect a model first"}>Watch a rescue</Cta>
         <button type="button" className="cn-ghost" onClick={() => setControls(true)}><span>Controls for every trial</span></button>

@@ -9,7 +9,7 @@ import { TRIAL_CUE } from "../../lib/audio/score";
 import { soundscape } from "../../lib/audio/soundscape";
 import { setUiSink } from "../../lib/audio/ui-bus";
 import { clickSound } from "../../lib/audio/ui-route";
-import type { VoyageAudio } from "../../lib/audio/voyage-audio";
+import type { NarrationResult, VoyageAudio } from "../../lib/audio/voyage-audio";
 
 export type Caption = { id: LineId; role: string; text: string; kind: LineKind };
 
@@ -48,6 +48,8 @@ type Input = {
   oracleThinking: boolean;
   /** The round just won cleared its trial for the first time (the next island opens). */
   achievement: boolean;
+  /** A trial's narrated "How to play" is running: the bard is teaching over a demonstration, not the round. */
+  tutorial?: boolean;
 };
 
 const seconds = () => performance.now() / 1000;
@@ -76,6 +78,8 @@ export function useAudioDirector(input: Input) {
   const round = useRef<{ key: number; lead: LeadTracker; giantSaid: boolean; rescues: number; tension: number; peril: number; over: boolean } | null>(null);
   const lastPlans = useRef(new Map<TrialId, string>());
   const unavailableSaid = useRef(false);
+  /** The round whose rival has spoken its opening line (it waits for the end of a "How to play"). */
+  const greeted = useRef<number | null>(null);
   const hovered = useRef<Element | null>(null);
 
   useEffect(() => { heard.current = readHeard(); }, []);
@@ -257,17 +261,22 @@ export function useAudioDirector(input: Input) {
   useEffect(() => {
     if (screen !== "play" || input.runKey === null) return;
     const key = input.runKey;
-    round.current = { key, lead: new LeadTracker(seconds()), giantSaid: false, rescues: 0, tension: 0, peril: 0, over: false };
-    lastPlans.current.set(selected, input.planId);
-    // The lines this round may earn, fetched now (a retry skips the briefing that would have fetched them).
-    const lines: LineId[] = selected === "cyclops" ? ["cyclops-approach"] : selected === "lotus" ? ["sailor-rescued", "oracle-player-lead", "oracle-rival-lead"] : selected === "circe" || selected === "bow" ? ["oracle-player-lead", "oracle-rival-lead"] : [];
-    audio.current?.preload(TRIAL_PLACE[selected], lines);
+    if (round.current?.key !== key) {
+      round.current = { key, lead: new LeadTracker(seconds()), giantSaid: false, rescues: 0, tension: 0, peril: 0, over: false };
+      lastPlans.current.set(selected, input.planId);
+      // The lines this round may earn, fetched now (a retry skips the briefing that would have fetched them).
+      const lines: LineId[] = selected === "cyclops" ? ["cyclops-approach"] : selected === "lotus" ? ["sailor-rescued", "oracle-player-lead", "oracle-rival-lead"] : selected === "circe" || selected === "bow" ? ["oracle-player-lead", "oracle-rival-lead"] : [];
+      audio.current?.preload(TRIAL_PLACE[selected], lines);
+    }
+    // While the bard teaches, the rival waits; it takes up the challenge as the round itself opens, once.
+    if (input.tutorial || greeted.current === key) return;
+    greeted.current = key;
     const character: LineId | null = selected === "circe" ? "circe-challenge" : selected === "sirens" ? "sirens-warning" : null;
     if (!character) return;
     const t = window.setTimeout(() => void say(character, () => latest.current.screen === "play" && latest.current.runKey === key), 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, input.runKey]);
+  }, [screen, input.runKey, input.tutorial]);
 
   // Dialogs open and close like the panels.
   const dialogWas = useRef(input.dialog);
@@ -284,6 +293,8 @@ export function useAudioDirector(input: Input) {
     if (Math.abs(tension - r.tension) > 0.03) { r.tension = tension; a.setTension(tension); }
     const peril = frame.peril ?? 0;
     if (Math.abs(peril - r.peril) > 0.05) { r.peril = peril; a.setPeril(peril); }
+    // A demonstration's events are the bard's to describe: no character lines, and its ending is not the round's.
+    if (latest.current.tutorial) return;
     // Once the round is decided, its characters have nothing more to say.
     if (frame.cues.some(c => c.sound === "victory" || c.sound === "defeat")) { r.over = true; a.setTension(0); a.setPeril(0); }
     if (r.over) return;
@@ -316,5 +327,25 @@ export function useAudioDirector(input: Input) {
     if (sound) latest.current.audio.current?.uiSound(sound);
   }, []);
 
-  return { caption, onFrame, speakLive, resetVoyage, onPointerOver, onClickCapture };
+  /**
+   * One line of a trial's narrated "How to play", in the bard's recorded voice.
+   * "refused" when it cannot be heard (voice or narration off, audio locked),
+   * so the film shows the subtitle for a reading pace instead. The film shows
+   * its own subtitles, so no caption is set.
+   */
+  const tell = useCallback(async (id: string, onStart?: () => void): Promise<NarrationResult> => {
+    const a = latest.current.audio.current;
+    if (!a || !latest.current.voiceOn || !latest.current.mixer.narration) return "refused";
+    // A live line already speaking has the floor; the film reads this one instead of talking over it.
+    if (latest.current.speaking) return "refused";
+    return a.tutorial(id, { onStart });
+  }, []);
+  /** Ends a "How to play" line at once (the film skipped or left). */
+  const hush = useCallback(() => {
+    const a = latest.current.audio.current;
+    if (a?.narrating?.startsWith("tutorial:")) a.stopNarration();
+  }, []);
+  const preloadTutorial = useCallback((ids: string[]) => latest.current.audio.current?.preloadTutorial(ids), []);
+
+  return { caption, onFrame, speakLive, resetVoyage, onPointerOver, onClickCapture, tell, hush, preloadTutorial };
 }

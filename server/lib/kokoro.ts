@@ -60,9 +60,13 @@ export async function createKokoroEngine(options: EngineOptions = {}): Promise<S
   const { dtype, threads } = { ...kokoroOptions(), ...Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined)) } as { dtype: KokoroDtype; threads: number };
   const { env, AutoTokenizer, StyleTextToSpeech2Model } = await import("@huggingface/transformers");
   env.cacheDir = process.env.FARSHORE_MODEL_CACHE || path.join(process.cwd(), ".cache", "models");
-  env.allowLocalModels = false;
   // In no-internet mode the model loads from the cache or not at all, at once, instead of waiting on a download.
-  env.allowRemoteModels = !isOffline();
+  // transformers.js refuses outright when local and remote loading are both off (before it looks in the cache),
+  // so offline the cache folder, which has the same layout, is read as the local model folder.
+  const offline = isOffline();
+  env.allowRemoteModels = !offline;
+  env.allowLocalModels = offline;
+  env.localModelPath = env.cacheDir;
   // kokoro-js loads phonemizer, which would make every stray server error fatal (see process-guard.ts).
   const { KokoroTTS } = await loadWithoutFatalHandlers(() => import("kokoro-js"));
   // Download progress, by bytes across every file the model needs.

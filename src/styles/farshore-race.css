@@ -21,7 +21,7 @@
   gap: 12px;
   padding: 8px 14px 8px 18px;
   border-bottom: 1px solid #b88a4a66;
-  background: linear-gradient(#0a2235f0, #061524f0);
+  background: var(--fs-glass-readable);
 }
 .fs-race-side { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .fs-race-side[data-side="ai"] { justify-content: flex-end; }

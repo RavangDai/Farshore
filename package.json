@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && node scripts/run-framework.mjs build --webpack",
     "preview": "node scripts/run-framework.mjs start",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "db:check": "node --experimental-strip-types --no-warnings scripts/check-mongo.mjs",
     "start": "node scripts/run-framework.mjs start"
   },
   "dependencies": {

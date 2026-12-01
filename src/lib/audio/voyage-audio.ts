@@ -2,7 +2,7 @@ import { fade, impulseResponse, normalize, rng, type Space } from "./dsp.ts";
 import { sounds, type Recipe, type SoundName } from "./sounds.ts";
 import { scenes, type LoopName, type SceneName } from "./ambience.ts";
 import type { AudioFrame, Cue } from "./cues.ts";
-import { LINES, SAMPLES, ambienceUrl, lineUrl, pickFormat, sampleUrl, type AudioFormat, type AudioPlace, type LineId, type SampleName } from "./library.ts";
+import { LINES, SAMPLES, ambienceUrl, lineUrl, pickFormat, sampleUrl, tutorialUrl, type AudioFormat, type AudioPlace, type LineId, type LineKind, type SampleName } from "./library.ts";
 import { IDENTITY, type IdentityShot } from "./soundscape.ts";
 import { CUES, MOOD_CUE, STINGERS, scoreMix, stemUrl, stingerUrl, type CueId, type ScoreInput, type ScoreMix, type StemId, type StingerId } from "./score.ts";
 import { compressorMakeup, duckGain, LEVELS, clipperCurve } from "./mix.ts";
@@ -97,7 +97,8 @@ const WRATH_WHISPERS: SampleName[] = ["whisper-wrath-1", "whisper-wrath-2", "whi
 type Voice = { name: SoundName; source: AudioBufferSourceNode; ends: number };
 type Bed = { source: AudioBufferSourceNode; gain: GainNode; level: number; drive?: LoopName };
 type Loop = { place: AudioPlace; source: AudioBufferSourceNode; gain: GainNode; level: number };
-type Narration = { id: LineId; playback: Playback };
+/** A recorded line playing: one of the pack's (its LineId) or a "How to play" line ("tutorial:<id>"). */
+type Narration = { id: string; kind: LineKind; playback: Playback };
 type StemVoice = { source: AudioBufferSourceNode; gain: GainNode };
 /** One cue of the score: its stems, started together and looping in step. */
 type CueVoice = { id: CueId; out: GainNode; bed: GainNode; motion: GainNode; stems: Partial<Record<StemId, StemVoice>>; started: number; length: number };
@@ -272,7 +273,7 @@ export class VoyageAudio {
   get live() { return this.running(); }
   /** Told when `live` changes, e.g. once the first gesture has unlocked audio. */
   onState(listener: ((live: boolean) => void) | null) { this.stateListener = listener; }
-  get narrating(): LineId | null { return this.narration?.id ?? null; }
+  get narrating(): string | null { return this.narration?.id ?? null; }
 
   update(settings: AudioSettings) {
     const was = this.running(), ducked = this.settings.ducked;
@@ -500,7 +501,7 @@ export class VoyageAudio {
   private applyNarrationLayers() {
     const ctx = this.context;
     if (!ctx) return;
-    const now = ctx.currentTime, telling = !!this.narration && LINES[this.narration.id].kind === "narration";
+    const now = ctx.currentTime, telling = this.narration?.kind === "narration";
     this.playing?.motion.gain.setTargetAtTime(telling ? 0.3 : 1, now, telling ? 0.5 : 1.4);
     this.underscoreGain!.gain.setTargetAtTime(telling ? 0.55 * this.scoreVolume() : 0, now, telling ? 0.8 : 1.6);
     if (telling) {
@@ -610,16 +611,38 @@ export class VoyageAudio {
    */
   async narrate(id: LineId, { onStart }: { onStart?: () => void } = {}): Promise<NarrationResult> {
     if (!this.running() || !this.format) return "refused";
+    const line = LINES[id];
+    return this.speakRecorded(id, line.kind, lineUrl(id, this.format), voices[line.voice].fx, onStart);
+  }
+
+  /**
+   * Speaks one line of a trial's narrated "How to play" in the bard's voice,
+   * as a chapter narration (the score steps back under it). The player chose
+   * to watch, so it cuts short whatever recorded line was playing.
+   */
+  async tutorial(id: string, { onStart }: { onStart?: () => void } = {}): Promise<NarrationResult> {
+    if (!this.running() || !this.format) return "refused";
+    if (this.narration) this.stopNarration();
+    return this.speakRecorded(`tutorial:${id}`, "narration", tutorialUrl(id, this.format), voices.bard.fx, onStart);
+  }
+
+  /** Fetches and decodes a film's lines ahead of it, so each starts on cue. */
+  preloadTutorial(ids: string[]) {
+    if (!this.context || !this.format) return;
+    for (const id of ids) void this.load(tutorialUrl(id, this.format));
+  }
+
+  private async speakRecorded(id: string, kind: LineKind, url: string, fx: (typeof voices)["bard"]["fx"], onStart?: () => void): Promise<NarrationResult> {
     if (this.narration) {
-      if (LINES[id].kind !== "narration" || LINES[this.narration.id].kind === "narration") return "refused";
+      if (kind !== "narration" || this.narration.kind === "narration") return "refused";
       this.stopNarration();
     }
     const gen = this.narrationGen;
-    const buffer = await this.load(lineUrl(id, this.format));
+    const buffer = await this.load(url);
     if (!buffer || !this.running() || this.narration || gen !== this.narrationGen) return "refused";
-    const ctx = this.context!, line = LINES[id];
-    const playback = playWithFx(ctx, buffer, voices[line.voice].fx, 1, this.narrationBus!);
-    const mine: Narration = { id, playback };
+    const ctx = this.context!;
+    const playback = playWithFx(ctx, buffer, fx, 1, this.narrationBus!);
+    const mine: Narration = { id, kind, playback };
     const token = this.speechBegin();
     this.narration = mine;
     this.applyNarrationLayers();

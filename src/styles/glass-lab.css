@@ -2,14 +2,15 @@
    a live demonstration with the rival's recorded decisions, and the models
    and their measurements. */
 
-.cn-app .lab-screen { --lab-surface: #1a2440; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.cn-app .lab-screen { --lab-surface: #25282d; display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .cn-app .lab-screen .lab-top { position: relative; flex: none; padding: clamp(10px, 2.2vh, 22px) clamp(16px, 3vw, 52px) clamp(4px, 1vh, 10px); }
 .cn-app .lab-title { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; padding: 0 clamp(16px, 3vw, 52px) clamp(10px, 1.8vh, 16px); }
 .cn-app .lab-title h1 { display: inline-flex; align-items: center; gap: 12px; margin: 0; color: var(--gl-text); font: 500 clamp(30px, 5vh, 46px)/1 var(--gl-title); letter-spacing: 0.06em; }
 .cn-app .lab-title h1 svg { color: var(--gl-gold-hi); }
 .cn-app .lab-status { display: inline-flex; align-items: center; gap: 9px; color: var(--gl-text); font: 500 15px/1 var(--gl-ui); }
 .cn-app .lab-status small { color: var(--gl-text-3); font-size: 13px; }
-.cn-app .lab-tabs { margin-left: auto; --gl-r: 999px; }
+.cn-app .lab-tabs { margin-left: auto; }
+.cn-app .lab-tabs.gl-seg { background: var(--fs-glass-clear); -webkit-backdrop-filter: var(--fs-glass-clear-filter); backdrop-filter: var(--fs-glass-clear-filter); }
 .cn-app .lab-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 20px; font-size: 15px; }
 .cn-app .lab-panel { --gl-r: 30px; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 clamp(10px, 2.6vw, 44px) clamp(10px, 2.2vh, 22px); padding: clamp(12px, 2vh, 18px) clamp(12px, 1.4vw, 20px); }
 
@@ -28,7 +29,7 @@
 .cn-app .lab-thumb:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px rgba(246, 214, 140, 0.95), 0 0 0 3px rgba(236, 200, 128, 0.5); }
 
 .cn-app .lab-main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 34%); gap: 14px; }
-.cn-app .lab-stage { --gl-r: 22px; position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 0; padding: clamp(14px, 2.4vh, 22px) clamp(16px, 1.8vw, 24px); overflow: hidden; background-size: cover; background-position: center; }
+.cn-app .lab-stage { --gl-r: 22px; position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 0; padding: clamp(14px, 2.4vh, 22px) clamp(16px, 1.8vw, 24px); overflow: hidden; background-image: linear-gradient(90deg, rgb(5 8 12 / 0.53), rgb(5 8 12 / 0.06)), linear-gradient(0deg, rgb(5 8 12 / 0.44), transparent 48%), var(--lab-stage-art); background-size: cover; background-position: center; }
 .cn-app .lab-stage-head { display: grid; gap: 6px; max-width: min(520px, 62%); }
 .cn-app .gl-thin .lab-stage-head h2, .cn-app .lab-stage .lab-stage-head h2 { margin: 0; color: #fbf3e2; font: 500 clamp(24px, 4.2vh, 34px)/1.1 var(--gl-serif); text-transform: none; letter-spacing: 0; }
 .cn-app .lab-stage-head p { margin: 0; color: var(--gl-text-2); font: 400 14.5px/1.45 var(--gl-ui); }
@@ -41,7 +42,7 @@
 .cn-app .lab-stage-foot { display: grid; gap: 10px; }
 .cn-app .lab-run-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--gl-text-2); font: 400 13.5px/1.2 var(--gl-ui); }
 .cn-app .lab-run-facts b { color: var(--gl-text); font: 600 17px/1 var(--gl-ui); font-variant-numeric: tabular-nums; margin-right: 4px; }
-.cn-app .lab-stage-empty { align-self: center; display: grid; gap: 6px; max-width: 420px; margin: auto auto 0 0; padding: 16px 18px; border-radius: 16px; background: rgba(6, 10, 24, 0.55); box-shadow: inset 0 0 0 1px var(--gl-hair-2); }
+.cn-app .lab-stage-empty { align-self: center; display: grid; gap: 6px; max-width: 420px; margin: auto auto 0 0; padding: 16px 18px; border-radius: 16px; background: var(--fs-glass-recess); box-shadow: inset 0 0 0 1px var(--gl-hair-2); text-shadow: 0 1px 3px rgb(0 0 0 / 0.62); }
 .cn-app .lab-stage-empty p { margin: 0; color: var(--gl-text); font: 500 19px/1.3 var(--gl-serif); }
 .cn-app .lab-stage-empty small { color: var(--gl-text-2); font: 400 13.5px/1.45 var(--gl-ui); }
 .cn-app .lab-heat { position: absolute; top: clamp(14px, 2.4vh, 22px); right: clamp(14px, 1.6vw, 22px); width: min(240px, 34%); margin: 0; padding: 10px 12px 12px; --gl-r: 16px; background: rgba(8, 13, 28, 0.62); }
@@ -298,3 +299,35 @@
   .cn-app .lab-stages, .cn-app .lab-fared-row { grid-template-columns: minmax(0, 1fr); }
   .cn-app .lab-curve { overflow: visible; }
 }
+
+/* ---- Your last 5: each trial's five most recent rounds and the adaptive pressure they set ---- */
+.cn-app .lab-pips { display: inline-flex; gap: 4px; }
+.cn-app .lab-pips i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px var(--lab-surface); }
+.cn-app .lab-pips i[data-result="won"] { background: #27a58f; }
+.cn-app .lab-pips i[data-result="lost"] { background: #dc5866; border-radius: 2px; transform: rotate(45deg) scale(0.86); }
+.cn-app .lab-pips i[data-result="none"] { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(226, 232, 245, 0.35), 0 0 0 2px var(--lab-surface); }
+.cn-app .lab-store { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; color: var(--gl-text-2); font: 500 12.5px/1 var(--gl-ui); background: rgba(4, 8, 20, 0.34); box-shadow: inset 0 0 0 1px var(--gl-hair); }
+.cn-app .lab-store[data-on="mongodb"] { color: var(--gl-text); box-shadow: inset 0 0 0 1px rgba(39, 165, 143, 0.55); }
+.cn-app .lab-store[data-on="mongodb"] svg { color: #6fd6c2; }
+.cn-app .lab-store small { color: var(--gl-text-3); font-weight: 400; }
+.cn-app .lab-hist-top { display: grid; grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.4fr); gap: 12px; }
+.cn-app .gl.gl .lab-history h4 { margin: 0; color: var(--gl-text); font: 500 18px/1.2 var(--gl-serif); }
+.cn-app .lab-pressure .lab-diff { min-width: 0; }
+.cn-app .lab-pressure-figure { display: flex; align-items: baseline; gap: 12px; }
+.cn-app .lab-pressure-figure b { color: #fbf3e2; font: 500 44px/1 var(--gl-serif); font-variant-numeric: lining-nums tabular-nums; }
+.cn-app .lab-pressure-figure span { display: grid; gap: 2px; }
+.cn-app .lab-pressure-figure em { color: var(--gl-gold-hi); font: italic 500 17px/1.1 var(--gl-serif); }
+.cn-app .lab-pressure-figure small { color: var(--gl-text-3); font: 400 12px/1 var(--gl-ui); }
+.cn-app .lab-meter { height: 6px; border-radius: 999px; background: rgba(226, 232, 245, 0.12); overflow: hidden; }
+.cn-app .lab-meter i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #c29130, #f4dea8); }
+.cn-app .lab-reasons { display: grid; gap: 4px; margin: 0; padding: 0 0 0 16px; color: var(--gl-text-2); font: 400 13px/1.4 var(--gl-ui); }
+.cn-app .lab-changes td[data-changed] b { color: var(--gl-gold-hi); font-weight: 600; }
+.cn-app .lab-changes td:last-child { color: var(--gl-text); }
+.cn-app .lab-table-wrap { overflow-x: auto; scrollbar-width: thin; }
+.cn-app .lab-rounds td[data-result="won"] { color: #6fd6c2; }
+.cn-app .lab-rounds td[data-result="lost"] { color: #f0909a; }
+.cn-app .lab-rounds td:last-child { color: var(--gl-text); }
+.cn-app .lab-rounds .lab-what { min-width: 220px; white-space: normal; }
+.cn-app .lab-rounds .lab-what small { display: block; margin-top: 2px; color: var(--gl-text-3); font-size: 11.5px; }
+.cn-app .lab-history .lab-card figcaption .lab-clear { margin-left: auto; }
+@media (max-width: 1100px) { .cn-app .lab-hist-top { grid-template-columns: minmax(0, 1fr); } }

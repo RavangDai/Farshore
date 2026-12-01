@@ -30,6 +30,7 @@ import "./styles/cinema-skin.css";
 import "./styles/delphi.css";
 import "./styles/glass-oracle.css";
 import "./styles/farshore-scenes.css";
+import "./styles/stage-banner.css";
 import { VoyageCrossing } from "./components/menu/voyage-crossing";
 import { MythicCinema } from "./components/menu/mythic-cinema";
 import { OracleKey } from "./components/menu/oracle-key";
@@ -149,7 +150,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const quality = useMemo(() => resolveQuality(qualityChoice), [qualityChoice]);
   /** The trained rival's own description, for the briefing's honest label. */
   const [trainedMeta, setTrainedMeta] = useState<LotusModelMeta | null>(null);
-  const [labTab, setLabTab] = useState<"live" | "models">("live");
+  const [labTab, setLabTab] = useState<"live" | "curve" | "models">("live");
   /** What the Oracle of Delphi remembers: this player's rounds, conversations and prophecies, and no one else's. */
   const [delphi] = useState(() => new OracleMemory({ key: memoryKeyFor(online?.storageKey), remote: !!online }));
   /** Where leaving the temple returns to, and the moment of darkness on the way in. */

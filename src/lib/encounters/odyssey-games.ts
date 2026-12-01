@@ -1,4 +1,5 @@
 import { validPlan, type AttemptSummary, type Difficulty, type OpponentPlan } from "../arcade/arcade.ts";
+import { AEOLUS, CALYPSO, LOTUS, PROGRESSION, stageOfCount, stageOfShare, tuned, type Stage } from "./progression.ts";
 
 export type AdventureId = "lotus" | "cyclops" | "aeolus" | "calypso";
 export type Point = { x: number; y: number };
@@ -21,7 +22,7 @@ export type LotusLayout = {
   waypoints: Point[];
 };
 export type AIDebug = { algorithm: string; state: string; target: string; prediction: string; confidence: number; pathLength: number; decision: string };
-type Base = { id: AdventureId; difficulty: Difficulty; plan: OpponentPlan; practice: boolean; seed: number; elapsed: number; done: boolean; won: boolean; feedback: string; rivalLine: string; score: number; rivalScore: number; hits: number; damageTaken: number; successes: number; misses: number; combo: number; bestCombo: number; invulnerable: number; duration: number; debug: AIDebug };
+type Base = { id: AdventureId; difficulty: Difficulty; plan: OpponentPlan; practice: boolean; seed: number; /** A campaign round grows harder stage by stage (progression.ts); the race, the hunt and training stay as they were trained. */ ramp?: boolean; elapsed: number; done: boolean; won: boolean; feedback: string; rivalLine: string; score: number; rivalScore: number; hits: number; damageTaken: number; successes: number; misses: number; combo: number; bestCombo: number; invulnerable: number; duration: number; debug: AIDebug };
 export type LotusState = Base & { id: "lotus"; layout: LotusLayout; player: Point; previous: Point; sailors: Point[]; carrying: boolean; rescued: number; guardians: Point[]; guardClock: number; moveClock: number; protection: number; pickups: Point[]; patrol: number; relics: Point[]; relicsFound: number; camp?: number; /** Where each guardian stood before its last step: the movement a player sees. */ lastGuardians?: Point[] };
 export type Obstacle = { lane: number; kind: "rock" | "crate" | "beam" | "gap" | "sheep" | "coin"; remaining: number; warning: number };
 export type RunnerState = Base & { id: "cyclops"; lane: number; history: number[]; jump: number; slide: number; gap: number; obstacles: Obstacle[]; spawn: number; wave: number; coins: number; precision: number };
@@ -33,6 +34,13 @@ export type AdventureState = LotusState | RunnerState | WindState | RaftState;
 export type AdventureAction = { type: "move"; dx: number; dy: number } | { type: "jump" } | { type: "slide" } | { type: "lift" };
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const tier = (s: Base) => ["easy", "normal", "hard"].indexOf(s.difficulty);
+/** The stage a round has reached (progression.ts). Practice, and rounds without the ramp, stay in stage 1. */
+export function adventureStage(s: AdventureState): Stage {
+  if (!s.ramp || s.practice) return 1;
+  if (s.id === "lotus") return Math.min(3, s.rescued + 1) as Stage;
+  if (s.id === "calypso") return stageOfCount(s.crossing, 5);
+  return stageOfShare(s.elapsed / s.duration);
+}
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 function end(s: Base, won: boolean, message: string) { s.done = true; s.won = won; s.feedback = message; if (won) s.score += Math.max(0, 3 - s.hits) * 150; }
 function reward(s: Base, points = 100) { s.score += points; s.successes++; s.combo++; s.bestCombo = Math.max(s.combo, s.bestCombo); }
@@ -71,13 +79,14 @@ export function mazePath(start: Point, goal: Point, maze: string[] = LOTUS_MAZE)
   }
   return [];
 }
-function newRows(s: Base): RaftRow[] {
+function newRows(s: Base, stage: Stage = 1): RaftRow[] {
   // The widest gap is under two hop lengths, preserving a reachable landing.
-  return Array.from({ length: 7 }, (_, i) => ({ offset: i % 2 ? 1.3 : 0, speed: (i % 2 ? -1 : 1) * [0.2, 0.32, 0.44][tier(s)] * (s.plan.source === "ai" ? 1.15 : 1), width: [4.1, 3.9, 3.8][tier(s)] }));
+  const current = s.ramp ? tuned(CALYPSO.current, s.difficulty, stage) : [0.2, 0.32, 0.44][tier(s)];
+  return Array.from({ length: 7 }, (_, i) => ({ offset: i % 2 ? 1.3 : 0, speed: (i % 2 ? -1 : 1) * current * (s.plan.source === "ai" ? 1.15 : 1), width: [4.1, 3.9, 3.8][tier(s)] }));
 }
-export function newAdventure(id: AdventureId, difficulty: Difficulty, plan: OpponentPlan, practice = false, seed = 4200, options: { layout?: LotusLayout } = {}): AdventureState {
+export function newAdventure(id: AdventureId, difficulty: Difficulty, plan: OpponentPlan, practice = false, seed = 4200, options: { layout?: LotusLayout; ramp?: boolean } = {}): AdventureState {
   if (!validPlan(id, plan) || !["easy", "normal", "hard"].includes(difficulty)) throw new Error("Unsupported encounter rules");
-  const b: Base = { id, difficulty, plan: { ...plan }, practice, seed, elapsed: 0, done: false, won: false, feedback: "", rivalLine: "", score: 0, rivalScore: 0, hits: 0, damageTaken: 0, successes: 0, misses: 0, combo: 0, bestCombo: 0, invulnerable: 0, duration: practice ? 20000 : 75000, debug: { algorithm: "Patrol", state: "Observing", target: "None", prediction: "No history yet", confidence: 0, pathLength: 0, decision: "Awaiting first decision" } };
+  const b: Base = { id, difficulty, plan: { ...plan }, practice, seed, ...(options.ramp ? { ramp: true } : {}), elapsed: 0, done: false, won: false, feedback: "", rivalLine: "", score: 0, rivalScore: 0, hits: 0, damageTaken: 0, successes: 0, misses: 0, combo: 0, bestCombo: 0, invulnerable: 0, duration: practice ? 20000 : 75000, debug: { algorithm: "Patrol", state: "Observing", target: "None", prediction: "No history yet", confidence: 0, pathLength: 0, decision: "Awaiting first decision" } };
   if (id === "lotus") {
     const layout = options.layout ?? LOTUS_CLASSIC, copy = (points: Point[]) => points.map(p => ({ ...p }));
     const where = layout.ship.x < layout.maze[0].length / 2 ? (layout.ship.y > layout.maze.length / 2 ? "bottom left" : "top left") : layout.ship.y > layout.maze.length / 2 ? "bottom right" : "top right";
@@ -100,7 +109,11 @@ export function lotusCheckInPlace(s: LotusState) {
   if (!s.carrying && sailor >= 0) { s.sailors.splice(sailor, 1); s.carrying = true; s.feedback = "A sailor follows you. Bring them to the ship at the bottom left."; }
   const pickup = s.pickups.findIndex(p => same(p, s.player));
   if (pickup >= 0) { s.pickups.splice(pickup, 1); s.protection = 14000; s.score += 75; s.feedback = "Moly protects you for fourteen seconds. Make for the ship!"; }
-  if (s.carrying && same(s.player, s.layout.ship)) { s.carrying = false; s.rescued++; reward(s, 500); s.feedback = `${s.rescued} of ${s.practice ? 1 : 3} sailors safe aboard.`; if (s.rescued >= (s.practice ? 1 : 3)) end(s, true, "Your companions remember Ithaca. The ship leaves the lotus shore."); }
+  if (s.carrying && same(s.player, s.layout.ship)) {
+    s.carrying = false; s.rescued++; reward(s, 500); s.feedback = `${s.rescued} of ${s.practice ? 1 : 3} sailors safe aboard.`;
+    if (s.rescued >= (s.practice ? 1 : 3)) end(s, true, "Your companions remember Ithaca. The ship leaves the lotus shore.");
+    else if (s.ramp && !s.practice && s.rescued <= 2) s.feedback += ` ${PROGRESSION.lotus.announce[s.rescued - 1]}`;
+  }
   if (!s.protection && s.guardians.some(p => same(p, s.player)) && damage(s, "A guardian caught you. You return to the ship; keep an eye on the patrols.")) {
     if (s.carrying) { s.sailors.push({ ...s.player }); s.carrying = false; }
     s.player = { ...s.layout.ship };
@@ -127,16 +140,19 @@ export function lotusMoveInPlace(s: LotusState, dx: number, dy: number): boolean
  */
 export function lotusTickInPlace(s: LotusState, dt: number, held?: ReadonlySet<number>) {
   if (s.done) return;
-  const t = tier(s), maze = s.layout.maze;
+  const t = tier(s), maze = s.layout.maze, stage = adventureStage(s);
+  // Stage by stage the guardians step faster and give chase from further off (progression.ts). On Easy they begin to chase for the last two sailors.
+  const step = s.ramp ? tuned(LOTUS.guardStepMs, s.difficulty, stage) : [1050, 780, 600][t];
+  const range = s.ramp ? tuned(LOTUS.chaseRange, s.difficulty, stage) : t >= 1 ? 7 : 0;
   s.elapsed += dt; s.invulnerable = Math.max(0, s.invulnerable - dt);
   s.moveClock = Math.max(0, s.moveClock - dt); s.protection = Math.max(0, s.protection - dt); s.guardClock += dt;
-  if (s.guardClock >= [1050, 780, 600][t]) {
+  if (s.guardClock >= step) {
     s.guardClock = 0; s.patrol++;
     s.lastGuardians = s.guardians.map((p, i) => (held?.has(i) && s.lastGuardians?.[i]) || { ...p });
     const waypoints = s.layout.waypoints;
     s.guardians = s.guardians.map((guard, i) => {
       if (held?.has(i)) return guard;
-      const detected = Math.abs(guard.x - s.player.x) + Math.abs(guard.y - s.player.y) <= 7;
+      const near = Math.abs(guard.x - s.player.x) + Math.abs(guard.y - s.player.y), detected = near <= Math.max(range, 7), chasing = range > 0 && near <= range;
       let target = waypoints[(Math.floor(s.patrol / 9) + i * 2) % waypoints.length];
       // The briefing plan shapes the second guardian from Medium up: the
       // pincer cuts you off from the far side, the undertow takes the
@@ -144,7 +160,7 @@ export function lotusTickInPlace(s: LotusState, dt: number, held?: ReadonlySet<n
       const plan = s.plan.source === "ai" ? s.plan.planId : "patrol";
       // A guardian that has held one spot for 4 steps patrols for the next 6.
       const camping = i === 1 && ((s.camp ?? 0) >= 4 || (s.camp ?? 0) < 0);
-      if (t >= 1 && detected && !camping) {
+      if (chasing && !camping) {
         target = s.player;
         if (i === 1 && plan === "pincer") {
           const lead = s.guardians[0], dx = Math.sign(s.player.x - lead.x), dy = Math.sign(s.player.y - lead.y);
@@ -158,8 +174,8 @@ export function lotusTickInPlace(s: LotusState, dt: number, held?: ReadonlySet<n
         s.rivalLine = plan === "pincer" ? "Pincer · one guardian follows, the other circles to cut you off." : plan === "undertow" || t === 2 ? (s.carrying && plan === "undertow" ? "Undertow · a guardian moves to block your way back to the ship." : "Intercept · a guardian is heading for your next junction.") : "Pursuit · detected! The guardian follows the shortest open path.";
       } else s.rivalLine = "Patrol · guardians follow the garden paths. Walls block their movement.";
       const path = mazePath(guard, target, maze);
-      s.debug = { algorithm: t === 0 ? "Patrol FSM" : t === 1 ? "A* pursuit" : "A* interception", state: detected && t > 0 ? t === 2 && i === 1 ? "Intercept" : "Pursuit" : "Patrol", target: `${target.x}, ${target.y}`, prediction: `${s.player.x + s.player.x - s.previous.x}, ${s.player.y + s.player.y - s.previous.y}`, confidence: detected ? .8 : .2, pathLength: path.length, decision: s.rivalLine };
-      if (i === 1) { const held = s.camp ?? 0; s.camp = held >= 4 ? -6 : held < 0 ? held + 1 : path.length === 0 && t >= 1 && detected ? held + 1 : 0; }
+      s.debug = { algorithm: t === 0 ? range ? "Patrol FSM + short A* pursuit" : "Patrol FSM" : t === 1 ? "A* pursuit" : "A* interception", state: chasing ? t === 2 && i === 1 ? "Intercept" : "Pursuit" : "Patrol", target: `${target.x}, ${target.y}`, prediction: `${s.player.x + s.player.x - s.previous.x}, ${s.player.y + s.player.y - s.previous.y}`, confidence: detected ? .8 : .2, pathLength: path.length, decision: s.rivalLine };
+      if (i === 1) { const held = s.camp ?? 0; s.camp = held >= 4 ? -6 : held < 0 ? held + 1 : path.length === 0 && chasing ? held + 1 : 0; }
       return path[0] || guard;
     });
     lotusCheckInPlace(s);
@@ -195,7 +211,12 @@ export function adventureAction(state: AdventureState, action: AdventureAction):
       reward(s, 600); s.progress++; s.feedback = "A safe shore! Catch your breath before the next crossing.";
       if (s.wood >= 3 && s.hits > 0) { s.wood -= 3; s.hits--; s.feedback = "Three driftwood pieces repair the raft. One life restored at the safe shore."; }
       if (s.progress >= (s.practice ? 1 : 5)) end(s, true, "The storm breaks. Odysseus reaches the shore of Scheria.");
-      else { s.crossing++; s.row = 0; s.rows = newRows(s); s.gatheredRows = []; s.invulnerable = 0; s.lightning = null; }
+      else {
+        const before = adventureStage(s);
+        s.crossing++; s.row = 0; s.rows = newRows(s, adventureStage(s)); s.gatheredRows = []; s.invulnerable = 0; s.lightning = null;
+        const now = adventureStage(s);
+        if (now > before) s.feedback = `${s.feedback} ${PROGRESSION.calypso.announce[now - 2]}`;
+      }
     }
   }
   return s;
@@ -204,7 +225,9 @@ export function tickAdventure(state: AdventureState, delta: number): AdventureSt
   if (state.done || !Number.isFinite(delta) || delta <= 0) return state;
   const s = structuredClone(state), dt = Math.min(100, delta);
   if (s.id === "lotus") { lotusTickInPlace(s, dt); return s; }
-  const t = tier(s); s.elapsed += dt; s.invulnerable = Math.max(0, s.invulnerable - dt);
+  const t = tier(s), before = adventureStage(s); s.elapsed += dt; s.invulnerable = Math.max(0, s.invulnerable - dt);
+  const stage = adventureStage(s), d = s.difficulty;
+  if (s.id === "aeolus" && stage > before) s.feedback = PROGRESSION.aeolus.announce[stage - 2];
   if (s.id === "cyclops") {
     s.jump = Math.max(0, s.jump - dt); s.slide = Math.max(0, s.slide - dt); s.spawn -= dt; s.gap = Math.min(100, s.gap + dt * .001);
     if (s.spawn <= 0) {
@@ -236,20 +259,22 @@ export function tickAdventure(state: AdventureState, delta: number): AdventureSt
     if (s.gustClock <= 0) {
       const interval = s.liftHistory.length > 1 ? (s.liftHistory.at(-1)! - s.liftHistory[0]) / (s.liftHistory.length - 1) : 1000;
       const undertow = s.plan.source === "ai" && s.plan.planId === "undertow", reach = undertow ? 38 : 32;
-      s.gust = t === 0 ? 0 : Math.sin(s.elapsed / 1900) * 22 + (t === 2 || undertow ? clamp((-s.vy * .16 + (700 - interval) * .025) * (undertow ? 1.25 : 1), -reach, reach) : 0);
+      const push = s.ramp ? tuned(AEOLUS.windPush, d, stage) : t === 0 ? 0 : 22;
+      s.gust = Math.sin(s.elapsed / 1900) * push + (t > 0 && (t === 2 || undertow) ? clamp((-s.vy * .16 + (700 - interval) * .025) * (undertow ? 1.25 : 1), -reach, reach) : 0);
       s.gustClock = 500;
       s.debug = { algorithm: t === 0 ? "Fixed wind" : t === 1 ? "Variable wind field" : "Adaptive counter-gust", state: s.vy < 0 ? "Ascent" : "Descent", target: `Opening ${Math.round(s.lastCenter)} px`, prediction: `Lift interval ${Math.round(interval)} ms`, confidence: Math.min(.9, s.liftHistory.length / 8), pathLength: 0, decision: `Wind force ${s.gust.toFixed(1)}; adjustment bounded to 54` };
     }
     s.vy = clamp(s.vy + (440 + s.gust) * dt / 1000, -240, 270); s.y += s.vy * dt / 1000; s.spawn -= dt;
     if (s.y < 24 || s.y > 376) { if (damage(s, "The hull meets the storm. Short taps help you hold a steady course.")) { s.y = clamp(s.y, 45, 355); s.vy = 0; } else s.y = clamp(s.y, 24, 376); }
     if (s.spawn <= 0) {
-      const desired = 200 + Math.sin(s.wave * .85) * (s.plan.source === "ai" && s.plan.planId === "pincer" ? 90 : 65);
+      const swing = (s.ramp ? tuned(AEOLUS.swingPx, d, stage) : 65) + (s.plan.source === "ai" && s.plan.planId === "pincer" ? 25 : 0);
+      const desired = 200 + Math.sin(s.wave * .85) * swing;
       const center = clamp(desired, s.lastCenter - 54, s.lastCenter + 54); s.lastCenter = center;
-      s.gates.push({ x: 850, center, gap: [200, 175, 155][t], passed: false, pickup: s.wave % 4 === 3 ? "repair" : "wind", collected: false }); s.wave++; s.spawn = 2900;
+      s.gates.push({ x: 850, center, gap: s.ramp ? tuned(AEOLUS.gapPx, d, stage) : [200, 175, 155][t], passed: false, pickup: s.wave % 4 === 3 ? "repair" : "wind", collected: false }); s.wave++; s.spawn = s.ramp ? tuned(AEOLUS.gateEveryMs, d, stage) : 2900;
       s.rivalLine = `Wind gate ${s.wave} · the clear passage is ${center < 170 ? "high" : center > 230 ? "low" : "central"}. Read ahead.`;
     }
     for (const gate of s.gates) {
-      gate.x -= [135, 150, 165][t] * dt / 1000;
+      gate.x -= (s.ramp ? tuned(AEOLUS.speed, d, stage) : [135, 150, 165][t]) * dt / 1000;
       if (Math.abs(gate.x - 155) < 38 && Math.abs(s.y - gate.center) > gate.gap / 2 - 15) { gate.hit = true; damage(s, "Rock and storm strike the hull. Aim for the center of the next opening."); }
       if (!gate.collected && Math.abs(gate.x - 155) < 30 && Math.abs(s.y - gate.center) < 35) { gate.collected = true; s.blessings++; reward(s, 125); if (gate.pickup === "repair") s.hits = Math.max(0, s.hits - 1); s.feedback = gate.pickup === "repair" ? "Shipwright’s blessing. One hull point restored." : "A wind blessing! Keep the sail steady."; }
       if (!gate.passed && gate.x < 110) { gate.passed = true; const perfect = !gate.hit && gate.collected; reward(s, perfect ? 125 : 50); if (perfect) { s.perfectPasses++; s.feedback = "Perfect passage! Blessing collected, hull untouched. +125 points."; } }
@@ -264,14 +289,14 @@ export function tickAdventure(state: AdventureState, delta: number): AdventureSt
     }
     s.stormClock -= dt;
     if (s.stormClock <= 0 && !s.lightning) {
-      const warning = [2400, 2000, 1700][t], row = s.row, predicted = row > 0 && row < 8 ? s.x + s.rows[row - 1].speed * warning / 1000 : s.x;
+      const warning = s.ramp ? tuned(CALYPSO.warningMs, d, stage) : [2400, 2000, 1700][t], row = s.row, predicted = row > 0 && row < 8 ? s.x + s.rows[row - 1].speed * warning / 1000 : s.x;
       const watch = s.plan.source === "ai" && s.plan.planId === "pincer", predicts = t === 2 || (s.plan.source === "ai" && s.plan.planId === "undertow" && t >= 1);
       const x = watch ? s.x : predicts ? predicted : s.x;
       const alternatives = [-1, 1].map(dx => s.x + dx).filter(next => next > .3 && next < 6.7 && onTimber(s, next, row, warning) && Math.abs(next - x) > .75);
       // Never target either resting shore or a landing without a verified escape.
       if (row > 0 && row < 8 && alternatives.length > 0) s.lightning = { x, row, warning, age: 0 };
       s.debug = { algorithm: t === 0 ? "Telegraphed storm" : t === 1 ? "Current-aware storm FSM" : "Landing prediction + reachability", state: s.lightning ? "Strike locked" : "Withholding strike", target: `Row ${row}; x ${x.toFixed(2)}`, prediction: `Landing ${predicted.toFixed(2)}`, confidence: t === 2 ? .85 : .4, pathLength: alternatives.length, decision: s.lightning ? "Safe alternate verified before warning" : "No safe alternate; no strike" };
-      s.stormClock = [10000, 8000, 6500][t] * (s.plan.source === "ai" && s.plan.planId === "pincer" ? 0.8 : 1);
+      s.stormClock = (s.ramp ? tuned(CALYPSO.stormEveryMs, d, stage) : [10000, 8000, 6500][t]) * (s.plan.source === "ai" && s.plan.planId === "pincer" ? 0.8 : 1);
     }
     if (s.lightning) {
       s.lightning.warning -= dt;

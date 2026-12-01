@@ -147,7 +147,7 @@
 .cn-app .lab-key { display: inline-flex; align-items: center; gap: 6px; color: var(--gl-text-2); font: 500 12.5px/1 var(--gl-ui); }
 
 /* Models & metrics. */
-.cn-app .lab-metrics { flex: 1; min-height: 0; display: grid; align-content: start; gap: 14px; padding: 2px 6px 6px 2px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(236, 214, 170, 0.3) transparent; }
+.cn-app .lab-metrics { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; padding: 2px 6px 6px 2px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(236, 214, 170, 0.3) transparent; }
 .cn-app .lab-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .cn-app .lab-select { min-width: 220px; }
 .cn-app .lab-select > select { min-height: 42px; border-radius: 999px; padding-left: 18px; font-size: 14.5px; }
@@ -237,4 +237,64 @@
   .cn-app .lab-grid-2, .cn-app .lab-models, .cn-app .lab-latency, .cn-app .lab-facts-2 { grid-template-columns: minmax(0, 1fr); }
   .cn-app .lab-range { margin-left: 0; }
   .cn-app .lab-metrics { overflow: visible; }
+}
+
+/* Difficulty: the eight trials' climbs, and one trial's stage-by-stage curves. */
+.cn-app .lab-diffview { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(270px, 30%) minmax(0, 1fr); gap: 14px; }
+.cn-app .lab-trials { display: flex; flex-direction: column; min-height: 0; }
+.cn-app .lab-trials-head { display: flex; align-items: center; gap: 6px; margin: 0 0 8px 4px; color: var(--gl-text-2); font: 600 13px/1.2 var(--gl-ui); }
+.cn-app .lab-trials ul { flex: 1; min-height: 0; display: grid; align-content: start; gap: 6px; margin: 0; padding: 2px; overflow-y: auto; list-style: none; outline: none; border-radius: 16px; scrollbar-width: thin; scrollbar-color: rgba(236, 214, 170, 0.3) transparent; }
+.cn-app .lab-trials ul:focus-visible { box-shadow: 0 0 0 2px rgba(236, 200, 128, 0.6); }
+.cn-app .lab-trials li { position: relative; display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px 6px 6px; border-radius: 14px; background: var(--gl-body-thin); box-shadow: var(--gl-inner-thin), inset 0 0 0 1px rgba(226, 232, 245, 0.12); cursor: pointer; transition: background var(--gl-t2), box-shadow var(--gl-t2); }
+.cn-app .lab-trials li:hover { background: var(--gl-body-thin-hover); }
+.cn-app .lab-trials li[aria-selected="true"] { box-shadow: var(--gl-inner-thin), inset 0 0 0 1.5px rgba(246, 214, 140, 0.9), 0 0 18px -6px rgba(240, 196, 110, 0.5); }
+.cn-app .lab-trials li .fs-trial-art { position: relative; display: block; width: 54px; height: 40px; border-radius: 9px; }
+.cn-app .lab-trial-text { display: grid; gap: 2px; min-width: 0; }
+.cn-app .lab-trial-text b { overflow: hidden; color: var(--gl-text); font: 500 16px/1.15 var(--gl-serif); text-overflow: ellipsis; white-space: nowrap; }
+.cn-app .lab-trial-text small { overflow: hidden; color: var(--gl-text-3); font: 400 11.5px/1.2 var(--gl-ui); text-overflow: ellipsis; white-space: nowrap; }
+.cn-app .lab-trial-climbs { display: flex; gap: 2px; }
+.cn-app .lab-climb { display: block; }
+
+.cn-app .lab-curve { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 0 6px 6px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(236, 214, 170, 0.3) transparent; }
+.cn-app .lab-curve-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
+.cn-app .gl.gl .lab-curve-head h3 { margin: 0; color: #fbf3e2; font: 500 28px/1.1 var(--gl-serif); }
+.cn-app .lab-curve-head p { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--gl-text-2); font: 400 13.5px/1.3 var(--gl-ui); }
+.cn-app .lab-curve-head p svg { color: var(--gl-gold-hi); }
+.cn-app .lab-stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.cn-app .lab-stages li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 10px; padding: 10px 12px; border-radius: 14px; background: rgba(4, 8, 20, 0.3); box-shadow: inset 0 0 0 1px var(--gl-hair); }
+.cn-app .lab-stages b { grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(236, 196, 116, 0.14); box-shadow: inset 0 0 0 1px rgba(236, 214, 170, 0.4); color: var(--gl-gold-hi); font: 600 13px/1 var(--gl-ui); }
+.cn-app .lab-stages span { color: var(--gl-text); font: 500 15px/1.2 var(--gl-serif); font-size: 16px; }
+.cn-app .lab-stages small { color: var(--gl-text-3); font: italic 400 12px/1.3 var(--gl-serif); font-size: 13px; }
+.cn-app .lab-tunings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.cn-app .lab-tuning figcaption { align-items: baseline; }
+.cn-app .gl.gl .lab-tuning h4 { margin: 0; color: var(--gl-text); font: 500 18px/1.2 var(--gl-serif); }
+.cn-app .lab-harder { display: inline-flex; align-items: center; gap: 4px; color: var(--gl-text-3); font: 500 11.5px/1 var(--gl-ui); }
+.cn-app .lab-mini { width: 100%; border-collapse: collapse; font: 400 12.5px/1.3 var(--gl-ui); font-variant-numeric: tabular-nums; }
+.cn-app .lab-mini th, .cn-app .lab-mini td { padding: 4px 6px; border-bottom: 1px solid var(--gl-hair); text-align: left; white-space: nowrap; }
+.cn-app .lab-mini thead th { color: var(--gl-text-3); font-weight: 500; }
+.cn-app .lab-mini td { color: var(--gl-text); }
+.cn-app .lab-mini td:last-child { color: var(--gl-gold-hi); }
+.cn-app .lab-mini tr:last-child :is(th, td) { border-bottom: 0; }
+.cn-app .lab-tuning-note { margin: 0; color: var(--gl-text-3); font: 400 12.5px/1.45 var(--gl-ui); }
+.cn-app .gl.gl .lab-fared h4 { margin: 0; color: var(--gl-text); font: 500 18px/1.2 var(--gl-serif); }
+.cn-app .lab-fared figcaption small { color: var(--gl-text-3); font: 400 12.5px/1 var(--gl-ui); }
+.cn-app .lab-fared-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cn-app .lab-fared-cell { display: grid; gap: 3px; padding: 10px 12px; border-radius: 14px; background: rgba(4, 8, 20, 0.3); box-shadow: inset 0 0 0 1px var(--gl-hair); }
+.cn-app .lab-fared-cell b { color: #fbf3e2; font: 500 26px/1.1 var(--gl-serif); font-variant-numeric: lining-nums tabular-nums; }
+.cn-app .lab-fared-cell small { color: var(--gl-text-3); font: 400 12px/1.3 var(--gl-ui); }
+.cn-app .lab-empty-line { margin: 0; color: var(--gl-text-2); font: 400 13.5px/1.5 var(--gl-ui); }
+.cn-app .lab-source-note { margin: 0; color: var(--gl-text-3); font: 400 12px/1.5 var(--gl-ui); }
+.cn-app .lab-source-note code { color: var(--gl-gold-hi); font: 12px var(--fs-font-mono, monospace); }
+@media (max-width: 1100px) and (min-width: 761px) { .cn-app .lab-diffview { grid-template-columns: minmax(230px, 34%) minmax(0, 1fr); } .cn-app .lab-trial-climbs { display: none; } }
+@media (max-width: 760px) {
+  .cn-app .lab-diffview { grid-template-columns: minmax(0, 1fr); }
+  .cn-app .lab-trials ul { display: flex; overflow-x: auto; }
+  .cn-app .lab-trials li { flex: 0 0 200px; grid-template-columns: 54px minmax(0, 1fr); }
+  .cn-app .lab-trial-climbs { display: none; }
+  .cn-app .lab-tuning { min-width: 0; }
+  .cn-app .lab-mini :is(th, td) { white-space: normal; }
+  .cn-app .lab-tabs button svg { display: none; }
+  .cn-app .lab-tabs button { padding: 0 6px; font-size: 13px; }
+  .cn-app .lab-stages, .cn-app .lab-fared-row { grid-template-columns: minmax(0, 1fr); }
+  .cn-app .lab-curve { overflow: visible; }
 }

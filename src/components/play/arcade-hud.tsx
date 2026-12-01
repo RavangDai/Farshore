@@ -1,7 +1,8 @@
 "use client";
 import { AlertTriangle, Brain, Compass, Footprints, Heart, Hourglass, Music, Pause, Sparkles } from "lucide-react";
 import { difficultyNames, trialFor, type Difficulty, type TrialId } from "../../lib/arcade/arcade";
-import { isAdventure, isBow, isCave, isSong, isStrait, type GameState } from "../../lib/arcade/arcade-runtime";
+import { isAdventure, isBow, isCave, isSong, isStrait, roundStage, type GameState } from "../../lib/arcade/arcade-runtime";
+import { PROGRESSION } from "../../lib/encounters/progression";
 import { passageProgress } from "../../lib/encounters/sirens-rhythm";
 import { caveProgress, START_GAP } from "../../lib/encounters/cave-runner";
 import { BOW, bowScoreShown, type SongState, type StraitState } from "../../lib/encounters/mythic";
@@ -110,7 +111,7 @@ export function ArcadeHUD({
           </h2>
           <span className="hud2-objective">
             {practice ? "Practice · " : ""}
-            {cave ? (state.zone === "cave" ? "The narrow passage" : state.zone === "collapse" ? "The collapsing hall" : "Daylight ahead") : trial.kind} · {difficultyNames[difficulty]}
+            {practice ? trial.kind : <span className="hud2-stage" data-stage={roundStage(state)}>{PROGRESSION[trial.id]?.stages[roundStage(state) - 1] ?? trial.kind}</span>} · {difficultyNames[difficulty]}
           </span>
           {(cave || isBow(state)) && (
             <div className="hud2-track" role="progressbar" aria-label={cave ? "Escape progress" : "Encounter progress"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
@@ -231,7 +232,7 @@ function SongHUD({
 
       <div className="hud2-centre">
         <span className="hud2-passage-label" title={difficultyNames[difficulty]}>
-          {practice && <span className="hud2-practice">Practice · </span>}Passage <b>{Math.round(progress * 100)}%</b>
+          {practice && <span className="hud2-practice">Practice · </span>}Passage <b>{Math.round(progress * 100)}%</b>{!practice && <span className="hud2-stage"> · {PROGRESSION[state.id as keyof typeof PROGRESSION]?.stages[roundStage(state) - 1]}</span>}
         </span>
         <div className="hud2-passage" role="progressbar" aria-label="Passage progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
           <i style={{ width: `${progress * 100}%` }} />

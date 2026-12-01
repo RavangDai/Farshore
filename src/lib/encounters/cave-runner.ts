@@ -42,6 +42,7 @@ import {
   type CaveDoctrine,
 } from "../ai/cyclops.ts";
 import { NEXT_ZONE, PLAN_AT, ZONE_NAMES, ZONE_SPAN, newHazardRecord, sectionMenu, weakestHazard, type HazardKind, type HazardRecord } from "../ai/polyphemus.ts";
+import { CAVE, PROGRESSION, tuned, type Stage } from "./progression.ts";
 import { acceptChoice, settle, type ChoiceAction, type PendingDecision } from "../arcade/decisions.ts";
 import type { AttemptSummary, OpponentPlan } from "../arcade/arcade.ts";
 
@@ -256,6 +257,9 @@ function random(s: CaveState) {
 export function zoneFor(progress: number): CaveZone {
   return progress < 0.4 ? "cave" : progress < 0.78 ? "collapse" : "daylight";
 }
+
+/** The cave's stage (progression.ts) is its section; practice stays in the first. */
+export const caveStage = (s: Pick<CaveState, "zone" | "practice">): Stage => (s.practice ? 1 : s.zone === "cave" ? 1 : s.zone === "collapse" ? 2 : 3);
 
 export function newCave(
   difficulty: Difficulty,
@@ -797,6 +801,7 @@ export function tickCave(state: CaveState, delta: number): CaveState {
   s.elapsed += dt;
   const progress = caveProgress(s);
   s.zone = zoneFor(progress);
+  if (s.zone !== state.zone && !s.practice) s.feedback = PROGRESSION.cyclops.announce[caveStage(s) - 2];
   if (s.modelDecisions) planSections(s, progress, state.zone);
 
   // Speed ramps across the escape so the final stretch feels desperate.
@@ -885,7 +890,7 @@ export function tickCave(state: CaveState, delta: number): CaveState {
   // --- Spawning ----------------------------------------------------------
   // Spacing is expressed in metres so a faster runner still gets the same
   // reaction distance, which is what keeps the ramp fair.
-  const spacing = byTier(s.difficulty, 46, 40, 35) * (s.zone === "collapse" ? 0.88 : 1);
+  const spacing = s.practice ? byTier(s.difficulty, 46, 40, 35) * (s.zone === "collapse" ? 0.88 : 1) : tuned(CAVE.spacingM, s.difficulty, caveStage(s));
   const furthest = s.obstacles.reduce((max, o) => Math.max(max, o.z), -Infinity);
   if (!Number.isFinite(furthest) || s.spawnZ - furthest >= spacing) spawnWave(s);
 
@@ -947,7 +952,7 @@ export function tickCave(state: CaveState, delta: number): CaveState {
       s.doctrine ?? undefined,
     );
     applyAction(s, action);
-    s.think = byTier(s.difficulty, 3400, 2750, 2300);
+    s.think = s.practice ? byTier(s.difficulty, 3400, 2750, 2300) : tuned(CAVE.throwEveryMs, s.difficulty, caveStage(s));
   }
 
   // --- Conclusion -------------------------------------------------------

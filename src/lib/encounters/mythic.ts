@@ -3,6 +3,7 @@ import { acceptChoice, settle, type ChoiceAction, type DecisionMenu, type Pendin
 import { bowMenu, errorScale, intendedAim, intentOf, type BowPhysics } from "../ai/antinous.ts";
 import { BLOCK_SHOT_CAP } from "../ai/ithaca.ts";
 import { commitDecision, logEvent, newRuntime, recordOutcome, type AIRuntime, type Reading } from "../ai/types.ts";
+import { BOW_RAMP, CIRCE, PROGRESSION, stageOfCount, stageOfShare, tuned } from "./progression.ts";
 import { newSong, songAction, songStatus, songTick, type SongState } from "./sirens-rhythm.ts";
 import { newStrait, straitAction, straitStatus, straitTick, type StraitState } from "./scylla-boss.ts";
 export type { Attack, StraitJudge, StraitState } from "./scylla-boss.ts";
@@ -298,7 +299,10 @@ export function bowScoreShown(s: BowState) {
     rivalShots: his ? s.rivalShots.slice(0, -1) : s.rivalShots,
   };
 }
-function setWind(s: BowState) { s.wind = Math.round((roll(s) - .5) * [40, 80, 110][tierOf(s.difficulty)]); }
+/** The bow's stage: arrows 1-2, 3-4, then the last (progression.ts). Practice keeps the first. */
+const bowStage = (s: BowState) => (s.practice ? 1 : stageOfCount(s.turn, BOW.turns));
+/** A new draught for the next arrow; it can blow harder as the contest goes on. */
+function setWind(s: BowState) { s.wind = Math.round((roll(s) - .5) * tuned(BOW_RAMP.windRange, s.difficulty, bowStage(s))); }
 function letDown(s: BowState) { s.drawing = false; s.pull = 0; s.draw = 0; s.aim.tension = 0; }
 function loose(s: BowState) {
   const sway = bowSway(s);
@@ -359,8 +363,10 @@ function rivalShot(s: BowState) {
   // axes a shot on easy, medium and hard. A showy half-draw is looser still,
   // a steady half-allowance tighter.
   const openings = BOW.opening[tier] / BOW.perSight, widen = errorScale(intent.kind);
-  aim.aim += (roll(s) - .5) * 2 * [2.6, 1.8, 1.4][tier] * openings * widen;
-  aim.elevation += (roll(s) - .5) * 2 * [1.5, 1.1, 0.9][tier] * openings * widen;
+  // His hand steadies as the contest goes on (progression.ts), by the same share sideways and up.
+  const steadier = tuned(BOW_RAMP.rivalError, s.difficulty, bowStage(s)) / [2.6, 1.8, 1.4][tier];
+  aim.aim += (roll(s) - .5) * 2 * [2.6, 1.8, 1.4][tier] * steadier * openings * widen;
+  aim.elevation += (roll(s) - .5) * 2 * [1.5, 1.1, 0.9][tier] * steadier * openings * widen;
   s.rivalAim = aim; s.shot = archeryShot(aim, s.wind, 0, "rival", s.difficulty);
   if (intent.kind === "block") s.shot.rings = Math.min(BLOCK_SHOT_CAP, s.shot.rings);
   const rings = s.shot.rings, axes = `${rings} axe${rings === 1 ? "" : "s"}`;
@@ -441,9 +447,12 @@ export function tickMythic(state: MythicState, delta: number): MythicState {
       else if (s.turn >= (s.practice ? 4 : [32, 26, 22][tier])) end(s, s.practice, s.practice ? "Stealth practice complete." : "The cave door closes. Dash when you have an open path.");
     }
   } else if (s.id === "circe") {
+    // The brew quickens in thirds of the clock (progression.ts): less time to place, and Circe brews faster.
+    const length = s.practice ? 25000 : 120000, stage = s.practice ? 1 : stageOfShare(s.elapsed / length), was = s.practice ? 1 : stageOfShare((s.elapsed - dt) / length);
+    if (stage > was) s.feedback = PROGRESSION.circe.announce[stage - 2];
     s.timer += dt; s.rivalTimer += dt;
-    if (s.timer >= [8000, 6200, 4600][tier]) potionDrop(s, false);
-    if (!s.done && s.rivalTimer >= [6500, 5400, 4400][tier]) potionDrop(s, true);
+    if (s.timer >= tuned(CIRCE.yourDropMs, s.difficulty, stage)) potionDrop(s, false);
+    if (!s.done && s.rivalTimer >= tuned(CIRCE.herDropMs, s.difficulty, stage)) potionDrop(s, true);
     // Long duels finish on a visible score comparison; no unbounded demonstration.
     if (!s.done && s.elapsed >= (s.practice ? 25000 : 120000)) end(s, s.practice || s.score > s.rivalScore, `Brew time is over. You ${s.score}, Circe ${s.rivalScore}. ${s.score > s.rivalScore ? "Your crew is free." : "Circe holds the spell. A tie belongs to the defending enchantress."}`);
   } else if (s.id === "bow") {
@@ -458,7 +467,7 @@ export function tickMythic(state: MythicState, delta: number): MythicState {
     }
     else if (s.phase === "review" && s.timer >= BOW.flightMs + BOW.resultMs) {
       if (s.turn >= (s.practice ? 1 : BOW.turns)) end(s, s.practice || s.score > s.rivalScore, `Final score: Odysseus ${s.score}, Antinous ${s.rivalScore}. ${s.score > s.rivalScore ? "The bow remembers its king." : "Antinous wins ties. Read the draught and draw fully."}`);
-      else { s.turn++; setWind(s); s.phase = "player"; s.timer = 0; s.feedback = s.blocked ? `Your arrow ${s.turn} of ${BOW.turns}. Axe ${s.blocked} has Antinous' arrow in it: its opening is narrower. Read the new draught.` : `Your arrow ${s.turn} of ${BOW.turns}. The draught has changed: read the wind, then draw.`; }
+      else { const was = bowStage(s); s.turn++; setWind(s); s.phase = "player"; s.timer = 0; const now = bowStage(s), lift = now > was ? ` ${PROGRESSION.bow.announce[now - 2]}` : ""; s.feedback = s.blocked ? `Your arrow ${s.turn} of ${BOW.turns}. Axe ${s.blocked} has Antinous' arrow in it: its opening is narrower. Read the new draught.` : `Your arrow ${s.turn} of ${BOW.turns}. The draught has changed: read the wind, then draw.`; s.feedback += lift; }
     }
   }
   return s;

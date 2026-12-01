@@ -21,6 +21,7 @@
 // same clock, so a press is judged at the instant it was made rather than at
 // the next simulation step.
 
+import { PROGRESSION, SIRENS, stageOfCount, tuned } from "./progression.ts";
 import type { Difficulty, OpponentPlan } from "../arcade/arcade.ts";
 import { acceptChoice, settle, type ChoiceAction, type PendingDecision } from "../arcade/decisions.ts";
 import { newRuntime, type AIRuntime } from "../ai/types.ts";
@@ -219,8 +220,13 @@ function openSectionMenu(s: SongState, section: number) {
 }
 
 /** Lay `notes` out as a section of the chart starting at `start`. */
-export function chartSection(notes: SongNote[], section: number, start: number, beat: number, difficulty: Difficulty, practice: boolean, nextId: number, rand: () => number): ChartNote[] {
+export function chartSection(notes: SongNote[], section: number, start: number, beat: number, difficulty: Difficulty, practice: boolean, nextId: number, rand: () => number, sections = rhythmTuning(difficulty, practice).sections): ChartNote[] {
   const t = rhythmTuning(difficulty, practice);
+  // The song grows as it goes (progression.ts): later verses add pickups, runs and chords. Practice keeps the difficulty's own.
+  const stage = practice ? 1 : stageOfCount(section, sections);
+  const pickups = practice ? t.pickups : tuned(SIRENS.pickups, difficulty, stage) > 0;
+  const runs = practice ? (t.runs ? 1 : 0) : tuned(SIRENS.runs, difficulty, stage);
+  const chordChance = practice ? (t.chords ? 0.75 : 0) : tuned(SIRENS.chordChance, difficulty, stage);
   const out: ChartNote[] = [];
   // Every difficulty opens gently: the first section is played at half density.
   const step = section === 1 ? 2 : 1 / t.density;
@@ -240,14 +246,15 @@ export function chartSection(notes: SongNote[], section: number, start: number, 
     push(at, note.lane);
     if (section === 1) continue;
     // Medium and Hard: a pickup on the off-beat before every fourth note.
-    if (t.pickups && i % 4 === 3) {
+    if (pickups && i % 4 === 3) {
       const next = melody[(i + 1) % melody.length];
       if (!next.rest && next.lane !== note.lane) push(at + beat / 2, (note.lane + 2) % 4 === next.lane ? (note.lane + 1) % 4 : (note.lane + 2) % 4);
     }
     // Hard: a run of eighth notes in the second half of every other bar.
-    if (t.runs && i % 8 === 5) push(at + beat / 2, (note.lane + 1) % 4);
+    if (runs >= 1 && i % 8 === 5) push(at + beat / 2, (note.lane + 1) % 4);
+    if (runs >= 2 && i % 8 === 1) push(at + beat / 2, (note.lane + 3) % 4);
     // Hard: now and then two strings at once, always two lanes apart.
-    if (t.chords && i % 6 === 2 && rand() < 0.75) push(at, (note.lane + 2) % 4);
+    if (chordChance > 0 && i % 6 === 2 && rand() < chordChance) push(at, (note.lane + 2) % 4);
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -269,7 +276,7 @@ function placeNext(s: SongState) {
     const rhythm = {
       commitMs: lead,
       describe: (chosen: { notes: SirenNote[]; label: string; complexity: number }) => {
-        const preview = chartSection(chosen.notes, section, start, s.beat, s.difficulty, s.practice, 0, () => 0.5);
+        const preview = chartSection(chosen.notes, section, start, s.beat, s.difficulty, s.practice, 0, () => 0.5, s.sections);
         const placed = preview.length;
         const lanes = NOTE_NAMES.map((name, lane) => `${name} ${placed ? Math.round((preview.filter(n => n.lane === lane).length / placed) * 100) : 0}%`).join(", ");
         return {
@@ -295,7 +302,7 @@ function placeNext(s: SongState) {
   }
   s.composition = null;
   s.decision = null;
-  const placed = chartSection(notes, section, start, s.beat, s.difficulty, s.practice, s.nextId, () => roll(s));
+  const placed = chartSection(notes, section, start, s.beat, s.difficulty, s.practice, s.nextId, () => roll(s), s.sections);
   s.nextId += placed.length + 1;
   s.chart.push(...placed);
   s.written[section] = { notes, label, decisionId };
@@ -403,7 +410,7 @@ export function songTick(state: SongState, delta: number): SongState {
     s.laneMisses[note.lane]++;
     s.combo = 0;
     s.multiplier = 1;
-    s.temptation = Math.min(100, s.temptation + t.missTemptation);
+    s.temptation = Math.min(100, s.temptation + (s.practice ? t.missTemptation : tuned(SIRENS.missTemptation, s.difficulty, stageOfCount(Math.max(1, note.section), s.sections))));
     judge(s, note, note.lane, "miss", note.at, 0);
     s.feedback = "Missed. The song pulls at the ship.";
   }
@@ -419,7 +426,8 @@ export function songTick(state: SongState, delta: number): SongState {
     if (section >= 1) {
       s.phase = "song";
       s.notes = s.written[section]?.notes ?? [];
-      s.feedback = section === 1 ? "The song begins. Keep the combo going." : `Section ${section} of ${s.sections}.`;
+      const lift = !s.practice && section > 1 && stageOfCount(section, s.sections) > stageOfCount(section - 1, s.sections) ? ` ${PROGRESSION.sirens.announce[stageOfCount(section, s.sections) - 2]}` : "";
+      s.feedback = section === 1 ? "The song begins. Keep the combo going." : `Section ${section} of ${s.sections}.${lift}`;
     }
   }
   // Drop notes long past, so the chart stays small; the section playing keeps

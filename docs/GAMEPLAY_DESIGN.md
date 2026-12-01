@@ -2,6 +2,41 @@
 
 Eight encounters, each a distinct arcade genre, connected by a voyage from Troy to Ithaca. This document describes mechanics, controls, scoring and win/lose conditions as implemented. Where an encounter has been fully rebuilt this session, that is noted; the other seven retain their pre-existing, tested mechanics, described as they stand.
 
+## Progressive difficulty (2026-11-30)
+
+Every trial now grows harder as it is played, in three named stages, and Easy, Medium and Hard each climb at their own rate. One table per trial in `src/lib/encounters/progression.ts` holds, for each difficulty, the value of each tuning in stages 1, 2 and 3. The engines play by it, and the AI Lab's *Difficulty* tab draws the same table.
+
+**The rules:**
+- Stage 1 is where each difficulty always started.
+- A round only ever gets harder (`tests/progression.test.mjs` checks every tuning).
+- At every stage Medium is at least as hard as Easy, and Hard at least as hard as Medium.
+- No stage breaks a fairness guarantee:
+  - a thrown boulder keeps its full warning;
+  - a raft strike is still only thrown with a verified safe hop and at least 1.5 s of warning;
+  - every wind gate stays at least 90 px wider than the ship;
+  - the strongest draught in Ithaca can still be aimed into.
+- Practice stays in stage 1.
+- The Rescue Race, the Lotus Hunt and the PPO training keep the garden the policy learned.
+
+When a stage begins, the round says so: a banner names it with one line ("The gale rises. The gates narrow."), beside the lyre for the Sirens so no note is hidden, and fading to half strength after its first second elsewhere. The HUD shows the stage beside the difficulty.
+
+| Trial | Stages advance with | What tightens |
+|---|---|---|
+| Lotus-Eaters | sailors brought home | guardians step faster (Hard 600 → 495 ms) and chase from further off; Easy's guardians, which only patrolled, begin to chase for the last two sailors |
+| Cyclops' Cave | its three sections | Polyphemus' pause between attacks (Hard 2.3 → 1.75 s) and the spacing of hazard waves (35 → 28 m); his warnings are unchanged |
+| Aeolus | time at sea | gates narrow (Hard 155 → 130 px), move faster, come closer together and swing wider; the wind strengthens, and Easy gains a light wind in the storm |
+| Circe | thirds of the clock | your time to place a potion (Hard 4.6 → 3.6 s) and Circe's pace |
+| Sirens' Passage | verses of the song | later verses add pickups, eighth-note runs and chords, and a miss costs more temptation; the tempo never changes mid-song |
+| Scylla & Charybdis | its three phases (unchanged) | shorter warnings and rests, a stronger pull |
+| Calypso | crossings (1-2, 3-4, the last) | faster currents (Hard 0.44 → 0.56 tiles/s), more frequent and slightly shorter-warned lightning |
+| Ithaca | arrows (1-2, 3-4, the last) | a stronger possible draught, and Antinous' hand steadies (on Medium and Hard) |
+
+**Checked by simulation** (2026-11-30):
+- A scripted pilot with 120 ms and 200 ms reactions clears Aeolus on every difficulty and tactic.
+- A careful raft-hopper clears Calypso on every difficulty and tactic; its log shows the currents quickening at crossings 3 and 5.
+- The shipped PPO policy still rescues every crew in the ramped Lotus garden on all three difficulties over 24 gardens. The ramp shows on Easy and Medium as more catches and slower rescues (Easy 13 s and no catches before, 29 s and 0.46 catches after).
+- The Antinous test still finds him sharper on Hard than on Easy.
+
 ## Shared structure
 
 - **Difficulty**: Easy / Medium / Hard, chosen per attempt, selectable independently of campaign progress once an island is unlocked.

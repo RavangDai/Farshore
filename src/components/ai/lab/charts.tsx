@@ -41,12 +41,12 @@ export function LegendKey({ shape, color, children }: { shape: Shape; color: str
   return <span className="lab-key"><svg width="14" height="14" aria-hidden="true"><Marker shape={shape} x={7} y={7} r={4.5} color={color} ring="transparent" /></svg>{children}</span>;
 }
 
-/** Round numbers for an axis that starts at zero. */
-function ticks(max: number, count = 4) {
-  if (max <= 0) return [0, 1];
-  const raw = max / count, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) ?? raw;
-  const top = Math.ceil(max / step) * step;
-  return Array.from({ length: Math.round(top / step) + 1 }, (_, i) => +(i * step).toFixed(6));
+/** Round numbers for an axis from `min` (zero unless a fitted axis asks otherwise). */
+function ticks(max: number, count = 4, min = 0) {
+  if (max <= min) return [min, min + 1];
+  const raw = (max - min) / count, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) ?? raw;
+  const bottom = Math.floor(min / step) * step, top = Math.ceil(max / step) * step;
+  return Array.from({ length: Math.round((top - bottom) / step) + 1 }, (_, i) => +(bottom + i * step).toFixed(6));
 }
 
 type Tip = { x: number; y: number; body: ReactNode } | null;
@@ -59,21 +59,36 @@ function Tooltip({ tip, width }: { tip: Tip; width: number }) {
 export type LineSeries = { id: string; label: string; color: string; shape: Shape; points: { x: number; y: number; note?: string }[] };
 
 /** Values over runs, one line per series. x is the run number; y starts at zero. */
-export function LineChart({ series, height = 220, yLabel, xLabel, format = v => `${Math.round(v)}` }: { series: LineSeries[]; height?: number; yLabel: string; xLabel: string; format?: (v: number) => string }) {
+export function LineChart({ series, height = 220, yLabel, xLabel, format = v => `${Math.round(v)}`, fit = false, xNames }: { series: LineSeries[]; height?: number; yLabel: string; xLabel: string; format?: (v: number) => string;
+  /** Fit the value axis to the data instead of starting at zero: for curves whose change, not size, is the point. */
+  fit?: boolean;
+  /** Names for the x positions, in place of the numbers. */
+  xNames?: Record<number, string>;
+}) {
   const [ref, width] = useWidth<HTMLDivElement>(), [hover, setHover] = useState<number | null>(null);
   const pad = { l: 44, r: series.length > 1 && series.length <= 4 ? 64 : 16, t: 12, b: 34 };
   const xs = [...new Set(series.flatMap(s => s.points.map(p => p.x)))].sort((a, b) => a - b);
-  const maxX = Math.max(1, ...xs), minX = Math.min(maxX, ...xs), maxY = Math.max(1, ...series.flatMap(s => s.points.map(p => p.y)));
-  const yt = ticks(maxY), top = yt[yt.length - 1], iw = Math.max(10, width - pad.l - pad.r), ih = height - pad.t - pad.b;
-  const X = (x: number) => pad.l + (maxX === minX ? iw / 2 : ((x - minX) / (maxX - minX)) * iw), Y = (y: number) => pad.t + ih - (y / top) * ih;
+  const ys = series.flatMap(s => s.points.map(p => p.y));
+  const maxX = Math.max(1, ...xs), minX = Math.min(maxX, ...xs), maxY = Math.max(fit ? -Infinity : 1, ...ys), minY = fit ? Math.min(...ys) : 0;
+  // A fitted axis leaves a little room below the lowest value, but never dips below zero for values that cannot.
+  const floor = fit ? Math.max(minY >= 0 ? 0 : -Infinity, minY - (maxY - minY || Math.abs(maxY) || 1) * 0.12) : 0;
+  const yt = ticks(maxY, 4, floor), bottom = yt[0], top = yt[yt.length - 1], iw = Math.max(10, width - pad.l - pad.r), ih = height - pad.t - pad.b;
+  const X = (x: number) => pad.l + (maxX === minX ? iw / 2 : ((x - minX) / (maxX - minX)) * iw), Y = (y: number) => pad.t + ih - ((y - bottom) / (top - bottom || 1)) * ih;
   const xTicks = xs.length <= 12 ? xs : xs.filter((_, i) => i % Math.ceil(xs.length / 10) === 0);
+  // Direct labels at the line ends, pushed apart where lines end close together.
+  const labelY = new Map<string, number>();
+  {
+    const ends = series.map(s => ({ id: s.id, y: Y([...s.points].sort((a, b) => a.x - b.x).at(-1)?.y ?? 0) })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+    for (const e of ends) labelY.set(e.id, e.y);
+  }
   const at = hover === null ? null : xs.reduce((best, x) => (Math.abs(X(x) - hover) < Math.abs(X(best) - hover) ? x : best), xs[0]);
-  const tip: Tip = at === null ? null : { x: X(at), y: pad.t, body: <><b>{xLabel} {at}</b>{series.map(s => { const p = s.points.find(q => q.x === at); return p ? <span key={s.id}><LegendKey shape={s.shape} color={s.color}>{s.label}</LegendKey><em>{format(p.y)}</em>{p.note && <small>{p.note}</small>}</span> : null; })}</> };
+  const tip: Tip = at === null ? null : { x: X(at), y: pad.t, body: <><b>{xNames?.[at] ?? `${xLabel} ${at}`}</b>{series.map(s => { const p = s.points.find(q => q.x === at); return p ? <span key={s.id}><LegendKey shape={s.shape} color={s.color}>{s.label}</LegendKey><em>{format(p.y)}</em>{p.note && <small>{p.note}</small>}</span> : null; })}</> };
   return <div ref={ref} className="lab-chart" style={{ height }}>
     {width > 0 && <svg width={width} height={height} role="img" aria-label={`${yLabel} by ${xLabel.toLowerCase()}`} onPointerMove={e => setHover(e.clientX - e.currentTarget.getBoundingClientRect().left)} onPointerLeave={() => setHover(null)}>
       {yt.map(v => <g key={v}><line x1={pad.l} x2={pad.l + iw} y1={Y(v)} y2={Y(v)} className="lab-grid" /><text x={pad.l - 8} y={Y(v)} className="lab-axis" textAnchor="end" dominantBaseline="middle">{format(v)}</text></g>)}
-      {xTicks.map(x => <text key={x} x={X(x)} y={height - pad.b + 16} className="lab-axis" textAnchor="middle">{x}</text>)}
-      <text x={pad.l + iw / 2} y={height - 4} className="lab-axis-title" textAnchor="middle">{xLabel}</text>
+      {xTicks.map(x => <text key={x} x={X(x)} y={height - pad.b + 16} className="lab-axis" textAnchor="middle">{xNames?.[x] ?? x}</text>)}
+      {!xNames && <text x={pad.l + iw / 2} y={height - 4} className="lab-axis-title" textAnchor="middle">{xLabel}</text>}
       <text x={12} y={pad.t + ih / 2} className="lab-axis-title" textAnchor="middle" transform={`rotate(-90 12 ${pad.t + ih / 2})`}>{yLabel}</text>
       {at !== null && <line x1={X(at)} x2={X(at)} y1={pad.t} y2={pad.t + ih} className="lab-cross" />}
       {series.map(s => {
@@ -82,7 +97,7 @@ export function LineChart({ series, height = 220, yLabel, xLabel, format = v => 
         return <g key={s.id}>
           {pts.length > 1 && <polyline points={pts.map(p => `${X(p.x)},${Y(p.y)}`).join(" ")} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
           {pts.map(p => <Marker key={p.x} shape={s.shape} x={X(p.x)} y={Y(p.y)} color={s.color} r={p.x === at ? 5.5 : 4} />)}
-          {series.length > 1 && series.length <= 4 && last && <text x={X(last.x) + 10} y={Y(last.y)} className="lab-direct" dominantBaseline="middle">{s.label}</text>}
+          {series.length > 1 && series.length <= 4 && last && <text x={X(last.x) + 10} y={labelY.get(s.id) ?? Y(last.y)} className="lab-direct" dominantBaseline="middle">{s.label}</text>}
         </g>;
       })}
     </svg>}

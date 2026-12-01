@@ -1,12 +1,14 @@
 import { type TrialId, type LegacyTrialId, type Difficulty, type OpponentPlan, type AttemptSummary } from "./arcade.ts";
-import { newMythic, mythicAction, tickMythic, mythicSummary, type BowState, type MythicState, type SongState, type Action, type StraitState } from "../encounters/mythic.ts";
-import { newAdventure, adventureAction, tickAdventure, adventureSummary, mazePath, type AdventureState, type AdventureAction, type AdventureId } from "../encounters/odyssey-games.ts";
+import { BOW, newMythic, mythicAction, tickMythic, mythicSummary, type BowState, type MythicState, type SongState, type Action, type StraitState } from "../encounters/mythic.ts";
+import { stageOfCount, stageOfShare, type Stage } from "../encounters/progression.ts";
+import { newAdventure, adventureAction, tickAdventure, adventureSummary, adventureStage, mazePath, type AdventureState, type AdventureAction, type AdventureId } from "../encounters/odyssey-games.ts";
 import {
   newCave,
   caveAction,
   caveChoice,
   tickCave,
   caveSummary,
+  caveStage,
   type CaveInput,
   type CaveState,
 } from "../encounters/cave-runner.ts";
@@ -38,7 +40,7 @@ export function createGame(
   // earlier lane engine is still covered by its own regression tests.
   if (id === "cyclops" && !originalCave) return newCave(difficulty, plan, practice, seed, { modelDecisions });
   return usesAdventure(id) && !(originalCave && id === "cyclops")
-    ? newAdventure(id as AdventureId, difficulty, plan, practice, seed)
+    ? newAdventure(id as AdventureId, difficulty, plan, practice, seed, { ramp: true })
     : newMythic(id as LegacyTrialId, difficulty, plan, practice, seed, { modelDecisions });
 }
 
@@ -74,6 +76,20 @@ export function gameSummary(s: GameState): AttemptSummary {
 /** The AI runtime for engines that expose one, for the inspector to read. */
 export const isSong = (s: GameState): s is SongState => s.id === "sirens";
 export const isStrait = (s: GameState): s is StraitState => s.id === "scylla";
+/**
+ * How far into its climb a round is: stage 1, 2 or 3 of the trial's
+ * progression (lib/encounters/progression.ts). Practice stays in stage 1.
+ */
+export function roundStage(s: GameState): Stage {
+  if (s.practice) return 1;
+  if (isCave(s)) return caveStage(s);
+  if (isAdventure(s)) return adventureStage(s);
+  if (isStrait(s)) return Math.min(3, Math.max(1, s.phase)) as Stage;
+  if (isSong(s)) return s.section >= 1 ? stageOfCount(s.section, s.sections) : 1;
+  if (isBow(s)) return stageOfCount(s.turn, BOW.turns);
+  if (s.id === "circe") return stageOfShare(s.elapsed / 120000);
+  return 1;
+}
 export const aiRuntimeOf = (s: GameState): AIRuntime | null => (isCave(s) || isBow(s) || isSong(s) || isStrait(s) ? s.ai : null);
 
 /** The menu an engine is waiting on the model to choose from, if any. */

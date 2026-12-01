@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, LogOut, Play, RotateCcw, Settings as SettingsIcon } from "lucide-react";
 import { difficultyNames, planLabel, planNames, trialFor, trials, type Difficulty, type OpponentPlan, type TrialId } from "../../lib/arcade/arcade";
 import { statusLabel } from "../../lib/encounters/mythic";
-import { createGame, gameAction, tickGame, isAdventure, isBow, isCave, isSong, demonstrate, pendingMenu, type GameAction, type GameState, isStrait } from "../../lib/arcade/arcade-runtime";
+import { createGame, gameAction, tickGame, isAdventure, isBow, isCave, isSong, demonstrate, pendingMenu, roundStage, type GameAction, type GameState, isStrait } from "../../lib/arcade/arcade-runtime";
+import { PROGRESSION, type Stage } from "../../lib/encounters/progression";
 import { DecisionDirector, type ChoiceAction } from "../../lib/arcade/decisions";
 import { AthenaCounsel } from "./athena-counsel";
 import { adventureStatus } from "../../lib/encounters/odyssey-games";
@@ -141,6 +142,9 @@ export function ArcadeRound({
   callbacks.current = { onFinish, onAudio, onSpeak, onSilence, onTrace };
   const labFrame = useRef(onLabFrame);
   labFrame.current = onLabFrame;
+  // A new stage of the trial's climb is announced across the stage for a few seconds, like a new wave.
+  const [stageBanner, setStageBanner] = useState<{ stage: Stage; key: number } | null>(null);
+  const seenStage = useRef<Stage>(1);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const director = useRef<CommentaryDirector | null>(null);
@@ -642,6 +646,19 @@ export function ArcadeRound({
       </div>
     ) : null;
 
+  const stageNow = roundStage(round);
+  useEffect(() => {
+    if (stageNow <= seenStage.current) { seenStage.current = stageNow; return; }
+    seenStage.current = stageNow;
+    if (round.done) return;
+    setStageBanner({ stage: stageNow, key: Date.now() });
+    const t = window.setTimeout(() => setStageBanner(null), 3600);
+    return () => clearTimeout(t);
+    // Only a change of stage shows the banner.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageNow]);
+  const climb = PROGRESSION[id];
+
   return (
     <GameStage
       label={`${trial.title} ${practice ? "practice" : "challenge"}`}
@@ -661,6 +678,11 @@ export function ArcadeRound({
       overlay={
         <>
           {veil}
+          {stageBanner && climb && phase === "active" && <div className="fs-stage-banner" key={stageBanner.key} role="status" data-stage={stageBanner.stage} data-trial={id} data-still={still || undefined}>
+            <span className="fs-stage-banner-count">Stage {stageBanner.stage} of 3</span>
+            <b>{climb.stages[stageBanner.stage - 1]}</b>
+            <small>{climb.announce[stageBanner.stage - 2]}</small>
+          </div>}
           {phase === "active" && id !== "sirens" && id !== "scylla" && <CommentarySubtitle line={latest} id={id} still={still} />}
           {phase === "active" && isBow(round) && decisions && (
             <AthenaCounsel

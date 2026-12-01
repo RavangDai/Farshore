@@ -11,8 +11,9 @@ const summary = z.object({ won: z.boolean(), source: z.enum(["ai", "standard"]),
 const input = z.object({ trialId: z.enum(["lotus", "cyclops", "aeolus", "circe", "sirens", "scylla", "calypso", "bow"]), difficulty: z.enum(["easy", "normal", "hard"]), recent: z.array(summary).max(2) }).strict();
 export async function GET(connection?: ModelConnection) {
   const response = await modelGET(connection), status = await response.json();
-  // Every encounter is played against a model-planned rival, so the status is
-  // also the gate: no reachable model, no encounter.
+  // The Oracle and the commentary need the model, so the status is also the
+  // gate: online, no reachable model, no encounter. No-internet mode with no
+  // model here plays without AI instead.
   if (!status.aiConfigured) status.message = "No AI rival is connected. Start a model service to play.";
   const url = connection ? connection.url : process.env.FARSHORE_MODEL_URL;
   status.model = status.aiAvailable ? (connection ? connection.model : process.env.FARSHORE_MODEL_NAME) : null;
@@ -26,9 +27,10 @@ export async function GET(connection?: ModelConnection) {
   status.offline = offline;
   if (offline.on) status.message = status.aiAvailable
     ? `No-internet mode: everything runs on this computer, with ${status.model} through Ollama.`
-    : `No-internet mode is on, but ${offlineConnection().model} is not answering through Ollama on this computer. ${status.message}`;
+    // With no model here, the trials still play, without AI (src/lib/ai/offline.ts, playsWithoutModel).
+    : `No-internet mode: no model is answering on this computer, so you play without AI. The rivals play as always, but the Oracle asks no question and nobody comments. Start Ollama with ${offlineConnection().model} to bring them back.`;
   else if (!status.aiAvailable && offline.available && url && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url))
-    status.message = `${status.message} No internet? Turn on No-internet mode in Settings to play with Ollama on this computer.`;
+    status.message = `${status.message} No internet? Turn on No-internet mode in Settings to play on this computer, without AI if no model runs here.`;
   return Response.json(status, { headers: { "Cache-Control": "no-store" } });
 }
 export async function POST(request: Request, connection?: ModelConnection) {

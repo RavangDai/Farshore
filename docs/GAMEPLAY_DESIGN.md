@@ -5,7 +5,8 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 ## Shared structure
 
 - **Difficulty**: Easy / Medium / Hard, chosen per attempt, selectable independently of campaign progress once an island is unlocked.
-- **The rival**: every attempt is played against a model-planned rival. At the briefing a connected model reads your last two attempts and picks one of the encounter's two plans, and the plan changes how the rival plays. In Cyclops' Cave, Sirens' Passage and the Palace of Ithaca the model also decides during play, choosing from menus the game has checked are fair. See `AI_ARCHITECTURE.md`.
+- **The rival**: every attempt is played against a rival that plays by the game's rules. At the briefing the game reads your last two attempts and picks one of the encounter's two tactics (`gamePlan`): the gentler after two losses in a row, the sharper otherwise. The tactic changes how the rival plays. During play the rival's moves come from its engine: pathfinding, forecasts and menus of fair options scored by the game. No language model decides anything in play. See `AI_ARCHITECTURE.md`.
+- **The language model**: it writes the Oracle's question before a campaign round, the rival's opening taunt, the live commentary (spoken by Kokoro) and the closing recap. The Sirens' song has no commentary during play. Online, a model service must be reachable to start any encounter. In no-internet mode with no model on this computer, the trials are played without AI: the same rivals, but no Oracle's question and no commentary.
 - **Medals**: gold (0 hits, 0 misses), silver (≤2 combined), bronze (any clear). `medalFor()` in `src/lib/arcade/arcade.ts`.
 - **Progression**: clearing an island unlocks the next (`unlocked()` in `src/lib/arcade/arcade.ts`). Practice and AI-demonstration runs never touch campaign state. An "Assisted" accessibility passage is available after a failed attempt, explicitly confirmed, and earns no medal.
 - **Saves**: per-device by default; versioned and validated (`readArcade`, `validSummary`) so a corrupted or tampered save is rejected rather than silently accepted.
@@ -20,7 +21,7 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 
 **Controls**: WASD / arrows, one tile per press (170ms move cooldown).
 
-**AI**: guardians patrol waypoints and, from Medium up, pursue with A* once they detect you. The model's plan shapes the second guardian. Under *pincer* it circles round to cut you off from the far side; under *undertow* it takes the junction ahead, or the path home while you carry a sailor. It may hold one spot for at most four steps before it patrols again.
+**AI**: guardians patrol waypoints and, from Medium up, pursue with A* once they detect you. The briefing tactic shapes the second guardian from Medium up. Under *pincer* it circles round to cut you off from the far side; under *undertow* it takes the junction ahead, or the path home while you carry a sailor. It may hold one spot for at most four steps before it patrols again.
 
 **Win/lose**: win by delivering the required number of sailors before the duration elapses; a caught player (guardian collision without moly active) drops any carried sailor and returns to the ship, costing a life — three hits ends the attempt.
 
@@ -47,7 +48,7 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 
 **Procedural generation**: waves are built from a weighted pattern table, then validated by `patternIsFair()` — any pattern that would close every lane without an answerable escape is rejected and retried (up to 8 attempts) or trimmed down to something survivable before it ever reaches the world. See `AI_ARCHITECTURE.md` §4 for the matching guarantee on the opponent's own attacks.
 
-**AI**: in a live round the briefing plan sets Polyphemus' doctrine for the narrow passage. Most of the way through each section, the model picks the doctrine for the next one from those the difficulty allows: *Lane rotation* (Easy), *Hunt your lane* (all tiers), *Cut off your next move* (Medium, Hard), *Press your weak spot* (Hard). The doctrine changes how throws are scored and which hazard type single hazards lean toward, never the warning time or the escape-lane guarantee.
+**AI**: Polyphemus aims each throw by the game's rules: on Easy he tracks the lane you are in; on Medium and Hard he forecasts where you will be when the boulder lands (a Markov model of your lane changes) and weighs the lanes you escape worst. Every throw is telegraphed and always leaves an escape lane. The section doctrines (*Lane rotation*, *Hunt your lane*, *Cut off your next move*, *Press your weak spot*) belong to the switched-off design in which the model picked one per section; see `AI_ARCHITECTURE.md`.
 
 **Win/lose**: survive to the end of the duration (daylight) to win. Three hits, or the chase gap reaching zero, ends the attempt. A committed boulder throw is always telegraphed (1.25–2.05s depending on difficulty) and the target lane is locked for that whole window.
 
@@ -63,7 +64,7 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 
 **Controls**: Space / Up / W to lift; gravity pulls the ship down otherwise.
 
-**AI**: fixed wind (Easy), a time-varying wind field (Medium) and adaptive counter-gusts (Hard). The model's plan chooses the pressure: *pincer* swings the gate openings higher and lower, while *undertow* brings counter-gusts that answer your lift rhythm from Medium up.
+**AI**: fixed wind (Easy), a time-varying wind field (Medium) and adaptive counter-gusts (Hard). The briefing tactic chooses the pressure: *pincer* swings the gate openings higher and lower, while *undertow* brings counter-gusts that answer your lift rhythm from Medium up.
 
 **Win/lose**: colliding with a gate's edge costs a life; three hits ends the attempt. Collecting a blessing while passing a gate untouched earns a perfect-passage bonus.
 
@@ -76,6 +77,8 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 **Note on genre**: the original design brief called for a Bomberman-style arena. This codebase's established, tested implementation is a competitive falling-potion duel against Circe, matching three potions to clear lines, with moly purifying swine and sending curse blocks to her board. This session preserved that existing, working design rather than replacing it with an unbuilt genre, per the standing instruction to keep an established design unless clearly inadequate — the duel is a complete, winnable game with real stakes (a full board ends the attempt) and a genuine opponent.
 
 **Controls**: A/D or arrows to choose a column, W to rotate, Space to drop.
+
+**AI**: Circe places each potion by searching her moves: she scores every column and rotation by lines cleared, curses earned and the height of her stacks, and looks one piece further ahead. The briefing tactic decides her curses: *chain* sends them at once; *hoard* banks them until she holds four or your board is crowded.
 
 **Win/lose**: outscore Circe before the clock runs out, or empty her board; losing means your own board fills to the top.
 
@@ -101,7 +104,7 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 
 **Scoring**: Perfect +150, Good +75, times the combo multiplier (×1, rising by one every ten unbroken hits, up to ×4). A miss breaks the combo and raises temptation; a press on an empty lane raises it a little but keeps the combo; every hit lowers it slightly.
 
-**AI**: the composition controller (`src/lib/ai/sirens.ts`) writes the song one verse ahead. As each verse begins, the one before it is learned from (which lanes were struck and which slipped) and the controller scores the patterns it could sing in the next: staircase, mirror, pedal, syncopated, the weave of your weakest lane, and more. The best fair ones go to the model as a menu while the verse plays. When the next verse must be placed, a couple of beats before its first note appears, the model's pick is used if it has arrived and the controller's top pattern otherwise. Play never waits, and nothing is asked per note. The pattern is laid out on the chart by difficulty (density, pickups, runs, chords); no pattern puts more than half its notes on your weakest lane. The plan leans the choice: *swell* toward the weave, *echo* toward syncopated patterns.
+**AI**: the composition controller (`src/lib/ai/sirens.ts`) writes the song one verse ahead. As each verse begins, the one before it is learned from (which lanes were struck and which slipped) and the controller scores the patterns it could sing in the next: staircase, mirror, pedal, syncopated, the weave of your weakest lane, and more. When the next verse must be placed, a couple of beats before its first note appears, the controller plays its top-scored fair pattern. Play never waits. The pattern is laid out on the chart by difficulty (density, pickups, runs, chords); no pattern puts more than half its notes on your weakest lane. The plan leans the choice: *swell* toward the weave, *echo* toward syncopated patterns.
 
 **Audio**: the passage brings its own music on the audio clock: a frame drum on each bar, a tick on the other beats, a sung chord under each verse, and the Sirens singing each note softly as it reaches the line. Each strike sounds the lyre at its lane's pitch (C, E flat, G, B flat over C minor); a perfect strike adds a chime, a miss a dull string. The backing is scheduled 120 ms ahead on the AudioContext clock from the engine's song clock, so beats land on time however the frames fall. The trial's score music steps aside while the song plays.
 
@@ -131,7 +134,7 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 - how fast the shield reaches a warned lane;
 - how much of each warning the player spends rowing.
 
-The plans are an even floor, a ladder, leaning on the weakest lane, striking around the resting guard, alternating twin heads, combinations, and surges of Charybdis during warnings. Plans without evidence are withheld, and no plan puts more than half its strikes on one lane. The briefing plan leans the scores: *patrol* toward ladders and the guard, *pincer* toward twins and combinations, *undertow* toward surges. With a model connected, it may pick from the best four during the lull; otherwise the planner's top plan plays and the record says so.
+The plans are an even floor, a ladder, leaning on the weakest lane, striking around the resting guard, alternating twin heads, combinations, and surges of Charybdis during warnings. Plans without evidence are withheld, and no plan puts more than half its strikes on one lane. The briefing plan leans the scores: *patrol* toward ladders and the guard, *pincer* toward twins and combinations, *undertow* toward surges. The planner's top-scored plan plays, and the record says so.
 
 **Win/lose**: 100% escape wins; five hull strikes, or the ship reaching Charybdis' eye, loses.
 
@@ -147,7 +150,7 @@ The plans are an even floor, a ladder, leaning on the weakest lane, striking aro
 
 **Controls**: WASD or arrows (forward/back/strafe), Space to hop forward.
 
-**AI**: telegraphed lightning that is only thrown when a safe alternate hop is verified. The model's plan chooses the storm: *pincer* (storm watch) strikes more often at the timber you stand on; *undertow* (landing prediction) strikes where the current will carry you, from Medium up.
+**AI**: telegraphed lightning that is only thrown when a safe alternate hop is verified. The briefing tactic chooses the storm: *pincer* (storm watch) strikes more often at the timber you stand on; *undertow* (landing prediction) strikes where the current will carry you, from Medium up.
 
 **Win/lose**: falling into the sea (missing a timber) costs a life and returns the player to shore; a lightning strike on the player's timber costs a life. Three driftwood pieces, gathered one per crossing, repair one life at a safe shore.
 
@@ -170,13 +173,23 @@ The plans are an even floor, a ladder, leaning on the weakest lane, striking aro
 - a showy half-draw, only when he leads by three
 - on Medium and Hard, lodging an arrow in an axe that would actually cut your last line, never on the last arrow
 
-The model picks one while your arrow flies. A chosen block is announced before it lodges, and it is later judged by what it really cost your next arrow. His aim always carries a seeded execution error, so the model chooses what he tries, never how well it flies.
+He plays the option with the best measured score. A chosen block is announced before it lodges, and it is later judged by what it really cost your next arrow. His aim always carries a seeded execution error, so the choice sets what he tries, never how well it flies.
 
-**Ask Athena**: during your turn, ask up to three questions (typed, suggested or spoken). Athena answers only from the hall's facts, cut to the difficulty's precision, and shows which facts she used.
+**Ask Athena** (switched off since 2026-11-14): a panel where the player could ask the model up to three questions about the shot. The code and its tests remain; the round no longer shows it.
 
 Phase 2 (the palace battle against the suitors) is not implemented. Phase 1 is a complete, winnable encounter on its own.
 
 **Win/lose**: higher total axes after five arrows each wins; Antinous wins ties. Each arrow short of twelve counts against the medal.
+
+---
+
+## The Rescue Race — you against the trained AI
+
+An exhibition mode on the Lotus-Eaters briefing ("Race the trained AI"). You and a reinforcement-learning Odysseus rescue the crew from two copies of the same garden, side by side. **Files**: rules in `src/lib/encounters/lotus-race.ts`, the view in `src/components/play/lotus-race.tsx`, the model in `src/lib/ai/lotus-onnx.ts`.
+
+**The rival**: a PPO policy trained with Stable-Baselines3 on the game's own rules, exported to ONNX and run in your browser with ONNX Runtime Web. At every movement opportunity it reads its board as 193 numbers (open directions, path distances to the goal, the ship, the sailors, the guardians and moly, the safe route) and picks one of five moves: up, down, left, right or wait. No language model is involved. On 120 held-out gardens it brought all three sailors home in 94.4% of runs, against 93.6% for a guardian-aware A* and 66.7% for plain A* (`docs/ai-eval/lotus-race.md`). Training, the observation table and the garden splits are in `training/README.md`.
+
+**The race**: each board has its own guardians, and both run on one shared clock in 10 ms ticks; the clock waits for the rival's choice, so neither board runs ahead. The first to bring three sailors aboard wins. When time runs out, more sailors aboard wins, and an equal count goes to whoever reached it first. Pick the classic garden, the showcase garden with a patrolled crossing, or a new random garden. Races never change your voyage. If the model cannot load, the race shows an error and a retry, never a scripted rival.
 
 ---
 
@@ -202,4 +215,4 @@ His close calls are broken with a little randomness so no single trap works ever
 
 ## Honest status summary
 
-All eight encounters are playable, with real win and lose conditions, real scoring, and a model-planned rival whose plan changes play. In three of them (Cyclops' Cave, Sirens' Passage and the Palace of Ithaca) the model also decides live from game-checked menus, and the rival gives a debrief after the round. The other five encounters run their engines' own logic, shaped by the plan. See `AI_ARCHITECTURE.md`.
+All eight encounters are playable, with real win and lose conditions and real scoring. Every rival plays by the game's rules, with a briefing tactic chosen from your last two attempts. The language model writes the Oracle's question, the taunt, the live commentary and the closing recap, and never decides play. The one model that plays is the trained PPO Odysseus, in the Lotus Rescue Race and the Lotus Hunt. See `AI_ARCHITECTURE.md`.

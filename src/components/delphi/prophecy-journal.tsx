@@ -42,10 +42,13 @@ function Leaf({ prophecy: p, verdict, onBack }: { prophecy: Prophecy; verdict: P
  * out here from the player's own rounds each time it opens; nothing in it can
  * be marked by hand or by a model.
  */
-export function ProphecyJournal({ prophecies, attempts, verdicts, sync, onClose, onForget }: {
-  prophecies: Prophecy[]; attempts: TrialAttempt[]; verdicts: Record<string, ProphecyVerdict>; sync: SyncState; onClose: () => void; onForget: (what: "conversation" | "everything") => Promise<boolean>;
+export function ProphecyJournal({ prophecies, attempts, verdicts, record = [], sync, onClose, onForget }: {
+  prophecies: Prophecy[]; attempts: TrialAttempt[]; verdicts: Record<string, ProphecyVerdict>;
+  /** The player's recorded figures, trial by trial, as the game measured them. */
+  record?: { trial: string; name: string; facts: string[] }[];
+  sync: SyncState; onClose: () => void; onForget: (what: "conversation" | "everything") => Promise<boolean>;
 }) {
-  const [filter, setFilter] = useState<Filter>("all"), [open, setOpen] = useState<string | null>(null), [forget, setForget] = useState<"ask" | "failed" | null>(null);
+  const [filter, setFilter] = useState<Filter>("all"), [open, setOpen] = useState<string | null>(null), [forget, setForget] = useState<"ask" | "failed" | null>(null), [page, setPage] = useState<"prophecies" | "record">("prophecies");
   const root = useRef<HTMLElement>(null), lastRow = useRef<string | null>(null), state = useRef({ open, onClose });
   state.current = { open, onClose };
   const rows = useMemo(() => [...prophecies].sort((a, b) => b.at - a.at).map(p => ({ p, v: verdictFor(p, attempts, verdicts) })), [prophecies, attempts, verdicts]);
@@ -73,7 +76,13 @@ export function ProphecyJournal({ prophecies, attempts, verdicts, sync, onClose,
       <div className="dl-page">
         <button type="button" className="dl-icon dl-book-close" aria-label="Close the journal" onClick={onClose}><X size={20} strokeWidth={1.4} /></button>
         {selected ? <Leaf prophecy={selected.p} verdict={selected.v} onBack={() => setOpen(null)} /> : <>
-          <header className="dl-book-head"><LaurelBranch size={48} /><h2>Prophecy Journal</h2><LaurelBranch size={48} flip /></header>
+          <header className="dl-book-head"><LaurelBranch size={48} /><h2>{page === "record" ? "Your record" : "Prophecy Journal"}</h2><LaurelBranch size={48} flip /></header>
+          <div className="dl-filters dl-pages" role="tablist" aria-label="Journal">
+            <button type="button" role="tab" aria-selected={page === "prophecies"} aria-pressed={page === "prophecies"} onClick={() => setPage("prophecies")}>Prophecies<small>{rows.length}</small></button>
+            <button type="button" role="tab" aria-selected={page === "record"} aria-pressed={page === "record"} onClick={() => setPage("record")}>Your record<small>{record.length}</small></button>
+          </div>
+          {page === "record" ? (record.length ? <ul className="dl-record">{record.map(r => <li key={r.trial}><img src={thumbFor(r.trial as Prophecy["trial"])} alt="" draggable={false} /><div><b>{r.name}</b><ul>{r.facts.map(f => <li key={f}>{f}</li>)}</ul></div></li>)}</ul>
+            : <div className="dl-empty"><p>No round has been recorded yet.</p><p>Play a trial of the voyage and the game writes down what it measured here, the same facts Pythia may speak of.</p><SprigRule className="dl-empty-rule" /></div>) : <>
           <div className="dl-filters" role="group" aria-label="Show prophecies">{FILTERS.map(f => <button type="button" key={f} aria-pressed={filter === f} disabled={f !== "all" && count(f) === 0} onClick={() => setFilter(f)}>{f === "all" ? "All" : STATUS_LABELS[f]}<small>{count(f)}</small></button>)}</div>
           {shown.length > 0 ? <ul className="dl-rows">{shown.map(({ p, v }) => <li key={p.id}><button type="button" data-row={p.id} onClick={() => setOpen(p.id)}>
             <img src={thumbFor(p.trial)} alt="" draggable={false} />
@@ -81,6 +90,7 @@ export function ProphecyJournal({ prophecies, attempts, verdicts, sync, onClose,
             <Status status={v.status} />
           </button></li>)}</ul>
             : <div className="dl-empty"><p>{rows.length ? `No prophecy is ${STATUS_LABELS[filter as ProphecyStatus].toLowerCase()}.` : "No prophecy has been written here yet."}</p>{!rows.length && <p>Ask Pythia for one, and save the card she gives you. It will wait here until a trial proves it or breaks it.</p>}<SprigRule className="dl-empty-rule" /></div>}
+          </>}
           <footer className="dl-book-foot">
             <span>{SYNC[sync]}</span>
             {forget === null ? <button type="button" className="dl-link" onClick={() => setForget("ask")}>What the Oracle remembers</button>

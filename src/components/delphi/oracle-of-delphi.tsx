@@ -1,6 +1,6 @@
 "use client";
 import gsap from "gsap";
-import { ChevronRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import type { ArcadeSave } from "../../lib/arcade/arcade";
@@ -202,8 +202,8 @@ export function OracleOfDelphi(p: Props) {
       const named = entrance === "full" && !root.current?.hasAttribute("data-skipped");
       if (named) { setNaming(true); tl.fromTo(".dl-intro > *", { opacity: 0, y: 14, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.1, stagger: 0.28 })
         .to(".dl-intro", { opacity: 0, duration: 0.8, ease: "sine.in" }, "+=1.1").call(() => setNaming(false)); }
-      tl.fromTo(".dl-topbar", { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.8, clearProps: "opacity,transform" }, named ? "-=0.5" : 0)
-        .fromTo(".dl-panel", { opacity: 0, x: 34 }, { opacity: 1, x: 0, duration: 1, clearProps: "opacity,transform" }, "<0.1");
+      tl.fromTo(".do-bar", { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.8, clearProps: "opacity,transform" }, named ? "-=0.5" : 0)
+        .fromTo(".do-panel", { opacity: 0, x: 34 }, { opacity: 1, x: 0, duration: 1, clearProps: "opacity,transform" }, "<0.1");
     }, root);
     return () => ctx.revert();
   }, [open, still, entrance, memory]);
@@ -212,11 +212,8 @@ export function OracleOfDelphi(p: Props) {
 
   const shown = useMemo(() => data.turns.filter(t => t.id !== holding).slice(-40), [data.turns, holding]);
   const asks = useMemo(() => suggestions(a), [a]);
-  const recorded = useMemo(() => {
-    if (p.model.status !== "offline") return [];
-    const focus = a.lastLost ?? a.hardest ?? a.lastPlayed;
-    return focus ? evidenceFor(focus).slice(0, 4).map(e => `${focus.name}: ${e.text}`) : [];
-  }, [a, p.model.status]);
+  // The player's record, trial by trial, kept in the journal: the same facts Pythia may cite.
+  const record = useMemo(() => a.attempted.map(id => ({ trial: id, name: a.profiles[id].name, facts: evidenceFor(a.profiles[id]).map(e => e.text) })).filter(r => r.facts.length), [a]);
   const blocked = journal || !!card;
   // Opening an overlay makes the interface inert, which drops its focus: where it was is noted first and given back after.
   const returnTo = useRef<HTMLElement | null>(null);
@@ -228,13 +225,13 @@ export function OracleOfDelphi(p: Props) {
     {!open && !still && <button type="button" className="dl-skip" onClick={() => { setSkipped(true); setOpen(true); }}>Skip</button>}
 
     <div className="dl-interface" inert={blocked || !open}>
-      <header className="dl-topbar">
-        <button type="button" className="dl-wordmark" onClick={p.onMenu} aria-label="Main menu">Farshore</button>
-        <p className="dl-place"><LaurelBranch size={26} /><span>Oracle of Delphi</span><LaurelBranch size={26} flip /></p>
-        <div className="dl-topbar-right">{p.corner}<button type="button" className="dl-return" onClick={p.onLeave}><span>Return to voyage</span><ChevronRight size={17} strokeWidth={1.6} aria-hidden="true" /></button></div>
+      <header className="gl-bar do-bar">
+        <button type="button" className="do-wordmark" onClick={p.onMenu} aria-label="Main menu"><LaurelBranch size={24} /><span>Farshore</span></button>
+        <p className="do-place"><i aria-hidden="true" /><span>Oracle of Delphi</span><i aria-hidden="true" /></p>
+        <div className="do-bar-right">{p.corner}<button type="button" className="gl-btn do-return" onClick={p.onLeave}><ArrowLeft size={17} strokeWidth={1.6} aria-hidden="true" /><span>Return to voyage</span></button></div>
       </header>
 
-      <OracleConversation turns={shown} live={live} stage={stage} greeting={greeting} error={error} state={state} suggestions={stage || live ? [] : asks} still={still} expanded={expanded} recorded={recorded} inputRef={input}
+      <OracleConversation turns={shown} live={live} stage={stage} greeting={greeting} error={error} state={state} suggestions={stage || live ? [] : asks} still={still} expanded={expanded} speaking={p.speaking} inputRef={input}
         heading={<h1 id="dl-title" ref={p.headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1}>Pythia{testMode && <small className="dl-test-badge">Test mode</small>}</h1>}
         voice={<OracleVoiceControls speak={speakAloud} speaking={p.speaking} subtitles={p.subtitles} canReplay={data.turns.some(t => t.role === "oracle")}
           onSpeak={on => { memory.setPrefs({ speak: on }); if (on && !p.voiceOn) p.onVoice(true); if (!on) p.onSilence(); }} onReplay={replay} onStop={p.onSilence} onSubtitles={p.onSubtitles} />}
@@ -251,7 +248,7 @@ export function OracleOfDelphi(p: Props) {
     {p.subtitles && <div className="dl-subtitle" aria-hidden="true"><AnimatePresence mode="wait">{subtitle && <motion.p key={subtitle} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>{subtitle}</motion.p>}</AnimatePresence></div>}
 
     <AnimatePresence>{journal && <motion.div key="journal" className="dl-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
-      <ProphecyJournal prophecies={data.prophecies} attempts={data.attempts} verdicts={data.verdicts} sync={memory.sync} onClose={() => setJournal(false)} onForget={what => memory.forget(what)} />
+      <ProphecyJournal prophecies={data.prophecies} attempts={data.attempts} verdicts={data.verdicts} record={record} sync={memory.sync} onClose={() => setJournal(false)} onForget={what => memory.forget(what)} />
     </motion.div>}</AnimatePresence>
     {card && <ProphecyReveal prophecy={card.prophecy} saved={card.saved} still={still} onSave={() => { memory.saveProphecy(card.prophecy); p.onSound([{ sound: "relic", gain: 0.6 }]); setCard({ ...card, saved: true }); }} onClose={() => { setCard(null); p.onSilence(); }}
       onSound={moment => { if (moment === "rise") p.onSound([{ sound: "vapour", gain: 0.7 }, { sound: "temple-bowl", gain: 0.5, rate: 0.84, delay: 0.5 }]); else { p.onSound([{ sound: "temple-bowl", gain: 0.6, rate: 1.26 }]); p.onMusic?.("prophecy"); } }} />}

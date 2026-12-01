@@ -138,7 +138,7 @@ export function lotusTickInPlace(s: LotusState, dt: number, held?: ReadonlySet<n
       if (held?.has(i)) return guard;
       const detected = Math.abs(guard.x - s.player.x) + Math.abs(guard.y - s.player.y) <= 7;
       let target = waypoints[(Math.floor(s.patrol / 9) + i * 2) % waypoints.length];
-      // The model's plan shapes the second guardian from Medium up: the
+      // The briefing plan shapes the second guardian from Medium up: the
       // pincer cuts you off from the far side, the undertow takes the
       // junction ahead or the path home. It may hold a spot only briefly.
       const plan = s.plan.source === "ai" ? s.plan.planId : "patrol";

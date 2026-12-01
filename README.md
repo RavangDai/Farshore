@@ -6,7 +6,7 @@
 
 Gameplay now opens in a full-viewport, fixed-16:9 stage (`F` for fullscreen, `Escape` to pause) instead of a small canvas embedded in the page — see [UI_DESIGN.md](docs/UI_DESIGN.md). Cyclops' Cave was rebuilt as a true perspective three-lane runner with a real explainable-AI opponent: every decision Polyphemus makes is recorded with the actual candidates it scored, the one it chose, a grounded reason, and a fairness guarantee that it withholds any attack it can't prove is survivable. Press **F3** during any encounter to cycle Immersive → AI Insights → AI Lab and watch that reasoning live. A dedicated **AI Lab** (Professor mode, from the main menu) lets you run any encounter at any difficulty, side by side, with no effect on your campaign save.
 
-In three encounters, **Cyclops' Cave, Sirens' Passage and the Palace of Ithaca**, a pretrained model makes the rival's decisions during play. The game lays out a menu of options it has already checked are fair. The model picks one and says why, and the game carries it out with its own physics and scoring. The inspector shows the model's pick beside the game's own best option. In Ithaca, **Ask Athena** answers your questions about the shot from the hall's own measurements and shows which ones she used. After those three encounters the rival gives a **debrief** built on what the game measured. Full detail in [AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md), [GAMEPLAY_DESIGN.md](docs/GAMEPLAY_DESIGN.md), and [UI_DESIGN.md](docs/UI_DESIGN.md).
+**Where the AI is.** Pretrained models write and speak; the game's rules play the eight trials. A language model (served from a Kaggle GPU notebook in the normal setup) writes the Oracle's questions, the rival's taunt, the live commentary, the closing recap and Pythia's answers. Kokoro-82M speaks them. Every rival's moves come from its engine: pathfinding, forecasts and menus of fair options scored by the game. The one model that plays is a trained PPO Odysseus, run in the browser with ONNX Runtime Web, in the Lotus Rescue Race and the Lotus Hunt. A language model is too slow to steer a game frame by frame, so it narrates; the small trained policy reads the game's state as numbers and picks a move in milliseconds. The earlier design, in which the model chose rival moves and Athena answered questions in Ithaca, was switched off on 2026-11-14; its code and tests remain. Full detail in [AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md), [GAMEPLAY_DESIGN.md](docs/GAMEPLAY_DESIGN.md), and [UI_DESIGN.md](docs/UI_DESIGN.md).
 
 The online app uses MongoDB, Better Auth email/password accounts, arcade saves across devices, and private AI provider settings. Run `npm.cmd run dev` and open http://localhost:3000. Database setup can wait: guest games work on the device without it. Configuration and Node hosting instructions are in [ONLINE-SETUP.md](docs/ONLINE-SETUP.md).
 
@@ -24,7 +24,7 @@ Choose **New Game** after the cinematic opening, follow the connected island map
 
 The existing arcade engines, audio, local/account saves, optional model preparation, and earlier modes are preserved. Three- and five-stop saves migrate without losing clears. The original Cyclops grid game remains available as practice in its briefing. Details of the adaptation and save behavior are in [ODYSSEY-ADAPTATION.md](docs/ODYSSEY-ADAPTATION.md).
 
-Every encounter is played against an **AI rival planned by a connected model**; there is no model-free mode. When a briefing opens, the model reads your recent attempts and picks the rival's strategy and opening taunt, and in every encounter that choice changes how the rival plays. In Cyclops, Sirens and Ithaca the model also decides during play: each cave section's hunt, each verse of the Sirens' song (chosen a verse ahead, so play never waits), each of Antinous' shots. Throughout, it writes live commentary from a Homeric bard and from the rival, spoken aloud. Game code owns scoring, collisions, warnings, and progress. Without a reachable model, menus and briefings still open, but encounters cannot start. See [Connect the AI rival](#connect-the-ai-rival-required-to-play).
+Online, every encounter needs a **connected model**. In **No-internet mode** with no model on this computer, the trials are played without AI instead: the same rivals, but no Oracle's question and no commentary. When a briefing opens, the game reads your last two attempts and picks the rival's tactic (the gentler after two losses in a row, the sharper otherwise), and the briefing says why. The model writes the rival's opening taunt and, during play, live commentary from a Homeric bard and from the rival, spoken aloud. Game code owns the rival's moves, scoring, collisions, warnings, and progress. Online without a reachable model, menus and briefings still open, but encounters cannot start until a model answers or No-internet mode is on. See [Connect the AI rival](#connect-the-ai-rival-required-to-play).
 
 Guests save on the device; signed-in players synchronize through MongoDB. New Game confirms before resetting a voyage. Failed attempts do not unlock islands. Practice and demonstrations do not advance progress. The retained accessibility passage is explicitly confirmed, marked Assisted, and earns no medal. Unfinished encounters restart after a reload.
 
@@ -136,16 +136,18 @@ Changes appear while `npm run dev` is running. In VS Code, **Terminal > Run Task
 
 ## Connect the AI rival (required to play)
 
-Any OpenAI-compatible chat server works. The recommended model is **`qwen3:4b-instruct`** (Qwen3-4B-Instruct-2507, Apache 2.0): it scores 69.6 on MMLU-Pro against 22.2 for Llama 3.2 3B, follows JSON schemas reliably, and has no slow thinking phase, which matters for live commentary.
+Any OpenAI-compatible chat server works. This project normally runs its models on Kaggle; a model on your own computer or on Colab works the same way.
 
-**On this computer.** Install Ollama from https://ollama.com/, run `ollama pull qwen3:4b-instruct` and, for the Oracle's passage search, `ollama pull embeddinggemma:300m`. Then set in `.env` and restart the game server:
+**On Kaggle (the setup this project uses; personal use, at your account's risk).** [`kaggle/farshore_model_server.ipynb`](kaggle/farshore_model_server.ipynb) serves the models from a Kaggle GPU. On Kaggle create a notebook, choose *File → Import Notebook*, set the accelerator to GPU T4 x2 and Internet on, use *Run All*, and paste the lines it prints into `.env`. Its default preset, **Power**, uses both T4s: Qwen3.5 27B writes the Oracle's questions and speaks as Pythia, Qwen3.5 4B comments, Qwen3-Embedding 4B searches the Oracle's library, and the gateway runs the BAAI/bge-reranker-v2-m3 cross-encoder (about 24 GB of the 30). It prints every `.env` line filled in. It serves no voice (Kaggle's Python 3.13 is too new for Kokoro's package), so the game speaks with its built-in Kokoro on your computer. The paraphrase check (all-MiniLM-L6-v2) and the trained Lotus rival also run on your computer.
+
+**On this computer.** The recommended model is **`qwen3:4b-instruct`** (Qwen3-4B-Instruct-2507, Apache 2.0): it scores 69.6 on MMLU-Pro against 22.2 for Llama 3.2 3B, follows JSON schemas reliably, and has no slow thinking phase, which matters for live commentary. Install Ollama from https://ollama.com/, run `ollama pull qwen3:4b-instruct` and, for the Oracle's passage search, `ollama pull embeddinggemma:300m`. Then set in `.env` and restart the game server:
 
 ```env
 FARSHORE_MODEL_URL=http://127.0.0.1:11434/v1/chat/completions
 FARSHORE_MODEL_NAME=qwen3:4b-instruct
 ```
 
-On a CPU-only laptop, a rival strategy takes about 15 seconds (shown with progress on the briefing) and a commentary line about 3 to 7 seconds. The bard's opening line is written while you read the briefing, which also warms the model's prompt cache for the encounter. Setting `OLLAMA_NUM_PARALLEL=2` for Ollama keeps both the strategy and commentary prompts cached.
+On a CPU-only laptop a commentary line takes about 3 to 7 seconds. The bard's opening line is written while you read the briefing, which also warms the model's prompt cache for the encounter. Setting `OLLAMA_NUM_PARALLEL=2` for Ollama keeps both the Oracle's and the commentary's prompts cached.
 
 **On Google Colab (free GPU).** Open [`colab/farshore_model_server.ipynb`](colab/farshore_model_server.ipynb) in Colab, choose a T4 GPU runtime and run every cell. It serves every AI job behind an API key and a Cloudflare tunnel:
 
@@ -156,15 +158,13 @@ On a CPU-only laptop, a rival strategy takes about 15 seconds (shown with progre
 
 Step 1 picks a preset. The default has Qwen3.5 9B planning and writing the Oracle's questions, Qwen3.5 4B commenting, and EmbeddingGemma searching the passages; the others are Gemma 4, the measured Gemma 3 setup, Fast and Max. The last steps test each job through the public address the way the game calls it, then print the `FARSHORE_*` lines to paste into `.env`. Restart the game server after pasting. Keep the Colab tab open while you play; the address and key change each session.
 
-**On Kaggle (personal use, at your account's risk).** [`kaggle/farshore_model_server.ipynb`](kaggle/farshore_model_server.ipynb) is the same server for a Kaggle GPU. On Kaggle create a notebook, choose *File → Import Notebook*, set the accelerator to GPU T4 x2 and Internet on, use *Run All*, and paste the lines it prints into `.env`. Its default preset, **Power**, uses both T4s: Qwen3.5 27B writes the Oracle's questions and speaks as Pythia, Qwen3.5 4B comments, Qwen3-Embedding 4B searches the Oracle's library, and the gateway runs the BAAI/bge-reranker-v2-m3 cross-encoder (about 24 GB of the 30). It prints every `.env` line filled in. It serves no voice (Kaggle's Python 3.13 is too new for Kokoro's package), so the game speaks with its built-in one.
-
 Both hosts restrict this kind of use. Kaggle's [Acceptable Use Policy](https://www.kaggle.com/aup) lists "server farming" and "activity unrelated to ML data science" as abuse, and [Colab's FAQ](https://research.google.com/colaboratory/faq.html) disallows "web service offerings not related to interactive compute with Colab", so either may end the session or act on the account. Ollama on your own computer, or a hosted API, has no such risk.
 
 **Online accounts.** Signed-in players add an OpenAI, Groq or OpenRouter connection under Account.
 
-**No internet.** Settings → AI & Oracle → *No-internet mode* runs everything on this computer, with no change to `.env`: Ollama writes the Oracle's questions, the commentary and Pythia's words, and searches the Oracle's library, which is bundled with the game. The voice is the built-in Kokoro, model files load from `.cache` without downloading, and accounts are off, so progress stays in the browser. Pull the two models once while online (`ollama pull qwen3:4b-instruct`, `ollama pull embeddinggemma:300m`) and run Kokoro and the Oracle once so their files are cached. The switch survives a restart (`.cache/offline.json`). `FARSHORE_OFFLINE=on` in `.env` fixes it on, and `FARSHORE_OFFLINE_MODEL`, `FARSHORE_OFFLINE_EMBED_MODEL` and `FARSHORE_OFFLINE_URL` change what it uses. Only a game server on your own computer can be switched; a hosted one refuses. When a remote model service (Kaggle, Colab) cannot be reached, the status suggests the switch.
+**No internet.** Settings → AI & Oracle → *No-internet mode* runs everything on this computer, with no change to `.env`. With no model running here, you **play without AI**: every trial starts, the rivals play as always, and the Oracle's question, the taunt, the commentary and the recap are left out; starting Ollama brings them back within 15 s. With Ollama running, Ollama writes the Oracle's questions, the commentary and Pythia's words, and searches the Oracle's library, which is bundled with the game. The voice is the built-in Kokoro, model files load from `.cache` without downloading, and accounts are off, so progress stays in the browser. Pull the two models once while online (`ollama pull qwen3:4b-instruct`, `ollama pull embeddinggemma:300m`) and run Kokoro and the Oracle once so their files are cached. The switch survives a restart (`.cache/offline.json`). `FARSHORE_OFFLINE=on` in `.env` fixes it on, and `FARSHORE_OFFLINE_MODEL`, `FARSHORE_OFFLINE_EMBED_MODEL` and `FARSHORE_OFFLINE_URL` change what it uses. Only a game server on your own computer can be switched; a hosted one refuses. When a remote model service (Kaggle, Colab) cannot be reached, the status suggests the switch.
 
-**A model for each job.** `FARSHORE_MODEL_NAME` is the planner. It chooses every rival plan, every in-game decision, Athena's counsel and the debriefs, and by default writes the Oracle's questions too. Five optional settings name other models for the other jobs:
+**A model for each job.** `FARSHORE_MODEL_NAME` is the main model. It writes the Oracle's questions, the commentary and Pythia's words unless the settings below name other models. It also answers the switched-off requests (rival plans, in-game decisions, Athena and debriefs) that the tests and `scripts/ai-eval.mjs` still send. Five optional settings name other models for the other jobs:
 
 - `FARSHORE_COMMENTARY_MODEL`: a smaller, faster model for the live commentary;
 - `FARSHORE_ORACLE_MODEL`: the model that writes the Oracle's questions;
@@ -178,7 +178,9 @@ Optional settings: Voices are covered in [Voices and sound](#voices-and-sound). 
 
 ## Mock AI service (testing every AI state)
 
-Every model request from the arcade (rival status, strategy, in-game decisions, Athena, debriefs, live commentary) goes through one module, `server/lib/model-api.ts`. It asks the mock service, `server/lib/mock-ai.ts`, first. When a mock mode is set, the mock answers and no model is called. With no mode set, normal play uses the live model.
+Every model request from the arcade (rival status, the Oracle's questions, the taunt, live commentary and the recap, and the switched-off strategy, in-game decision, Athena and debrief requests) goes through one module, `server/lib/model-api.ts`. It asks the mock service, `server/lib/mock-ai.ts`, first. When a mock mode is set, the mock answers and no model is called. With no mode set, normal play uses the live model.
+
+Since 2026-11-14 the game itself no longer asks for a strategy (`POST /api/arcade`), in-game decisions (`/api/decide`) or Athena (`/api/athena`). The rows below about strategies, and the table of in-game decisions and Athena, describe what those requests return to the tests and to `scripts/ai-eval.mjs`; in play, the modes reach the Oracle, the taunt, the commentary and the recap.
 
 | Mode | What the player sees |
 | --- | --- |
@@ -188,7 +190,7 @@ Every model request from the arcade (rival status, strategy, in-game decisions, 
 | `error` / `error-once` | The error state, "The rival is not ready", with "Prepare the rival again". `-once` recovers on the retry. |
 | `offline` | The "No AI rival connected" state with connection steps. |
 
-During play the same modes drive the in-game decisions (`/api/decide`) and Athena (`/api/athena`):
+The same modes drive the switched-off in-game decisions (`/api/decide`) and Athena (`/api/athena`), which only the tests and `scripts/ai-eval.mjs` call now:
 
 | Mode | In-game decisions | Athena |
 | --- | --- | --- |

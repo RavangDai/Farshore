@@ -4,19 +4,30 @@ This document explains every place FARSHORE uses AI, what a pretrained model doe
 
 ## In one minute
 
-**A pretrained language model does three jobs: it asks the Oracle's question, it voices the commentary, and it speaks as Pythia in the Oracle of Delphi. The game does everything else.**
+**Pretrained models write and speak; the game's rules play the eight trials. One trained model also plays: the PPO Odysseus in the Lotus Rescue Race and the Lotus Hunt.**
+
+| AI job | Model (Kaggle "Power" preset) | Runs on | Decides gameplay? |
+|---|---|---|---|
+| The Oracle's Key question | `qwen3.5:27b` | Kaggle (GPU T4 ×2) | No. Answering it opens the trial. |
+| The Oracle's passage search and rerank | `qwen3-embedding:4b`, `BAAI/bge-reranker-v2-m3` | Kaggle | No |
+| Rival's taunt, live commentary, closing recap | `qwen3.5:4b` | Kaggle | No. It describes facts the engine hands it. |
+| Pythia, the Oracle of Delphi | `qwen3.5:27b` | Kaggle | No. The game judges her prophecies. |
+| Paraphrase check on the Oracle's questions | `all-MiniLM-L6-v2` | The player's computer (game server) | No |
+| Voice | Kokoro-82M | The player's computer (game server) | No |
+| **Odysseus in the Rescue Race and the Lotus Hunt** | **PPO policy trained with Stable-Baselines3, exported to ONNX** | **The player's browser** | **Yes, every move** |
+| The rivals of the eight trials | None: A* pathfinding, scored option menus, a Markov lane forecast, physics | The player's browser | By the game's rules |
 
 1. **The Oracle's Key (retrieval-augmented generation).** Before a campaign round, the model writes a four-option question from a passage of Homer's *Odyssey* that the game retrieved. The server checks it against a verbatim quote before the player sees it. Answering it opens the trial.
-2. **Live commentary.** During play the game spots each moment that matters (a sailor brought home, a boulder dodged, Antinous threading ten axes) and hands the model what happened, in the engine's own words, with the score. The model writes one spoken line as the bard or as the rival. Kokoro-82M speaks it.
-
+2. **Live commentary.** During play the game spots each moment that matters (a sailor brought home, a boulder dodged, Antinous threading ten axes) and hands the model what happened, in the engine's own words, with the score. The model writes one spoken line as the bard or as the rival. Kokoro-82M speaks it. The Sirens' song gets no commentary during play, only the taunt and the recap.
 3. **The Oracle of Delphi.** Between trials the player can talk with Pythia. She answers from telemetry the game recorded, one checked sentence at a time, and gives prophecies whose fate the game decides by fixed rules ([below](#the-oracle-of-delphi)).
+4. **The trained rival.** In the Lotus-Eaters briefing, *Race the trained AI* and *Hunt the trained AI* put the player against a reinforcement-learning policy. It reads the garden as 193 numbers (positions, routes, danger), not as pictures, and picks one of five moves at every step, in the browser. No language model is involved ([below](#the-trained-lotus-rival)).
 
 Around those jobs, the model also writes the rival's opening taunt and the closing recap on the results screen. Both are commentary lines written from the game's facts.
 
 The rivals themselves play by the game's rules:
 
 - **Before the round,** the game chooses the rival's tactic from the player's last two attempts. It picks the gentler tactic after two losses in a row and the sharper one otherwise. The Sirens lean on the lane the player misses most. The briefing says which tactic was chosen and why.
-- **During play,** Antinous, the Sirens and Polyphemus weigh a menu of fair, measured options and play the best-scored one.
+- **During play,** Antinous, the Sirens and Scylla weigh a menu of fair, measured options and play the best-scored one. Polyphemus forecasts the player's lane, the Lotus guardians use A* pathfinding, and the other rivals follow their engines' rules ([below](#how-the-rivals-play)).
 
 The model can't cheat or invent facts:
 
@@ -34,17 +45,61 @@ The model can't cheat or invent facts:
 
 | Layer | Kind | When | Does | Code |
 |---|---|---|---|---|
-| The Oracle's Key | Pretrained LLM + retrieval (BM25 and EmbeddingGemma) | Before a campaign round | A four-option question from a retrieved passage, checked against a verbatim quote | `server/oracle/`, `src/components/menu/oracle-key.tsx` |
+| The Oracle's Key | Pretrained LLM + retrieval (BM25 and an embedding model) | Before a campaign round | A four-option question from a retrieved passage, checked against a verbatim quote | `server/oracle/`, `src/components/menu/oracle-key.tsx` |
 | Commentary | Pretrained LLM | The briefing taunt, during play, the closing recap | One spoken sentence from the bard or the rival, about the event it is handed | `server/commentary.ts`, `src/lib/arcade/commentary.ts` |
-| Voice | Pretrained TTS (Kokoro-82M; browser speech as fallback) | Whenever a line is spoken | How each line sounds | `server/voice.ts`, `src/lib/arcade/rivals.ts` |
+| Retrieval models | Embedder (`qwen3-embedding:4b` on Kaggle, EmbeddingGemma offline), cross-encoder reranker, all-MiniLM-L6-v2 | Each Oracle question and each myth question to Pythia | Find the passages, reorder the shortlist, catch a repeated question in other words | `server/oracle/retrieval.ts`, `server/oracle/rerank.ts` |
+| Voice | Pretrained TTS (Kokoro-82M on the game server; browser speech as fallback) | Whenever a line is spoken | How each line sounds | `server/voice.ts`, `server/lib/kokoro.ts`, `src/lib/arcade/rivals.ts` |
+| Speech input | The browser's own speech recognition | When the player presses the microphone in Pythia's temple | Turns a spoken question into text | `src/lib/speech/dictation.ts` |
 | Rival tactic | Game rules | At the briefing | One of two adaptive tactics, from the last two attempts | `gamePlan` in `src/lib/arcade/arcade.ts` |
 | Opponent mechanics | Hand-written algorithms | Every tick | Option menus scored by the engine, physics, timing, aim error, fairness vetoes, scoring | `src/lib/encounters/*.ts`, `src/lib/ai/*.ts` |
 | Round report | Game records | After the round | The events, the lines said about them, the stats and the AI's part | `src/lib/arcade/report.ts`, `src/components/play/round-report.tsx` |
-| Lotus rescue race | Trained PPO policy (ONNX) | The exhibition race | The rival's moves on its own board | `src/lib/ai/lotus-onnx.ts` |
+| Lotus Rescue Race and Lotus Hunt | Trained PPO policy (ONNX) | The two Lotus exhibitions | Odysseus' every move | `src/lib/ai/lotus-onnx.ts`, `src/lib/encounters/lotus-race.ts`, `src/lib/encounters/lotus-hunt.ts` |
 
-Every encounter needs a reachable model to start (`GET /api/arcade`), because the Oracle and the commentary need it; there is no model-free play.
+Online, every encounter needs a reachable model to start (`GET /api/arcade`), because the Oracle and the commentary need it. The check only lists the service's models; it asks none of them anything. There are two exceptions. The two Lotus exhibitions need only the PPO policy. And in [no-internet mode](#no-internet-mode) with no model on the player's computer, the trials are played without AI: no question, no commentary, the same rivals.
 
-**Built but switched off in play (2026-11-14).** Earlier versions had the model choose each rival's plan at the briefing (`POST /api/arcade`), pick in-game moves from the engine's menus (`/api/decide`, `DecisionDirector`), write the rival's debrief, and answer questions as Athena (`/api/athena`). That code and its tests remain, and `scripts/ai-eval.mjs` still measures it, but the game no longer calls it. The sections below on menus, the cave's doctrines, Ithaca's options and Athena describe that machinery. The menus and doctrines still drive the rivals, settled by the engine's own scores.
+**Built but switched off in play (2026-11-14).** Earlier versions had the model choose each rival's plan at the briefing (`POST /api/arcade`), pick in-game moves from the engine's menus (`/api/decide`, `DecisionDirector`), write the rival's debrief, and answer questions as Athena (`/api/athena`). That code and its tests remain, and `scripts/ai-eval.mjs` still measures it, but the game no longer calls it: `ArcadeApp` never turns on a round's `decisions`. The [archived section](#archived-the-model-decision-design-off-in-play-since-2026-11-14) describes that machinery.
+
+## How it is hosted
+
+The normal setup runs the language models, the embedder and the reranker on a Kaggle notebook (`kaggle/farshore_model_server.ipynb`, GPU T4 ×2, the *Power* preset), reached through a tunnel. The game server reads the addresses from `.env`.
+
+Three models stay on the player's computer even then:
+
+- **Kokoro-82M**, the voice, runs in the game server. The Kaggle notebook cannot serve it: Kokoro's Python package needs Python 3.12 or older, and Kaggle's image has 3.13.
+- **all-MiniLM-L6-v2**, the paraphrase check, runs in the game server.
+- **The PPO Lotus policy** runs in the browser with ONNX Runtime Web.
+
+When the internet or the Kaggle session is gone, [no-internet mode](#no-internet-mode) sends every model job to Ollama on the same computer instead. The Power preset's speed on Kaggle has not been measured yet; the timings quoted in this document were measured on a laptop processor or on Colab, and say so where they appear.
+
+## Why no model plays frame by frame
+
+A frame lasts 16 to 33 ms. A language-model line from Kaggle needs a round trip through the tunnel and then seconds of generation, so the language model can narrate a moment but cannot steer one. It also cannot be allowed to: if it set a hit or a score, the game could not promise fairness or explain its result.
+
+Real-time control needs a small model trained on the game's state, not on pictures. The Lotus rival shows that pattern. Its input is 193 numbers the engine already knows (open directions, path distances, guardians, the safe route). Its output is one of five moves (four directions or wait). A forward pass takes milliseconds in the browser. Every other rival plays by hand-written game AI: pathfinding, scored menus and forecasts.
+
+## The trained Lotus rival
+
+- **Training.** Stable-Baselines3 PPO (`training/train_lotus.py`) plays thousands of gardens through a Node server that runs the game's own TypeScript rules (`training/lotus_env_server.mjs`), so the policy learns the real game. The shipped run, `ppo-v3`, trained for 2,000,000 steps.
+- **Export.** `training/export_lotus_onnx.py` writes `public/models/lotus/lotus-policy.onnx` and its description. The browser copy and the Python policy gave the same action on all 256 checked observations.
+- **Measured** on 120 held-out gardens at every difficulty (`docs/ai-eval/lotus-race.md`): 94.4% full rescues, against 93.6% for a guardian-aware A* and 66.7% for plain A*.
+- **In play.** `src/lib/ai/lotus-onnx.ts` runs it with ONNX Runtime Web. The Rescue Race gives it its own board beside the player's; the Lotus Hunt has the player drive the guardians against it. If the model fails to load, the exhibition shows an error and a retry, never a scripted rival.
+
+## How the rivals play
+
+In every campaign round the rival's tactic comes from `gamePlan` and its moves from its engine:
+
+| Trial | The rival's rules |
+|---|---|
+| Lotus-Eaters | Guardians patrol waypoints and, from Medium up, chase with A* once they detect you. The tactic shapes the second guardian (*pincer* cuts you off, *undertow* takes the junction ahead or the path home). |
+| Cyclops' Cave | Polyphemus tracks your lane on Easy and forecasts it with a Markov model on Medium and Hard. Every throw is telegraphed and leaves an escape lane (`patternIsFair`, `escapeLanes`). |
+| Aeolus | Fixed wind on Easy, a changing wind field on Medium, counter-gusts on Hard; the tactic swings the gate openings (*pincer*) or brings gusts that answer your lift rhythm (*undertow*). |
+| Circe | A two-move potion search; the tactic spends curses at once (*chain*) or banks them until your board is crowded (*hoard*). |
+| Sirens' Passage | The composition controller (`src/lib/ai/sirens.ts`) learns from each verse and plays its top fair pattern for the next. |
+| Scylla & Charybdis | The phase planner (`src/lib/ai/scylla.ts`) plays its top-scored attack plan at each phase's start. |
+| Calypso | Telegraphed lightning, thrown only when a safe hop is verified; the tactic chooses where it strikes. |
+| Ithaca | Antinous flies each option 40 times with the hall's physics (`src/lib/ai/antinous.ts`) and plays the best-scored one. |
+
+The player model behind these forecasts (`src/lib/ai/player-model.ts`, [below](#the-player-model-srclibaiplayer-modelts)) is online statistics, not machine learning.
 
 ## How a commentary line is made
 
@@ -54,9 +109,13 @@ Every encounter needs a reachable model to start (`GET /api/arcade`), because th
 4. **Write.** The system prompt is fixed per encounter, so a local model keeps it cached. It sets out the setting, the task, both voices and one example line of each voice's tone. The request names the voice, the moment, *what happened*, and the facts. The model answers in a JSON schema with one field, `line`.
 5. **Record.** Each line keeps the game time of its moment and its latency, and the results screen's Moments tab shows it beside its event.
 
-## Encounter by encounter
+## Archived: the model-decision design (off in play since 2026-11-14)
 
-*The table below describes the model-decision design that is now switched off. In play, the rival's own rules settle every "what the model decides" cell, from the same menus.*
+The sections from here to *The Oracle's Key* describe the design in which the language model chose the rival's moves from the engine's menus, and Athena answered questions in Ithaca. The game no longer asks the model for any of it. The menus for Antinous, the Sirens and Scylla still exist and the engine settles them by its own scores; the cave's section doctrines apply only when model decisions are on, so in play Polyphemus uses the rules in [How the rivals play](#how-the-rivals-play). The code, `tests/decisions.test.mjs`, `tests/plans.test.mjs`, `tests/athena.test.mjs` and `scripts/ai-eval.mjs` still exercise this design, and `docs/ai-eval/` holds its measurements.
+
+### Encounter by encounter
+
+*In play, the rival's own rules settle every "what the model decides" cell, from the same menus.*
 
 | Encounter | What the model decides | When | What the game still decides |
 |---|---|---|---|
@@ -71,7 +130,7 @@ Every encounter needs a reachable model to start (`GET /api/arcade`), because th
 
 `tests/plans.test.mjs` proves each pair of plans changes play in every encounter.
 
-## The pattern: the model picks, the game referees
+### The pattern: the model picks, the game referees
 
 1. **Menu.** At a decision point, the engine builds 2 to 5 options. Each has already passed that encounter's fairness checks, and each carries measured features: expected axes over 40 simulated loosings, a forecast miss count, lane dwell %, and so on. The engine also scores each option for itself; that score is never sent to the model.
 2. **Request.** `DecisionDirector` (`src/lib/arcade/decisions.ts`) sends the menu's labels and features, the facts, and the rival's recent lines to `/api/decide`. The system prompt is fixed per encounter, so a local model keeps it cached.
@@ -85,7 +144,7 @@ Every encounter needs a reachable model to start (`GET /api/arcade`), because th
 
 **When the model is late.** Ithaca holds Antinous' aim, and the Sirens hold their breath, up to a cap (5 s and 3.5 s). The cave never waits: a section plan is due at the section boundary. If the cap or the boundary passes without a usable answer, the game plays its own top option, and the inspector labels it *Game's pick* with the reason ("the model did not answer in time"). The round itself still required a model to start.
 
-## Cyclops' Cave in detail
+### Cyclops' Cave in detail
 
 The cave has three sections (the narrow passage, the collapsing hall, the run to daylight). Difficulty decides which **doctrines** are on the menu:
 
@@ -108,7 +167,7 @@ Each adopted plan is closed with what it achieved ("3 throws, 1 landed"), which 
 
 The engine run on its own (with no model, as in most tests) keeps the original fixed tier policy. That is why `tests/cave-runner.test.mjs` still checks that each difficulty names a different algorithm.
 
-## Sirens' Passage in detail
+### Sirens' Passage in detail
 
 The reviewed composition controller (`src/lib/ai/sirens.ts`) is now wired in. `evaluateSirens` scores every melody shape: staircase, mirror, pedal, syncopated, the weakness weave, the fairness floor, and a repeat. `sirensMenu` offers the model the best fair ones (up to four), each with:
 
@@ -130,7 +189,7 @@ The plan leans the scores: *swell* favours the weave, *echo* favours syncopated 
 
 The Sirens' line appears in the AI Insights drawer but is neither spoken nor subtitled during the song, so nothing is laid over the music.
 
-## Palace of Ithaca in detail
+### Palace of Ithaca in detail
 
 When the player looses, `bowMenu` (`src/lib/ai/antinous.ts`) measures Antinous' options with the hall's own `archeryShot` and `bestAim`, passed in so there is one copy of the physics. Each option is flown 40 times, using the tier's real execution error, from a private seed that never disturbs the contest's own random stream.
 
@@ -143,7 +202,7 @@ When the player looses, `bowMenu` (`src/lib/ai/antinous.ts`) measures Antinous' 
 
 The moment a block shot is chosen, the hall announces the axe ("Antinous eyes axe 6…"), before the arrow lodges. After the player's next arrow, the block is judged honestly: the same arrow is flown again through an open axe, and the runtime records whether the block actually cost them anything.
 
-## Athena's counsel (Ithaca)
+### Athena's counsel (Ithaca)
 
 *Switched off in play since 2026-11-14: the model's jobs are the Oracle and the commentary.*
 
@@ -212,7 +271,7 @@ The passage index is built once per embedding model and cached in `.cache/oracle
 | Qwen3-Embedding 0.6B alone | 64% | 86% | 0.757 | 0.707 | 0.869 |
 | **Qwen3-Embedding 0.6B + BM25 (0.9/0.1, the game)** | **69%** | **92%** | **0.807** | **0.778** | **0.872** |
 
-With each passage headed by its work and section, meaning now carries more of the ranking than it did over the bare text. EmbeddingGemma ranks best with meaning alone. The game keeps 0.9, which leaves a little say for exact names such as "Noman", and the reranker reorders the shortlist where one is served. Qwen3-Embedding 0.6B is best at 0.9. Indexing the trials' 538 passages took 251 s with EmbeddingGemma and 860 s with Qwen3-Embedding 0.6B on this processor; on the Kaggle T4s the whole library takes well under a minute. Qwen3-Embedding 4B (the Power preset) was not measured: it is not installed here.
+With each passage headed by its work and section, meaning now carries more of the ranking than it did over the bare text. EmbeddingGemma ranks best with meaning alone. The game keeps 0.9, which leaves a little say for exact names such as "Noman", and the reranker reorders the shortlist where one is served. Qwen3-Embedding 0.6B is best at 0.9. Indexing the trials' 538 passages took 251 s with EmbeddingGemma and 860 s with Qwen3-Embedding 0.6B on this processor; on the Kaggle T4s the whole library should take well under a minute, though that has not been timed. Qwen3-Embedding 4B (the Power preset) was not measured: it is not installed here.
 
 **Measured before** (2026-11-12, 25 questions over the old 236-passage corpus): BM25 0.718, EmbeddingGemma + BM25 at 0.8 0.774, all-MiniLM-L6-v2 + BM25 0.629. The pools are now two to four times larger and hold other works on the same events, so the task is harder and the numbers are not comparable one to one. Thirty-six questions is still a small set, so these are coarse numbers. The reranker could not be measured here: run `rag-eval.mjs --rerank <PUBLIC_URL>/v1/rerank` against the Kaggle notebook.
 
@@ -227,7 +286,7 @@ The temple on the voyage map (also in the main menu and on every result screen) 
 1. **Telemetry** (`telemetry.ts`). A `TrialRecorder` watches each round from outside, comparing the engine's state before and after every step. The engines are unchanged. It measures what each encounter really has: lane shares, hits by named cause and place, jumps, slides and reaction time in the cave; route efficiency against the shortest path, rescues, areas walked and catches in the lotus garden; lifts and height for Aeolus; margins, curses and chains for Circe; missed notes by lane and reply pace for the Sirens; shield bands and rowing at the strait; falls and lightning on the raft; axes, draw and margin at Ithaca. Rounds left unfinished, practice, AI Lab runs, the rescue race and the hunt are recorded apart, and never enter the averages. A number a round did not produce is absent, not zero.
 2. **Analysis** (`analysis.ts`). Arithmetic over those records: averages, habits, the commonest cause and place of a setback, what has changed since the last visit, and **counsel** written by the game from its own rules for what really went wrong.
 3. **Context** (`context.ts`). A question is matched to a trial (by name, or by meaning: "why did I lose" is the last trial lost), and the facts about it are gathered, with the voyage, the eight trials in a line each, changes, earlier prophecies and earlier counsel. This is everything the model is told. It never includes an email address or account id.
-4. **Pythia** (`server/delphi/pythia.ts`). `POST /api/delphi` streams newline-delimited JSON: real stages, then one sentence at a time. The prompt puts the steadiest facts first, so a local server keeps them cached: with `qwen3:4b-instruct` on a laptop processor the first answer begins in 20 to 50 s, and a follow-up about the same trial in about 4 s. A service that only answers whole replies (the Colab gateway) is detected and used that way.
+4. **Pythia** (`server/delphi/pythia.ts`). `POST /api/delphi` streams newline-delimited JSON: real stages, then one sentence at a time. The prompt puts the steadiest facts first, so a model server keeps them cached. Measured in no-internet mode, with `qwen3:4b-instruct` on a laptop processor, the first answer begins in 20 to 50 s and a follow-up about the same trial in about 4 s; on the Kaggle GPUs it has not been timed. A service that only answers whole replies (the Colab and Kaggle gateways, whose Cloudflare tunnels do not carry streams) is detected and used that way.
 
 ### What she may say
 
@@ -260,8 +319,16 @@ Nothing is scripted in her place. With no model the temple, the journal and the 
 
 ## No-internet mode
 
-`server/lib/offline.ts`. When the internet is down, or a Kaggle or Colab session has ended, the game can run with nothing beyond the player's computer. It still needs a model, as every encounter does: Ollama on the same computer.
+`server/lib/offline.ts`. When the internet is down, or a Kaggle or Colab session has ended, the game can run with nothing beyond the player's computer. If Ollama answers there, every model job runs on it. If no model answers, the trials are **played without AI** (since 2026-11-30).
 
+- **Without AI.** `playsWithoutModel` (`src/lib/ai/offline.ts`) is true when the mode is on and the status check finds no model. Then every trial, practice, the AI Lab and the demonstration start as usual:
+  - the rivals play by the game's rules, exactly as with a model;
+  - the Oracle's Key asks nothing, and the trial opens straight away;
+  - there is no taunt, commentary or recap; the rival speaks its written quote, and the recorded narration still plays;
+  - the briefing and the corner sigil say *Playing without AI*, the Oracle says once that she is silent, and the round report says the round was played without AI;
+  - Pythia shows the player's recorded facts without speaking, as she does whenever no model answers.
+
+  The game keeps checking every 15 s, so starting Ollama brings the AI back without a reload. Online, an unreachable model still holds every trial; the status suggests this mode.
 - **Models.** Every model job (rival preparation, commentary, the Oracle's questions, Pythia) goes to `FARSHORE_OFFLINE_URL` (Ollama, `127.0.0.1:11434`) with one model, `FARSHORE_OFFLINE_MODEL` (`qwen3:4b-instruct`), whatever `FARSHORE_MODEL_URL` and the per-job models name. The remote key is never sent there.
 - **The Oracle's library** is bundled with the game. It is searched with Ollama's embeddings (`FARSHORE_OFFLINE_EMBED_MODEL`, `embeddinggemma:300m`) and without a reranker. Switching the mode moves the search to the other embedding service, with its own cached index, and a search does not wait more than 8 s for an index still being built.
 - **Voice and checks.** The built-in Kokoro voice is used, never `FARSHORE_TTS_URL`. Kokoro and all-MiniLM-L6-v2 load from `.cache/models` with downloads off, so a missing file fails at once (the browser voice speaks, the meaning check is skipped and says so) instead of waiting on the network.
@@ -286,12 +353,17 @@ After Cyclops, Sirens or Ithaca, the results screen shows **What the rival learn
 | Mode | What it shows |
 |---|---|
 | Immersive | The game only |
-| AI Insights | A compact panel, for the 3D encounters floating, for Sirens inside the sidebar: the current action and its short reason. While a model is deciding, the menu it is choosing from. Under each decision, *Model's pick · model · latency* and whether it matched the game's own top option. |
-| AI Lab | The full pipeline: perception, memory, the scored candidate table (the model's pick and the game's top option are tagged), the decision with its chooser, the result, live metrics including **model–game agreement**, and the timeline |
+| AI Insights | A compact panel, for the 3D encounters floating, for Sirens inside the sidebar: the current action and its short reason. Under each menu decision, who chose it. In play that is always *Game's pick*, since the model no longer decides. |
+| AI Lab | The full pipeline: perception, memory, the scored candidate table, the decision with its chooser, the result, live metrics and the timeline |
 
-The five briefing-planned encounters describe their plan in the encounter sidebar and in the AI Lab.
+The five briefing-planned encounters describe their tactic in the encounter sidebar and in the AI Lab.
 
-The **AI Lab** screen on the main menu runs any encounter at any difficulty without touching the campaign. Model decisions there run at temperature 0, so seeded comparisons are as repeatable as a language model allows.
+The **AI Lab** screen on the main menu runs any encounter at any difficulty without touching the campaign. Its rivals play by the same rules as the campaign's. Every figure it shows is recorded, never estimated:
+
+- **Decision logs.** While a lab run plays, `LabRecorder` (`src/lib/ai/lab-trace.ts`) is shown every engine step. It keeps every decision the rival commits (the engine itself keeps only its newest 14), with the options and the score of each, the reason, the readings, the forecast when one was made, and the outcome when it arrives. It also samples the score and accumulates where the player was (lane time in the cave and at the strait, cells walked in the lotus garden; missed notes by lane for the Sirens, from the engine's own count). At the end it takes the engine's forecast counts (`predictions`, `predictionsCorrect`). Lotus, Aeolus, Circe and Calypso have no decision recorder, and the lab says so instead of inventing one.
+- **Storage.** `src/lib/ai/lab-store.ts` keeps the last 30 runs and their traces, and the latency of real model calls, in `localStorage` (`farshore-lab-v2`). Latency comes from every commentary line spoken in a round, every live Oracle question answered, and *Measure now*, which times three commentary requests. Calls answered by the test service are not recorded.
+- **Charts.** *Survival by round* and *Difficulty comparison* read the Oracle of Delphi's memory of rounds (`mode: "lab"` or `"voyage"`), which already records every finished round with its time, outcome, difficulty and the tactic the game chose. *Strategy distribution* counts those tactics and the actions in the decision logs.
+- `tests/lab-trace.test.mjs` checks the recorder against the real cave engine (one row per committed decision, in order), that it keeps more than the engine's 14, lane time against elapsed time, the store's bounds and its handling of bad data.
 
 ## The player model (`src/lib/ai/player-model.ts`)
 
@@ -328,7 +400,20 @@ For each model it reports:
 
 Results are saved in `docs/ai-eval/`. See [the results](ai-eval/README.md).
 
-The Colab notebook (`colab/farshore_model_server.ipynb`) serves a model for each job:
+The normal setup is the Kaggle notebook (`kaggle/farshore_model_server.ipynb`, GPU T4 ×2). Its default *Power* preset serves:
+
+| Job | Setting | Power preset |
+|---|---|---|
+| The main model (and the switched-off decisions) | `FARSHORE_MODEL_NAME` | `qwen3.5:27b` |
+| Live commentary, taunt and recap | `FARSHORE_COMMENTARY_MODEL` | `qwen3.5:4b` |
+| The Oracle's questions | `FARSHORE_ORACLE_MODEL` | `qwen3.5:27b` |
+| Pythia | `FARSHORE_PYTHIA_MODEL` | the Oracle's model |
+| The Oracle's passage search | `FARSHORE_EMBED_MODEL` | `qwen3-embedding:4b` |
+| The shortlist's rerank | `FARSHORE_RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` |
+
+The voice is not served there (see [How it is hosted](#how-it-is-hosted)). Its other presets are *Power, faster* (`qwen3.5:35b` for every chat job), Gemma 4 (`gemma4:26b`), Balanced (the 9B/4B pair below with EmbeddingGemma), Proven and Fast. Model sizes come from the published tags; the Power preset's speed and accuracy have not been measured with `scripts/ai-eval.mjs` or `scripts/rag-eval.mjs`.
+
+The Colab notebook (`colab/farshore_model_server.ipynb`) is the older host, and the only one that also serves the voice. It serves a model for each job:
 
 | Job | Setting | Default preset |
 |---|---|---|
@@ -356,5 +441,6 @@ The notebook turns thinking off at its gateway (`reasoning_effort: "none"`), bec
 
 ## Not built, or not wired
 
-- Lotus, Aeolus, Calypso and Circe have no separate explainable controller. Those encounters run their engines' own logic, shaped by the model's briefing plan.
+- Lotus, Aeolus, Calypso and Circe have no separate explainable controller. Those encounters run their engines' own logic, shaped by the game's briefing tactic (`gamePlan`).
+- No language model plays any trial. The only model that acts in play is the trained Lotus policy, in the two exhibitions.
 - The palace battle that would follow Ithaca's archery contest is not built.

@@ -11,6 +11,10 @@
 
 The requests come from seeded engine runs, so every model gets the same set. Each run is saved here as JSON.
 
+**What these runs measure today.** Since 2026-11-14 the game no longer asks the model for menu decisions, section plans, debriefs or Athena's answers: the rivals play by the game's own rules (see `docs/AI_ARCHITECTURE.md`). Those rows below measure that switched-off design. The Oracle's questions are still live. The Kaggle notebook's default *Power* preset (`qwen3.5:27b`, `qwen3.5:4b`, `qwen3-embedding:4b`, `BAAI/bge-reranker-v2-m3`), which the project normally runs on, has not been measured here yet.
+
+Other results in this folder: `lotus-race.md` measures the trained PPO Lotus rival, `rag-retrieval.json` the Oracle's passage search (see the RAG section of `docs/AI_ARCHITECTURE.md`), and `voice-bench.md` the Kokoro voice.
+
 ```powershell
 node --experimental-strip-types scripts/ai-eval.mjs --url <chat-completions URL> --model <name> [--key <key>] [--only athena,choose,debrief]
 ```
@@ -56,7 +60,7 @@ These runs predate the Oracle, so they have no Oracle column.
 - The Sirens wait up to 3.5 s beyond the rest.
 - The cave plans each section about 10 s ahead.
 
-The Sirens' requests carry the most text and all timed out. In play, those decisions become the game's own labelled pick, so nothing breaks, but the model rarely gets to decide. **In-game decisions need a GPU**: the Colab notebook's T4, or a hosted API. Commentary and the briefing plan still work on the CPU.
+The Sirens' requests carry the most text and all timed out. In play, those decisions become the game's own labelled pick, so nothing breaks, but the model rarely gets to decide. **In-game decisions need a GPU**: the Colab notebook's T4, or a hosted API. Commentary and the briefing plan still work on the CPU. (Measured before 2026-11-14; the game no longer asks the model for in-game decisions or the briefing plan.)
 
 **Athena refused half of the real questions.** The 4B model refused plain questions about the shot, such as "Which way should I aim?" and "Is the wind strong?". Two fixes:
 

@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from "re
 import { z } from "zod/v3";
 import { ARCADE_PREFS, ARCADE_SAVE, readArcade } from "../src/lib/arcade/arcade";
 import { mutationSchema, preferencesSchema, type AccountChip, type OnlineGame, type OnlinePlayer, type OnlineRecord, type ProgressCommand } from "../src/lib/online/online";
-import { providerDetails, type ModelProvider, type ModelSettings } from "../src/lib/online/ai-account";
+import { type ModelProvider, type ModelSettings } from "../src/lib/online/ai-account";
+import { AccountDialog, type Tone } from "../src/components/account/account-dialog";
 
 type Pending = z.infer<typeof mutationSchema>;
 type Status = "device" | "loading" | "saved" | "saving" | "pending" | "conflict" | "expired";
@@ -32,7 +33,7 @@ export function OnlineShell() {
   const [initial, setInitial] = useState<OnlineRecord | null>(null), [gameReady, setGameReady] = useState(false), [gameKey, setGameKey] = useState(0);
   const [status, setStatus] = useState<Status>("loading"), [saveError, setSaveError] = useState(""), [cacheError, setCacheError] = useState("");
   const [accountOpen, setAccountOpen] = useState(false), [accountTab, setAccountTab] = useState<"account" | "ai">("account"), [authView, setAuthView] = useState<AuthView>("login");
-  const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [displayName, setDisplayName] = useState(""), [authBusy, setAuthBusy] = useState(false), [authMessage, setAuthMessage] = useState("");
+  const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [displayName, setDisplayName] = useState(""), [authBusy, setAuthBusy] = useState(false), [authMessage, setAuthMessage] = useState(""), [authTone, setAuthTone] = useState<Tone>("warn");
   const [settings, setSettings] = useState<ModelSettings | null>(null), [provider, setProvider] = useState<ModelProvider>("openai"), [model, setModel] = useState(""), [apiKey, setApiKey] = useState(""), [enabled, setEnabled] = useState(true), [aiBusy, setAiBusy] = useState(false), [aiMessage, setAiMessage] = useState("");
   const record = useRef<OnlineRecord | null>(null), queue = useRef<Pending[]>([]), flushing = useRef(false), generation = useRef(0), active = useRef<AbortController | null>(null);
   const storageKey = player ? `farshore-online:${player.id}` : "farshore-guest", pendingKey = `${storageKey}:pending`;
@@ -76,13 +77,13 @@ export function OnlineShell() {
     setGameComponent(() => (selected === "voyage" ? AdviceGame : selected === "mystery" ? MysteryGame : ArcadeGame) as Game);
     const note = params.get("auth"), linkError = params.get("error");
     const googleNotes: Record<string, string> = { access_denied: "Google sign-in was cancelled.", account_not_linked: "This email has a Farshore account that isn't confirmed yet. Confirm it from your email, then continue with Google." };
-    if (note || linkError) { setAccountOpen(true); setAuthMessage(note === "google" ? googleNotes[linkError || ""] || "Google sign-in didn't finish. Try again." : note === "confirmed" && !linkError ? "Email confirmed. You can sign in." : "That link is unavailable or expired. Sign in or request a new reset link."); }
+    if (note || linkError) { setAccountOpen(true); setAuthTone(note === "confirmed" && !linkError ? "ok" : "err"); setAuthMessage(note === "google" ? googleNotes[linkError || ""] || "Google sign-in didn't finish. Try again." : note === "confirmed" && !linkError ? "Email confirmed. You can sign in." : "That link is unavailable or expired. Sign in or request a new reset link."); }
     void api("/api/auth/session").then(({ response, data }) => {
       if (!alive) return;
-      if (!response.ok) { setAuthMessage(data.error); setConfigured(true); }
+      if (!response.ok) { setAuthTone("err"); setAuthMessage(data.error); setConfigured(true); }
       else { setPlayer(data.player); setConfigured(data.configured); setLocal(data.local); setMethods(data.methods); }
       setSessionReady(true);
-    }).catch(() => { if (alive) { setSessionReady(true); setAuthMessage("The sign-in service could not be reached. You can still play on this device."); } });
+    }).catch(() => { if (alive) { setSessionReady(true); setAuthTone("warn"); setAuthMessage("The sign-in service could not be reached. You can still play on this device."); } });
     return () => { alive = false; generation.current++; active.current?.abort(); };
   }, []);
   useEffect(() => {
@@ -122,29 +123,16 @@ export function OnlineShell() {
     window.dispatchEvent(new Event("farshore:account-open")); setAccountTab(tab); setAccountOpen(true);
   }
   function closeAccount() { setAccountOpen(false); setPassword(""); setApiKey(""); }
-  useEffect(() => {
-    if (!accountOpen) return;
-    const root = document.getElementById("farshore-account-dialog");
-    root?.querySelector<HTMLElement>("button,input")?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeAccount(); }
-      if (e.key !== "Tab") return;
-      const items = Array.from(root?.querySelectorAll<HTMLElement>("button,input,select,a[href]") || []).filter(el => !el.hasAttribute("disabled") && el.getClientRects().length);
-      if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1)?.focus(); }
-      else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0]?.focus(); }
-    };
-    document.addEventListener("keydown", key); return () => document.removeEventListener("keydown", key);
-  }, [accountOpen]);
   async function authenticate(event: React.FormEvent) {
     event.preventDefault(); setAuthBusy(true); setAuthMessage("");
     try {
       const body = authView === "signup" ? { action: "signup", email, password, displayName } : authView === "recover" ? { action: "recover", email } : { action: "login", email, password };
       const result = await api("/api/auth", "POST", body);
       setPassword("");
-      if (!result.response.ok) setAuthMessage(result.data.error);
+      if (!result.response.ok) { setAuthTone("err"); setAuthMessage(result.data.error); }
       else if (result.data.player) window.location.assign("/");
-      else setAuthMessage(result.data.message);
-    } catch { setAuthMessage("The connection failed. Try again."); } finally { setAuthBusy(false); }
+      else { setAuthTone("ok"); setAuthMessage(result.data.message); }
+    } catch { setAuthTone("err"); setAuthMessage("The connection failed. Try again."); } finally { setAuthBusy(false); }
   }
   async function signInWithGoogle() {
     setAuthBusy(true); setAuthMessage("");
@@ -152,15 +140,15 @@ export function OnlineShell() {
       const result = await api("/api/auth", "POST", { action: "google" });
       // Stay busy while the browser leaves for Google.
       if (result.response.ok) { window.location.assign(result.data.url); return; }
-      setAuthMessage(result.data.error);
-    } catch { setAuthMessage("The connection failed. Try again."); }
+      setAuthTone("err"); setAuthMessage(result.data.error);
+    } catch { setAuthTone("err"); setAuthMessage("The connection failed. Try again."); }
     setAuthBusy(false);
   }
   async function signOut() {
     if (queue.current.length && !window.confirm("Sign out with unsaved changes? They will be retried when you sign in again on this device.")) return;
     generation.current++; active.current?.abort(); setAuthBusy(true);
-    try { const result = await api("/api/auth", "POST", { action: "logout" }); if (!result.response.ok) { setAuthMessage(result.data.error); return; } window.location.assign("/"); }
-    catch { setAuthMessage("Sign-out failed. Try again."); } finally { setAuthBusy(false); }
+    try { const result = await api("/api/auth", "POST", { action: "logout" }); if (!result.response.ok) { setAuthTone("err"); setAuthMessage(result.data.error); return; } window.location.assign("/"); }
+    catch { setAuthTone("err"); setAuthMessage("Sign-out failed. Try again."); } finally { setAuthBusy(false); }
   }
   async function reloadVoyage() {
     if (queue.current.length && !window.confirm("Load the latest online voyage? Pending changes from this tab will be discarded.")) return;
@@ -171,10 +159,10 @@ export function OnlineShell() {
     if (!record.current || record.current.save.started || queue.current.length) return;
     let save, preferences;
     try { save = readArcade(localStorage.getItem(ARCADE_SAVE)); preferences = preferencesSchema.parse(JSON.parse(localStorage.getItem(ARCADE_PREFS) || "null")); }
-    catch { setAuthMessage("No compatible device voyage was found."); return; }
-    if (!save?.started) { setAuthMessage("No device voyage has been started."); return; }
+    catch { setAuthTone("warn"); setAuthMessage("No compatible device voyage was found."); return; }
+    if (!save?.started) { setAuthTone("warn"); setAuthMessage("No device voyage has been started."); return; }
     enqueue({ type: "import", save, preferences }); await flush();
-    if (!queue.current.length) { setGameKey(k => k + 1); setAuthMessage("Your device voyage is saved to this account."); }
+    if (!queue.current.length) { setGameKey(k => k + 1); setAuthTone("ok"); setAuthMessage("Your device voyage is saved to this account."); }
   }
   useEffect(() => {
     if (!accountOpen || accountTab !== "ai" || !player) return;
@@ -214,14 +202,12 @@ export function OnlineShell() {
     {showBar && <header className="o-account-bar"><span className="o-wordmark">FARSHORE <small>ONLINE</small></span><span className={`o-save-status o-${status}`} role="status"><i/>{label}</span><button className="o-account-button" onClick={() => openAccount()}>{player ? player.displayName : "Sign in"}<span aria-hidden="true">↗</span></button></header>}
     <div className="o-game" inert={accountOpen}>{gameReady && GameComponent ? <GameComponent key={`${player?.id || "guest"}:${gameKey}:${mode}`} online={gameOnline} account={account}/> :<main className="o-loading"><h1><FarshoreLogo/></h1><span className="fs-loading-tagline">Eight Trials. One Journey Home.</span><span className="fs-loading-track" aria-hidden="true"><i/></span><p>{saveError || "Loading your voyage..."}</p>{saveError && <button className="a-btn" onClick={() => setGameKey(k => k + 1)}>Try again</button>}</main>}</div>
     {(saveError || cacheError) && <aside className="o-save-notice" role="status"><p>{saveError || cacheError}</p>{status === "conflict" ? <button onClick={() => void reloadVoyage()}>Load latest online voyage</button> : status === "expired" ? <button onClick={() => openAccount()}>Sign in again</button> : player ? <button onClick={() => void retrySaving()}>Retry save</button> : null}</aside>}
-    {accountOpen && <div className="o-backdrop"><section className="o-card o-account-dialog o-split" id="farshore-account-dialog" role="dialog" aria-modal="true" aria-labelledby="o-account-title"><div className="o-account-art" aria-hidden="true"><svg className="o-art-compass" viewBox="-50 -50 100 100"><circle r="30" fill="none" stroke="currentColor" strokeOpacity=".55"/><circle r="22" fill="none" stroke="currentColor" strokeOpacity=".35"/><path d="M0-46 7-7 46 0 7 7 0 46-7 7-46 0-7-7Z" fill="currentColor"/><path d="M0-46 7-7 0 0ZM46 0 7 7 0 0ZM0 46-7 7 0 0ZM-46 0-7-7 0 0Z" fill="#7a5420"/><path d="M-26-26 4-4M26-26-4-4M26 26 4 4M-26 26-4 4" stroke="currentColor" strokeOpacity=".7"/></svg><span className="o-art-title"><FarshoreLogo compact/></span><span className="o-art-sub">THE VOYAGE HOME</span></div><div className="o-account-main"><div className="o-dialog-top"><span className="a-eyebrow">YOUR FARSHORE ACCOUNT</span><button className="o-close" onClick={closeAccount} aria-label="Close account">×</button></div>
-      <h2 id="o-account-title">{player ? "Your account" : authView === "signup" ? "Create an account" : authView === "recover" ? "Reset your password" : "Welcome back"}</h2>
-      {player ? <><div className="o-tabs"><button aria-pressed={accountTab === "account"} onClick={() => setAccountTab("account")}>Account</button><button aria-pressed={accountTab === "ai"} onClick={() => setAccountTab("ai")}>AI connection</button></div>
-        {accountTab === "account" ? <div><p className="o-player-name">{player.displayName}<small>{player.email}</small></p><p>Arcade progress is saved to your account. Earlier game modes keep their progress on this device.</p><p className="o-muted">{label}</p>{initial && !initial.save.started && <button className="a-btn" onClick={() => void importDeviceVoyage()}>Bring this device's voyage</button>}{status === "pending" && <button className="a-btn" onClick={() => void retrySaving()}>Retry online save</button>}{status === "conflict" && <button className="a-btn" onClick={() => void reloadVoyage()}>Load latest online voyage</button>}{authMessage && <p role="status">{authMessage}</p>}<button className="a-btn o-sign-out" disabled={authBusy} onClick={() => void signOut()}>{authBusy ? "Signing out..." : "Sign out"}</button></div> : <form onSubmit={saveAi}>
-          <p>Add your provider and model to play. Every rival is planned and voiced by your model; encounters cannot start without one.</p><label>Provider<select value={provider} onChange={e => { setProvider(e.target.value as ModelProvider); setApiKey(""); }} disabled={aiBusy}>{Object.entries(providerDetails).filter(([key]) => local || key !== "ollama").map(([key,detail]) => <option key={key} value={key}>{detail.name}</option>)}</select></label><label>Model<input required maxLength={120} autoComplete="off" value={model} placeholder={providerDetails[provider].modelHint} onChange={e => setModel(e.target.value)} disabled={aiBusy}/></label>
-          {provider !== "ollama" && <label>{settings?.hasKey && settings.provider === provider ? `Replace API key (saved key ends in ${settings.keySuffix})` : "API key"}<input type="password" autoComplete="off" maxLength={4096} required={!settings?.hasKey || settings.provider !== provider} value={apiKey} onChange={e => setApiKey(e.target.value)} disabled={aiBusy} placeholder={settings?.hasKey && settings.provider === provider ? "Leave empty to keep the saved key" : "Paste your provider's API key"}/></label>}
-          <label className="o-checkbox"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} disabled={aiBusy}/>Use this connection for model preparation</label><p className="o-muted">{provider === "ollama" ? "Ollama must be running on this computer. Local setup does not carry over to the hosted website." : "Your key is encrypted on the server and is never returned to the browser. Your provider bills API usage."}</p>{aiMessage && <p role="status" className="o-form-message">{aiMessage}</p>}<div className="o-form-actions"><button className="a-btn a-primary" disabled={aiBusy}>{aiBusy ? "Working..." : "Save connection"}</button><button type="button" className="a-btn" disabled={aiBusy || !settings} onClick={() => void checkAi()}>Check connection</button></div>{settings && <button type="button" className="o-text-button o-remove" disabled={aiBusy} onClick={() => void removeAi()}>Remove saved connection</button>}
-        </form>}</> : <><p>{authView === "signup" ? "Keep your arcade progress across devices." : authView === "recover" ? "We'll email a link to choose a new password." : "Sign in to continue your saved voyage."}</p>{!configured && <p role="status" className="o-form-message">Accounts are being set up. You can play on this device now.</p>}{configured && methods.google && authView !== "recover" && <><button className="a-btn o-google" disabled={authBusy} onClick={() => void signInWithGoogle()}>{authBusy ? "Working..." : "Continue with Google"}</button>{methods.email ? <p className="o-muted o-or">or use your email</p> : authMessage && <p role="status" className="o-form-message">{authMessage}</p>}</>}{(methods.email || !configured) && <><form onSubmit={authenticate}>{authView === "signup" && <label>Display name<input required minLength={2} maxLength={40} autoComplete="nickname" value={displayName} onChange={e => setDisplayName(e.target.value)} disabled={authBusy}/></label>}<label>Email<input type="email" required autoComplete="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} disabled={authBusy}/></label>{authView !== "recover" && <label>Password<input type="password" required minLength={authView === "signup" ? 12 : 1} maxLength={128} autoComplete={authView === "signup" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} disabled={authBusy}/></label>}{authView === "signup" && <p className="o-muted">Use at least 12 characters. Confirm your email before signing in.</p>}{authMessage && <p role="status" className="o-form-message">{authMessage}</p>}<button className="a-btn a-primary o-auth-submit" disabled={authBusy || !configured}>{authBusy ? "Working..." : authView === "signup" ? "Create account" : authView === "recover" ? "Send reset link" : "Sign in"}</button></form><div className="o-auth-links">{authView === "login" ? <><button className="o-text-button" onClick={() => { setAuthView("signup"); setPassword(""); setAuthMessage(""); }}>Create an account</button><button className="o-text-button" onClick={() => { setAuthView("recover"); setPassword(""); setAuthMessage(""); }}>Forgot password?</button></> : <button className="o-text-button" onClick={() => { setAuthView("login"); setPassword(""); setAuthMessage(""); }}>Back to sign in</button>}</div></>}<button className="o-text-button o-guest" onClick={closeAccount}>Keep playing on this device</button></>}
-    </div></section></div>}
+    <AccountDialog open={accountOpen} onClose={closeAccount} player={player} configured={configured} local={local} methods={methods}
+      view={authView} onView={v => { setAuthView(v); setPassword(""); setAuthMessage(""); }} email={email} setEmail={setEmail} password={password} setPassword={setPassword} displayName={displayName} setDisplayName={setDisplayName}
+      busy={authBusy} message={authMessage} tone={authTone} onSubmit={e => void authenticate(e)} onGoogle={() => void signInWithGoogle()}
+      tab={accountTab} onTab={setAccountTab} saveLabel={label} saveTone={status === "saved" ? "ok" : status === "pending" || status === "conflict" || status === "expired" ? "warn" : "ok"} status={status}
+      canImport={!!initial && !initial.save.started} onImport={() => void importDeviceVoyage()} onRetry={() => void retrySaving()} onReload={() => void reloadVoyage()} onSignOut={() => void signOut()}
+      settings={settings} provider={provider} setProvider={setProvider} model={model} setModel={setModel} apiKey={apiKey} setApiKey={setApiKey} enabled={enabled} setEnabled={setEnabled}
+      aiBusy={aiBusy} aiMessage={aiMessage} onSaveAi={e => void saveAi(e)} onCheckAi={() => void checkAi()} onRemoveAi={() => void removeAi()} />
   </div>;
 }

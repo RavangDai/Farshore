@@ -7,6 +7,10 @@ import "../src/styles/global.css";
 import "./online.css";
 import "../src/styles/farshore-brand.css";
 import "../src/styles/cinema-shell.css";
+import "../src/styles/glass.css";
+import "../src/styles/glass-settings.css";
+import "../src/styles/glass-auth.css";
+import "../src/styles/glass-key.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {

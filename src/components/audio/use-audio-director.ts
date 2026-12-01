@@ -26,6 +26,8 @@ type Input = {
   /** A live line (the bard, a rival, the prologue) is being spoken. */
   speaking: boolean;
   rivalOnline: boolean;
+  /** No-internet mode with no model on this computer: the trials play without AI. */
+  modelFree: boolean;
   rivalChecking: boolean;
   /** The rival has prepared for this briefing (its line is written). */
   aiReady: boolean;
@@ -238,16 +240,18 @@ export function useAudioDirector(input: Input) {
     void say(line, () => latest.current.screen === "brief" && latest.current.selected === selected && latest.current.aiReady);
   }, [screen, selected, input.aiReady, input.rivalOnline, input.exhibition, input.planId, live, say]);
 
-  // The Lotus race and hunt need no language model; when none is connected the Oracle says so, once.
+  // The Lotus race and hunt need no language model, and no-internet mode plays without one;
+  // when none is connected there the Oracle says so, once.
   useEffect(() => {
-    if (screen !== "brief" || !input.exhibition || input.rivalOnline || input.rivalChecking || !live || unavailableSaid.current) return;
+    const playable = input.exhibition || input.modelFree;
+    if (screen !== "brief" || !playable || input.rivalOnline || input.rivalChecking || !live || unavailableSaid.current) return;
     // After the chapter has begun, so the Oracle's line follows it instead of being cut short by it.
     const t = window.setTimeout(() => {
       unavailableSaid.current = true;
-      void say("oracle-unavailable", () => latest.current.screen === "brief" && latest.current.exhibition && !latest.current.rivalOnline);
+      void say("oracle-unavailable", () => latest.current.screen === "brief" && (latest.current.exhibition || latest.current.modelFree) && !latest.current.rivalOnline);
     }, 1800);
     return () => clearTimeout(t);
-  }, [screen, input.exhibition, input.rivalOnline, input.rivalChecking, live, say]);
+  }, [screen, input.exhibition, input.modelFree, input.rivalOnline, input.rivalChecking, live, say]);
 
   // A round begins: the rival takes up the challenge.
   useEffect(() => {

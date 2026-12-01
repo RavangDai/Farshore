@@ -89,6 +89,8 @@ type Props = {
   decisions?: boolean;
   onSpeak?: (text: string, voice: VoiceId) => void;
   onSilence?: () => void;
+  /** The AI Lab's recorder: shown every engine step of a lab run. */
+  onLabFrame?: (s: GameState) => void;
 };
 
 export function ArcadeRound({
@@ -116,6 +118,7 @@ export function ArcadeRound({
   decisions = false,
   onSpeak,
   onSilence,
+  onLabFrame,
 }: Props) {
   const [round, setRound] = useState(() => createGame(id, difficulty, plan, practice, seed, originalCave, decisions));
   const current = useRef(round), finished = useRef(false), held = useRef(new Set<string>());
@@ -136,6 +139,8 @@ export function ArcadeRound({
   const arena = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onFinish, onAudio, onSpeak, onSilence, onTrace }), shownCount = useRef(0);
   callbacks.current = { onFinish, onAudio, onSpeak, onSilence, onTrace };
+  const labFrame = useRef(onLabFrame);
+  labFrame.current = onLabFrame;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const director = useRef<CommentaryDirector | null>(null);
@@ -275,6 +280,7 @@ export function ArcadeRound({
     current.current = next;
     setRound(next);
     recorder.current?.observe(old, next);
+    labFrame.current?.(next);
     decider.current?.offer(pendingMenu(next));
     // Sound and commentary are both derived from what just changed in the
     // engine. The final word on a round belongs to the results screen.

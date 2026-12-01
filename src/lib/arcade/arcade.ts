@@ -1,5 +1,6 @@
-// Authoritative arcade rules. A model selects a bounded plan; it cannot change
-// difficulty, warnings, hit detection, success conditions, or campaign progress.
+// Authoritative arcade rules. The game picks the rival's bounded plan
+// (`gamePlan`); no model can change difficulty, warnings, hit detection,
+// success conditions, or campaign progress.
 export const ARCADE_SAVE = "farshore-arcade-v1";
 export const ARCADE_PREFS = "farshore-arcade-preferences-v1";
 export type LegacyTrialId = "cyclops" | "circe" | "sirens" | "scylla" | "bow";

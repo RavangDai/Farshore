@@ -86,6 +86,29 @@ test("the status says no-internet mode is on, and names Ollama's model", async (
   } finally { globalThis.fetch = old; }
 });
 
+test("offline with no model on this computer, the trials play without AI", async () => {
+  const { playsWithoutModel, readOfflineSwitch } = await import("../src/lib/ai/offline.ts");
+  const old = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError("fetch failed"); };
+  try {
+    await withEnv({ ...KAGGLE, FARSHORE_OFFLINE: "on" }, async () => {
+      const status = await (await arcadeGET({ url: runtimeConfig().localModelUrl, model: runtimeConfig().localModelName, key: "" })).json();
+      assert.equal(status.aiAvailable, false);
+      assert.equal(status.offline.on, true);
+      assert.match(status.message, /without AI/, status.message);
+      assert.match(status.message, /qwen3:4b-instruct/, "says which model would bring the AI back");
+      assert.equal(playsWithoutModel("offline", readOfflineSwitch(status.offline)), true);
+    });
+  } finally { globalThis.fetch = old; }
+  const on = { on: true, forced: false, available: true }, off = { on: false, forced: false, available: true };
+  // Online, an unreachable model still blocks the trials; and nothing starts while the check runs.
+  assert.equal(playsWithoutModel("offline", off), false);
+  assert.equal(playsWithoutModel("offline", undefined), false);
+  assert.equal(playsWithoutModel("checking", on), false);
+  // A model answering on this computer plays with the AI, as before.
+  assert.equal(playsWithoutModel("online", on), false);
+});
+
 test("the game switches the mode on a server on this computer, remembers it, and cannot override .env", async () => {
   resetOfflineForTests(undefined);
   await withEnv({ FARSHORE_OFFLINE: undefined, NODE_ENV: undefined }, async () => {

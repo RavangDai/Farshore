@@ -1,0 +1,177 @@
+/* The Oracle of Delphi in glass (components/delphi/oracle-conversation.tsx,
+   oracle-of-delphi.tsx). The temple painting, its rings, fog and fire stay in
+   delphi.css; this sheet is the bar and the one conversation panel over it.
+   Selectors start `.cn-app .dl-screen` (0,2,0 or more) to outrank delphi.css. */
+
+.cn-app .dl-screen { --do-bar: 56px; --do-gap: clamp(10px, 1.6vh, 16px); }
+
+/* The bar. */
+.cn-app .dl-screen .do-bar { position: absolute; top: var(--do-gap); left: clamp(10px, 1.2vw, 18px); right: clamp(10px, 1.2vw, 18px); z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; height: var(--do-bar); padding: 0 8px 0 22px; --gl-r: 22px; }
+.cn-app .dl-screen .do-wordmark { justify-self: start; display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--gl-gold-hi); cursor: pointer; }
+.cn-app .dl-screen .do-wordmark span { color: var(--gl-text); font: 500 clamp(15px, 1.35vw, 20px)/1 var(--gl-title); letter-spacing: 0.3em; }
+.cn-app .dl-screen .do-place { display: flex; align-items: center; gap: 18px; margin: 0; white-space: nowrap; }
+.cn-app .dl-screen .do-place span { color: var(--gl-text); font: 500 clamp(15px, 1.5vw, 22px)/1 var(--gl-title); letter-spacing: 0.22em; padding-left: 0.22em; }
+.cn-app .dl-screen .do-place i { width: clamp(30px, 6vw, 96px); height: 1px; background: linear-gradient(90deg, transparent, rgba(236, 214, 170, 0.6)); }
+.cn-app .dl-screen .do-place i:last-child { background: linear-gradient(90deg, rgba(236, 214, 170, 0.6), transparent); }
+.cn-app .dl-screen .do-bar-right { justify-self: end; display: flex; align-items: center; gap: 6px; }
+.cn-app .dl-screen .do-bar .cn-corner { border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0 4px; }
+.cn-app .dl-screen .do-bar .cn-corner .cn-icon-btn, .cn-app .dl-screen .do-bar .cn-sigil[data-compact] { width: 38px; height: 38px; }
+.cn-app .dl-screen .do-return { min-height: 40px; padding: 0 16px; font: 500 12.5px/1 var(--gl-title); letter-spacing: 0.12em; }
+.cn-app .dl-screen .do-return > svg { color: var(--gl-gold-hi); transition: transform var(--gl-t2) var(--gl-ease); }
+.cn-app .dl-screen .do-return:hover > svg { transform: translateX(-3px); }
+
+/* The conversation panel. */
+.cn-app .dl-screen .do-panel { position: absolute; top: calc(var(--do-gap) + var(--do-bar) + clamp(12px, 3vh, 30px)); right: clamp(12px, 2vw, 34px); bottom: clamp(12px, 3vh, 30px); z-index: 2; display: flex; flex-direction: column; width: min(44vw, 700px); --gl-r: 34px; }
+.cn-app .dl-screen .do-head { display: flex; align-items: center; gap: 12px; min-height: 64px; margin: 0 26px; padding: 12px 0 10px; border-bottom: 1px solid var(--gl-hair); }
+.cn-app .dl-screen .do-grip { display: none; }
+.cn-app .dl-screen .do-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; }
+.cn-app .dl-screen .do-panel h1 { display: flex; align-items: center; gap: 10px; color: var(--gl-text); font: 500 clamp(24px, min(2.3vw, 4.6vh), 32px)/1 var(--gl-title); letter-spacing: 0.24em; text-transform: uppercase; }
+.cn-app .dl-screen .do-panel h1::first-letter { font-size: 1em; }
+.cn-app .dl-screen .do-panel .dl-test-badge { white-space: nowrap; padding: 4px 8px; border: 0; border-radius: 999px; background: rgba(147, 210, 232, 0.12); box-shadow: inset 0 0 0 1px rgba(147, 210, 232, 0.35); color: var(--gl-ai); font: 600 11px/1 var(--gl-ui); letter-spacing: 0.02em; }
+.cn-app .dl-screen .do-rule { flex: none; width: 1px; height: 22px; background: var(--gl-hair-2); }
+.cn-app .dl-screen .do-tools { display: flex; align-items: center; gap: 0; }
+.cn-app .dl-screen .do-tools .dl-voice { gap: 0; padding: 0; }
+.cn-app .dl-screen .do-tools .dl-icon { width: 38px; height: 38px; color: var(--gl-text-2); }
+.cn-app .dl-screen .do-tools .dl-icon:hover:not(:disabled) { color: var(--gl-text); background: rgba(226, 232, 245, 0.09); }
+.cn-app .dl-screen .do-tools .dl-icon[aria-pressed="false"] { color: var(--gl-text-3); }
+
+/* Listening, thinking, speaking. */
+.cn-app .dl-screen .do-presence { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--gl-text-2); font: italic 500 clamp(16px, 1.3vw, 19px)/1.1 var(--gl-serif); white-space: nowrap; }
+.cn-app .dl-screen .do-presence > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.cn-app .dl-screen .do-presence-mark { display: inline-flex; align-items: center; gap: 3px; height: 16px; }
+.cn-app .dl-screen .do-presence-mark i { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--gl-ok); box-shadow: 0 0 10px rgba(147, 217, 171, 0.8); }
+.cn-app .dl-screen .do-presence[data-mode="silent"] i { background: var(--gl-err); box-shadow: 0 0 10px rgba(240, 143, 123, 0.7); }
+.cn-app .dl-screen .do-presence[data-mode="checking"] i { background: var(--gl-ai); box-shadow: 0 0 10px rgba(147, 210, 232, 0.8); animation: do-breathe 1.6s ease-in-out infinite; }
+.cn-app .dl-screen .do-presence[data-mode="listening"] i { animation: do-ring 1.4s var(--gl-ease) infinite; }
+.cn-app .dl-screen .do-presence[data-mode="thinking"] { color: var(--gl-gold-hi); }
+.cn-app .dl-screen .do-presence[data-mode="thinking"] i { width: 6px; height: 6px; background: var(--gl-gold-hi); box-shadow: 0 0 8px rgba(244, 222, 168, 0.8); animation: do-dot 1.2s ease-in-out infinite; }
+.cn-app .dl-screen .do-presence[data-mode="thinking"] i:nth-child(2) { animation-delay: 0.16s; }
+.cn-app .dl-screen .do-presence[data-mode="thinking"] i:nth-child(3) { animation-delay: 0.32s; }
+.cn-app .dl-screen .do-presence[data-mode="speaking"] { color: var(--gl-gold-hi); }
+.cn-app .dl-screen .do-presence[data-mode="speaking"] i { width: 3px; height: 14px; border-radius: 2px; background: var(--gl-gold-hi); box-shadow: 0 0 6px rgba(244, 222, 168, 0.6); transform-origin: 50% 50%; animation: do-voice 0.9s ease-in-out infinite; }
+.cn-app .dl-screen .do-presence[data-mode="speaking"] i:nth-child(2) { animation-delay: -0.3s; }
+.cn-app .dl-screen .do-presence[data-mode="speaking"] i:nth-child(3) { animation-delay: -0.55s; }
+.cn-app .dl-screen .do-presence[data-mode="speaking"] i:nth-child(4) { animation-delay: -0.15s; }
+
+.cn-app .dl-screen .do-banner { margin: 12px 22px 0; }
+.cn-app .dl-screen .do-banner b { color: var(--gl-text); font-weight: 600; }
+.cn-app .dl-screen .do-banner .gl-icon { width: 32px; height: 32px; }
+
+/* Messages. */
+.cn-app .dl-screen .do-log { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: clamp(12px, 2.2vh, 20px); margin: 0; padding: clamp(14px, 2.6vh, 24px) 24px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(236, 214, 170, 0.28) transparent; list-style: none; }
+.cn-app .dl-screen .do-log:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(236, 200, 128, 0.4); border-radius: 18px; }
+.cn-app .dl-screen .do-day { display: flex; align-items: center; gap: 14px; color: var(--gl-text-3); font: italic 500 14px/1 var(--gl-serif); }
+.cn-app .dl-screen .do-day::before, .cn-app .dl-screen .do-day::after { content: ""; flex: 1; height: 1px; background: var(--gl-hair); }
+.cn-app .dl-screen .do-msg { display: flex; align-items: flex-start; gap: 12px; max-width: 100%; animation: do-in var(--gl-t3) var(--gl-ease) both; }
+.cn-app .dl-screen .do-me { justify-content: flex-end; }
+.cn-app .dl-screen .do-bubble { position: relative; min-width: 0; padding: clamp(10px, 1.7vh, 15px) clamp(16px, 1.4vw, 22px); border-radius: 22px; background: var(--gl-body-thin); box-shadow: var(--gl-inner-thin), inset 0 0 0 1px rgba(226, 232, 245, 0.17); }
+.cn-app .dl-screen .do-me .do-bubble { display: flex; align-items: center; gap: 14px; max-width: 86%; padding-left: 12px; background: linear-gradient(170deg, rgba(214, 226, 250, 0.12), rgba(170, 186, 220, 0.06)); }
+.cn-app .dl-screen .do-me p { color: var(--gl-text); font: 500 clamp(17px, min(1.4vw, 3vh), 21px)/1.35 var(--gl-serif); overflow-wrap: anywhere; }
+.cn-app .dl-screen .do-avatar { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgba(226, 232, 245, 0.12); color: var(--gl-text-2); }
+.cn-app .dl-screen .do-her .do-bubble { max-width: calc(100% - 56px); }
+.cn-app .dl-screen .do-her p { color: #fbf3e2; font: 500 clamp(18px, min(1.55vw, 3.4vh), 23px)/1.4 var(--gl-serif); overflow-wrap: anywhere; }
+.cn-app .dl-screen .do-her[data-kind="prophecy"] p { color: var(--gl-gold-hi); font-style: italic; }
+.cn-app .dl-screen .do-her[data-live] .do-bubble { box-shadow: var(--gl-inner-thin), inset 0 0 0 1px rgba(236, 200, 128, 0.42), 0 0 24px -8px rgba(236, 196, 120, 0.45); }
+.cn-app .dl-screen .do-medallion { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-top: 2px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, rgba(60, 48, 30, 0.9), rgba(14, 12, 10, 0.92)); box-shadow: inset 0 0 0 1px rgba(236, 200, 128, 0.7), 0 0 0 3px rgba(236, 200, 128, 0.12), 0 6px 14px rgba(0, 0, 0, 0.45); color: var(--gl-gold-hi); }
+.cn-app .dl-screen .do-medallion svg { width: 15px; height: 22px; margin: 0 -2px; }
+.cn-app .dl-screen .do-her p.do-test { margin-top: 6px; color: var(--gl-ai); font: 500 12.5px/1.4 var(--gl-ui); }
+.cn-app .dl-screen .do-thinking .do-bubble { display: inline-flex; align-items: center; gap: 12px; color: var(--gl-gold-hi); font: italic 500 17px/1.2 var(--gl-serif); }
+.cn-app .dl-screen .do-dots { display: inline-flex; gap: 5px; }
+.cn-app .dl-screen .do-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--gl-gold-hi); animation: do-dot 1.2s ease-in-out infinite; }
+.cn-app .dl-screen .do-dots i:nth-child(2) { animation-delay: 0.16s; }
+.cn-app .dl-screen .do-dots i:nth-child(3) { animation-delay: 0.32s; }
+.cn-app .dl-screen .do-msg .gl-banner { flex: 1; }
+.cn-app .dl-screen .do-empty { display: grid; justify-items: start; gap: 12px; padding: 4px 4px; color: var(--gl-text-2); font: 400 14.5px/1.5 var(--gl-ui); }
+
+/* Vision source, under her words. */
+.cn-app .dl-screen .do-source { margin-top: 8px; color: var(--gl-text-2); }
+.cn-app .dl-screen .do-source summary { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; max-width: 100%; list-style: none; cursor: pointer; font: 400 13px/1.2 var(--gl-ui); }
+.cn-app .dl-screen .do-source summary::-webkit-details-marker { display: none; }
+.cn-app .dl-screen .do-source summary span { color: var(--gl-gold-hi); font-weight: 500; white-space: nowrap; }
+.cn-app .dl-screen .do-source summary em { overflow: hidden; color: var(--gl-text-3); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.cn-app .dl-screen .do-source summary svg { flex: none; transition: transform var(--gl-t2) var(--gl-ease); }
+.cn-app .dl-screen .do-source[open] summary svg { transform: rotate(180deg); }
+.cn-app .dl-screen .do-source[open] summary em { display: none; }
+.cn-app .dl-screen .do-source ul { display: grid; gap: 5px; margin: 6px 0 0; padding: 10px 14px; border-radius: 14px; background: rgba(4, 8, 20, 0.36); list-style: none; font: 400 13.5px/1.4 var(--gl-ui); }
+.cn-app .dl-screen .do-scrolls a { color: var(--gl-gold-hi); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.cn-app .dl-screen .do-scrolls small { margin-left: 6px; color: var(--gl-text-3); font-size: 12px; }
+.cn-app .dl-screen .do-source > p { margin-top: 7px; color: var(--gl-text-3); font: 400 12.5px/1.45 var(--gl-ui); overflow-wrap: anywhere; }
+
+/* The foot: chips, the floating input, the journal. */
+.cn-app .dl-screen .do-foot { display: grid; gap: clamp(8px, 1.5vh, 14px); padding: 6px 24px clamp(12px, 2.2vh, 20px); }
+.cn-app .dl-screen .do-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cn-app .dl-screen .do-chips .gl-chip { min-height: 40px; padding: 0 18px; }
+.cn-app .dl-screen .do-issue { margin: 0 6px; color: #f3cf9a; font: 400 13.5px/1.4 var(--gl-ui); }
+.cn-app .dl-screen .do-composer { display: flex; align-items: center; gap: 8px; min-height: clamp(52px, 8.4vh, 62px); padding: 6px 7px 6px 22px; border-radius: 999px; background: linear-gradient(180deg, rgba(6, 10, 24, 0.42), rgba(26, 36, 62, 0.36)); box-shadow: inset 0 0 0 1px rgba(226, 232, 245, 0.2), inset 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 30px -16px rgba(0, 0, 0, 0.7); transition: box-shadow var(--gl-t2) var(--gl-ease); }
+.cn-app .dl-screen .do-composer:focus-within { box-shadow: inset 0 0 0 1px rgba(240, 206, 136, 0.85), 0 0 0 4px rgba(228, 191, 121, 0.12), 0 0 28px -6px rgba(236, 196, 120, 0.4); }
+.cn-app .dl-screen .do-composer[data-listening] { box-shadow: inset 0 0 0 1px rgba(147, 217, 171, 0.8), 0 0 0 4px rgba(147, 217, 171, 0.12); }
+.cn-app .dl-screen .do-composer[data-off] { opacity: 0.6; }
+.cn-app .dl-screen .do-composer textarea { flex: 1; min-width: 0; max-height: 92px; padding: 8px 0; border: 0; outline: none; resize: none; background: none; color: var(--gl-text); font: 400 clamp(16px, 1.3vw, 19px)/1.35 var(--gl-serif); }
+.cn-app .dl-screen .do-composer textarea::placeholder { color: var(--gl-text-3); font-style: italic; opacity: 1; }
+.cn-app .dl-screen .do-composer .dl-mic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(226, 232, 245, 0.1); box-shadow: inset 0 0 0 1px rgba(226, 232, 245, 0.16); color: var(--gl-text); cursor: pointer; transition: background var(--gl-t2), color var(--gl-t2); }
+.cn-app .dl-screen .do-composer .dl-mic:hover:not(:disabled) { background: rgba(226, 232, 245, 0.16); color: var(--gl-gold-hi); }
+.cn-app .dl-screen .do-composer .dl-mic[data-on] { background: var(--gl-ok); box-shadow: 0 0 0 5px rgba(147, 217, 171, 0.2); color: #0d1a12; }
+.cn-app .dl-screen .do-composer .dl-mic:disabled { opacity: 0.4; cursor: default; }
+.cn-app .dl-screen .do-send { flex: none; display: grid; place-items: center; width: clamp(42px, 6.8vh, 50px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: var(--gl-gold-fill); box-shadow: var(--gl-gold-shadow); color: var(--gl-ink); cursor: pointer; transition: transform var(--gl-t1) var(--gl-ease), filter var(--gl-t2); }
+.cn-app .dl-screen .do-send:hover:not(:disabled) { filter: brightness(1.08); }
+.cn-app .dl-screen .do-send:active:not(:disabled) { transform: scale(0.94); }
+.cn-app .dl-screen .do-send:disabled { filter: saturate(0.35) brightness(0.62); cursor: default; }
+.cn-app .dl-screen .do-send-stop { width: 13px; height: 13px; border-radius: 3px; background: currentColor; }
+.cn-app .dl-screen .do-journal { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 34px; padding: 0; border: 0; background: none; color: var(--gl-text-2); font: italic 500 17px/1 var(--gl-serif); cursor: pointer; transition: color var(--gl-t2); }
+.cn-app .dl-screen .do-journal::before, .cn-app .dl-screen .do-journal::after { content: ""; flex: 1; max-width: 130px; height: 1px; background: var(--gl-hair-2); }
+.cn-app .dl-screen .do-journal:hover { color: var(--gl-gold-hi); }
+.cn-app .dl-screen .do-journal:focus-visible { outline: none; color: var(--gl-gold-hi); text-decoration: underline; }
+
+/* The journal's record page. */
+.cn-app .dl-record { display: grid; gap: 10px; margin: 0; padding: 0 4px; overflow-y: auto; list-style: none; }
+.cn-app .dl-record > li { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 14px; align-items: start; padding: 10px; border-radius: 10px; background: rgba(8, 12, 20, 0.4); box-shadow: inset 0 0 0 1px rgba(214, 170, 100, 0.22); }
+.cn-app .dl-record img { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; }
+.cn-app .dl-record b { color: #f3dcae; font: 500 18px/1.2 var(--cn-font-serif); }
+.cn-app .dl-record ul { display: grid; gap: 3px; margin: 6px 0 0; padding: 0; list-style: none; color: var(--cn-ivory-2); font: 400 13.5px/1.45 var(--cn-font-ui); font-variant-numeric: tabular-nums; }
+
+@keyframes do-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes do-dot { 0%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@keyframes do-voice { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+@keyframes do-ring { 0% { box-shadow: 0 0 0 0 rgba(147, 217, 171, 0.7); } 100% { box-shadow: 0 0 0 9px rgba(147, 217, 171, 0); } }
+@keyframes do-breathe { 50% { opacity: 0.4; } }
+
+.cn-app[data-motion="reduced"] .dl-screen :is(.do-msg, .do-presence-mark i, .do-dots i) { animation: none !important; }
+
+@media (max-width: 1180px) and (min-width: 761px) {
+  .cn-app .dl-screen .do-panel { width: min(54vw, 640px); }
+  .cn-app .dl-screen .do-place i { display: none; }
+  .cn-app .dl-screen .do-bar .cn-corner > :not(.cn-sigil-wrap):not(.cn-icon-btn:last-child) { display: none; }
+}
+@media (min-width: 761px) and (max-height: 640px) {
+  .cn-app .dl-screen { --do-bar: 50px; }
+  .cn-app .dl-screen .do-head { min-height: 56px; padding: 8px 0; }
+  .cn-app .dl-screen .do-foot { gap: 8px; padding-bottom: 12px; }
+  .cn-app .dl-screen .do-journal { min-height: 26px; font-size: 15.5px; }
+}
+
+/* Phones: the temple above, the conversation as a sheet below it. */
+@media (max-width: 760px), (max-height: 480px) {
+  .cn-app .dl-screen { --do-bar: 48px; --do-gap: 8px; }
+  .cn-app .dl-screen .do-bar { left: 8px; right: 8px; padding: 0 6px 0 14px; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .cn-app .dl-screen .do-wordmark span, .cn-app .dl-screen .do-place i { display: none; }
+  .cn-app .dl-screen .do-place { justify-self: start; }
+  .cn-app .dl-screen .do-place span { font-size: 13px; letter-spacing: 0.14em; }
+  .cn-app .dl-screen .do-bar .cn-corner { display: none; }
+  .cn-app .dl-screen .do-return { min-height: 36px; padding: 0 12px; font-size: 11px; letter-spacing: 0.06em; }
+  .cn-app .dl-screen .do-return span { display: none; }
+  .cn-app .dl-screen .do-panel { top: var(--dl-scene); left: 0; right: 0; bottom: 0; width: auto; --gl-r: 26px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; transition: top 0.6s var(--gl-ease); }
+  .cn-app .dl-screen .do-head { position: relative; margin: 0 16px; padding-top: 18px; }
+  .cn-app .dl-screen .do-grip { position: absolute; left: 50%; top: 0; display: grid; place-items: center; width: 96px; height: 22px; margin-left: -48px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .cn-app .dl-screen .do-grip i { width: 42px; height: 4px; border-radius: 4px; background: rgba(236, 214, 170, 0.5); }
+  .cn-app .dl-screen .do-panel h1 { font-size: 21px; letter-spacing: 0.18em; }
+  .cn-app .dl-screen .do-title { gap: 10px; }
+  .cn-app .dl-screen .do-presence { font-size: 15px; }
+  .cn-app .dl-screen .do-log { padding: 14px 14px 10px; }
+  .cn-app .dl-screen .do-her .do-bubble { max-width: calc(100% - 48px); }
+  .cn-app .dl-screen .do-medallion { width: 36px; height: 36px; }
+  .cn-app .dl-screen .do-foot { padding: 4px 12px max(10px, env(safe-area-inset-bottom)); }
+  .cn-app .dl-screen .do-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .cn-app .dl-screen .do-chips .gl-chip { min-height: 38px; padding: 0 14px; font-size: 15px; }
+  .cn-app .dl-screen .do-composer { padding-left: 18px; }
+  .cn-app .dl-screen .do-composer textarea { font-size: 16px; }
+}

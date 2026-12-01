@@ -29,6 +29,7 @@ export function RoundReport({
   tactic,
   oracle,
   oracleOn,
+  withoutModel = false,
   models,
   onSpeak,
 }: {
@@ -40,6 +41,8 @@ export function RoundReport({
   tactic: { label: string; reason: string } | null;
   oracle: OracleAttempt[];
   oracleOn: boolean;
+  /** Played in no-internet mode with no model on this computer: no question, no commentary. */
+  withoutModel?: boolean;
   models: { commentary: string | null; oracle: string | null };
   onSpeak: (text: string, speaker: "bard" | "rival") => void;
 }) {
@@ -110,13 +113,13 @@ export function RoundReport({
                   <figure><blockquote>{o.evidence}</blockquote><figcaption><BookOpen size={12} /> {o.ref}</figcaption></figure>
                   <small>{o.mock ? "Test mode: built without a model from the passage, then checked like any other." : `Written by ${o.model} in ${seconds(o.ms)} from passages found by ${o.retrieval}, then checked against the quote before you saw it.`}</small>
                 </div>
-              )) : <p className="fs-report-empty">{!oracleOn ? "The Oracle's key is off in Settings, so no question was asked." : state.practice ? "Practice skips the Oracle's question." : "No question this time: a retry keeps the key you already earned."}</p>}
+              )) : <p className="fs-report-empty">{withoutModel ? "Played without AI in no-internet mode: no model runs on this computer, so the Oracle asked no question." : !oracleOn ? "The Oracle's key is off in Settings, so no question was asked." : state.practice ? "Practice skips the Oracle's question." : "No question this time: a retry keeps the key you already earned."}</p>}
             </article>
             <article>
               <h3><Feather size={15} /> Live commentary</h3>
               {talk.total ? (
                 <p>{talk.total} line{talk.total === 1 ? "" : "s"} during play: {talk.bard} from {bardName}, {talk.rival} from {rivalName}{talk.medianMs !== null ? `, about ${seconds(talk.medianMs)} from event to line` : ""}.</p>
-              ) : <p>No lines were spoken during play{models.commentary ? "" : ": no model was connected"}.</p>}
+              ) : <p>No lines were spoken during play{withoutModel ? ": the round was played without AI" : models.commentary ? "" : ": no model was connected"}.</p>}
               <p className="fs-report-note">The game spots each moment and hands {models.commentary ?? "the model"} what happened, in its own words, with the score. The model only chooses the words; the Moments tab shows every event beside the line written for it.</p>
             </article>
             <article>

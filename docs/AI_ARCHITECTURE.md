@@ -6,12 +6,12 @@ This document explains every place FARSHORE uses AI, what a pretrained model doe
 
 **Pretrained models write and speak; the game's rules play the eight trials. One trained model also plays: the PPO Odysseus in the Lotus Rescue Race and the Lotus Hunt.**
 
-| AI job | Model (Kaggle "Power" preset) | Runs on | Decides gameplay? |
+| AI job | Model (the notebook's "Standard" preset) | Runs on | Decides gameplay? |
 |---|---|---|---|
-| The Oracle's Key question | `qwen3.5:27b` | Kaggle (GPU T4 ×2) | No. Answering it opens the trial. |
-| The Oracle's passage search and rerank | `qwen3-embedding:4b`, `BAAI/bge-reranker-v2-m3` | Kaggle | No |
-| Rival's taunt, live commentary, closing recap | `qwen3.5:4b` | Kaggle | No. It describes facts the engine hands it. |
-| Pythia, the Oracle of Delphi | `qwen3.5:27b` | Kaggle | No. The game judges her prophecies. |
+| The Oracle's Key question | `qwen3.5:9b` | Colab (GPU T4) or Kaggle (GPU T4 ×2) | No. Answering it opens the trial. |
+| The Oracle's passage search and rerank | `embeddinggemma:300m`; `BAAI/bge-reranker-v2-m3` on Kaggle only | Colab or Kaggle | No |
+| Rival's taunt, live commentary, closing recap | `qwen3.5:4b` | Colab or Kaggle | No. It describes facts the engine hands it. |
+| Pythia, the Oracle of Delphi | `qwen3.5:9b` | Colab or Kaggle | No. The game judges her prophecies. |
 | Paraphrase check on the Oracle's questions | `all-MiniLM-L6-v2` | The player's computer (game server) | No |
 | Voice | Kokoro-82M | The player's computer (game server) | No |
 | **Odysseus in the Rescue Race and the Lotus Hunt** | **PPO policy trained with Stable-Baselines3, exported to ONNX** | **The player's browser** | **Yes, every move** |
@@ -47,7 +47,7 @@ The model can't cheat or invent facts:
 |---|---|---|---|---|
 | The Oracle's Key | Pretrained LLM + retrieval (BM25 and an embedding model) | Before a campaign round | A four-option question from a retrieved passage, checked against a verbatim quote | `server/oracle/`, `src/components/menu/oracle-key.tsx` |
 | Commentary | Pretrained LLM | The briefing taunt, during play, the closing recap | One spoken sentence from the bard or the rival, about the event it is handed | `server/commentary.ts`, `src/lib/arcade/commentary.ts` |
-| Retrieval models | Embedder (`qwen3-embedding:4b` on Kaggle, EmbeddingGemma offline), cross-encoder reranker, all-MiniLM-L6-v2 | Each Oracle question and each myth question to Pythia | Find the passages, reorder the shortlist, catch a repeated question in other words | `server/oracle/retrieval.ts`, `server/oracle/rerank.ts` |
+| Retrieval models | Embedder (EmbeddingGemma, on the notebook or offline), cross-encoder reranker (Kaggle), all-MiniLM-L6-v2 | Each Oracle question and each myth question to Pythia | Find the passages, reorder the shortlist, catch a repeated question in other words | `server/oracle/retrieval.ts`, `server/oracle/rerank.ts` |
 | Voice | Pretrained TTS (Kokoro-82M on the game server; browser speech as fallback) | Whenever a line is spoken | How each line sounds | `server/voice.ts`, `server/lib/kokoro.ts`, `src/lib/arcade/rivals.ts` |
 | Speech input | The browser's own speech recognition | When the player presses the microphone in Pythia's temple | Turns a spoken question into text | `src/lib/speech/dictation.ts` |
 | Rival tactic | Game rules | At the briefing | One of two tactics, chosen from up to five recent attempts | `gamePlan` in `src/lib/arcade/arcade.ts` |
@@ -61,19 +61,19 @@ Online, every encounter needs a reachable model to start (`GET /api/arcade`), be
 
 ## How it is hosted
 
-The normal setup runs the language models, the embedder and the reranker on a Kaggle notebook (`kaggle/farshore_model_server.ipynb`, GPU T4 ×2, the *Power* preset), reached through a tunnel. The game server reads the addresses from `.env`.
+The normal setup runs the language models and the embedder on a notebook GPU, reached through a tunnel. The notebook is the same file in `colab/` and `kaggle/`, and its default *Standard* preset fits Colab's single T4, so either host can stand in when the other fails. On Kaggle (GPU T4 ×2) the gateway also runs the reranker; Colab's single T4 has no room left for it. The game server reads the addresses from `.env`, and a switch of host changes only the address, the key and the reranker lines.
 
 Three models stay on the player's computer even then:
 
-- **Kokoro-82M**, the voice, runs in the game server. The Kaggle notebook cannot serve it: Kokoro's Python package needs Python 3.12 or older, and Kaggle's image has 3.13.
+- **Kokoro-82M**, the voice, runs in the game server. The notebook can serve it only from Colab, and leaves it off by default: Kokoro's Python package needs Python 3.12 or older, and Kaggle's image has 3.13.
 - **all-MiniLM-L6-v2**, the paraphrase check, runs in the game server.
 - **The PPO Lotus policy** runs in the browser with ONNX Runtime Web.
 
-When the internet or the Kaggle session is gone, [no-internet mode](#no-internet-mode) sends every model job to Ollama on the same computer instead. The Power preset's speed on Kaggle has not been measured yet; the timings quoted in this document were measured on a laptop processor or on Colab, and say so where they appear.
+When the internet or the notebook session is gone, [no-internet mode](#no-internet-mode) sends every model job to Ollama on the same computer instead. The Standard preset's speed on either host has not been measured yet; the timings quoted in this document were measured on a laptop processor or on Colab, and say so where they appear.
 
 ## Why no model plays frame by frame
 
-A frame lasts 16 to 33 ms. A language-model line from Kaggle needs a round trip through the tunnel and then seconds of generation, so the language model can narrate a moment but cannot steer one. It also cannot be allowed to: if it set a hit or a score, the game could not promise fairness or explain its result.
+A frame lasts 16 to 33 ms. A language-model line from the notebook needs a round trip through the tunnel and then seconds of generation, so the language model can narrate a moment but cannot steer one. It also cannot be allowed to: if it set a hit or a score, the game could not promise fairness or explain its result.
 
 Real-time control needs a small model trained on the game's state, not on pictures. The Lotus rival shows that pattern. Its input is 193 numbers the engine already knows (open directions, path distances, guardians, the safe route). Its output is one of five moves (four directions or wait). A forward pass takes milliseconds in the browser. Every other rival plays by hand-written game AI: pathfinding, scored menus and forecasts.
 
@@ -247,7 +247,7 @@ About 1,500 passages in all. Each is tagged with the trials it may be asked abou
 1. **Facet.** A trial's facets are its Homer topics (five to ten each) and every section of its reference articles ("Polyphemus: Latin poets", "Siren (mythology): Argonautica"), between 13 and 31 per trial. The client sends the player's last sixteen questions on that trial, with each one's answer, source passage and facet. The last facets are skipped (up to ten, always leaving three), and Homer and the reference works take turns at random.
 2. **Hybrid search.** Every passage in the trial's scope is scored by meaning, as the cosine similarity of embeddings from an OpenAI-compatible `/v1/embeddings` service, and by words, with BM25. Each passage is headed with its work and section ("Polyphemus — Polyphemus and Galatea › Latin poets", "Homer, Odyssey, Book IX") for both kinds of search, and each embedding model gets the prompts it was trained with: for EmbeddingGemma, `task: search result | query: …` and `title: <header> | text: …`.
 3. **Novelty.** Passages a recent question came from are left out. So are passages that say the same thing in other words (cosine 0.92 or more with one of them, or 55% shared words without vectors), such as a Wikipedia article quoting Homer. If that leaves fewer than three, the subject starts again and the trace says so.
-4. **Rerank.** The best 16 are reordered by a cross-encoder (`server/oracle/rerank.ts`), which reads the facet and each passage together. It is any Cohere/Jina-style `/v1/rerank` endpoint; the Kaggle notebook serves `BAAI/bge-reranker-v2-m3` on its GPU (Ollama cannot serve one). It is used only when `FARSHORE_RERANK_MODEL` is set; without it, or if it stops answering, the shortlist keeps its search order and the trace says so.
+4. **Rerank.** The best 16 are reordered by a cross-encoder (`server/oracle/rerank.ts`), which reads the facet and each passage together. It is any Cohere/Jina-style `/v1/rerank` endpoint; the model-server notebook serves `BAAI/bge-reranker-v2-m3` on Kaggle's GPUs (Ollama cannot serve one, and Colab's single T4 has no room left for it). It is used only when `FARSHORE_RERANK_MODEL` is set; without it, or if it stops answering, the shortlist keeps its search order and the trace says so.
 5. **Diversify.** Eight are kept. P1 is drawn from the top four by score squared, so the question changes each time. P2 and P3 are chosen by maximal marginal relevance (0.7 × relevance − 0.3 × likeness to those already chosen, with a nudge towards another work), so the model sees the subject from more than one source.
 
 The passage index is built once per embedding model and cached in `.cache/oracle`. The game starts building it when it first checks the model. A search does not wait more than 8 seconds for an index still being built: it uses BM25 alone, says so, and meaning joins in once the index is ready. Without an embedding service, or if it stops answering mid-session, retrieval uses BM25 alone, says so in the inspector, and tries the service again a minute later.
@@ -271,9 +271,9 @@ The passage index is built once per embedding model and cached in `.cache/oracle
 | Qwen3-Embedding 0.6B alone | 64% | 86% | 0.757 | 0.707 | 0.869 |
 | **Qwen3-Embedding 0.6B + BM25 (0.9/0.1, the game)** | **69%** | **92%** | **0.807** | **0.778** | **0.872** |
 
-With each passage headed by its work and section, meaning now carries more of the ranking than it did over the bare text. EmbeddingGemma ranks best with meaning alone. The game keeps 0.9, which leaves a little say for exact names such as "Noman", and the reranker reorders the shortlist where one is served. Qwen3-Embedding 0.6B is best at 0.9. Indexing the trials' 538 passages took 251 s with EmbeddingGemma and 860 s with Qwen3-Embedding 0.6B on this processor; on the Kaggle T4s the whole library should take well under a minute, though that has not been timed. Qwen3-Embedding 4B (the Power preset) was not measured: it is not installed here.
+With each passage headed by its work and section, meaning now carries more of the ranking than it did over the bare text. EmbeddingGemma ranks best with meaning alone. The game keeps 0.9, which leaves a little say for exact names such as "Noman", and the reranker reorders the shortlist where one is served. Qwen3-Embedding 0.6B is best at 0.9. Indexing the trials' 538 passages took 251 s with EmbeddingGemma and 860 s with Qwen3-Embedding 0.6B on this processor; on a notebook T4 the whole library should take well under a minute, though that has not been timed. Qwen3-Embedding 4B (the Power preset's embedder until 2026-12-01) was not measured: it is not installed here. Every notebook preset now uses EmbeddingGemma.
 
-**Measured before** (2026-11-12, 25 questions over the old 236-passage corpus): BM25 0.718, EmbeddingGemma + BM25 at 0.8 0.774, all-MiniLM-L6-v2 + BM25 0.629. The pools are now two to four times larger and hold other works on the same events, so the task is harder and the numbers are not comparable one to one. Thirty-six questions is still a small set, so these are coarse numbers. The reranker could not be measured here: run `rag-eval.mjs --rerank <PUBLIC_URL>/v1/rerank` against the Kaggle notebook.
+**Measured before** (2026-11-12, 25 questions over the old 236-passage corpus): BM25 0.718, EmbeddingGemma + BM25 at 0.8 0.774, all-MiniLM-L6-v2 + BM25 0.629. The pools are now two to four times larger and hold other works on the same events, so the task is harder and the numbers are not comparable one to one. Thirty-six questions is still a small set, so these are coarse numbers. The reranker could not be measured here: run `rag-eval.mjs --rerank <PUBLIC_URL>/v1/rerank` against the notebook on Kaggle.
 
 **Test mode.** With the mock AI service, retrieval is real but no model is asked: the question blanks one word of a line from P1 and passes the same checks, and the recent questions sent with it steer it the same way. `tests/oracle.test.mjs` covers the library (all 24 books, each trial's scope, the reference works' revisions and licences, the left-out sections), facets and their rotation, BM25, hybrid ranking, novelty, the reranker and its fallback, the index still being built, the keyword fallback, Pythia's library search, every check (paraphrase and reused answers included), the shuffle, retries and typed errors, using a stub embedder, a stub reranker and a stand-in model.
 
@@ -403,30 +403,34 @@ For each model it reports:
 
 Results are saved in `docs/ai-eval/`. See [the results](ai-eval/README.md).
 
-The normal setup is the Kaggle notebook (`kaggle/farshore_model_server.ipynb`, GPU T4 ×2). Its default *Power* preset serves:
+The normal setup is the model-server notebook. It is the same file in `colab/` and `kaggle/`, and runs on Colab (GPU T4) or Kaggle (GPU T4 ×2). Its default *Standard* preset serves the same models on both, so either host can stand in for the other:
 
-| Job | Setting | Power preset |
+| Job | Setting | Standard preset |
 |---|---|---|
-| The main model (and the switched-off decisions) | `FARSHORE_MODEL_NAME` | `qwen3.5:27b` |
+| The main model (and the switched-off decisions) | `FARSHORE_MODEL_NAME` | `qwen3.5:9b` |
 | Live commentary, taunt and recap | `FARSHORE_COMMENTARY_MODEL` | `qwen3.5:4b` |
-| The Oracle's questions | `FARSHORE_ORACLE_MODEL` | `qwen3.5:27b` |
+| The Oracle's questions | `FARSHORE_ORACLE_MODEL` | `qwen3.5:9b` |
 | Pythia | `FARSHORE_PYTHIA_MODEL` | the Oracle's model |
-| The Oracle's passage search | `FARSHORE_EMBED_MODEL` | `qwen3-embedding:4b` |
-| The shortlist's rerank | `FARSHORE_RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` |
-
-The voice is not served there (see [How it is hosted](#how-it-is-hosted)). Its other presets are *Power, faster* (`qwen3.5:35b` for every chat job), Gemma 4 (`gemma4:26b`), Balanced (the 9B/4B pair below with EmbeddingGemma), Proven and Fast. Model sizes come from the published tags; the Power preset's speed and accuracy have not been measured with `scripts/ai-eval.mjs` or `scripts/rag-eval.mjs`.
-
-The Colab notebook (`colab/farshore_model_server.ipynb`) is the older host, and the only one that also serves the voice. It serves a model for each job:
-
-| Job | Setting | Default preset |
-|---|---|---|
-| Decisions, Athena and debriefs | `FARSHORE_MODEL_NAME` | `qwen3.5:9b` |
-| Live commentary | `FARSHORE_COMMENTARY_MODEL` | `qwen3.5:4b` |
-| The Oracle's questions | `FARSHORE_ORACLE_MODEL` | the planner |
-| Pythia | `FARSHORE_PYTHIA_MODEL` | the planner |
 | The Oracle's passage search | `FARSHORE_EMBED_MODEL` | `embeddinggemma:300m` |
+| The shortlist's rerank | `FARSHORE_RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` on Kaggle; off on Colab |
 
-The notebook turns thinking off at its gateway (`reasoning_effort: "none"`), because the game's requests have short time limits. Its other presets are Gemma 4 12B, the measured `gemma3:12b` with `qwen3:4b-instruct`, Fast and Max. Before printing the `.env` lines, its self-test sends each job a request shaped like the game's: a decision, a line, an Oracle question checked for a verbatim quote, a passage ranking and a voice line.
+**Why these (2026-12-01).** Everything must fit Colab's single 15 GB T4, where Standard takes about 13 GB:
+- Qwen3.5 9B is the strongest model that fits there beside the commentary model and the embedder.
+- Qwen3.6 comes only at 27B and 35B (17 to 24 GB), and Gemma 4's 26B needs 16 to 19 GB.
+- gpt-oss-20b (14 GB) cannot turn its reasoning fully off.
+- Gemma 4 12B fits but is slower; it is a preset.
+
+On Kaggle each Standard model sits whole on one GPU. That should answer faster than the former default, Qwen3.5 27B split across both T4s, though neither has been timed.
+
+EmbeddingGemma is the embedder on every preset. The game caches the library's index per embedding model, so a switch of host or preset indexes nothing again.
+
+The reranker runs in the gateway with PyTorch. Its `auto` setting serves it only where a GPU keeps about 2 GB once the models are loaded, checked by estimate (step 3) and again with `nvidia-smi` (step 5): on Kaggle's two T4s or a P100, not on Colab's one. Without it, the game keeps the shortlist in its search order.
+
+The other presets are Gemma 4 12B, the measured `gemma3:12b` with `qwen3:4b-instruct`, Fast, and two Power presets (`qwen3.5:27b`, or `qwen3.5:35b` for every chat job) that need Kaggle's two GPUs. Model sizes come from the published tags. Standard's speed and accuracy have not yet been measured with `scripts/ai-eval.mjs` or `scripts/rag-eval.mjs`.
+
+The voice is the game server's own Kokoro. The notebook serves Kokoro only when turned on, and only from Colab (see [How it is hosted](#how-it-is-hosted)).
+
+The notebook turns thinking off at its gateway (`reasoning_effort: "none"`), because the game's requests have short time limits. Before printing the `.env` lines, its self-test sends each job a request shaped like the game's: a decision, a line, an Oracle question checked for a verbatim quote, a passage ranking, the rerank where served, and a voice line where served. `tests/model-server-notebook.test.mjs` checks that the two copies are identical and saved without outputs, and that Standard fits one T4 with the reranker left out.
 
 ## Testing it
 

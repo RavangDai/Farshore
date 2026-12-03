@@ -6,7 +6,7 @@
 
 Gameplay now opens in a full-viewport, fixed-16:9 stage (`F` for fullscreen, `Escape` to pause) instead of a small canvas embedded in the page — see [UI_DESIGN.md](docs/UI_DESIGN.md). Cyclops' Cave was rebuilt as a true perspective three-lane runner with a real explainable-AI opponent: every decision Polyphemus makes is recorded with the actual candidates it scored, the one it chose, a grounded reason, and a fairness guarantee that it withholds any attack it can't prove is survivable. Press **F3** during any encounter to cycle Immersive → AI Insights → AI Lab and watch that reasoning live. A dedicated **AI Lab** (Professor mode, from the main menu) lets you run any encounter at any difficulty, side by side, with no effect on your campaign save.
 
-**Where the AI is.** Pretrained models write and speak; the game's rules play the eight trials. A language model (served from a Kaggle GPU notebook in the normal setup) writes the Oracle's questions, the rival's taunt, the live commentary, the closing recap and Pythia's answers. Kokoro-82M speaks them. Every rival's moves come from its engine: pathfinding, forecasts and menus of fair options scored by the game. The one model that plays is a trained PPO Odysseus, run in the browser with ONNX Runtime Web, in the Lotus Rescue Race and the Lotus Hunt. A language model is too slow to steer a game frame by frame, so it narrates; the small trained policy reads the game's state as numbers and picks a move in milliseconds. The earlier design, in which the model chose rival moves and Athena answered questions in Ithaca, was switched off on 2026-11-14; its code and tests remain. Full detail in [AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md), [GAMEPLAY_DESIGN.md](docs/GAMEPLAY_DESIGN.md), and [UI_DESIGN.md](docs/UI_DESIGN.md).
+**Where the AI is.** Pretrained models write and speak; the game's rules play the eight trials. A language model (served from a Colab or Kaggle GPU notebook in the normal setup) writes the Oracle's questions, the rival's taunt, the live commentary, the closing recap and Pythia's answers. Kokoro-82M speaks them. Every rival's moves come from its engine: pathfinding, forecasts and menus of fair options scored by the game. The one model that plays is a trained PPO Odysseus, run in the browser with ONNX Runtime Web, in the Lotus Rescue Race and the Lotus Hunt. A language model is too slow to steer a game frame by frame, so it narrates; the small trained policy reads the game's state as numbers and picks a move in milliseconds. The earlier design, in which the model chose rival moves and Athena answered questions in Ithaca, was switched off on 2026-11-14; its code and tests remain. Full detail in [AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md), [GAMEPLAY_DESIGN.md](docs/GAMEPLAY_DESIGN.md), and [UI_DESIGN.md](docs/UI_DESIGN.md).
 
 The online app uses MongoDB, Better Auth email/password accounts, arcade saves across devices, and private AI provider settings. Run `npm.cmd run dev` and open http://localhost:3000. Database setup can wait: guest games work on the device without it. Configuration and Node hosting instructions are in [ONLINE-SETUP.md](docs/ONLINE-SETUP.md).
 
@@ -119,8 +119,8 @@ public/              Art and fonts
 tests/               Node test suites (npm test)
 scripts/             Development and production launchers, the model evaluation and the map builder
 docs/                Design notes, credits, model evaluation results and screenshots
-colab/               Notebook that serves the model and voice from Google Colab
-kaggle/              The same for a Kaggle GPU, without the voice (read its account warning)
+colab/               The model-server notebook, for a Google Colab GPU
+kaggle/              The same notebook, for a Kaggle GPU (read its account warning)
 ```
 
 | To change | Edit |
@@ -136,9 +136,24 @@ Changes appear while `npm run dev` is running. In VS Code, **Terminal > Run Task
 
 ## Connect the AI rival (required to play)
 
-Any OpenAI-compatible chat server works. This project normally runs its models on Kaggle; a model on your own computer or on Colab works the same way.
+Any OpenAI-compatible chat server works. This project normally runs its models on a notebook GPU, on Colab or Kaggle; a model on your own computer works the same way.
 
-**On Kaggle (the setup this project uses; personal use, at your account's risk).** [`kaggle/farshore_model_server.ipynb`](kaggle/farshore_model_server.ipynb) serves the models from a Kaggle GPU. On Kaggle create a notebook, choose *File → Import Notebook*, set the accelerator to GPU T4 x2 and Internet on, use *Run All*, and paste the lines it prints into `.env`. Its default preset, **Power**, uses both T4s: Qwen3.5 27B writes the Oracle's questions and speaks as Pythia, Qwen3.5 4B comments, Qwen3-Embedding 4B searches the Oracle's library, and the gateway runs the BAAI/bge-reranker-v2-m3 cross-encoder (about 24 GB of the 30). It prints every `.env` line filled in. It serves no voice (Kaggle's Python 3.13 is too new for Kokoro's package), so the game speaks with its built-in Kokoro on your computer. The paraphrase check (all-MiniLM-L6-v2) and the trained Lotus rival also run on your computer.
+**On Colab or Kaggle (the setup this project uses; personal use, at your account's risk).** One notebook serves both hosts. [`colab/farshore_model_server.ipynb`](colab/farshore_model_server.ipynb) and [`kaggle/farshore_model_server.ipynb`](kaggle/farshore_model_server.ipynb) are the same file, so when one host fails or runs out of GPU time, the other runs the same models.
+- **On Colab:** open it, choose a T4 GPU runtime and *Run all*.
+- **On Kaggle:** choose *File → Import Notebook*, set the accelerator to GPU T4 x2 and Internet on, and use *Run All*.
+
+It serves the models behind an API key and a Cloudflare tunnel, tests each job, and prints every `.env` line filled in. Paste them over the old ones and restart the game server.
+
+Its default preset, **Standard**, fits Colab's single 15 GB T4, in about 13 GB:
+- Qwen3.5 9B writes the Oracle's questions and speaks as Pythia.
+- Qwen3.5 4B comments.
+- EmbeddingGemma searches the Oracle's library.
+
+On Kaggle's two T4s the gateway also runs the BAAI/bge-reranker-v2-m3 cross-encoder. Colab's single T4 has no room for it, so there the game keeps the shortlist in its search order. Switching hosts therefore changes only the address, the key and the two reranker lines.
+
+The other presets are Gemma 4 12B, the measured Gemma 3 setup, Fast, and two Power presets (Qwen3.5 27B or 35B) that need Kaggle's two GPUs.
+
+The voice is the game's built-in Kokoro on your computer; the notebook can serve Kokoro from Colab if you turn it on. The paraphrase check (all-MiniLM-L6-v2) and the trained Lotus rival also run on your computer.
 
 **On this computer.** The recommended model is **`qwen3:4b-instruct`** (Qwen3-4B-Instruct-2507, Apache 2.0): it scores 69.6 on MMLU-Pro against 22.2 for Llama 3.2 3B, follows JSON schemas reliably, and has no slow thinking phase, which matters for live commentary. Install Ollama from https://ollama.com/, run `ollama pull qwen3:4b-instruct` and, for the Oracle's passage search, `ollama pull embeddinggemma:300m`. Then set in `.env` and restart the game server:
 
@@ -148,15 +163,6 @@ FARSHORE_MODEL_NAME=qwen3:4b-instruct
 ```
 
 On a CPU-only laptop a commentary line takes about 3 to 7 seconds. The bard's opening line is written while you read the briefing, which also warms the model's prompt cache for the encounter. Setting `OLLAMA_NUM_PARALLEL=2` for Ollama keeps both the Oracle's and the commentary's prompts cached.
-
-**On Google Colab (free GPU).** Open [`colab/farshore_model_server.ipynb`](colab/farshore_model_server.ipynb) in Colab, choose a T4 GPU runtime and run every cell. It serves every AI job behind an API key and a Cloudflare tunnel:
-
-- the planner;
-- the commentary model;
-- the Oracle's question writer and its embedding model;
-- the Kokoro-82M voice.
-
-Step 1 picks a preset. The default has Qwen3.5 9B planning and writing the Oracle's questions, Qwen3.5 4B commenting, and EmbeddingGemma searching the passages; the others are Gemma 4, the measured Gemma 3 setup, Fast and Max. The last steps test each job through the public address the way the game calls it, then print the `FARSHORE_*` lines to paste into `.env`. Restart the game server after pasting. Keep the Colab tab open while you play; the address and key change each session.
 
 Both hosts restrict this kind of use. Kaggle's [Acceptable Use Policy](https://www.kaggle.com/aup) lists "server farming" and "activity unrelated to ML data science" as abuse, and [Colab's FAQ](https://research.google.com/colaboratory/faq.html) disallows "web service offerings not related to interactive compute with Colab", so either may end the session or act on the account. Ollama on your own computer, or a hosted API, has no such risk.
 
@@ -170,7 +176,7 @@ Both hosts restrict this kind of use. Kaggle's [Acceptable Use Policy](https://w
 - `FARSHORE_ORACLE_MODEL`: the model that writes the Oracle's questions;
 - `FARSHORE_PYTHIA_MODEL`: the model that speaks as Pythia in the Oracle of Delphi;
 - `FARSHORE_EMBED_MODEL`: the embedding model for the Oracle's library search;
-- `FARSHORE_RERANK_MODEL`: a cross-encoder that reorders the Oracle's shortlist, at a `/v1/rerank` endpoint (the Kaggle notebook serves one).
+- `FARSHORE_RERANK_MODEL`: a cross-encoder that reorders the Oracle's shortlist, at a `/v1/rerank` endpoint (the notebook serves one on Kaggle).
 
 To compare models on the game's real requests, including 16 Oracle questions, run `node --experimental-strip-types scripts/ai-eval.mjs --url <chat URL> --model <name> [--key <key>]`. To compare embedding models (and a reranker) on the library search, run `scripts/rag-eval.mjs --embed <embeddings URL> --model <name> [--rerank <rerank URL>]`. Results go to [docs/ai-eval](docs/ai-eval/README.md).
 

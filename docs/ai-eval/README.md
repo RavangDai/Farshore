@@ -11,7 +11,7 @@
 
 The requests come from seeded engine runs, so every model gets the same set. Each run is saved here as JSON.
 
-**What these runs measure today.** Since 2026-11-14 the game no longer asks the model for menu decisions, section plans, debriefs or Athena's answers: the rivals play by the game's own rules (see `docs/AI_ARCHITECTURE.md`). Those rows below measure that switched-off design. The Oracle's questions are still live. The Kaggle notebook's default *Power* preset (`qwen3.5:27b`, `qwen3.5:4b`, `qwen3-embedding:4b`, `BAAI/bge-reranker-v2-m3`), which the project normally runs on, has not been measured here yet.
+**What these runs measure today.** Since 2026-11-14 the game no longer asks the model for menu decisions, section plans, debriefs or Athena's answers: the rivals play by the game's own rules (see `docs/AI_ARCHITECTURE.md`). Those rows below measure that switched-off design. The Oracle's questions are still live. The model-server notebook's default *Standard* preset, which the project normally runs on Colab or Kaggle, has not been measured here yet. It runs `qwen3.5:9b`, `qwen3.5:4b` and `embeddinggemma:300m`, plus `BAAI/bge-reranker-v2-m3` on Kaggle only.
 
 Other results in this folder: `lotus-race.md` measures the trained PPO Lotus rival, `rag-retrieval.json` the Oracle's passage search (see the RAG section of `docs/AI_ARCHITECTURE.md`), and `voice-bench.md` the Kokoro voice.
 
@@ -73,7 +73,9 @@ Injection attempts are still refused every time. That is `tests/athena.test.mjs`
 
 ## Next measurement
 
-The notebook's default is now `qwen3.5:9b`, chosen on vendor benchmarks: IFEval 91.5 and MMLU-Pro 82.5, measured with thinking on. The game runs it with thinking off, so those numbers do not carry over directly. Run this script against it through the notebook's tunnel, then add its row beside `gemma3:12b` and keep whichever does better on these numbers. The notebook's **Proven** preset brings back the measured setup.
+The notebook's default (*Standard*, the same on Colab and Kaggle since 2026-12-01) writes with `qwen3.5:9b`. It was chosen because it fits one T4, and on vendor benchmarks: IFEval 91.5 and MMLU-Pro 82.5, measured with thinking on. The game runs it with thinking off, so those numbers do not carry over directly.
+
+Run this script against it through the notebook's tunnel on each host, then add its rows beside `gemma3:12b` and keep whichever does better on these numbers. The notebook's **Proven** preset brings back the measured setup.
 
 ## The Oracle's passage search
 

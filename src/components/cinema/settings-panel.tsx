@@ -153,7 +153,7 @@ export function SettingsPanel(p: Props) {
             tip="Everything runs on this computer. With Ollama (qwen3:4b-instruct and embeddinggemma:300m) the AI runs here; with no model here, you play without AI: no Oracle's question and no commentary. Kaggle, Colab and accounts are not used." />}
           <ToggleRow icon={<KeyRound size={19} strokeWidth={1.5} />} title="The Oracle’s key" tip="Answer a question from Homer and the scholars before a trial counts." on={p.oracleOn} onChange={p.onOracle} />
           <details className="gl-disclosure"><summary><Cpu size={17} strokeWidth={1.5} />How to connect a model</summary><ol className="gs-steps">
-            <li><b>Kaggle or Colab.</b> Run <code>kaggle/farshore_model_server.ipynb</code> (or the Colab notebook) on a GPU and paste the printed <code>FARSHORE_*</code> lines into <code>.env</code>.</li>
+            <li><b>Colab or Kaggle.</b> Run <code>farshore_model_server.ipynb</code> (the same file in <code>colab/</code> and <code>kaggle/</code>) on a GPU and paste the printed <code>FARSHORE_*</code> lines into <code>.env</code>. Both hosts run the same models, so either can take over when the other fails.</li>
             <li><b>This computer.</b> Install Ollama, run <code>ollama pull qwen3:4b-instruct</code>, set <code>FARSHORE_MODEL_URL=http://127.0.0.1:11434/v1/chat/completions</code> and <code>FARSHORE_MODEL_NAME=qwen3:4b-instruct</code> in <code>.env</code>, then restart the game server.</li>
             <li><b>Online accounts.</b> Add an OpenAI, Groq or OpenRouter connection under Account.</li>
             <li><b>No internet.</b> Turn on No-internet mode above. It needs no change to <code>.env</code>.</li>

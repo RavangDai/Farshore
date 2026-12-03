@@ -1,4 +1,5 @@
-// Renders the narrated "How to play" lines (src/lib/arcade/tutorial.ts) in the
+// Renders the narrated "How to play" lines (src/lib/arcade/tutorial.ts: the
+// trials', the Rescue Race's and the Lotus Hunt's) in the
 // bard's Kokoro-82M voice, the same engine, voice and clean-up as the pack's
 // narration. Free and offline once the model is cached.
 //
@@ -11,7 +12,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createKokoroEngine } from "../../server/lib/kokoro.ts";
 import { encodeWav, prepareSpeech } from "../../server/lib/wav.ts";
-import { TUTORIAL } from "../../src/lib/arcade/tutorial.ts";
+import { ALL_TUTORIAL_BEATS } from "../../src/lib/arcade/tutorial.ts";
 import { voices } from "../../src/lib/arcade/rivals.ts";
 import { pronounce } from "../../src/lib/speech/lexicon.ts";
 import { pauseAfter, sentences } from "../../src/lib/speech/sentences.ts";
@@ -22,7 +23,7 @@ const only = new Set(process.argv.slice(2));
 const engine = await createKokoroEngine();
 const bard = voices.bard;
 
-for (const beats of Object.values(TUTORIAL)) for (const beat of beats) {
+for (const beat of ALL_TUTORIAL_BEATS()) {
   if (only.size && !only.has(beat.id)) continue;
   const started = performance.now(), parts = [];
   for (const piece of sentences(beat.spoken ?? beat.text)) {

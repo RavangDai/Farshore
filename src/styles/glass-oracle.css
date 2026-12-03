@@ -53,9 +53,6 @@
 .cn-app .dl-screen .do-presence[data-mode="speaking"] i:nth-child(3) { animation-delay: -0.55s; }
 .cn-app .dl-screen .do-presence[data-mode="speaking"] i:nth-child(4) { animation-delay: -0.15s; }
 
-.cn-app .dl-screen .do-banner { margin: 12px 22px 0; }
-.cn-app .dl-screen .do-banner b { color: var(--gl-text); font-weight: 600; }
-.cn-app .dl-screen .do-banner .gl-icon { width: 32px; height: 32px; }
 
 /* Messages. */
 .cn-app .dl-screen .do-log { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: clamp(12px, 2.2vh, 20px); margin: 0; padding: clamp(14px, 2.6vh, 24px) 24px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(236, 214, 170, 0.28) transparent; list-style: none; }
@@ -81,7 +78,6 @@
 .cn-app .dl-screen .do-dots i:nth-child(2) { animation-delay: 0.16s; }
 .cn-app .dl-screen .do-dots i:nth-child(3) { animation-delay: 0.32s; }
 .cn-app .dl-screen .do-msg .gl-banner { flex: 1; }
-.cn-app .dl-screen .do-empty { display: grid; justify-items: start; gap: 12px; padding: 4px 4px; color: var(--gl-text-2); font: 400 14.5px/1.5 var(--gl-ui); }
 
 /* Vision source, under her words. */
 .cn-app .dl-screen .do-source { margin-top: 8px; color: var(--gl-text-2); }
@@ -117,10 +113,6 @@
 .cn-app .dl-screen .do-send:active:not(:disabled) { transform: scale(0.94); }
 .cn-app .dl-screen .do-send:disabled { filter: saturate(0.35) brightness(0.62); cursor: default; }
 .cn-app .dl-screen .do-send-stop { width: 13px; height: 13px; border-radius: 3px; background: currentColor; }
-.cn-app .dl-screen .do-journal { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 34px; padding: 0; border: 0; background: none; color: var(--gl-text-2); font: italic 500 17px/1 var(--gl-serif); cursor: pointer; transition: color var(--gl-t2); }
-.cn-app .dl-screen .do-journal::before, .cn-app .dl-screen .do-journal::after { content: ""; flex: 1; max-width: 130px; height: 1px; background: var(--gl-hair-2); }
-.cn-app .dl-screen .do-journal:hover { color: var(--gl-gold-hi); }
-.cn-app .dl-screen .do-journal:focus-visible { outline: none; color: var(--gl-gold-hi); text-decoration: underline; }
 
 /* The journal's record page. */
 .cn-app .dl-record { display: grid; gap: 10px; margin: 0; padding: 0 4px; overflow-y: auto; list-style: none; }
@@ -146,7 +138,6 @@
   .cn-app .dl-screen { --do-bar: 50px; }
   .cn-app .dl-screen .do-head { min-height: 56px; padding: 8px 0; }
   .cn-app .dl-screen .do-foot { gap: 8px; padding-bottom: 12px; }
-  .cn-app .dl-screen .do-journal { min-height: 26px; font-size: 15.5px; }
 }
 
 /* Phones: the temple above, the conversation as a sheet below it. */
@@ -158,7 +149,7 @@
   .cn-app .dl-screen .do-place span { font-size: 13px; letter-spacing: 0.14em; }
   .cn-app .dl-screen .do-bar .cn-corner { display: none; }
   .cn-app .dl-screen .do-return { min-height: 36px; padding: 0 12px; font-size: 11px; letter-spacing: 0.06em; }
-  .cn-app .dl-screen .do-return span { display: none; }
+  .cn-app .dl-screen .do-return .glass-content > span { display: none; }
   .cn-app .dl-screen .do-panel { top: var(--dl-scene); left: 0; right: 0; bottom: 0; width: auto; --gl-r: 26px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; transition: top 0.6s var(--gl-ease); }
   .cn-app .dl-screen .do-head { position: relative; margin: 0 16px; padding-top: 18px; }
   .cn-app .dl-screen .do-grip { position: absolute; left: 50%; top: 0; display: grid; place-items: center; width: 96px; height: 22px; margin-left: -48px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -170,8 +161,62 @@
   .cn-app .dl-screen .do-her .do-bubble { max-width: calc(100% - 48px); }
   .cn-app .dl-screen .do-medallion { width: 36px; height: 36px; }
   .cn-app .dl-screen .do-foot { padding: 4px 12px max(10px, env(safe-area-inset-bottom)); }
-  .cn-app .dl-screen .do-chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
-  .cn-app .dl-screen .do-chips .gl-chip { min-height: 38px; padding: 0 14px; font-size: 15px; }
+  .cn-app .dl-screen .do-chips { gap: 5px; }
+  .cn-app .dl-screen .do-chips .gl-chip { min-height: 36px; padding: 0 10px; font-size: 12px; }
   .cn-app .dl-screen .do-composer { padding-left: 18px; }
   .cn-app .dl-screen .do-composer textarea { font-size: 16px; }
 }
+
+/* ---------------------------------------------------------------- liquid glass (styles/liquid-glass.css)
+   The consultation pane is frosted glass with a clear rim; your words sit on small clear lenses; Pythia's
+   are bare, a gold hairline beside them, so she reads as a voice and not a widget; the composer is a
+   recessed well with a smoked mic and a champagne send. */
+.cn-app .dl-screen .do-panel[data-lg] { border-radius: var(--gl-r); }
+.cn-app .dl-screen .do-bar[data-lg] { border-radius: 999px; }
+.cn-app .dl-screen .do-bar .cn-corner[data-lg] > :is(.glass-backdrop, .glass-tint) { display: none; }
+.cn-app .dl-screen .do-offline { margin: 8px 22px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--gl-hair); color: var(--gl-text-2); font: 500 13px/1.4 var(--gl-ui); }
+.cn-app .dl-screen .do-offline > p { grid-row: 1; grid-column: 1; display: flex; align-items: center; gap: 8px; margin: 0; }
+.cn-app .dl-screen .do-offline .gl-dot { --dot: var(--gl-warn); box-shadow: none; }
+.cn-app .dl-screen .do-offline-details { display: contents; }
+.cn-app .dl-screen .do-offline-details summary { grid-row: 1; grid-column: 2; display: flex; align-items: center; gap: 4px; min-height: 32px; color: var(--gl-gold-hi); cursor: pointer; }
+.cn-app .dl-screen .do-offline-details summary::-webkit-details-marker { display: none; }
+.cn-app .dl-screen .do-offline-details[open] summary svg { transform: rotate(180deg); }
+.cn-app .dl-screen .do-offline-content { grid-column: 1 / -1; max-height: min(120px, 23dvh); overflow: auto; overscroll-behavior: contain; padding: 4px 4px 8px; }
+.cn-app .dl-screen .do-offline-content p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.cn-app .dl-screen .do-offline-content > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.cn-app .dl-screen .do-me .do-bubble[data-lg] { overflow: visible; }
+.cn-app .dl-screen .do-me .do-bubble[data-lg] p { text-shadow: 0 1px 2px rgb(0 0 0 / 0.45); }
+.cn-app .dl-screen .do-her .do-bubble { padding: 0 3px; border-radius: 0; background: none; box-shadow: none; }
+.cn-app .dl-screen .do-her[data-live] .do-bubble { box-shadow: none; }
+.cn-app .dl-screen .do-her p { text-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
+.cn-app .dl-screen .do-composer[data-lg] {
+  --lg-shadow: 0 9px 25px -9px rgb(0 0 0 / 0.62);
+}
+.cn-app .dl-screen .do-composer[data-lg]:focus-within { --lg-rim: inset 0 0 0 1.5px rgb(240 206 136 / 0.85), inset 0 2px 4px rgb(0 0 0 / 0.3); --lg-shadow: 0 0 0 4px rgb(228 191 121 / 0.12), 0 0 28px -6px rgb(236 196 120 / 0.4); }
+.cn-app .dl-screen .do-composer[data-lg][data-listening] { --lg-rim: inset 0 0 0 1.5px rgb(147 217 171 / 0.8); --lg-shadow: 0 0 0 4px rgb(147 217 171 / 0.12); }
+.cn-app .dl-screen .do-composer[data-lg][data-off] > :not(.glass-backdrop, .glass-tint) { opacity: 0.72; }
+.cn-app .dl-screen .do-composer textarea::placeholder { color: rgb(248 238 219 / 0.66); }
+.cn-app .dl-screen .do-send.lg-btn { width: clamp(42px, 6.8vh, 50px); min-height: 0; height: auto; padding: 0; color: #fff7e6; }
+.cn-app .dl-screen .do-send.lg-btn > .glass-content > svg { color: #fff7e6; }
+.cn-app .dl-screen .do-send.lg-btn .do-send-stop { background: #fff1cf; }
+.cn-app .dl-screen .do-composer .dl-mic.lg-btn { width: 44px; height: 44px; min-height: 0; padding: 0; color: var(--lg-ivory); }
+.cn-app .dl-screen .do-composer .dl-mic.lg-btn > .glass-content > svg { color: currentColor; }
+.cn-app .dl-screen .do-composer .dl-mic.lg-btn[data-on] { --lg-tint: linear-gradient(180deg, rgb(147 217 171 / 0.5), rgb(40 90 60 / 0.6)); --lg-rim: inset 0 0 0 1px rgb(170 235 190 / 0.9); --lg-shadow: 0 0 0 5px rgb(147 217 171 / 0.2); color: #effff4; }
+.cn-app .dl-screen .do-panel[data-thinking] > .glass-tint {
+  background: radial-gradient(ellipse at 25% 4%, rgb(214 161 89 / 0.12), transparent 54%), var(--lg-tint);
+}
+.cn-app[data-motion="full"] .dl-screen .do-thinking .do-medallion::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 42%, rgb(235 188 120 / 0.3), transparent 71%);
+  animation: do-breathe 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (max-width: 760px), (max-height: 480px) {
+  .cn-app .dl-screen .do-panel[data-lg] { left: 8px; right: 8px; bottom: 8px; }
+  .cn-app .dl-screen .do-offline { margin-inline: 16px; }
+}
+/* Pythia's caption: a small pane of readable glass over the painting (CSS frost: it changes with every line, a lens would redraw with it). */
+.cn-app .dl-subtitle p { padding: 9px 22px 10px; border-radius: 16px; background: linear-gradient(155deg, rgb(255 255 255 / 0.06), transparent 40%), rgb(5 8 15 / 0.5); -webkit-backdrop-filter: blur(16px) saturate(130%); backdrop-filter: blur(16px) saturate(130%); box-shadow: var(--lg-rim-panel), 0 14px 30px -18px rgb(0 0 0 / 0.7); text-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }

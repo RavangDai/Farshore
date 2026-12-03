@@ -7,6 +7,7 @@ import { prologue } from "../../lib/story/prologue";
 import { ChapterTitle, Cta, Drawer, Wordmark } from "./chrome";
 import { Constellation, LaurelBranch, Rule } from "./icons";
 import { FarshoreMark } from "./main-menu";
+import { GlassButton, GlassLink } from "../glass/liquid";
 
 export function Prologue({ slide, still, corner, headingRef, onNext, onSkip, onMenu }: { slide: number; still: boolean; corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onNext: () => void; onSkip: () => void; onMenu: () => void }) {
   const s = prologue[slide];
@@ -43,8 +44,8 @@ export function HowToPlay({ corner, headingRef, canDemo, onDemo, onLab, onMenu }
       <p className="cn-note cn-center">Escape pauses and silences the voices. F toggles fullscreen. The AI Lab shows how a rival decides (F3 there).</p>
       <div className="cn-actions cn-center">
         <Cta onClick={onDemo} disabled={!canDemo} icon={<Play size={18} fill="currentColor" strokeWidth={0} />} sub={canDemo ? "Demonstration · not saved" : "Connect a model first"}>Watch a rescue</Cta>
-        <button type="button" className="cn-ghost" onClick={() => setControls(true)}><span>Controls for every trial</span></button>
-        <button type="button" className="cn-ghost" onClick={onLab}><FlaskConical size={17} strokeWidth={1.3} /><span>AI Lab</span></button>
+        <GlassButton variant="smoked" className="cn-ghost" onClick={() => setControls(true)}><span>Controls for every trial</span></GlassButton>
+        <GlassButton variant="smoked" className="cn-ghost" onClick={onLab}><FlaskConical size={17} strokeWidth={1.3} /><span>AI Lab</span></GlassButton>
       </div>
     </section>
     <Drawer open={controls} title="Controls" onClose={() => setControls(false)} wide>
@@ -69,7 +70,7 @@ export function Credits({ corner, headingRef, onMenu }: { corner: ReactNode; hea
         <div><dt>Built with</dt><dd>React, TypeScript, Next.js</dd></div>
       </dl>
       <p className="cn-note">Lotus guardians, potion duels, wind gates and repeated contests are fictional game devices.</p>
-      <div className="cn-actions cn-center"><a className="cn-ghost" href="/story-sources.md" target="_blank" rel="noreferrer"><span>Story &amp; sources</span></a><Cta onClick={onMenu}>Main menu</Cta></div>
+      <div className="cn-actions cn-center"><GlassLink variant="smoked" className="cn-ghost" href="/story-sources.md" target="_blank" rel="noreferrer"><span>Story &amp; sources</span></GlassLink><Cta onClick={onMenu}>Main menu</Cta></div>
     </section>
   </main>;
 }
@@ -85,7 +86,7 @@ export function Ending({ save, corner, headingRef, onMap, onNewVoyage, onMenu }:
       <div className="cn-ending-laurels"><LaurelBranch size={34} /><Constellation done={done} className="cn-constellation" /><LaurelBranch size={34} flip /></div>
       <ul className="cn-ending-list">{trials.map(t => { const r = save.records[t.id]; const medal = (["hard", "normal", "easy"] as const).map(d => r.bests[d]?.medal).find(Boolean); return <li key={t.id}><span>{TRIAL_COPY[t.id].short}</span><b data-medal={medal}>{r.cleared === "assisted" ? "Assisted" : medal ?? (r.cleared === "cleared" ? "Cleared" : "—")}</b></li>; })}</ul>
       <Rule className="cn-rule-wide" />
-      <div className="cn-actions cn-center"><Cta laurels onClick={onMap}>Voyage Map</Cta><button type="button" className="cn-ghost" onClick={onNewVoyage}><span>New Voyage</span></button></div>
+      <div className="cn-actions cn-center"><Cta laurels onClick={onMap}>Voyage Map</Cta><GlassButton variant="smoked" className="cn-ghost" onClick={onNewVoyage}><span>New Voyage</span></GlassButton></div>
     </section>
   </main>;
 }

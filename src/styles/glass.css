@@ -3,21 +3,23 @@
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   :root {
-    --fs-glass-clear-tint: rgb(9 13 18 / 0.16);
-    --fs-glass-frosted-tint: rgb(8 14 24 / 0.25);
-    --fs-glass-readable-tint: rgb(10 13 18 / 0.42);
-  }
-}
-
-@media (max-width: 760px) {
-  :root {
-    --fs-glass-clear-filter: blur(8px) saturate(130%);
-    --fs-glass-frosted-filter: blur(16px) saturate(140%);
-    --fs-glass-readable-filter: blur(10px) saturate(120%);
+    --fs-glass-clear-tint: rgb(11 15 19 / calc(0.56 - var(--glass-transparency) * 0.22));
+    --fs-glass-frosted-tint: rgb(16 17 19 / calc(0.67 - var(--glass-transparency) * 0.22));
+    --fs-glass-readable-tint: rgb(16 17 19 / calc(0.72 - var(--glass-transparency) * 0.18));
   }
 }
 
 :root {
+  --glass-frost: 0.55;
+  --glass-transparency: 0.64;
+  --glass-refraction: 0.64;
+  --glass-reflections: 0.62;
+  --glass-blur-limit: 42px;
+  --fs-glass-clear-filter: blur(calc(3px + var(--glass-frost) * 5px)) saturate(118%);
+  --fs-glass-frosted-filter: blur(min(var(--glass-blur-limit), calc(15px + var(--glass-frost) * 26px))) saturate(119%) brightness(calc(0.91 - var(--glass-transparency) * 0.20));
+  --fs-glass-readable-filter: blur(min(var(--glass-blur-limit), calc(18px + var(--glass-frost) * 25px))) saturate(114%) brightness(0.77);
+  --fs-glass-rim: rgb(247 246 241 / calc(0.25 * var(--glass-reflections)));
+  --fs-glass-dim: rgb(3 5 8 / 0.14);
   /* Colour. */
   --gl-text: #f4ead6;
   --gl-text-2: rgba(244, 234, 214, 0.88);
@@ -58,6 +60,17 @@
   --gl-title: var(--cn-font-title, "Cinzel Variable", Georgia, serif);
   --gl-ui: var(--cn-font-ui, "Inter Variable", system-ui, sans-serif);
 }
+
+:root[data-glass="solid"] {
+  --fs-glass-clear-tint: #202226;
+  --fs-glass-frosted-tint: #1d1e21;
+  --fs-glass-readable-tint: #1c1e21;
+  --fs-glass-clear-filter: none;
+  --fs-glass-frosted-filter: none;
+  --fs-glass-readable-filter: none;
+}
+
+@media (max-width: 760px) { :root { --glass-blur-limit: 34px; } }
 
 /* ------------------------------------------------------------ surfaces */
 

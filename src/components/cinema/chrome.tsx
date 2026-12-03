@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } fr
 import { difficultyNames, type Difficulty } from "../../lib/arcade/arcade";
 import { Helmet, LaurelBranch, SigilGlyph } from "./icons";
 import { uiSound } from "../../lib/audio/ui-bus";
+import { GlassLayers, GlassNavbar, WELL } from "../glass/liquid";
 
 // A long frame (a world compiling, a voice decoding) should let a reveal finish, not crawl through it.
 if (typeof window !== "undefined") gsap.ticker.lagSmoothing(0);
@@ -32,20 +33,20 @@ export function IconButton({ label, onClick, children, pressed }: { label: strin
 
 /** The corner cluster every menu screen shares: sound, AI Lab, account, settings, and the Oracle. */
 export function CornerIcons({ sound, onSound, onLab, account, onSettings, sigil }: { sound: boolean; onSound: () => void; onLab?: () => void; account?: { name: string | null; label: string; open: () => void }; onSettings: () => void; sigil: ReactNode }) {
-  return <div className="cn-corner">
+  return <GlassNavbar label="Oracle, sound, AI Lab, account and settings" className="cn-corner">
     {sigil}
     <span className="cn-corner-rule" aria-hidden="true" />
     <IconButton label={sound ? "Mute music and sounds" : "Turn on music and sounds"} pressed={sound} onClick={onSound}>{sound ? <Volume2 size={20} strokeWidth={1.4} /> : <VolumeX size={20} strokeWidth={1.4} />}</IconButton>
     {onLab && <IconButton label="AI Lab" onClick={onLab}><FlaskConical size={19} strokeWidth={1.4} /></IconButton>}
     {account && <IconButton label={account.name ? `${account.name} · ${account.label}` : "Sign in to save online"} onClick={account.open}><CircleUser size={20} strokeWidth={1.4} /></IconButton>}
     <IconButton label="Settings" onClick={onSettings}><Settings size={20} strokeWidth={1.4} /></IconButton>
-  </div>;
+  </GlassNavbar>;
 }
 
-/** The bronze call to action. Laurels for the ceremonial ones. */
+/** The call to action: champagne-tinted glass, the strongest button on its screen. Laurels for the ceremonial ones. */
 export function Cta({ children, sub, icon, onClick, disabled, laurels, className = "", kbd, wide, sfx }: { children: ReactNode; sub?: ReactNode; icon?: ReactNode; onClick: () => void; disabled?: boolean; laurels?: boolean; className?: string; kbd?: string; wide?: boolean; /** The interface sound this button makes (voyage-audio.ts UI_SOUNDS). */ sfx?: string }) {
-  return <button type="button" className={`cn-cta ${className}`} data-laurels={laurels || undefined} data-wide={wide || undefined} data-sfx={sfx} onClick={onClick} disabled={disabled}>
-    <span className="cn-cta-sheen" aria-hidden="true" />
+  return <button type="button" className={`cn-cta ${className}`} data-lg="crystal" data-tint="champagne" data-lg-fade="" data-laurels={laurels || undefined} data-wide={wide || undefined} data-sfx={sfx} onClick={onClick} disabled={disabled}>
+    <GlassLayers preset="crystal" state={disabled ? "disabled" : "rest"} tune={CTA} />
     {laurels && <LaurelBranch className="cn-cta-laurel" size={30} />}
     {icon}
     <span className="cn-cta-text"><b>{children}</b>{sub && <small>{sub}</small>}</span>
@@ -53,6 +54,9 @@ export function Cta({ children, sub, icon, onClick, disabled, laurels, className
     {kbd && <kbd className="cn-kbd" aria-hidden="true">{kbd}</kbd>}
   </button>;
 }
+
+/** A wide pane: a broad dome would bend the whole scene; a wide rim bends the edge and leaves the middle clear. */
+const CTA = { bezel: 0.55, refraction: 20, chroma: 0.22, specular: 0.7 };
 
 /** A chapter title whose lines rise into place (GSAP); still mode shows them at once. */
 export function ChapterTitle({ lines, still, className = "", headingRef, revealKey }: { lines: string[]; still: boolean; className?: string; headingRef?: RefObject<HTMLElement | null>; revealKey?: string }) {
@@ -63,7 +67,7 @@ export function ChapterTitle({ lines, still, className = "", headingRef, revealK
   useLayoutEffect(() => {
     if (still || !ref.current) return;
     const ctx = gsap.context(() => {
-      gsap.fromTo(".cn-line > span", { yPercent: 105, opacity: 0, filter: "blur(6px)" }, { yPercent: 0, opacity: 1, filter: "blur(0px)", duration: 1.15, ease: "power4.out", stagger: 0.11, delay: 0.08 });
+      gsap.fromTo(".cn-line > span", { yPercent: 32, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.42, ease: "power4.out", stagger: 0.06, clearProps: "opacity,transform" });
     }, ref);
     return () => ctx.revert();
   }, [revealKey ?? lines.join("|"), still]);
@@ -71,7 +75,8 @@ export function ChapterTitle({ lines, still, className = "", headingRef, revealK
 }
 
 export function DifficultySelect({ value, onChange, compact, bare }: { value: Difficulty; onChange: (d: Difficulty) => void; compact?: boolean; bare?: boolean }) {
-  return <label className="cn-select" data-compact={compact || undefined} data-bare={bare || undefined}>
+  return <label className="cn-select" data-lg="crystal" data-compact={compact || undefined} data-bare={bare || undefined}>
+    <GlassLayers preset="crystal" tune={WELL} />
     {!bare && <Helmet size={18} />}
     <span className="sr-only">Difficulty</span>
     <select value={value} onChange={e => { uiSound("difficulty"); onChange(e.target.value as Difficulty); }}>

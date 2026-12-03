@@ -5,10 +5,10 @@ import { difficultyNames, planLabel, planNames, trialFor, trials, type Difficult
 import { statusLabel } from "../../lib/encounters/mythic";
 import { createGame, gameAction, tickGame, isAdventure, isBow, isCave, isSong, demonstrate, pendingMenu, roundStage, type GameAction, type GameState, isStrait } from "../../lib/arcade/arcade-runtime";
 import { PROGRESSION, type Stage } from "../../lib/encounters/progression";
-import { HOW_TO, howToSeen, markHowToSeen } from "../../lib/arcade/how-to";
+import { HOW_TO } from "../../lib/arcade/how-to";
 import { demoDone, demoStep, demoWant, newDemoMemory, type DemoMemory } from "../../lib/arcade/demo-bots";
-import { TutorialFilm, type Press, type Tutor } from "./tutorial-film";
-import { TUTORIAL, keyLabel } from "../../lib/arcade/tutorial";
+import { TutorialFilm, shotStyle, type Press, type Tutor } from "./tutorial-film";
+import { TUTORIAL, keyLabel, shotFor } from "../../lib/arcade/tutorial";
 import { DecisionDirector, type ChoiceAction } from "../../lib/arcade/decisions";
 import { AthenaCounsel } from "./athena-counsel";
 import { adventureStatus } from "../../lib/encounters/odyssey-games";
@@ -39,6 +39,7 @@ import { PLAN_EFFECTS, bowFeed, caveFeed, planFeed, planRuntime, songFeed, strai
 import { CommentarySubtitle, EncounterCodex } from "./encounter-codex";
 import { emptyLog, logEvent, logLine, type RoundLog } from "../../lib/arcade/report";
 import { TrialRecorder, type AttemptDraft } from "../../lib/delphi/telemetry";
+import { GlassLayers, MENU_GLASS } from "../glass/liquid";
 
 
 const statusOf = (s: GameState) => (isCave(s) ? caveStatus(s) : isAdventure(s) ? adventureStatus(s) : statusLabel(s));
@@ -135,8 +136,9 @@ export function ArcadeRound({
     w.__round = { state: () => current.current };
     return () => { delete w.__round; };
   }, []);
-  // A first-time player meets each trial with the bard's narrated "How to play" over a live demonstration; demonstrations and lab runs go straight in.
-  const [phase, setPhase] = useState<"howto" | "countdown" | "active" | "paused">(() => (!demo && !labOverlay && !originalCave && HOW_TO[id] && TUTORIAL[id] && !howToSeen(id) ? "howto" : "countdown"));
+  // Every round of a trial opens with the bard's narrated "How to play" over a live demonstration (skippable); demonstrations and lab runs go straight in.
+  const filmed = !demo && !labOverlay && !originalCave && !!HOW_TO[id] && !!TUTORIAL[id];
+  const [phase, setPhase] = useState<"howto" | "countdown" | "active" | "paused">(() => (filmed ? "howto" : "countdown"));
   const [count, setCount] = useState(3);
   const countdown = useRef(3000);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -161,6 +163,9 @@ export function ArcadeRound({
   const [demoPress, setDemoPress] = useState<Press | null>(null);
   const [tried, setTried] = useState<{ label: string; at: number } | null>(null);
   const howtoFromPause = useRef(false);
+  // The film's line, which places its camera on the demonstration, and its skip (the bars close to black first).
+  const [filmBeat, setFilmBeat] = useState(-1);
+  const filmSkip = useRef<(() => void) | null>(null);
   // A demonstrated move slows the game for a moment while the camera moves in.
   const slowAt = useRef(-1e9);
   const [focusAt, setFocusAt] = useState(0);
@@ -387,12 +392,13 @@ export function ArcadeRound({
     setRound(next);
     setLog([]);
     report.current = emptyLog();
-    resume();
+    // A new attempt opens with the film, as every round does.
+    if (filmed) beginFilm(false);
+    else resume();
   }
   /** From "How to play" into the round: its first countdown (with the title film), or back to where a pause left it. */
   function startTrial() {
     if (phaseRef.current !== "howto") return;
-    markHowToSeen(id);
     tutor?.hush();
     demoRun.current = null;
     wanted.current = null;
@@ -406,12 +412,15 @@ export function ArcadeRound({
     countdown.current = 3000;
     setPhase("countdown");
   }
-  function openHowTo() {
-    howtoFromPause.current = true;
+  /** Into the film over a fresh demonstration: before a restarted round, or from the pause menu (fromPause: it returns to the round where it was). */
+  function beginFilm(fromPause: boolean) {
+    howtoFromPause.current = fromPause;
     setConfirmLeave(false);
+    setFilmBeat(-1);
     newDemo();
     setPhase("howto");
   }
+  const openHowTo = () => beginFilm(true);
   function resume() {
     countdown.current = 3000;
     setCount(3);
@@ -539,12 +548,13 @@ export function ArcadeRound({
         const onButton = !!(e.target as HTMLElement).closest("button");
         if (e.key === "Escape" || (e.key === "Enter" && !onButton)) {
           e.preventDefault();
-          startTrial();
+          if (!e.repeat) (filmSkip.current ?? startTrial)();
           return;
         }
         const label = keyLabel(e.key);
         if (label && !onButton) {
-          e.preventDefault();
+          // Tab still moves focus to Skip; the other keys would scroll or click.
+          if (e.key !== "Tab") e.preventDefault();
           if (!e.repeat) setTried({ label, at: performance.now() });
         }
         return;
@@ -728,7 +738,8 @@ export function ArcadeRound({
             seeThrough={id === "lotus"}
           />
         ) : (
-          <div className="fs-veil-panel">
+          <div className="fs-veil-panel" data-lg="frosted">
+            <GlassLayers preset="frosted" />
             {phase === "countdown" ? (
               <>
                 <strong className="fs-veil-count" key={count}>{count}</strong>
@@ -740,38 +751,38 @@ export function ArcadeRound({
                 {confirmLeave ? (
                   <>
                     <p>Leave this attempt? It won&apos;t be saved.</p>
-                    <button className="a-btn a-primary fs-rich" onClick={() => { trace("abandoned"); onLeave(); }}>
+                    <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={() => { trace("abandoned"); onLeave(); }}><GlassLayers preset="crystal" tune={MENU_GLASS} />
                       <LogOut size={17} />
                       <span><b>Leave</b><small>Voyage map</small></span>
                     </button>
-                    <button className="a-btn fs-rich" onClick={() => setConfirmLeave(false)}>
+                    <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={() => setConfirmLeave(false)}><GlassLayers preset="crystal" tune={MENU_GLASS} />
                       <Play size={17} />
                       <span><b>Back</b></span>
                     </button>
                   </>
                 ) : (
                   <>
-                    <button className="a-btn a-primary fs-rich" onClick={resume}>
+                    <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={resume}><GlassLayers preset="crystal" tune={MENU_GLASS} />
                       <Play size={17} />
                       <span><b>Resume</b></span>
                       <kbd>Esc</kbd>
                     </button>
-                    <button className="a-btn fs-rich" onClick={restartRound}>
+                    <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={restartRound}><GlassLayers preset="crystal" tune={MENU_GLASS} />
                       <RotateCcw size={17} />
                       <span><b>Restart</b></span>
                     </button>
-                    {HOW_TO[id] && !originalCave ? <button className="a-btn fs-rich" onClick={openHowTo}>
+                    {HOW_TO[id] && !originalCave ? <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={openHowTo}><GlassLayers preset="crystal" tune={MENU_GLASS} />
                       <Keyboard size={17} />
                       <span><b>How to play</b><small>Watch a demonstration</small></span>
                     </button> : <details className="od-pause-controls">
                       <summary><Keyboard size={15} /> Controls</summary>
                       <p>{trial.controls}</p>
                     </details>}
-                    <button className="a-btn fs-rich" onClick={onSettings}>
+                    <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={onSettings}><GlassLayers preset="crystal" tune={MENU_GLASS} />
                       <SettingsIcon size={17} />
                       <span><b>Settings</b></span>
                     </button>
-                    <button className="a-btn fs-rich" onClick={() => setConfirmLeave(true)}>
+                    <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={() => setConfirmLeave(true)}><GlassLayers preset="crystal" tune={MENU_GLASS} />
                       <LogOut size={17} />
                       <span><b>Leave</b><small>Not saved</small></span>
                     </button>
@@ -833,6 +844,8 @@ export function ArcadeRound({
               resuming={howtoFromPause.current}
               onEmphasis={emphasize}
               onLine={wantLine}
+              onBeat={setFilmBeat}
+              skipRef={filmSkip}
               onDone={startTrial}
             />
           )}
@@ -862,7 +875,9 @@ export function ArcadeRound({
         ref={arena}
         tabIndex={phase === "howto" ? -1 : 0}
         data-film={phase === "howto" ? "" : undefined}
+        data-film-still={phase === "howto" && still ? "" : undefined}
         data-focus={phase === "howto" && focusAt ? "" : undefined}
+        style={phase === "howto" ? shotStyle(shotFor(filmBeat, TUTORIAL[id] ?? [])) : undefined}
         className={`fs-arena${perspective ? " fs-arena-perspective" : scene ? " fs-arena-scene" : " fs-legacy-scene"}`}
         aria-label={`${trial.kind}. ${trial.controls}`}
         data-trial={id}

@@ -5,7 +5,8 @@ export function runtimeConfig() {
   // No-internet mode is a server on the player's own computer, whatever its build (lib/offline.ts).
   const offline = isOffline(env), local = env.NODE_ENV !== "production" || offline;
   return {
-    mongoUri: env.MONGODB_URI,
+    // No internet: only a database on this computer (an Atlas cluster is the internet).
+    mongoUri: offline && !/^mongodb:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(env.MONGODB_URI ?? "") ? undefined : env.MONGODB_URI,
     mongoDatabase: env.MONGODB_DATABASE || "farshore",
     authSecret: env.BETTER_AUTH_SECRET,
     appUrl: env.BETTER_AUTH_URL,

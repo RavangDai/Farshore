@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { json } from "./http.ts";
 
 /**
  * No-internet mode: the game server on this computer reaches nothing beyond it.
@@ -17,8 +18,16 @@ import path from "node:path";
  *   progress stays in this browser.
  *
  * It is on when FARSHORE_OFFLINE=on in .env, or when switched on in Settings.
- * The switch is kept in .cache/offline.json so it survives a restart, and it
- * is applied to process.env, so every setting reads it the same way. Only a
+ *
+ * No-AI mode (FARSHORE_NO_AI, "No AI, no internet" in Settings) goes further:
+ * no internet as above, and no model at all, even one answering here. Every
+ * model route refuses (model-api.ts), so the trials start straight away with
+ * no Oracle's question and no commentary, the rivals playing by the game's
+ * rules as always. It implies no-internet mode, but keeps its own switch, so
+ * turning it off returns to whatever the no-internet switch said.
+ *
+ * Both switches are kept in .cache/offline.json so they survive a restart, and
+ * applied to process.env, so every setting reads them the same way. Only a
  * server running on the player's own computer (not a production deployment)
  * can be switched from the game.
  */
@@ -29,7 +38,11 @@ export const OFFLINE_DEFAULTS = {
   embedModel: "embeddinggemma:300m",
 };
 
-export const isOffline = (env: Record<string, string | undefined> = process.env) => /^(on|1|true|yes)$/i.test(env.FARSHORE_OFFLINE?.trim() ?? "");
+const yes = (v: string | undefined) => /^(on|1|true|yes)$/i.test(v?.trim() ?? "");
+/** No AI and no internet: no model job is run, wherever a model might answer. */
+export const isNoAi = (env: Record<string, string | undefined> = process.env) => yes(env.FARSHORE_NO_AI);
+/** No internet: nothing beyond this computer. No-AI mode is no internet too. */
+export const isOffline = (env: Record<string, string | undefined> = process.env) => yes(env.FARSHORE_OFFLINE) || isNoAi(env);
 
 /** Where everything goes in no-internet mode. */
 export function offlineConnection(env: Record<string, string | undefined> = process.env) {
@@ -46,7 +59,7 @@ type SwitchState = { forced: string | undefined; loaded: boolean };
 const KEY = Symbol.for("farshore.offline");
 const store = globalThis as unknown as Record<symbol, SwitchState | undefined>;
 // What .env said before the saved switch was applied: a value there cannot be switched from the game.
-const state: SwitchState = (store[KEY] ??= { forced: process.env.FARSHORE_OFFLINE?.trim() || undefined, loaded: false });
+const state: SwitchState = (store[KEY] ??= { forced: process.env.FARSHORE_OFFLINE?.trim() || process.env.FARSHORE_NO_AI?.trim() || undefined, loaded: false });
 
 const file = () => path.join(process.env.FARSHORE_MODEL_CACHE || path.join(process.cwd(), ".cache"), "offline.json");
 
@@ -56,27 +69,58 @@ function applySaved() {
   state.loaded = true;
   if (state.forced) return;
   try {
-    const saved = JSON.parse(readFileSync(file(), "utf8")) as { on?: unknown };
+    const saved = JSON.parse(readFileSync(file(), "utf8")) as { on?: unknown; ai?: unknown };
     if (saved.on === true) process.env.FARSHORE_OFFLINE = "on";
+    if (saved.ai === false) process.env.FARSHORE_NO_AI = "on";
   } catch { /* Never switched. */ }
 }
 applySaved();
 
-/** Whether the game may switch the mode: a server on the player's own computer, with no FARSHORE_OFFLINE in .env. */
+/**
+ * Whether the game may switch the modes: a server on the player's own computer,
+ * with neither FARSHORE_OFFLINE nor FARSHORE_NO_AI in .env. `on` is no
+ * internet for any reason; `ai` is false in no-AI mode.
+ */
 export function offlineSwitch(env: Record<string, string | undefined> = process.env) {
   const local = env.NODE_ENV !== "production";
-  return { on: isOffline(env), forced: !!state.forced, available: local && !state.forced };
+  return { on: isOffline(env), forced: !!state.forced, available: local && !state.forced, ai: !isNoAi(env) };
 }
 
-/** Turns the mode on or off for this server, and remembers it. */
+function save() {
+  try {
+    mkdirSync(path.dirname(file()), { recursive: true });
+    writeFileSync(file(), JSON.stringify({ on: yes(process.env.FARSHORE_OFFLINE), ai: !isNoAi(), at: new Date().toISOString() }));
+  } catch { /* It still holds until the server stops. */ }
+}
+
+/** Turns no-internet mode on or off for this server, and remembers it. */
 export function setOffline(on: boolean) {
   if (state.forced) throw new Error("forced");
   if (on) process.env.FARSHORE_OFFLINE = "on"; else delete process.env.FARSHORE_OFFLINE;
-  try {
-    mkdirSync(path.dirname(file()), { recursive: true });
-    writeFileSync(file(), JSON.stringify({ on, at: new Date().toISOString() }));
-  } catch { /* It still holds until the server stops. */ }
+  save();
   return offlineSwitch();
+}
+
+/** Turns the AI off (no-AI mode, which is also no internet) or back on, and remembers it. */
+export function setAi(ai: boolean) {
+  if (state.forced) throw new Error("forced");
+  if (ai) delete process.env.FARSHORE_NO_AI; else process.env.FARSHORE_NO_AI = "on";
+  save();
+  return offlineSwitch();
+}
+
+export const NO_AI_MESSAGE = "No AI, no internet: every trial starts straight away, with no Oracle's question and no commentary, and Pythia is silent. The rivals play by the game's rules as always; the Lotus race and hunt keep their trained rival, which runs in your browser.";
+
+/**
+ * What every model route (model-api.ts) answers in no-AI mode, or null to go
+ * on: a status with no model, which the client reads as "play without AI"
+ * (src/lib/ai/offline.ts, playsWithoutModel), and a refusal for every job.
+ */
+export function noAiReply(method: string): Response | null {
+  if (!isNoAi()) return null;
+  return method === "GET"
+    ? json({ aiConfigured: false, aiAvailable: false, noAi: true, offline: offlineSwitch(), model: null, commentary: null, oracle: null, embedder: null, reranker: null, message: NO_AI_MESSAGE })
+    : json({ error: "The AI is off (No AI, no internet in Settings)." }, 503);
 }
 
 /** Tests only: forget what .env said and what was saved. */

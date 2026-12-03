@@ -2,7 +2,7 @@
    a live demonstration with the rival's recorded decisions, and the models
    and their measurements. */
 
-.cn-app .lab-screen { --lab-surface: #25282d; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.cn-app .lab-screen { --lab-surface: #25282d; display: flex; flex-direction: column; height: 100%; min-height: 0; animation: none; }
 .cn-app .lab-screen .lab-top { position: relative; flex: none; padding: clamp(10px, 2.2vh, 22px) clamp(16px, 3vw, 52px) clamp(4px, 1vh, 10px); }
 .cn-app .lab-title { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; padding: 0 clamp(16px, 3vw, 52px) clamp(10px, 1.8vh, 16px); }
 .cn-app .lab-title h1 { display: inline-flex; align-items: center; gap: 12px; margin: 0; color: var(--gl-text); font: 500 clamp(30px, 5vh, 46px)/1 var(--gl-title); letter-spacing: 0.06em; }
@@ -13,6 +13,7 @@
 .cn-app .lab-tabs.gl-seg { background: var(--fs-glass-clear); -webkit-backdrop-filter: var(--fs-glass-clear-filter); backdrop-filter: var(--fs-glass-clear-filter); }
 .cn-app .lab-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 20px; font-size: 15px; }
 .cn-app .lab-panel { --gl-r: 30px; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 clamp(10px, 2.6vw, 44px) clamp(10px, 2.2vh, 22px); padding: clamp(12px, 2vh, 18px) clamp(12px, 1.4vw, 20px); }
+.cn-app .lab-panel[data-lg] { --lg-fallback: blur(calc(12px + var(--glass-frost) * 12px)) saturate(114%) brightness(0.8); }
 
 /* Live demo. */
 .cn-app .lab-live { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(10px, 1.6vh, 14px); }
@@ -22,14 +23,18 @@
 .cn-app .lab-thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(4, 8, 18, 0.86), transparent 70%); }
 .cn-app .lab-thumb span { position: relative; z-index: 1; width: 100%; padding: 0 8px 6px; color: var(--gl-text-2); font: 500 12.5px/1.15 var(--gl-ui); text-align: left; text-shadow: 0 1px 4px #000; }
 .cn-app .lab-thumb:hover .fs-trial-art { opacity: 0.95; transform: scale(1.05); }
-.cn-app .lab-thumb[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px rgba(246, 214, 140, 0.95), 0 0 22px -6px rgba(240, 196, 110, 0.6); }
+.cn-app .lab-thumb[aria-checked="true"] { transform: translateY(-2px); box-shadow: 0 9px 20px -8px rgb(0 0 0 / 0.65); }
+.cn-app .lab-thumb[aria-checked="true"]::after { box-shadow: inset 0 1px 0 rgb(255 238 206 / var(--glass-reflections)); }
 .cn-app .lab-thumb[aria-checked="true"] .fs-trial-art { opacity: 1; }
 .cn-app .lab-thumb[aria-checked="true"] span { color: #fff6e2; }
 .cn-app .lab-thumb:active { transform: scale(0.97); }
 .cn-app .lab-thumb:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px rgba(246, 214, 140, 0.95), 0 0 0 3px rgba(236, 200, 128, 0.5); }
 
 .cn-app .lab-main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 34%); gap: 14px; }
-.cn-app .lab-stage { --gl-r: 22px; position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 0; padding: clamp(14px, 2.4vh, 22px) clamp(16px, 1.8vw, 24px); overflow: hidden; background-image: linear-gradient(90deg, rgb(5 8 12 / 0.53), rgb(5 8 12 / 0.06)), linear-gradient(0deg, rgb(5 8 12 / 0.44), transparent 48%), var(--lab-stage-art); background-size: cover; background-position: center; }
+.cn-app .lab-stage { --gl-r: 22px; position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 0; padding: clamp(14px, 2.4vh, 22px) clamp(16px, 1.8vw, 24px); overflow: clip; }
+.cn-app .lab-stage-art, .cn-app .lab-stage::before { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cn-app .lab-stage-art { z-index: -2; object-fit: cover; }
+.cn-app .lab-stage::before { content: ""; z-index: -1; background: linear-gradient(90deg, rgb(5 8 12 / 0.53), rgb(5 8 12 / 0.06)), linear-gradient(0deg, rgb(5 8 12 / 0.65), transparent 48%); }
 .cn-app .lab-stage-head { display: grid; gap: 6px; max-width: min(520px, 62%); }
 .cn-app .gl-thin .lab-stage-head h2, .cn-app .lab-stage .lab-stage-head h2 { margin: 0; color: #fbf3e2; font: 500 clamp(24px, 4.2vh, 34px)/1.1 var(--gl-serif); text-transform: none; letter-spacing: 0; }
 .cn-app .lab-stage-head p { margin: 0; color: var(--gl-text-2); font: 400 14.5px/1.45 var(--gl-ui); }
@@ -76,12 +81,18 @@
 .cn-app .lab-heat-grid i { border-radius: 1.5px; background: rgba(236, 196, 116, var(--a)); }
 
 /* The decision inspector. */
-.cn-app .lab-inspector { --gl-r: 22px; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 14px 16px; overflow-y: auto; border-radius: 22px; background: var(--gl-body-thin); box-shadow: var(--gl-inner-thin), inset 0 0 0 1px rgba(226, 232, 245, 0.14); scrollbar-width: thin; scrollbar-color: rgba(236, 214, 170, 0.3) transparent; }
+.cn-app .lab-inspector { --gl-r: 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; padding: 14px 16px; overflow-y: auto; border-radius: 22px; background: linear-gradient(160deg, rgb(255 255 255 / 0.055), transparent 62%); scrollbar-width: thin; scrollbar-color: rgba(236, 214, 170, 0.3) transparent; }
 .cn-app .lab-inspector-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--gl-text); font: 600 14px/1.2 var(--gl-ui); }
 .cn-app .lab-inspector-head small { display: block; margin-top: 2px; color: var(--gl-text-3); font-weight: 400; font-size: 12.5px; }
 .cn-app .lab-steppers { display: flex; }
 .cn-app .lab-steppers .gl-icon { width: 34px; height: 34px; }
-.cn-app .lab-action { margin: 0; color: #fbf3e2; font: 500 20px/1.25 var(--gl-serif); }
+.cn-app .lab-decision-path { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 14px; margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--gl-hair); list-style: none; }
+.cn-app .lab-decision-path li { position: relative; display: grid; align-content: start; gap: 4px; }
+.cn-app .lab-decision-path li:not(:last-child) { padding-right: 10px; }
+.cn-app .lab-decision-path li:not(:last-child)::after { content: ""; position: absolute; top: 21px; right: -7px; width: 6px; height: 6px; border-block-start: 1px solid var(--gl-gold); border-inline-end: 1px solid var(--gl-gold); transform: rotate(45deg); }
+.cn-app .lab-decision-path span { color: var(--gl-text-2); font: 500 11px/1.2 var(--gl-ui); }
+.cn-app .lab-decision-path b { color: var(--gl-text); font: 600 21px/1 var(--gl-serif); overflow-wrap: anywhere; }
+.cn-app .lab-decision-path li:last-child b { color: var(--gl-gold-hi); }
 .cn-app .lab-reason { margin: 0; color: var(--gl-text-2); font: 400 13.5px/1.5 var(--gl-ui); }
 .cn-app .lab-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .cn-app .lab-tag { display: inline-flex; align-items: center; gap: 7px; min-height: 26px; padding: 0 10px; border-radius: 999px; background: rgba(4, 8, 20, 0.4); box-shadow: inset 0 0 0 1px var(--gl-hair-2); color: var(--gl-text-2); font: 500 12.5px/1.2 var(--gl-ui); }
@@ -95,7 +106,9 @@
 .cn-app .lab-algo { margin: auto 0 0; padding-top: 6px; color: var(--gl-text-3); font: italic 400 13px/1.3 var(--gl-serif); font-size: 14px; }
 .cn-app .lab-inspector-empty h3 { margin: 0; color: var(--gl-text); font: 500 20px/1.25 var(--gl-serif); }
 .cn-app .lab-inspector-empty p { margin: 0; color: var(--gl-text-2); font: 400 13.5px/1.5 var(--gl-ui); }
-.cn-app .lab-rules { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--gl-hair); }
+.cn-app .lab-rules { padding-top: 8px; border-top: 1px solid var(--gl-hair); }
+.cn-app .lab-rules summary { color: var(--gl-gold-hi); font: 500 13px/1.4 var(--gl-ui); min-height: 26px; cursor: pointer; }
+.cn-app .lab-rules > p + p { margin-top: 6px; }
 .cn-app .lab-rules b { color: var(--gl-text); font: 600 13px/1.2 var(--gl-ui); }
 .cn-app .lab-rules p { font-size: 13px !important; }
 .cn-app .lab-rules em { color: var(--gl-gold-hi); font-style: normal; text-transform: capitalize; margin-right: 4px; }
@@ -217,19 +230,25 @@
   .cn-app .lab-grid-2, .cn-app .lab-models { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .cn-app .lab-screen { display: block; overflow-y: auto; }
+  .cn-app .cn-screen.lab-screen { display: block; height: auto; padding: 0 0 14px; overflow: visible; }
+  .cn-app .lab-screen .lab-top { padding: 12px 14px 14px; }
+  .cn-app .lab-top .cn-wordmark { font-size: 12px; letter-spacing: 0.2em; }
+  .cn-app .lab-top .cn-corner :is(.cn-icon-btn, .cn-sigil[data-compact]) { width: 34px; height: 40px; }
   .cn-app .lab-panel { display: block; }
   .cn-app .lab-title { padding: 0 14px 10px; }
   .cn-app .lab-tabs { width: 100%; margin-left: 0; }
-  .cn-app .lab-tabs button { padding: 0 10px; font-size: 14px; white-space: nowrap; }
+  .cn-app .lab-tabs button { justify-content: center; min-width: 0; padding: 0 4px; font-size: 12px; line-height: 1.15; }
+  .cn-app .lab-tabs button svg { display: none; }
   .cn-app .lab-panel { margin: 0 8px 12px; padding: 12px; }
   .cn-app .lab-picker { display: flex; overflow-x: auto; scrollbar-width: none; }
   .cn-app .lab-thumb { flex: 0 0 104px; height: 60px; }
   .cn-app .lab-main { grid-template-columns: minmax(0, 1fr); }
-  .cn-app .lab-stage { min-height: 320px; }
+  .cn-app .lab-stage { min-height: 224px; }
   .cn-app .lab-stage-head { max-width: 100%; }
   .cn-app .lab-heat { position: static; width: auto; }
   .cn-app .lab-controls { gap: 12px; }
+  .cn-app .lab-switch { gap: 6px; min-height: 36px; font-size: 12px; }
+  .cn-app .lab-switch > span > svg { display: none; }
   .cn-app .lab-diff { min-width: 0; width: 100%; }
   .cn-app .lab-run { width: 100%; margin-left: 0; flex-direction: column; align-items: stretch; }
   .cn-app .lab-locked { max-width: none; text-align: left; }

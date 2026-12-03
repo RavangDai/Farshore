@@ -4,7 +4,12 @@ Eight encounters, each a distinct arcade genre, connected by a voyage from Troy 
 
 ## How to play: the narrated film (2026-12-01)
 
-The first time a player starts each trial, the round opens on a short narrated film. Letterbox bars close over a live demonstration of the trial, and the bard talks the player through it in four or five lines, about 20 to 25 seconds in all. The film replaced a glass card of written instructions, because a new player should see and hear the game before reading anything.
+Every round of a trial opens on a short narrated film, and any key that skips it is one press away. The bard talks the player through a live demonstration of the trial in four or five lines, about 25 seconds in all. The film replaced a glass card of written instructions, because a player should see and hear the game before reading anything. Since 2026-12-02 it plays before every round, not only the first, and it is shot as a film from its first frame to its last.
+
+- **Opening titles:** the film opens on black, with the letterbox closed. A line of gold light draws out from the middle along the seam where the bars meet, "How to play" appears above it and the trial's name rises below it letter by letter, while gold dust drifts up out of the gap. After 2.3 s the bars part. Light spills out of the seam, and the demonstration comes into focus out of a bright blur. The bard's first line begins 0.4 s later.
+- **A camera shot for each line** (`shotFor` in `src/lib/arcade/tutorial.ts`): the round moves its camera on the demonstration over 3.6 s per line. It starts in close under the title and eases out as the bars part. It moves in and lifts the field above the subtitle bar for a line that teaches a control, and sits a little wider for a line that sets the scene or warns. Each line is shot from the other side to the one before. The last line is back on the trial's own frame, so the hand-over is not a jump. No shot moves further than its zoom leaves to spare, so the frame's edge never shows, and the zoom stays small enough that text a scene draws near its edge stays in frame.
+- **Film texture:** animated grain over the whole frame, a vignette that tightens while a move is shown, gold hairlines along the bars' inner edges, and a run of light along the subtitle bar at each new line. The subtitle's words rise into place out of a blur, one after another.
+- **"Your turn":** after the last line, the words "Your turn" are stamped into the middle of the frame across a streak of light. They hold for 1.5 s, then the bars leave by the frame's edges and the trial's own title film and countdown begin.
 
 - **The demonstration** is the real engine at the chosen difficulty, played by a steady demonstration player (`src/lib/arcade/demo-bots.ts`). It restarts when it ends or after 26 s, and the cave's starts 3 s in, so a hazard comes soon. It is heard (jumps, potions, lyre notes) but never recorded, scored or commented on, and its ending is not a victory or a defeat.
 - **The lines** (`src/lib/arcade/tutorial.ts`): one sets the scene, one per control says which key does what, and the last ends "Your turn." They are pre-rendered in the bard's own Kokoro voice (`scripts/audio/render-tutorial.mjs`, then `scripts/audio/master_tutorial.py`, which uses the same compressor and −18 LUFS target as the pack's voice lines). The files are in `public/audio/farshore/tutorial`: 36 lines, 2.1 MB as OGG and MP3. Letter keys are respelled for the voice ("Eigh" for A, which the British voice otherwise reads as "I"). Every line was transcribed back with Whisper to check what the voice really says.
@@ -16,15 +21,25 @@ The first time a player starts each trial, the round opens on a short narrated f
   - **Measured** over 10 seeds and 23 s on each difficulty: the cave went from 1, 4 and 11 hits (Easy, Normal, Hard) to none. The garden went from a catch on every Easy and Normal seed to none, and still brings all three sailors home within 26 s. Aeolus, Calypso and Scylla take no hits.
 - **Sound:** the line plays as a chapter narration, so the score steps back under the bard. While the film runs, the director holds the rival's opening line until the round itself begins, and the demonstration earns no character lines.
 - **Without a voice** (voice or narration off, or the audio locked), the subtitles carry the film at a reading pace. With the voice on, the subtitle follows the player's Subtitles setting.
-- **Leaving it:** *Skip*, Enter or Escape goes to the usual title film and countdown. The real round is untouched until then.
-- **Once per trial:** each trial shows it once per device (`farshore-how-to-v1`). The pause menu's *How to play* plays it again over a fresh demonstration, and *Back to the trial* resumes the round where it was.
-- **Skipped** for the menu's demonstration, AI Lab runs and the original cave tactics. The Rescue Race and the Lotus Hunt keep their own instructions.
-- **Reduced motion:** the bars and lines fade in without travelling, the keys light without moving, and the camera stays still.
+- **Leaving it:** *Skip* (on screen from the first frame), Enter or Escape stops the bard and closes the bars to black in 0.4 s. Then the usual title film and countdown begin. The real round is untouched until then.
+- **Every round:** a trial launched from the map, a replay from the results, and *Restart* from the pause menu each open with the film. The pause menu's *How to play* plays it over a fresh demonstration, and *Back to the trial* resumes the round where it was.
+- **Skipped** for the menu's demonstration, AI Lab runs and the original cave tactics.
+- **The Rescue Race and the Lotus Hunt** (since 2026-12-02) open the same way before every race or hunt, with a replay, a new garden and the pause menu's *How to play* included. The film plays once the trained policy has loaded, in the garden about to be played, over a live demonstration against the real trained policy, asked move by move as in play. The lines are `EXHIBITION_TUTORIAL` in `tutorial.ts`, with the controls in `EXHIBITION_CONTROLS` (`how-to.ts`). Each film has five lines, rendered and mastered like the trials' lines and checked with Whisper. The film's side of each round is in `components/play/exhibition-film.tsx`.
+  - **The race:** the garden demonstration walks your board against the trained rival on the other board. It rests and starts again once two sailors are home. Its lookahead is now 4.5 s for the trials' garden too: with 3 s, one generated garden let it walk into a dead end ahead of two guardians.
+  - **The hunt:** a steady hunter (`src/lib/arcade/exhibition-demo.ts`) steps toward Odysseus by the hunters' own ways (the ship's lantern light is closed to them). Every six seconds or so it switches with Tab to whichever hunter is three steps nearer him. It switches at once when the bard asks for Tab, and raises the third hunter with Space only when the bard asks for it. A hunt rests and starts again after it ends or after 40 s.
+- **Reduced motion** (the in-game setting): the same title, lines and "Your turn", but shorter (0.9 s of title, 0.7 s of "Your turn"). Nothing travels, there is no grain or flash, the camera stays still, and a skip cuts at once.
 - **Tests:** `tests/how-to.test.mjs` plays every demonstration for 20 s on Easy, Medium and Hard. It checks that it never loses, that it scores, and that it presses only keys the film shows. It also checks:
   - that each line's control appears within 30 s;
   - that a requested slide, jump, lane change or step along the timber comes within 6 s and costs no hit, over 5 seeds per difficulty;
   - that every line has its OGG and MP3;
-  - that letter keys are respelled for the voice.
+  - that letter keys are respelled for the voice;
+  - that no camera shot shows the frame's edge, that a taught move is shot closer than the opening line, that each line is shot from the other side, and that the last line is on the trial's own frame;
+  - that the film's timings keep their order: the bars part before the first line, a skip is no slower than the ending, and the title holds 3 s at most.
+
+  `tests/exhibition-demo.test.mjs` plays the race and hunt demonstrations in five gardens on every difficulty, with the A* rescuer standing in for the trained policy. It checks:
+  - that the race demonstration is never caught and gets a sailor home in nearly every garden;
+  - that the hunt demonstration shows every control, presses Tab and Space within the line's wait, raises the third hunter only when asked, and closes on Odysseus;
+  - that both films teach their controls, end "Your turn.", and have their recordings.
 
 ## Progressive difficulty (2026-11-30)
 
@@ -90,7 +105,7 @@ Every trial remembers the player's last five rounds and plays harder as they mas
 
 **Genre**: Pac-Man-style top-down maze. **File**: `src/lib/encounters/odyssey-games.ts` (`LotusState`), rendered by `src/components/play/adventure-game.tsx`.
 
-**Objective**: find a sailor, carry them back to the ship at the maze's entrance, repeat (1 for practice, 3 for a full attempt). Laurel relics are optional bonus pickups (+125 each). At baseline, moly protects for 14 seconds on Easy, 10 on Medium and 7 on Hard.
+**Objective**: find a sailor, carry them back to the ship at the maze's entrance, repeat (1 for practice, 3 for a full attempt). Laurel relics are optional bonus pickups (+125 each). At baseline, moly protects for 6 seconds on Easy, 4 on Medium and 3 on Hard, a second less with each sailor home.
 
 **Controls**: WASD / arrows, one tile per press (170ms move cooldown).
 
@@ -101,9 +116,11 @@ Every trial remembers the player's last five rounds and plays harder as they mas
 | Warden step, stage 1→3 | 760 → 620 ms | 480 → 390 ms | 315 → 250 ms |
 | Chase range (path steps) | 3 → 5 | 6 → 8 | 8 → 12 |
 | Wardens | 2 | 2, then 3 | 3 |
-| Moly ward | 14 s | 10 s | 7 s |
+| Moly ward, stage 1→3 | 6 → 4 s | 4 → 3 s | 3 → 2 s |
 
 Odysseus steps every 170 ms, so he always stays quicker; Hard is won by route choice, not by outrunning. Simulated (a warden-aware bot at human pace, 150-300 ms reactions): Easy and Medium are cleared every time, Hard 55-75% with 1.2-2.1 catches; a player who ignores the wardens loses Hard every time. Before the rebuild the same bot cleared Hard in 17 s without a catch.
+
+**Moly, shortened 2026-12-02**: the ward used to last 14 / 10 / 7 s, while a direct player clears a garden in 15-20 s. A player who picked one flower on the way was warded for 65-91% of the round and could walk straight between the wardens. On Easy, a player who ignored the wardens won 24 gardens in 24 without a catch. With the shorter ward, the same careless player loses every garden. The warden-aware bot still clears Easy and Medium every time (Medium now with 0.7-1.4 catches, before none) and Hard 56-63%. Adaptive pressure may shorten the ward to 1.5 s at most.
 
 **Catches**: a warden's body covers the tile it is leaving for the first half of its stride, so stepping into a warden that is still drawn there is a catch, exactly as it looks. The 3D view glides each warden over exactly the engine's stride (`lotusGlideMs`), and wardens are drawn under one tile wide, so a warden on the next tile no longer looks like it touches you. After a catch the protection lasts only until your first step off the ship (at most 1.2 s), where it used to be a flat 1.8 s anywhere. The Rescue Race, the Lotus Hunt and PPO training keep the garden the policy learned: 2 wardens, `[1050, 780, 600]` ms, same-tile catches (`LOTUS_TRAINED`).
 

@@ -2,7 +2,7 @@
    question, four large answers, and the verdict. */
 
 [data-skin="cinema"] .gk-scrim { z-index: 95; }
-[data-skin="cinema"] .gk { --gl-r: 32px; display: grid; grid-template-columns: clamp(170px, 22%, 236px) minmax(0, 1fr); width: min(960px, 100%); max-height: calc(100dvh - 2 * var(--gl-pad)); outline: none; }
+[data-skin="cinema"] .gk { --gl-r: 32px; border-radius: var(--gl-r); display: grid; grid-template-columns: clamp(170px, 22%, 236px) minmax(0, 1fr); width: min(960px, 100%); max-height: calc(100dvh - 2 * var(--gl-pad)); outline: none; }
 
 /* The key and the chapter. */
 [data-skin="cinema"] .gk-side { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 2.4vh, 22px); padding: 24px 12px 24px 20px; }
@@ -34,36 +34,35 @@
 [data-skin="cinema"] .gk-qwrap { max-height: 28vh; overflow-y: auto; scrollbar-width: thin; }
 [data-skin="cinema"] .gl.gl .gk-question { margin: 0; color: #fbf3e2; font: 500 clamp(22px, 3.7vh, 31px)/1.28 var(--gl-serif); text-wrap: pretty; overflow-wrap: anywhere; animation: gk-rise 0.6s var(--gl-ease) both; }
 [data-skin="cinema"] .gk-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-[data-skin="cinema"] .gk-option {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
+/* The answers: four lenses of clear glass (liquid.tsx GlassButton). Hover bends harder and lights the rim gold;
+   the right answer turns champagne and bends hardest (success); a wrong one reddens. Long answers wrap. */
+[data-skin="cinema"] .gk-option.lg-btn {
+  justify-content: flex-start;
   min-height: clamp(54px, 9.4vh, 72px);
   padding: 10px 18px 10px 12px;
-  border: 0;
   border-radius: 18px;
-  background: var(--gl-body-thin);
-  box-shadow: var(--gl-inner-thin), inset 0 0 0 1px rgba(226, 232, 245, 0.16);
   color: var(--gl-text);
   font: 500 clamp(18px, 2.8vh, 21px)/1.3 var(--gl-serif);
   text-align: left;
-  cursor: pointer;
-  transition: background var(--gl-t2), box-shadow var(--gl-t2), transform var(--gl-t1) var(--gl-ease), opacity var(--gl-t3);
-  animation: gk-rise 0.5s var(--gl-ease) both;
+  white-space: normal;
+  animation: gk-rise-glass 0.5s var(--gl-ease) both;
 }
-[data-skin="cinema"] .gk-option > span { flex: 1; overflow-wrap: anywhere; }
-[data-skin="cinema"] .gl.gl .gk-option kbd { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--fs-glass-recess); box-shadow: inset 0 0 0 1px var(--fs-glass-rim); color: var(--gl-gold-hi); font: 600 14px/1 var(--gl-ui); }
-[data-skin="cinema"] .gk-option:hover:not(:disabled) { background: var(--gl-body-thin-hover); box-shadow: var(--gl-inner-thin), inset 0 0 0 1px rgba(240, 206, 136, 0.6), 0 8px 24px -12px rgba(236, 190, 110, 0.5); }
-[data-skin="cinema"] .gk-option:active:not(:disabled) { transform: scale(0.98); }
+[data-skin="cinema"] .gk-option > .glass-content { width: 100%; justify-content: flex-start; gap: 14px; }
+[data-skin="cinema"] .gk-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+[data-skin="cinema"] .gl.gl .gk-option kbd { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgb(4 8 16 / 0.42); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2), inset 0 1px 2px rgb(0 0 0 / 0.4); color: var(--gl-gold-hi); font: 600 14px/1 var(--gl-ui); text-shadow: none; }
+[data-skin="cinema"] .gk-option:is(:hover, :focus-visible):not(:disabled) { --lg-rim: var(--lg-rim-gold); --lg-shadow: 0 12px 28px -14px rgb(0 0 0 / 0.7), 0 0 26px -10px rgb(236 190 110 / 0.5); }
 [data-skin="cinema"] .gk-option:disabled { cursor: default; }
-[data-skin="cinema"] .gk-option[data-state="other"] { opacity: 0.42; }
-[data-skin="cinema"] .gk-option[data-state="answer"] { background: linear-gradient(180deg, rgba(246, 218, 150, 0.32), rgba(170, 120, 52, 0.3)); box-shadow: inset 0 1px 0 rgba(255, 244, 210, 0.6), inset 0 0 0 1px rgba(246, 214, 140, 0.9), 0 0 30px -6px rgba(240, 196, 110, 0.55); color: #fff7e4; animation: gk-glow 1.4s var(--gl-ease) 1; }
-[data-skin="cinema"] .gl.gl .gk-option[data-state="answer"] kbd { background: var(--gl-gold-fill); box-shadow: none; color: var(--gl-ink); }
-[data-skin="cinema"] .gk-option[data-state="wrong"] { background: linear-gradient(180deg, rgba(160, 60, 44, 0.3), rgba(90, 30, 24, 0.3)); box-shadow: inset 0 0 0 1px rgba(240, 143, 123, 0.75); animation: gk-shake 0.5s var(--gl-ease) 1; }
-[data-skin="cinema"] .gl.gl .gk-option[data-state="wrong"] kbd { box-shadow: inset 0 0 0 1px rgba(240, 143, 123, 0.75); color: #ffc9bb; }
+[data-skin="cinema"] .gk-option[data-state="other"] > .glass-content { opacity: 0.42; }
+[data-skin="cinema"] .gk-option[data-state="answer"] { --lg-tint: var(--lg-tint-champagne); --lg-rim: var(--lg-rim-gold), inset 0 0 30px rgb(255 214 140 / 0.3); --lg-shadow: 0 0 36px -6px rgb(240 196 110 / 0.62), var(--lg-lift); color: #fff7e4; }
+[data-skin="cinema"] .gk-option[data-state="wrong"] { --lg-tint: linear-gradient(180deg, rgb(200 84 62 / 0.3), rgb(80 22 16 / 0.5)); --lg-rim: inset 0 0 0 1px rgb(240 143 123 / 0.8), inset 0 1px 0 rgb(255 200 186 / 0.5); animation: gk-shake 0.5s var(--gl-ease) 1; }
+[data-skin="cinema"] .gk-option:is([data-state="answer"], [data-state="wrong"]) > :is(.glass-content, .glass-tint) { opacity: 1; filter: none; }
+[data-skin="cinema"] .gl.gl .gk-option[data-state="answer"] kbd { background: linear-gradient(180deg, #f6dfa4, #b98a43); box-shadow: inset 0 1px 0 rgb(255 248 226 / 0.8); color: var(--gl-ink); }
+[data-skin="cinema"] .gl.gl .gk-option[data-state="wrong"] kbd { box-shadow: inset 0 0 0 1px rgb(240 143 123 / 0.75); color: #ffc9bb; }
 [data-skin="cinema"] .gk-mark { flex: none; color: var(--gl-gold-hi); }
 [data-skin="cinema"] .gk-option[data-state="wrong"] .gk-mark { color: var(--gl-err); }
+/* Long questions step down a size, so the four answers stay in view at 1366x633. */
+[data-skin="cinema"] .gl.gl .gk-question[data-length="mid"] { font-size: clamp(20px, 3.3vh, 27px); }
+[data-skin="cinema"] .gl.gl .gk-question[data-length="long"] { font-size: clamp(18px, 2.9vh, 23px); line-height: 1.32; }
 
 /* While the Oracle writes. */
 [data-skin="cinema"] .gk-wait { display: grid; gap: 14px; }
@@ -117,7 +116,8 @@
 @keyframes gk-burst { 0% { opacity: 1; transform: scale(0.4); } 100% { opacity: 0; transform: scale(6); } }
 @keyframes gk-refuse { 20%, 60% { transform: translateX(-5px) rotate(-3deg); } 40%, 80% { transform: translateX(5px) rotate(3deg); } }
 @keyframes gk-rise { from { opacity: 0; transform: translateY(8px); } }
-@keyframes gk-glow { 40% { box-shadow: inset 0 1px 0 rgba(255, 244, 210, 0.8), inset 0 0 0 1px rgba(255, 228, 160, 1), 0 0 46px 0 rgba(240, 196, 110, 0.75); } }
+/* Glass rises through its layers (--lg-fade), never its own opacity. */
+@keyframes gk-rise-glass { from { --lg-fade: 0; transform: translateY(8px); } }
 @keyframes gk-shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 @keyframes gk-shimmer { to { background-position: -300% 0; } }
 
@@ -140,6 +140,6 @@
   [data-skin="cinema"] .gk-qwrap { max-height: none; }
   [data-skin="cinema"] .gk-disclosures { grid-template-columns: minmax(0, 1fr); }
   [data-skin="cinema"] .gk-actions { width: 100%; }
-  [data-skin="cinema"] .gk-actions .gl-btn-gold { flex: 1; }
+  [data-skin="cinema"] .gk-actions .lg-btn { flex: 1; }
   [data-skin="cinema"] .gk-hint { display: none; }
 }

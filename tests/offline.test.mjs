@@ -164,3 +164,49 @@ test("switching the mode moves the Oracle's search to Ollama's embeddings on thi
     setSimilarityModel(null);
   }
 });
+
+test("no AI, no internet: no model is asked, the trials start straight away, nothing leaves this computer, and off restores the no-internet switch", async () => {
+  const { noAiReply, isNoAi, setAi, setOffline } = await import("../server/lib/offline.ts");
+  const { playsWithoutModel, readOfflineSwitch } = await import("../src/lib/ai/offline.ts");
+  resetOfflineForTests(undefined);
+  await withEnv({ ...KAGGLE, FARSHORE_OFFLINE: undefined, FARSHORE_NO_AI: undefined, NODE_ENV: undefined, MONGODB_URI: "mongodb+srv://example" }, async () => {
+    assert.equal(noAiReply("GET"), null, "with the AI on, every model route goes on as before");
+    assert.equal(runtimeConfig().mongoUri, "mongodb+srv://example");
+    const res = await offlineApi(post({ ai: false }));
+    assert.equal(res.status, 200);
+    const sw = await res.json();
+    assert.deepEqual({ on: sw.on, ai: sw.ai }, { on: true, ai: false });
+    assert.equal(isNoAi(), true);
+    assert.equal(isOffline(), true, "no AI is no internet too");
+    assert.equal(process.env.FARSHORE_OFFLINE, undefined, "the no-internet switch keeps its own setting");
+    assert.equal(JSON.parse(readFileSync(path.join(cache, "offline.json"), "utf8")).ai, false, "kept for the next start");
+    // Nothing leaves this computer: not the Atlas database, the speech server or accounts.
+    assert.equal(runtimeConfig().mongoUri, undefined);
+    assert.equal(voiceConfig().engine, "builtin");
+    assert.equal(accountsConfigured(), false);
+    // And no model is asked, not even one answering on this computer.
+    const old = globalThis.fetch, asked = [];
+    globalThis.fetch = async url => { asked.push(String(url)); return Response.json({ data: [{ id: "qwen3:4b-instruct" }] }); };
+    try {
+      const status = await noAiReply("GET").json();
+      assert.equal(status.aiAvailable, false);
+      assert.equal(status.noAi, true);
+      assert.match(status.message, /No AI, no internet/);
+      assert.equal(noAiReply("POST").status, 503, "every model job is refused");
+      assert.deepEqual(asked, []);
+      assert.equal(playsWithoutModel("offline", readOfflineSwitch(status.offline)), true, "every trial starts with no Oracle's question");
+    } finally { globalThis.fetch = old; }
+    // Off again: back to whatever the no-internet switch said.
+    const back = await (await offlineApi(post({ ai: true }))).json();
+    assert.deepEqual({ on: back.on, ai: back.ai }, { on: false, ai: true });
+    setOffline(true); setAi(false); setAi(true);
+    assert.equal(offlineSwitch().on, true, "no-internet mode stays on when it was on before");
+    setOffline(false);
+    assert.equal((await offlineApi(post({}))).status, 400, "a switch must be named");
+  });
+  // A database on this computer is still this computer.
+  await withEnv({ FARSHORE_OFFLINE: "on", MONGODB_URI: "mongodb://127.0.0.1:27017/?replicaSet=rs0" }, async () => assert.equal(runtimeConfig().mongoUri, "mongodb://127.0.0.1:27017/?replicaSet=rs0"));
+  // While the status is still being checked, nothing starts; an older server without the field keeps the AI.
+  assert.equal(playsWithoutModel("checking", { on: true, forced: false, available: true, ai: false }), false);
+  assert.equal(readOfflineSwitch({ on: false, forced: false, available: true }).ai, true);
+});

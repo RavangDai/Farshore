@@ -70,6 +70,8 @@ export function CinemaBackdrop({ world, quality, still, paused = false }: { worl
     if (!moving || !el) return;
     let raf = 0, x = 0, y = 0;
     const move = (e: PointerEvent) => {
+      // Behind a dialog the painting holds still, so the glass over it is not redrawn as the pointer moves.
+      if (document.querySelector(".gl-scrim")) return;
       x = (e.clientX / window.innerWidth) * 2 - 1; y = (e.clientY / window.innerHeight) * 2 - 1;
       if (!raf) raf = requestAnimationFrame(() => { raf = 0; el.style.setProperty("--mx", x.toFixed(3)); el.style.setProperty("--my", y.toFixed(3)); });
     };

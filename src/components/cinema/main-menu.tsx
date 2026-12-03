@@ -39,12 +39,14 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
       const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
       tl.from(".cn-mark-crest svg", { opacity: 0, y: -14, duration: 1.1 })
         .from(".cn-mark-crest i", { scaleX: 0, duration: 1.2, ease: "power2.inOut" }, "<0.2")
-        .from(".cn-mark-name > span", { opacity: 0, y: 26, filter: "blur(10px)", duration: 1.3, stagger: 0.07 }, "<0.1")
-        .from(".cn-mark-tag", { opacity: 0, letterSpacing: "0.9em", duration: 1.4 }, "<0.6")
+        .from(".cn-mark-name > span", { opacity: 0, y: 18, duration: 0.85, stagger: 0.05 }, "<0.1")
+        .from(".cn-mark-tag", { opacity: 0, duration: 0.65 }, "<0.45")
         // fromTo with clearProps: the buttons have CSS transitions, so a .from() could read a mid-transition end state.
-        .fromTo(".cn-menu-nav > *", { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.9, stagger: 0.09, clearProps: "opacity,transform" }, "<0.3")
+        // Glass fades on its layers (--lg-fade), never its own opacity: a transparent host cuts its lens off from the scene.
+        .fromTo(".cn-cta-menu", { "--lg-fade": 0, y: 10 }, { "--lg-fade": 1, y: 0, duration: 0.45, clearProps: "transform" }, "<0.15")
+        .from(".cn-menu-links", { opacity: 0, y: 6, duration: 0.4, clearProps: "opacity,transform" }, "<0.08")
         .from(".cn-menu-foot", { opacity: 0, y: 12, duration: 1 }, "<0.3")
-        .from(".cn-corner", { opacity: 0, y: -10, duration: 1 }, "<");
+        .fromTo(".cn-corner", { "--lg-fade": 0, y: -10 }, { "--lg-fade": 1, y: 0, duration: 1, clearProps: "transform" }, "<");
     }, root);
     return () => ctx.revert();
   }, [still]);
@@ -56,10 +58,12 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
         {started
           ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={next ? TRIAL_COPY[next].short : "Return to Ithaca"} onClick={onContinue} className="cn-cta-menu" laurels>Continue</Cta>
           : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub="Set sail from Troy" onClick={onNewVoyage} className="cn-cta-menu" laurels>Begin</Cta>}
-        <button type="button" className="cn-menu-item" onClick={onNewVoyage}><StarIcon /><span>New Voyage</span></button>
-        <button type="button" className="cn-menu-item" onClick={onMap}><MapIcon size={21} strokeWidth={1.3} /><span>Voyage Map</span></button>
-        <button type="button" className="cn-menu-item" onClick={onOracle}><SigilGlyph size={21} /><span>Oracle of Delphi</span></button>
-        <button type="button" className="cn-menu-item" onClick={onHowTo}><BookOpen size={21} strokeWidth={1.3} /><span>How to Play</span></button>
+        <div className="cn-menu-links">
+          <button type="button" className="cn-menu-item" onClick={onNewVoyage}><StarIcon /><span>New Voyage</span></button>
+          <button type="button" className="cn-menu-item" onClick={onMap}><MapIcon size={21} strokeWidth={1.3} /><span>Voyage Map</span></button>
+          <button type="button" className="cn-menu-item" onClick={onOracle}><SigilGlyph size={21} /><span>Oracle of Delphi</span></button>
+          <button type="button" className="cn-menu-item" onClick={onHowTo}><BookOpen size={21} strokeWidth={1.3} /><span>How to Play</span></button>
+        </div>
       </nav>
     </section>
     <footer className="cn-menu-foot" aria-label={`${cleared} of 8 trials cleared`}>

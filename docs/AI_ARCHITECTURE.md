@@ -333,8 +333,18 @@ Nothing is scripted in her place. With no model the temple, the journal and the 
 - **The Oracle's library** is bundled with the game. It is searched with Ollama's embeddings (`FARSHORE_OFFLINE_EMBED_MODEL`, `embeddinggemma:300m`) and without a reranker. Switching the mode moves the search to the other embedding service, with its own cached index, and a search does not wait more than 8 s for an index still being built.
 - **Voice and checks.** The built-in Kokoro voice is used, never `FARSHORE_TTS_URL`. Kokoro and all-MiniLM-L6-v2 load from `.cache/models` with downloads off, so a missing file fails at once (the browser voice speaks, the meaning check is skipped and says so) instead of waiting on the network.
 - **Accounts** are off (`accountsConfigured()` is false), because they need the database and mail online. The player is a guest and progress stays in the browser.
+- **The database** is used only when `MONGODB_URI` names this computer (`mongodb://localhost` or `127.0.0.1`). An Atlas cluster is the internet, so the last-five rounds and Pythia's memory stay in the browser until the mode is off (since 2026-12-02).
 
-It is switched in Settings → AI & Oracle through `GET`/`POST /api/offline` (`server/offline-api.ts`). The choice is applied to `process.env` and kept in `.cache/offline.json`, so it survives a restart. Only a server running on the player's computer may be switched: a production server refuses (403), and `FARSHORE_OFFLINE` in `.env` fixes the mode (409 for a change from the game). When a remote model service cannot be reached, the status message suggests the switch. `tests/offline.test.mjs` covers every service's address, the status, the switch and its limits, and that the Oracle's search reaches only `127.0.0.1:11434`.
+### No AI, no internet
+
+Since 2026-12-02, Settings → AI & Oracle also has **No AI, no internet** (`FARSHORE_NO_AI`, `setAi` in `server/lib/offline.ts`), for playing the game directly. It is no-internet mode with no model at all, even one answering on this computer:
+- every model route goes through `modelApi`, which answers with `noAiReply`: a status with no model (`noAi: true`), and 503 for every job, before any connection is looked up, so no model is ever asked;
+- `playsWithoutModel` is true as soon as the status arrives, so every trial starts straight away with no Oracle's question, taunt, commentary or recap, and Pythia is silent;
+- the rivals play by the game's rules as always. The Lotus race and hunt keep their trained PPO rival, which is no language model and runs in the browser.
+
+It keeps its own switch (`ai` in `.cache/offline.json`), and no-internet mode counts as on while it is on (`isOffline`). Turning it off returns to whatever the no-internet switch said. `FARSHORE_NO_AI=on` in `.env` fixes it, like `FARSHORE_OFFLINE`.
+
+It is switched in Settings → AI & Oracle through `GET`/`POST /api/offline` (`server/offline-api.ts`). The choice is applied to `process.env` and kept in `.cache/offline.json`, so it survives a restart. Only a server running on the player's computer may be switched: a production server refuses (403), and `FARSHORE_OFFLINE` in `.env` fixes the mode (409 for a change from the game). When a remote model service cannot be reached, the status message suggests the switch. `tests/offline.test.mjs` covers every service's address, the status, the switch and its limits, and that the Oracle's search reaches only `127.0.0.1:11434`. For no-AI mode it also covers the refused jobs with no model asked, the database rule, and that turning it off restores the no-internet switch.
 
 ## The debrief
 

@@ -1,14 +1,22 @@
 "use client";
 /**
  * FARSHORE glass components: the shared pieces every redesigned screen is
- * built from, styled by src/styles/glass.css. They carry no game logic.
+ * built from, styled by src/styles/glass.css and src/styles/liquid-glass.css.
+ * The optical material itself (lens, tint, content) is in ./liquid.tsx; these
+ * keep their old names so every screen gets it. They carry no game logic.
  */
 import { Info, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { GlassLayers, GlassSlider, GlassTabs, GlassToggle, GlassTooltip } from "./liquid";
+
+export { GlassButton, GlassInput, GlassLayers, GlassNavbar, GlassSlider, GlassTabs, GlassToggle, GlassTooltip, LiquidGlassSurface } from "./liquid";
 
 /** The one spring every glass dialog and indicator uses. */
 export const GLASS_SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.9 } as const;
+/** A glass surface fades in and out on its layers (--lg-fade), not on its own opacity. */
+export const FADED = { "--lg-fade": 0 } as unknown as { opacity: number };
+export const SHOWN = { "--lg-fade": 1 } as unknown as { opacity: number };
 
 const FOCUSABLE = "button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex='-1'])";
 
@@ -38,9 +46,12 @@ export function useFocusTrap(root: RefObject<HTMLElement | null>, active: boolea
 }
 
 /**
- * A centred, floating glass window. Springs in from slightly below and a
- * little small, fades out, traps focus, and closes on Escape or a click on
- * the scrim. `width` is its widest size.
+ * A centred, floating window of FROSTED glass: its rim bends the scene
+ * behind it, its centre is a calm frosted field for text. Springs in from
+ * slightly below and a little small, traps focus, and closes on Escape or a
+ * click on the scrim. It fades through --lg-fade on its layers, never its
+ * own opacity (that would cut its glass off from the scene mid-fade).
+ * `width` is its widest size.
  */
 export function GlassDialog({ open, onClose, title, label, width = 560, children, footer, className = "", headExtra, initialFocus, showTitle = true }: {
   open: boolean;
@@ -59,8 +70,9 @@ export function GlassDialog({ open, onClose, title, label, width = 560, children
   const panel = useRef<HTMLElement>(null), reduce = useReducedMotion(), titleId = useId();
   useFocusTrap(panel, open, onClose, initialFocus);
   return <AnimatePresence>{open && <motion.div key="scrim" className="gl-scrim" data-skin="cinema" initial={{ backgroundColor: "transparent" }} animate={{ backgroundColor: "var(--fs-glass-dim)" }} exit={{ backgroundColor: "transparent" }} transition={{ duration: reduce ? 0.01 : 0.28 }} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-    <motion.section ref={panel} className={`gl gl-dialog ${className}`} style={{ "--gl-w": `${width}px` } as CSSProperties} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-label={label} tabIndex={-1}
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 22, scale: 0.955 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.975, transition: { duration: 0.18 } }} transition={reduce ? { duration: 0.01 } : GLASS_SPRING}>
+    <motion.section ref={panel} className={`gl gl-dialog ${className}`} data-lg="frosted" data-lg-fade="" style={{ "--gl-w": `${width}px` } as CSSProperties} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-label={label} tabIndex={-1}
+      initial={reduce ? FADED : { ...FADED, y: 22, scale: 0.955 }} animate={{ ...SHOWN, y: 0, scale: 1 }} exit={reduce ? FADED : { ...FADED, y: 10, scale: 0.975, transition: { duration: 0.18 } }} transition={reduce ? { duration: 0.01 } : { ...GLASS_SPRING, "--lg-fade": { duration: 0.24, ease: "easeOut" } }}>
+      <GlassLayers preset="frosted" />
       {showTitle && <header className="gl-dialog-head"><h2 id={titleId}>{title}</h2>{headExtra}<button type="button" className="gl-icon" onClick={onClose} aria-label="Close"><X size={22} strokeWidth={1.5} /></button></header>}
       {children}
       {footer && <footer className="gl-dialog-foot">{footer}</footer>}
@@ -68,32 +80,14 @@ export function GlassDialog({ open, onClose, title, label, width = 560, children
   </motion.div>}</AnimatePresence>;
 }
 
-/** An accessible on/off switch. */
-export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: () => void; label: string; disabled?: boolean }) {
-  return <button type="button" role="switch" aria-checked={on} aria-label={label} className="gl-switch" disabled={disabled} onClick={onChange} />;
-}
+/** An accessible on/off switch: a liquid switch whose thumb is a glass bead (liquid.tsx GlassToggle). */
+export const Switch = GlassToggle;
 
-/** A gold-filled range from 0 to 1, shown as a percentage. */
-export function Range({ value, onChange, label, step = 0.01, disabled }: { value: number; onChange: (v: number) => void; label: string; step?: number; disabled?: boolean }) {
-  return <input type="range" className="gl-range" min={0} max={1} step={step} value={value} disabled={disabled} aria-label={label} aria-valuetext={`${Math.round(value * 100)}%`}
-    style={{ "--v": `${value * 100}%` } as CSSProperties} onChange={e => onChange(Number(e.target.value))} />;
-}
+/** A gold-filled range from 0 to 1, shown as a percentage, with a glass bead for a thumb (liquid.tsx GlassSlider). */
+export const Range = GlassSlider;
 
-/** One choice from a few, with a sliding glass pill under the chosen one. */
-export function Segmented<T extends string>({ value, options, onChange, label, className = "" }: { value: T; options: readonly { id: T; label: ReactNode }[]; onChange: (v: T) => void; label: string; className?: string }) {
-  const index = Math.max(0, options.findIndex(o => o.id === value));
-  const move = (e: React.KeyboardEvent) => {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = options[(index + step + options.length) % options.length];
-    onChange(next.id);
-    requestAnimationFrame(() => (e.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-id="${next.id}"]`) ?? null)?.focus());
-  };
-  return <div className={`gl-seg ${className}`} role="radiogroup" aria-label={label} style={{ "--n": options.length, "--i": index } as CSSProperties}>
-    {options.map(o => <button key={o.id} type="button" role="radio" data-id={o.id} aria-checked={o.id === value} tabIndex={o.id === value ? 0 : -1} onKeyDown={move} onClick={() => onChange(o.id)}>{o.label}</button>)}
-  </div>;
-}
+/** One choice from a few, with a glass lens that glides to the chosen one (liquid.tsx GlassTabs). */
+export const Segmented = GlassTabs;
 
 /** Vertical tab navigation with a glass pill that glides to the chosen tab. */
 export function GlassNav<T extends string>({ value, items, onChange, label, idPrefix }: { value: T; items: readonly { id: T; label: string; icon: ReactNode }[]; onChange: (v: T) => void; label: string; idPrefix: string }) {
@@ -108,11 +102,13 @@ export function GlassNav<T extends string>({ value, items, onChange, label, idPr
   };
   return <div className="gl-nav" role="tablist" aria-orientation="vertical" aria-label={label}>
     {items.map((it, i) => <button key={it.id} id={`${idPrefix}-tab-${it.id}`} type="button" role="tab" aria-selected={value === it.id} aria-controls={`${idPrefix}-panel`} tabIndex={value === it.id ? 0 : -1} onKeyDown={e => move(e, i)} onClick={() => onChange(it.id)}>
-      {value === it.id && <motion.i className="gl-nav-pill" layoutId={`${idPrefix}-pill`} transition={reduce ? { duration: 0 } : GLASS_SPRING} aria-hidden="true" />}
+      {value === it.id && <motion.span className="gl-nav-pill" data-lg="crystal" data-tint="champagne" layoutId={`${idPrefix}-pill`} transition={reduce ? { duration: 0 } : GLASS_SPRING} aria-hidden="true"><GlassLayers preset="crystal" tune={NAV_PILL} /></motion.span>}
       {it.icon}<span>{it.label}</span>
     </button>)}
   </div>;
 }
+
+const NAV_PILL = { refraction: 9, bezel: 0.45, chroma: 0.14, specular: 0.55 };
 
 /** A short status line with a coloured dot. Tones: ok, warn, err, ai. */
 export function StatusDot({ tone, children, className = "" }: { tone?: "ok" | "warn" | "err" | "ai"; children?: ReactNode; className?: string }) {
@@ -126,6 +122,5 @@ export function Banner({ tone = "warn", children, action }: { tone?: "ok" | "war
 
 /** A hint shown on hover or keyboard focus, for detail that does not need its own paragraph. */
 export function InfoTip({ text, label = "More about this", align }: { text: ReactNode; label?: string; align?: "end" }) {
-  const id = useId();
-  return <span className="gl-tip" data-align={align}><button type="button" aria-label={label} aria-describedby={id}><Info size={15} strokeWidth={1.6} /></button><span role="tooltip" id={id}>{text}</span></span>;
+  return <GlassTooltip text={text} label={label} align={align} icon={<Info size={15} strokeWidth={1.6} />} />;
 }

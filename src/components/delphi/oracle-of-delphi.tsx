@@ -19,6 +19,7 @@ import { OracleTemple } from "./oracle-temple";
 import { OracleVoiceControls } from "./oracle-voice-controls";
 import { ProphecyJournal } from "./prophecy-journal";
 import { ProphecyReveal } from "./prophecy-card";
+import { GlassButton, GlassLayers } from "../glass/liquid";
 
 /**
  * The Oracle of Delphi: the temple, the conversation, the prophecies and the
@@ -203,7 +204,7 @@ export function OracleOfDelphi(p: Props) {
       if (named) { setNaming(true); tl.fromTo(".dl-intro > *", { opacity: 0, y: 14, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.1, stagger: 0.28 })
         .to(".dl-intro", { opacity: 0, duration: 0.8, ease: "sine.in" }, "+=1.1").call(() => setNaming(false)); }
       tl.fromTo(".do-bar", { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.8, clearProps: "opacity,transform" }, named ? "-=0.5" : 0)
-        .fromTo(".do-panel", { opacity: 0, x: 34 }, { opacity: 1, x: 0, duration: 1, clearProps: "opacity,transform" }, "<0.1");
+        .fromTo(".do-panel", { "--lg-fade": 0, x: 14 }, { "--lg-fade": 1, x: 0, duration: 0.45, clearProps: "transform" }, "<0.1");
     }, root);
     return () => ctx.revert();
   }, [open, still, entrance, memory]);
@@ -225,10 +226,11 @@ export function OracleOfDelphi(p: Props) {
     {!open && !still && <button type="button" className="dl-skip" onClick={() => { setSkipped(true); setOpen(true); }}>Skip</button>}
 
     <div className="dl-interface" inert={blocked || !open}>
-      <header className="gl-bar do-bar">
+      <header className="gl-bar do-bar" data-lg="crystal" data-tint="smoked">
+        <GlassLayers preset="crystal" />
         <button type="button" className="do-wordmark" onClick={p.onMenu} aria-label="Main menu"><LaurelBranch size={24} /><span>Farshore</span></button>
         <p className="do-place"><i aria-hidden="true" /><span>Oracle of Delphi</span><i aria-hidden="true" /></p>
-        <div className="do-bar-right">{p.corner}<button type="button" className="gl-btn do-return" onClick={p.onLeave}><ArrowLeft size={17} strokeWidth={1.6} aria-hidden="true" /><span>Return to voyage</span></button></div>
+        <div className="do-bar-right">{p.corner}<GlassButton className="do-return" aria-label="Return to voyage" onClick={p.onLeave}><ArrowLeft size={17} strokeWidth={1.6} aria-hidden="true" /><span>Return to voyage</span></GlassButton></div>
       </header>
 
       <OracleConversation turns={shown} live={live} stage={stage} greeting={greeting} error={error} state={state} suggestions={stage || live ? [] : asks} still={still} expanded={expanded} speaking={p.speaking} inputRef={input}

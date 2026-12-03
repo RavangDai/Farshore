@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
 import { ArcadeRound } from "./components/play/arcade-round";
 import { RoundReport } from "./components/play/round-report";
@@ -48,6 +48,11 @@ import { AILab, type LabTab } from "./components/ai/lab/ai-lab";
 import { addLabRun, addLatency, clearLabRuns, readLabStore, writeLabStore, type LabStore } from "./lib/ai/lab-store";
 import { LabRecorder } from "./lib/ai/lab-trace";
 import "./styles/glass-lab.css";
+// Last: the optical glass material overrides the older glass sheets.
+import "./styles/liquid-glass.css";
+import { applyGlassAppearance, glassReport, setGlassScene, setGlassTier } from "./components/glass/liquid";
+import { readGlassAppearance } from "./lib/glass/appearance";
+import { glassTier } from "./lib/glass/presets";
 import { aiRuntimeOf, roundStage } from "./lib/arcade/arcade-runtime";
 import { historyKeyFor, recentAttempt, tacticHistory } from "./lib/arcade/attempt-history";
 import { AttemptStore } from "./lib/arcade/attempt-store";
@@ -65,7 +70,7 @@ import { PLAN_EFFECTS } from "./lib/ai/feeds";
 import type { LotusModelMeta } from "./lib/ai/lotus-onnx";
 import { LOTUS_MODEL_META_URL } from "./lib/ai/lotus-onnx";
 import { TRIAL_COPY, TRIAL_LOOKS, AEGEAN_LOOK, type WorldSpec } from "./lib/cinema/scenes";
-import { readQualityChoice, resolveQuality, writeQualityChoice, type QualityChoice } from "./lib/cinema/quality";
+import { QUALITY_BUDGET, readQualityChoice, readTransparencyChoice, reducesTransparency, resolveQuality, writeQualityChoice, writeTransparencyChoice, type QualityChoice, type TransparencyChoice } from "./lib/cinema/quality";
 import { preloadWhenIdle } from "./lib/assets/preload";
 import { CinemaBackdrop } from "./components/cinema/backdrop";
 import { CornerIcons, OracleSigil, type SigilState } from "./components/cinema/chrome";
@@ -81,6 +86,8 @@ import { OracleMemory, memoryKeyFor } from "./lib/delphi/memory";
 import { verdictFor } from "./lib/delphi/prophecy";
 import type { AttemptDraft } from "./lib/delphi/telemetry";
 import type { SayOptions } from "./lib/speech/voice";
+import { GlassButton } from "./components/glass/liquid";
+import { GlassDialog } from "./components/glass/glass";
 
 type Screen = "splash" | "howto" | "credits" | "title" | "intro" | "trials" | "map" | "crossing" | "brief" | "play" | "result" | "ending" | "lab" | "oracle";
 /** The voyage crossing between encounters. A preview returns to `back` instead of opening the briefing. */
@@ -155,6 +162,18 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   /** How much atmosphere the menus draw over the painted environments (Lite: the still paintings). */
   const [qualityChoice, setQualityChoice] = useState<QualityChoice>(readQualityChoice);
   const quality = useMemo(() => resolveQuality(qualityChoice), [qualityChoice]);
+  // The glass follows the graphics tier: real refraction on Cinematic, a lighter lens on Balanced,
+  // CSS frost on Lite; solid panels in high contrast or when the device asks for less transparency.
+  // The device's transparency setting is where it starts; the in-game switch overrides it (Settings > Display).
+  const [systemSolid, setSystemSolid] = useState(() => window.matchMedia?.("(prefers-reduced-transparency: reduce)").matches ?? false);
+  const [transparency, setTransparency] = useState<TransparencyChoice>(readTransparencyChoice);
+  useEffect(() => { const media = window.matchMedia?.("(prefers-reduced-transparency: reduce)"); if (!media) return; const update = () => setSystemSolid(media.matches); media.addEventListener("change", update); return () => media.removeEventListener("change", update); }, []);
+  const solidGlass = reducesTransparency(transparency, systemSolid);
+  const chooseTransparency = (solid: boolean) => { const next: TransparencyChoice = solid === systemSolid ? "auto" : solid ? "solid" : "glass"; writeTransparencyChoice(next); setTransparency(next); };
+  useLayoutEffect(() => setGlassTier(glassTier(quality, { contrast: prefs.contrast, lessTransparency: solidGlass })), [quality, prefs.contrast, solidGlass]);
+  // Panes refract only over a still painting (liquid.tsx setGlassScene); a moving one would redraw their lens every frame.
+  useLayoutEffect(() => setGlassScene(!sceneStill && QUALITY_BUDGET[quality].drift, screen === "play" || screen === "crossing"), [sceneStill, quality, screen]);
+  useLayoutEffect(() => applyGlassAppearance(readGlassAppearance()), []);
   /** The trained rival's own description, for the briefing's honest label. */
   const [trainedMeta, setTrainedMeta] = useState<LotusModelMeta | null>(null);
   const [labTab, setLabTab] = useState<LabTab>("live");
@@ -251,8 +270,15 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       settings: (open: boolean, tab: SettingsTab = "sound") => { setSettingsTab(tab); setSettings(open); },
       mode: (m: BriefMode) => setBriefMode(m),
       quality: (q: QualityChoice) => setQualityChoice(q),
+      // The glass: its tier, how many surfaces refract, and each surface's lens (development only).
+      glass: () => glassReport(),
+      // Forces a glass tier until the settings next change it, for the performance checks.
+      glassTier: (t: Parameters<typeof setGlassTier>[0]) => setGlassTier(t),
+      transparency: (choice: TransparencyChoice) => { writeTransparencyChoice(choice); setTransparency(choice); },
       // Starts a practice round directly, so browser checks of the in-play sound need no model (development only).
       play: (trial: TrialId, practice = true) => { setSelected(trial); setResult(null); setRun({ plan: standardPlan(trial), practice, modelPrepared: false, key: ++runKey.current }); setScreen("play"); },
+      // Starts the Rescue Race or the Lotus Hunt directly (its film first), for the browser checks.
+      exhibition: (mode: "race" | "hunt") => { setSelected("lotus"); launchExhibition(mode); },
       // The live mix (duck depth, stem levels, the peril muffle), for the sound checks.
       audio: () => audio.current?.debug() ?? null,
       difficulty: (d: Difficulty) => setPrefs(p => ({ ...p, difficulty: d })),
@@ -355,14 +381,18 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       setRival({ status: v.aiAvailable ? "online" : "offline", message: typeof v.message === "string" ? v.message : "The AI rival could not be checked.", model: typeof v.model === "string" ? v.model : null, commentary: typeof v.commentary === "string" ? v.commentary : null, oracle: typeof v.oracle === "string" ? v.oracle : null, embedder: typeof v.embedder === "string" ? v.embedder : null, reranker: typeof v.reranker === "string" ? v.reranker : null, offline: readOfflineSwitch(v.offline) });
     } catch (error) { setRival(old => ({ status: "offline", message: failureMessage(error, "The model check took too long. Check again in a moment."), model: null, commentary: null, offline: old.offline })); }
   }
-  /** No-internet mode: every AI job on this computer's Ollama (server/lib/offline.ts). The server keeps the choice. */
-  async function switchOffline(on: boolean) {
-    setRival(old => ({ ...old, status: "checking", message: on ? "Switching to Ollama on this computer…" : "Switching back to your usual model service…" }));
+  /**
+   * No-internet mode ({on}): every AI job on this computer's Ollama. No-AI mode ({ai: false}): no model
+   * at all and no internet, every trial straight away (server/lib/offline.ts). The server keeps the choice.
+   */
+  async function switchOffline(change: { on: boolean } | { ai: boolean }) {
+    const message = "ai" in change ? (change.ai ? "Turning the AI back on…" : "Turning the AI off…") : change.on ? "Switching to Ollama on this computer…" : "Switching back to your usual model service…";
+    setRival(old => ({ ...old, status: "checking", message }));
     try {
-      const r = await fetch("/api/offline", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }), signal: AbortSignal.timeout(6000) });
+      const r = await fetch("/api/offline", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change), signal: AbortSignal.timeout(6000) });
       const v = await r.json().catch(() => ({}));
-      if (!r.ok) { setRival(old => ({ ...old, status: "offline", message: typeof v.error === "string" ? v.error : "No-internet mode could not be switched." })); return; }
-    } catch (error) { setRival(old => ({ ...old, status: "offline", message: failureMessage(error, "No-internet mode could not be switched. Try again.") })); return; }
+      if (!r.ok) { setRival(old => ({ ...old, status: "offline", message: typeof v.error === "string" ? v.error : "The mode could not be switched." })); return; }
+    } catch (error) { setRival(old => ({ ...old, status: "offline", message: failureMessage(error, "The mode could not be switched. Try again.") })); return; }
     await checkModel(true);
   }
   /**
@@ -667,7 +697,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const thinking = oracle.status === "loading" || aiState === "loading" || recap === "pending";
   const sigilState: SigilState = rival.status === "checking" ? "thinking" : !rivalOnline ? "offline" : thinking ? "thinking" : "online";
   const sigilLabel = rival.status === "checking" ? "Seeking the Oracle" : modelFree ? "Playing without AI" : !rivalOnline ? "Oracle unavailable" : oracle.status === "loading" ? "The Oracle is writing" : aiState === "loading" ? `${trial.character} chooses words` : recap === "pending" ? "The bard is writing" : "Oracle connected";
-  const sigilDetail = !rivalOnline ? (rival.status === "checking" ? "One moment" : modelFree ? "No-internet mode · no model on this computer" : "Connect a model in Settings") : rival.commentary ?? rival.model ?? undefined;
+  const sigilDetail = !rivalOnline ? (rival.status === "checking" ? "One moment" : modelFree ? rival.offline?.ai === false ? "No AI, no internet" : "No-internet mode · no model on this computer" : "Connect a model in Settings") : rival.commentary ?? rival.model ?? undefined;
   const cornerSigil = <OracleSigil state={sigilState} label={sigilLabel} detail={sigilDetail} compact onClick={() => openSettings("ai")} />;
   const corner = <CornerIcons sound={prefs.sound} onSound={() => void toggleSound()} onLab={() => navigate("lab")} account={account ? { name: account.name ?? null, label: account.label, open: account.open } : undefined} onSettings={() => openSettings("sound")} sigil={cornerSigil} />;
   const briefStatus = exhibition
@@ -707,6 +737,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       best={save.records[selected].bests[result.difficulty]?.score ?? null}
       recap={recap === "pending" ? "pending" : recap ? { speaker: recap.speaker === "bard" ? voices.bard.name : trial.character, text: recap.text } : null}
       recapError={recapError} onRetryRecap={() => requestRecap(result)}
+      narration={mixer.subtitles && <NarrationCaption caption={director.caption} />}
       scoreLabel={selected === "bow" ? "Axes" : selected === "circe" ? "Brew points" : "Score"} rivalScore={selected === "bow" || selected === "circe" ? `${result.rivalScore}` : undefined}
       details={<div className="cn-details-stack"><ResultFrieze state={result} /><PerformanceSeals state={result} /><RoundReport state={result} log={roundLog} recap={recap} bardName={voices.bard.name} rivalName={trial.character} tactic={run && !run.lab && !run.demo ? { label: planLabel(selected, run.plan), reason: run.tacticReason ?? "" } : null} oracle={oracleLog[selected] ?? []} oracleOn={oracleOn} withoutModel={!!run?.withoutModel} models={{ commentary: rival.commentary, oracle: rival.oracle ?? rival.model }} onSpeak={(text, speaker) => speak(text, speaker === "bard" ? "bard" : selected)} /></div>}
       onContinue={() => (finale ? navigate("ending") : sailTo(selected, nextTrial!.id))}
@@ -753,18 +784,18 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
         onSilence={silence}
         onDone={landed}
       /> : null}
-      {screen === "play" && run?.race && <LotusRaceRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.race.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
-      {screen === "play" && run?.hunt && <LotusHuntRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.hunt.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} />}
+      {screen === "play" && run?.race && <LotusRaceRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.race.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} tutor={tutor} subtitles={mixer.subtitles} still={sceneStill} onTutorial={setTutorialOn} />}
+      {screen === "play" && run?.hunt && <LotusHuntRound key={run.key} difficulty={prefs.difficulty} plan={run.plan} layout={run.hunt.layout} onLeave={leaveRace} onTrace={recordRound} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} tutor={tutor} subtitles={mixer.subtitles} still={sceneStill} onTutorial={setTutorialOn} />}
       {screen === "play" && run && !run.race && !run.hunt && <ArcadeRound key={run.key} id={selected} difficulty={prefs.difficulty} plan={run.plan} practice={run.practice} adapt={run.adapt ?? 0} seed={run.seed ?? 4200 + run.key * 19 + save.records[selected].attempts} still={sceneStill} shake={prefs.shake && !sceneStill ? 1 : 0} effects={sceneStill ? 0 : prefs.visuals} quality={quality} originalCave={run.originalCave} demo={run.demo} modelPrepared={run.modelPrepared} taunt={run.taunt} opening={run.opening} commentary={rivalOnline && voicePrefs.commentary} onSpeak={speak} onSilence={silence} onSettings={() => openSettings("sound")} onAudio={frame => { audio.current?.frame(frame); director.onFrame(frame); }} onFinish={finish} onTrace={recordRound} onLeave={() => navigate(run.lab ? "lab" : "brief")} onLabFrame={run.lab ? onLabFrame : undefined} tutor={tutor} subtitles={mixer.subtitles} onTutorial={setTutorialOn} labOverlay={run.lab ? { showPrediction: lab.showPrediction, showHistory: lab.showHistory } : undefined} />}
       {passage && <div className="dl-passage" aria-hidden="true" />}
-      {mixer.subtitles && <NarrationCaption caption={director.caption} />}
+      {mixer.subtitles && screen !== "result" && <NarrationCaption caption={director.caption} />}
       {(storageError || audioError) && <div className="a-notice cn-notice" role="status">{storageError || audioError}</div>}
       <SettingsPanel open={settings} initialTab={settingsTab} onClose={() => setSettings(false)} prefs={prefs} setPrefs={setPrefs} onToggleSound={() => void toggleSound()}
         mixer={mixer} setMixer={setMixer}
         voicePrefs={voicePrefs} setVoicePrefs={setVoicePrefs} voiceStatus={voiceStatus} voiceLoad={voiceLoad} onTestVoice={() => speak(TEST_LINE, "bard")}
-        rival={rival} onCheck={() => void checkModel()} onOffline={on => void switchOffline(on)} oracleOn={oracleOn} onOracle={() => setOracleOn(v => { writeOracleEnabled(!v); return !v; })}
-        quality={qualityChoice} resolved={quality} onQuality={chooseQuality} systemStill={systemStill} onCredits={() => { setSettings(false); navigate("credits"); }}
-        showcase={screen !== "play" ? <span className="gs-showcase" title={sceneStill ? "Turn off Reduced motion to watch." : undefined}><button type="button" className="gl-btn" disabled={sceneStill} onClick={previewCrossing}>Crossing</button><button type="button" className="gl-btn" disabled={sceneStill || cinemaFailed} onClick={previewGate}>Gate</button></span> : null} />
+        rival={rival} onCheck={() => void checkModel()} onOffline={on => void switchOffline({ on })} onAi={ai => void switchOffline({ ai })} oracleOn={oracleOn} onOracle={() => setOracleOn(v => { writeOracleEnabled(!v); return !v; })}
+        quality={qualityChoice} resolved={quality} onQuality={chooseQuality} systemStill={systemStill} solidGlass={solidGlass} systemSolid={systemSolid} onSolidGlass={chooseTransparency} onCredits={() => { setSettings(false); navigate("credits"); }}
+        showcase={screen !== "play" ? <span className="gs-showcase" title={sceneStill ? "Turn off Reduced motion to watch." : undefined}><GlassButton disabled={sceneStill} onClick={previewCrossing}>Crossing</GlassButton><GlassButton disabled={sceneStill || cinemaFailed} onClick={previewGate}>Gate</GlassButton></span> : null} />
       {gate && <MythicCinema kind="unlock" key={`gate:${gate.trial}`} to={gate.trial} preview={gate.preview}
         onSound={(name, gain, pan) => audio.current?.play([{ sound: name, gain, pan }])}
         onDone={gateOpened}
@@ -774,8 +805,14 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
         evidence: item.evidence, ref: item.source.kind === "odyssey" ? `Homer, Odyssey, ${item.source.ref}` : item.source.kind === "reference" ? `${item.source.work}${item.source.section && item.source.section !== "Introduction" ? `, ${item.source.section}` : ""}` : item.source.ref,
         model: item.generation.model, ms: item.generation.ms, retrieval: `${item.retrieval.mode === "hybrid" ? `${item.retrieval.embedder} meaning search with BM25 keywords` : "BM25 keyword search"}${item.retrieval.reranker ? `, reranked by ${item.retrieval.reranker}` : ""}`, mock: !!item.mock,
       }].slice(-3) })); }} onSolved={() => { setOracleKeys(keys => keys.includes(selected) ? keys : [...keys, selected]); }} onEnter={enterGate} onAgain={() => consultOracle(selected)} onClose={closeOracle} />}
-      {restart && <div className="a-modal-backdrop cn-modal-backdrop"><section className="a-modal a-paper cn-modal" role="dialog" aria-modal="true" aria-labelledby="a-restart-title"><h2 id="a-restart-title">Begin a new voyage?</h2><p>This clears your voyage, best scores and medals.</p><div className="a-actions"><button autoFocus className="a-btn" onClick={() => setRestart(false)}>Keep this voyage</button><button className="a-btn a-primary" onClick={newVoyage}>New voyage</button></div></section></div>}
-      {assistance && <div className="a-modal-backdrop cn-modal-backdrop"><section className="a-modal a-paper cn-modal" role="dialog" aria-modal="true" aria-labelledby="a-assist-title"><h2 id="a-assist-title">A little help from Athena.</h2><p>Your voyage marks this trial Assisted, with no medal or score. You can replay it later.</p><div className="a-actions"><button autoFocus className="a-btn" onClick={() => setAssistance(false)}>Keep trying</button><button className="a-btn a-primary" onClick={useAssistance}>Accept Athena’s help</button></div></section></div>}
+      <GlassDialog open={restart} onClose={() => setRestart(false)} title="Begin a new voyage?" width={460} className="gl-confirm" initialFocus=".gl-confirm-keep"
+        footer={<><GlassButton className="gl-confirm-keep" onClick={() => setRestart(false)}>Keep this voyage</GlassButton><GlassButton variant="primary" onClick={newVoyage}>New voyage</GlassButton></>}>
+        <p className="gl-confirm-text">This clears your voyage, best scores and medals.</p>
+      </GlassDialog>
+      <GlassDialog open={assistance} onClose={() => setAssistance(false)} title="A little help from Athena." width={480} className="gl-confirm" initialFocus=".gl-confirm-keep"
+        footer={<><GlassButton className="gl-confirm-keep" onClick={() => setAssistance(false)}>Keep trying</GlassButton><GlassButton variant="primary" onClick={useAssistance}>Accept Athena’s help</GlassButton></>}>
+        <p className="gl-confirm-text">Your voyage marks this trial Assisted, with no medal or score. You can replay it later.</p>
+      </GlassDialog>
     </MotionConfig>
   </div>;
 }

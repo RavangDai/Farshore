@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
+import { GlassLayers, HUD_GLASS } from "../glass/liquid";
 
 /**
  * The immersive gameplay viewport.
@@ -111,10 +112,13 @@ export function GameStage({
           {canFullscreen && (
             <button
               className="fs-stage-fullscreen-btn"
+              data-lg="crystal"
+              data-tint="smoked"
               onClick={toggleFullscreen}
               aria-label={fullscreen ? "Leave fullscreen" : "Play fullscreen"}
               title={fullscreenKey ? (fullscreen ? "Leave fullscreen (F)" : "Play fullscreen (F)") : fullscreen ? "Leave fullscreen" : "Play fullscreen"}
             >
+              <GlassLayers preset="crystal" tune={HUD_GLASS} />
               {fullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
             </button>
           )}

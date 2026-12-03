@@ -174,7 +174,7 @@ function collectMoly(s: LotusState) {
   s.pickups.splice(pickup, 1);
   s.protection = ward;
   s.score += 75;
-  s.feedback = `Moly protects you for ${Math.round(ward / 1000)} seconds. Make for the ship!`;
+  s.feedback = `Moly protects you for ${Number((ward / 1000).toFixed(1))} seconds. Slip past the wardens!`;
 }
 
 function lotusCatch(s: LotusState): boolean {

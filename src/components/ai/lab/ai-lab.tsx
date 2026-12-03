@@ -12,7 +12,7 @@
  * nothing has been measured yet, it says so.
  */
 import { ArrowLeft, ChevronLeft, ChevronRight, Crosshair, FlaskConical, History, ListOrdered, Play, Shield, Sparkles, Trash2, TrendingUp } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { adaptivePlan, difficultyNames, trials, type Difficulty, type TrialId } from "../../../lib/arcade/arcade";
 import { aiRuntimeOf, createGame } from "../../../lib/arcade/arcade-runtime";
 import { PLAN_EFFECTS } from "../../../lib/ai/feeds";
@@ -28,6 +28,7 @@ import { LabMetrics, type ModelInfo } from "./lab-metrics";
 import { LabDifficulty } from "./lab-difficulty";
 import { LabHistory } from "./lab-history";
 import type { AttemptStore } from "../../../lib/arcade/attempt-store";
+import { GlassButton, GlassLayers } from "../../glass/liquid";
 
 export type LabTab = "live" | "curve" | "history" | "models";
 
@@ -55,10 +56,11 @@ function DecisionInspector({ trace, index, onIndex, trial, rival, algo, difficul
     const effects = PLAN_EFFECTS[trial];
     return <div className="lab-inspector lab-inspector-empty">
       <h3>{trace ? `${rival} made no recorded decisions` : "No decision recorded yet"}</h3>
-      {trace && !trace.decisions.length && <p>This rival plays by its engine’s rules, so there is no decision log to replay{trace.heat ? "; the run’s heatmap is on the left" : ""}.</p>}
-      {!trace && <p>Run the demo and every decision {rival} makes is kept here: the options it weighed, the score of each, and what happened.</p>}
-      {algo && <div className="lab-rules"><b>What it computes</b><ul className="lab-algos" aria-label="Algorithm by difficulty">{DIFFICULTIES.map(d => <li key={d} data-on={d === difficulty || undefined}><b>{difficultyNames[d]}</b>{algo[d]}</li>)}</ul></div>}
-      {effects && <div className="lab-rules"><b>Its tactics</b>{Object.entries(effects).map(([k, v]) => <p key={k}><em>{k}</em> {v}</p>)}</div>}
+      {trace?.heat && <p>The run’s heatmap is available.</p>}
+      {(algo || effects) && <details className="lab-rules"><summary>Rival rules</summary>
+        {algo && <ul className="lab-algos" aria-label="Algorithm by difficulty">{DIFFICULTIES.map(d => <li key={d} data-on={d === difficulty || undefined}><b>{difficultyNames[d]}</b>{algo[d]}</li>)}</ul>}
+        {effects && Object.entries(effects).map(([k, v]) => <p key={k}><em>{k}</em> {v}</p>)}
+      </details>}
     </div>;
   }
   // A rival leaves an option it cannot prove fair on the list with a sentinel score: shown as withheld, never as a bar.
@@ -73,8 +75,11 @@ function DecisionInspector({ trace, index, onIndex, trial, rival, algo, difficul
         <button type="button" className="gl-icon" aria-label="Next decision" disabled={index >= trace.decisions.length - 1} onClick={() => onIndex(index + 1)}><ChevronRight size={18} /></button>
       </span>
     </header>
-    <p className="lab-action">{d.action}</p>
-    <p className="lab-reason">{d.reason}</p>
+    <ol className="lab-decision-path" aria-label="Decision path">
+      <li><span>Readings</span><b>{d.readings.length}</b></li>
+      <li><span>Options</span><b>{d.candidates.length}</b></li>
+      <li><span>Chosen action</span><b>{d.action}</b></li>
+    </ol>
     <div className="lab-tags">
       {d.outcome ? <span className="lab-tag" data-tone={outcomeTone(d.outcome)}><i />{OUTCOME_WORDS[d.outcome] ?? d.outcome}{d.outcomeNote ? `: ${d.outcomeNote}` : ""}</span> : <span className="lab-tag" data-tone="pending"><i />No outcome recorded</span>}
       {typeof d.confidence === "number" && <span className="lab-tag" data-tone="ai"><i />Forecast {Math.round(d.confidence * 100)}%</span>}
@@ -83,7 +88,7 @@ function DecisionInspector({ trace, index, onIndex, trial, rival, algo, difficul
     <h4>Options it scored{withheld ? <small> · {withheld} withheld as unfair</small> : null}</h4>
     <HBars label="Candidate scores" rows={d.candidates.map((c, i) => ({ id: `${i}-${c.action}`, label: nice(c.action), value: c.score, chosen: c.chosen, muted: unfair(c), note: c.note }))} format={v => v.toFixed(1)} />
     {d.readings.length > 0 && <dl className="lab-readings">{d.readings.map(r => <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}</dl>}
-    <p className="lab-algo">{d.algorithm}</p>
+    <details className="lab-rules"><summary>Decision details</summary><p className="lab-reason">{d.reason}</p><p className="lab-algo">{d.algorithm}</p></details>
   </div>;
 }
 
@@ -113,7 +118,8 @@ function LiveDemo({ settings, onSettings, store, locked, onLaunch, onClear }: { 
     </div>
 
     <div className="lab-main">
-      <div className="lab-stage gl-thin" style={{ "--lab-stage-art": `url('${envSrc(settings.trial)}')` } as CSSProperties}>
+      <div className="lab-stage gl-thin">
+        <img className="lab-stage-art" src={envSrc(settings.trial)} alt="" draggable={false} />
         <div className="lab-stage-head">
           <h2>{trial.title}</h2>
           <p>{trial.character}{algo ? <> plays <b>{algo[settings.difficulty]}</b> on {difficultyNames[settings.difficulty]}</> : " follows its engine’s rules and the game’s chosen tactic"}</p>
@@ -127,7 +133,7 @@ function LiveDemo({ settings, onSettings, store, locked, onLaunch, onClear }: { 
           </div>
           {trace.decisions.length > 0 && <Timeline label="Decisions in this run" items={trace.decisions.map(d => ({ id: d.id, at: d.at, outcome: d.outcome, title: `${clock(d.at)} ${d.action}` }))} duration={trace.elapsed} selected={Math.min(index, trace.decisions.length - 1)} onSelect={setIndex} />}
           {trace.decisions.length > 0 && <p className="lab-legend"><span data-tone="good"><i />Avoided</span><span data-tone="bad"><i />Landed</span><span data-tone="ai"><i />Forecast right</span><span data-tone="muted"><i />No effect</span><span data-tone="pending"><i />Unresolved</span></p>}
-        </div> : <div className="lab-stage-empty"><p>No run of {trial.title} recorded yet.</p><small>Run the demo: every decision {trial.character} makes is recorded and replayed here.</small></div>}
+        </div> : <div className="lab-stage-empty"><p>No run of {trial.title} recorded yet.</p></div>}
         {trace?.heat && <figure className="lab-heat gl-thin"><figcaption>{trace.heat.title}<InfoTip align="end" text={trace.heat.kind === "lanes" ? (trace.heat.unit === "ms" ? "Share of the run you spent in each lane, measured every engine step." : "Notes you missed in each lane, as the engine counted them.") : "How often you stepped onto each cell of the garden."} /></figcaption><Heatmap heat={trace.heat} /></figure>}
       </div>
       <DecisionInspector trace={trace} index={Math.min(index, Math.max(0, (trace?.decisions.length ?? 1) - 1))} onIndex={setIndex} trial={settings.trial} rival={trial.character} algo={algo} difficulty={settings.difficulty} />
@@ -141,7 +147,7 @@ function LiveDemo({ settings, onSettings, store, locked, onLaunch, onClear }: { 
       {runs.length > 0 && <button type="button" className="gl-link lab-clear" onClick={() => onClear(settings.trial)}><Trash2 size={15} strokeWidth={1.6} />Clear runs</button>}
       <span className="lab-run">
         {locked && <span className="lab-locked" role="status">{locked}</span>}
-        <button type="button" className="gl-btn-gold lab-run-btn" disabled={!!locked} onClick={() => onLaunch(settings.difficulty)}><Play size={18} fill="currentColor" />Run demo</button>
+        <GlassButton variant="primary" className="lab-run-btn" disabled={!!locked} onClick={() => onLaunch(settings.difficulty)}><Play size={18} fill="currentColor" />Run demo</GlassButton>
       </span>
     </div>
   </div>;
@@ -181,7 +187,9 @@ export function AILab({ tab, onTab, settings, onSettings, store, memory, attempt
       <span className="lab-status" data-tone={tone}><i className="gl-dot" aria-hidden="true" />{word}{model.status === "online" && model.commentary ? <small>{model.commentary}</small> : null}</span>
       <Segmented label="AI Lab sections" value={tab} onChange={onTab} options={[{ id: "live", label: <><Sparkles size={15} strokeWidth={1.6} />Live demo</> }, { id: "curve", label: <><TrendingUp size={15} strokeWidth={1.6} />Difficulty</> }, { id: "history", label: <><ListOrdered size={15} strokeWidth={1.6} />Your last 5</> }, { id: "models", label: <><Shield size={15} strokeWidth={1.6} />Models & metrics</> }]} className="lab-tabs" />
     </div>
-    <section className="gl lab-panel" data-glass="readable" aria-label={tab === "live" ? "Live demonstration" : tab === "curve" ? "Difficulty by stage" : tab === "history" ? "Your last five rounds" : "Models and metrics"}>
+    <section className="gl lab-panel" data-glass="readable" data-lg="readable" aria-label={tab === "live" ? "Live demonstration" : tab === "curve" ? "Difficulty by stage" : tab === "history" ? "Your last five rounds" : "Models and metrics"}>
+      {/* READABLE glass: charts and recorded data sit on the calmest field. */}
+      <GlassLayers preset="readable" />
       {tab === "live"
         ? <LiveDemo settings={settings} onSettings={onSettings} store={store} locked={locked} onLaunch={onLaunch} onClear={onClear} />
         : tab === "curve" ? <LabDifficulty trial={settings.trial} onTrial={t => onSettings({ ...settings, trial: t })} memory={memory} />

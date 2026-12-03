@@ -4,8 +4,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { createGame } from "../src/lib/arcade/arcade-runtime.ts";
 import { adaptivePlan, trials } from "../src/lib/arcade/arcade.ts";
 import { demoStep, demoWant, newDemoMemory } from "../src/lib/arcade/demo-bots.ts";
-import { HOW_TO, howToSeen, markHowToSeen } from "../src/lib/arcade/how-to.ts";
-import { TUTORIAL, VERB, keyLabel, keyMatches, readingMs, shownControls, teaches } from "../src/lib/arcade/tutorial.ts";
+import { HOW_TO } from "../src/lib/arcade/how-to.ts";
+import { ALL_TUTORIAL_BEATS, FILM, TUTORIAL, VERB, keyLabel, keyMatches, readingMs, shotFor, shownControls, teaches } from "../src/lib/arcade/tutorial.ts";
 
 /** Plays the real engine with the demonstration player, as the "How to play" film does. */
 function demo(id, difficulty, ms = 20000) {
@@ -98,7 +98,9 @@ test("a line that names a letter key tells the voice how to say it", () => {
 
 test("every narrated line has its recorded audio, and no recording is left over", () => {
   const dir = new URL("../public/audio/farshore/tutorial/", import.meta.url);
-  const ids = Object.values(TUTORIAL).flat().map(b => b.id);
+  // The trials' lines and the Rescue Race's and Lotus Hunt's.
+  const ids = ALL_TUTORIAL_BEATS().map(b => b.id);
+  assert.equal(new Set(ids).size, ids.length, "line ids are distinct across every film");
   for (const id of ids) for (const ext of ["ogg", "mp3"]) assert.ok(existsSync(new URL(`${id}.${ext}`, dir)), `${id}.${ext}`);
   const files = readdirSync(dir).map(f => f.replace(/\.(ogg|mp3)$/, ""));
   for (const f of new Set(files)) assert.ok(ids.includes(f), `${f} belongs to a line`);
@@ -110,6 +112,7 @@ test("a key the player presses finds its keycap", () => {
   assert.equal(keyLabel("ArrowUp"), "↑");
   assert.ok(keyMatches("Arrows", "←") && keyMatches("↑", "↑") && !keyMatches("↓", "↑"), "an arrow lights its own cap, or the bow's Arrows cap");
   assert.equal(keyLabel("a"), "A");
+  assert.equal(keyLabel("Tab"), "Tab", "the Lotus Hunt teaches Tab");
   assert.equal(keyLabel("Enter"), null);
   assert.equal(keyLabel("Shift"), null);
   assert.ok(keyMatches("Hold Space", "Space"));
@@ -121,14 +124,29 @@ test("a key the player presses finds its keycap", () => {
   assert.ok(readingMs("Three hits, and the giant has you. Your turn.") > 3000, "a silent line stays up long enough to read");
 });
 
-test("the film is shown once per trial on this device", () => {
-  const mem = new Map();
-  const storage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  assert.equal(howToSeen("aeolus", storage), false);
-  markHowToSeen("aeolus", storage);
-  markHowToSeen("aeolus", storage);
-  assert.equal(howToSeen("aeolus", storage), true);
-  assert.equal(howToSeen("circe", storage), false);
-  assert.deepEqual(JSON.parse(mem.get("farshore-how-to-v1")), ["aeolus"]);
-  assert.equal(howToSeen("lotus", { getItem: () => "{broken" }), false, "a broken record shows the film again");
+test("the camera never shows the frame's edge, moves in for each taught move, and is back on the trial's own frame for 'Your turn'", () => {
+  for (const [id, beats] of Object.entries(TUTORIAL)) {
+    for (let beat = -1; beat < beats.length; beat++) {
+      const { s, x, y } = shotFor(beat, beats);
+      assert.ok(s >= 1 && s <= 1.1, `${id} ${beat}: a gentle scale (${s})`);
+      // Scaled about (50%, 46%), the frame has (s - 1) * 50% to spare on each side, 46% above and 54% below.
+      assert.ok(Math.abs(x) <= (s - 1) * 50 + 1e-9, `${id} ${beat}: x ${x} within ${(s - 1) * 50}`);
+      assert.ok(y <= (s - 1) * 46 + 1e-9 && -y <= (s - 1) * 54 + 1e-9, `${id} ${beat}: y ${y} within the frame`);
+      if (beat >= 0 && beat < beats.length - 1 && beats[beat].control) assert.ok(s >= 1.04 && s > shotFor(0, beats).s, `${id} ${beat}: in closer on a taught move than on the opening line`);
+    }
+    assert.deepEqual(shotFor(beats.length - 1, beats), { s: 1, x: 0, y: 0 }, `${id}: the last line is on the trial's own frame`);
+    assert.ok(shotFor(-1, beats).s > shotFor(0, beats).s, `${id}: the reveal eases out from the title's close shot`);
+    // One line to the next, the camera crosses to the other side, so every line is a new shot.
+    for (let i = 1; i < beats.length - 1; i++) assert.ok(Math.sign(shotFor(i, beats).x) !== Math.sign(shotFor(i - 1, beats).x), `${id}: line ${i} is shot from the other side`);
+  }
+});
+
+test("the film opens on its title, parts before the bard's first line, and a skip is quicker than the ending", () => {
+  for (const t of [FILM.full, FILM.still]) {
+    assert.ok(t.part > 0 && t.first >= t.part, "the bars part before (or as) the first line begins");
+    assert.ok(t.cut <= t.out, "a skip cuts to black no slower than the bars leave");
+    assert.ok(t.finale + t.out <= 2500, "'Your turn' and the bars leaving take under 2.5 s");
+  }
+  assert.ok(FILM.full.first <= 3000, "the title holds three seconds at most before the bard speaks");
+  assert.ok(FILM.still.part < FILM.full.part && FILM.still.cut === 0, "reduced motion shortens the opening and cuts at once");
 });

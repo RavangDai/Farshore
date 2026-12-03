@@ -99,7 +99,7 @@ test("Hard's garden holds three wardens from the start; Medium gains a third for
 });
 
 test("moly lasts less on harder tiers", () => {
-  for (const [d, ms] of [["easy", 14000], ["normal", 10000], ["hard", 7000]]) {
+  for (const [d, ms] of [["easy", 6000], ["normal", 4000], ["hard", 3000]]) {
     let s = stage(campaign(d), [{ x: 13, y: 9 }, { x: 13, y: 1 }]);
     s.pickups = [{ x: 2, y: 9 }];
     s.player = { x: 1, y: 9 }; s.moveClock = 0;

@@ -1,6 +1,7 @@
 // "How to play" for each trial: the goal, each control (with the id the
 // demonstration player reports when it uses it, so the card can light it),
-// how to win and what to watch for. Shown before a trial's first round.
+// how to win and what to watch for. The narrated film (tutorial.ts) plays
+// before every round of a trial.
 
 import type { TrialId } from "./arcade.ts";
 
@@ -85,15 +86,15 @@ export const HOW_TO: Record<TrialId, HowTo> = {
   },
 };
 
-/** Trials whose "How to play" the player has already seen, kept on this device. */
-export const HOW_TO_SEEN = "farshore-how-to-v1";
-export function howToSeen(id: TrialId, storage: Pick<Storage, "getItem"> | null = typeof localStorage === "undefined" ? null : localStorage): boolean {
-  try { const list = JSON.parse(storage?.getItem(HOW_TO_SEEN) ?? "[]"); return Array.isArray(list) && list.includes(id); } catch { return false; }
-}
-export function markHowToSeen(id: TrialId, storage: Pick<Storage, "getItem" | "setItem"> | null = typeof localStorage === "undefined" ? null : localStorage) {
-  try {
-    const list = JSON.parse(storage?.getItem(HOW_TO_SEEN) ?? "[]");
-    const next = Array.isArray(list) ? [...new Set([...list, id])] : [id];
-    storage?.setItem(HOW_TO_SEEN, JSON.stringify(next));
-  } catch { /* Storage is optional: the card simply shows again next time. */ }
-}
+/** The garden's two exhibitions against the trained policy, which have their own narrated film too. */
+export type Exhibition = "race" | "hunt";
+
+/** The exhibitions' controls, as HOW_TO gives a trial's. */
+export const EXHIBITION_CONTROLS: Record<Exhibition, HowToControl[]> = {
+  race: [{ id: "move", keys: ["W", "A", "S", "D"], does: "Walk the paths, one tile a step (or the arrow keys)" }],
+  hunt: [
+    { id: "chase", keys: ["W", "A", "S", "D"], does: "Step the hunter you are driving (or the arrow keys)" },
+    { id: "swap", keys: ["Tab"], does: "Take over your other hunter (or 1, 2 and 3)" },
+    { id: "third", keys: ["Space"], does: "Summon or dismiss the third hunter; while it is out, Odysseus can leap" },
+  ],
+};

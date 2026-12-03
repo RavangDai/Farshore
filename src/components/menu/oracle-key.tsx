@@ -5,7 +5,9 @@ import { motion, useReducedMotion } from "motion/react";
 import type { OracleQuestion, OracleState } from "../../lib/ai/oracle";
 import { trials, type TrialId } from "../../lib/arcade/arcade";
 import { uiSound } from "../../lib/audio/ui-bus";
-import { GLASS_SPRING } from "../glass/glass";
+import { FADED, GLASS_SPRING, SHOWN } from "../glass/glass";
+import { GlassButton, GlassLayers } from "../glass/liquid";
+import type { CSSProperties } from "react";
 
 /**
  * The Oracle's Key: the question that opens an encounter.
@@ -203,8 +205,10 @@ export function OracleKey({ trialTitle, trialId, state, onSolved, onAnswer, onEn
   const keyState = state.status === "loading" ? "waiting" : picked === null ? "idle" : correct ? "turned" : "refused";
   return (
     <div className="gl-scrim gk-scrim" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
-      <motion.section ref={root} className="gl gk" role="dialog" aria-modal="true" aria-labelledby="gk-title" data-state={state.status} data-verdict={picked === null ? undefined : correct ? "correct" : "wrong"}
-        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={reduce ? { duration: 0.01 } : GLASS_SPRING}>
+      <motion.section ref={root} className="gl gk" data-lg="frosted" data-lg-fade="" role="dialog" aria-modal="true" aria-labelledby="gk-title" data-state={state.status} data-verdict={picked === null ? undefined : correct ? "correct" : "wrong"}
+        initial={reduce ? FADED : { ...FADED, y: 24, scale: 0.96 }} animate={{ ...SHOWN, y: 0, scale: 1 }} transition={reduce ? { duration: 0.01 } : { ...GLASS_SPRING, "--lg-fade": { duration: 0.24, ease: "easeOut" } }}>
+        {/* A pane of frosted glass: it fades through its layers, never its own opacity, which would cut its lens off from the scene. */}
+        <GlassLayers preset="frosted" />
         <aside className="gk-side">
           <GoldenKey state={keyState} />
           <div className="gk-chapter">
@@ -218,7 +222,7 @@ export function OracleKey({ trialTitle, trialId, state, onSolved, onAnswer, onEn
           <div className="gk-top">
             {state.status === "ready" && state.origin === "cached" && <span className="gk-origin" title="Written and checked by the model while you sailed">Written while you sailed</span>}
             {state.status === "ready" && state.origin === "repeat" && <span className="gk-origin" data-fallback title="The model is slow to answer; this question was written and checked for an earlier visit">Asked before · the model is slow</span>}
-            <button type="button" className="gl-btn gk-back" onClick={close}>Briefing</button>
+            <GlassButton className="gk-back" onClick={close}>Briefing</GlassButton>
           </div>
 
           {state.status === "loading" && (
@@ -232,29 +236,32 @@ export function OracleKey({ trialTitle, trialId, state, onSolved, onAnswer, onEn
             <div className="gk-wait">
               <h2 id="gk-title" className="gk-question">The Oracle is silent</h2>
               <div className="gl-banner" data-tone="err" role="alert"><i className="gl-dot" aria-hidden="true" /><p>{state.error}</p></div>
-              <div className="gk-actions"><button type="button" className="gl-btn-gold" onClick={onAgain}><RefreshCw size={17} />Ask again</button></div>
+              <div className="gk-actions"><GlassButton variant="primary" onClick={onAgain}><RefreshCw size={17} />Ask again</GlassButton></div>
             </div>
           )}
           {item && (
             <>
-              <div className="gk-qwrap"><h2 id="gk-title" className="gk-question" key={`q-${item.id}`}>{item.question}</h2></div>
+              <div className="gk-qwrap"><h2 id="gk-title" className="gk-question" key={`q-${item.id}`} data-length={item.question.length > 170 ? "long" : item.question.length > 110 ? "mid" : undefined}>{item.question}</h2></div>
               <div className="gk-options" role="group" aria-label="Choose an answer" key={`o-${item.id}`}>
-                {item.options.map((o, i) => (
-                  <button
+                {item.options.map((o, i) => {
+                  const verdict = picked === null ? undefined : i === item.answer ? "answer" : i === picked ? "wrong" : "other";
+                  // Four lenses of clear glass. The right answer, once chosen or shown, turns champagne and bends harder (success).
+                  return <GlassButton
                     key={i}
-                    type="button"
-                    className="gk-option gl-option"
+                    className="gk-option"
                     data-option={i}
                     data-sfx="none"
-                    data-state={picked === null ? undefined : i === item.answer ? "answer" : i === picked ? "wrong" : "other"}
+                    data-lg-fade=""
+                    data-state={verdict}
+                    state={verdict === "answer" ? "success" : undefined}
                     aria-pressed={picked === i}
                     disabled={picked !== null}
                     onClick={() => pick(i)}
-                    style={{ animationDelay: `${0.08 + i * 0.06}s` }}
+                    style={{ animationDelay: `${0.08 + i * 0.06}s` } as CSSProperties}
                   >
-                    <kbd>{LETTERS[i]}</kbd><span>{o}</span>{picked !== null && i === item.answer && <Check className="gk-mark" size={18} />}{picked === i && i !== item.answer && <X className="gk-mark" size={18} />}
-                  </button>
-                ))}
+                    <kbd>{LETTERS[i]}</kbd><span className="gk-option-text">{o}</span>{verdict === "answer" && <Check className="gk-mark" size={18} />}{verdict === "wrong" && <X className="gk-mark" size={18} />}
+                  </GlassButton>;
+                })}
               </div>
               {picked !== null && (
                 <div className="gk-verdict" aria-live="assertive" data-correct={correct}>
@@ -267,8 +274,8 @@ export function OracleKey({ trialTitle, trialId, state, onSolved, onAnswer, onEn
                 <div className="gk-disclosures"><Sources item={item} answered={picked !== null} /><WhyThisQuestion item={item} /></div>
                 <div className="gk-actions">
                   {picked === null ? <span className="gk-hint">Press A–D or 1–4</span> : correct
-                    ? <button type="button" className="gl-btn-gold gk-enter" onClick={onEnter}>Enter the trial<ArrowRight size={18} /></button>
-                    : <button type="button" className="gl-btn-gold" onClick={onAgain}><RefreshCw size={17} />New question</button>}
+                    ? <GlassButton variant="primary" className="gk-enter" onClick={onEnter}>Enter the trial<ArrowRight size={18} /></GlassButton>
+                    : <GlassButton variant="primary" onClick={onAgain}><RefreshCw size={17} />New question</GlassButton>}
                 </div>
               </div>
             </>

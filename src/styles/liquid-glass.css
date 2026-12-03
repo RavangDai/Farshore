@@ -1,0 +1,364 @@
+/* FARSHORE Liquid Glass: the material (components/glass/liquid.tsx).
+   A glass host (data-lg="crystal" | "frosted" | "readable") holds three
+   layers: .glass-optics (the lens, behind), .glass-tint (colour, rim,
+   specular), and its content (front, never bent). The host itself paints
+   nothing: no background, no blur, never transparent (opacity < 1 or a
+   filter on an element cuts the glass inside it off from the scene, so
+   fades run on the layers through --lg-fade instead).
+   Written version: docs/UI_DESIGN.md, "Liquid glass". */
+
+@property --lg-fade { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+:root {
+  --lg-ivory: #f8eedb;
+  --lg-ivory-2: rgba(248, 238, 219, 0.86);
+  --lg-gold: #ecc97f;
+  --lg-tint-clear: radial-gradient(ellipse at 22% 0%, rgb(245 249 255 / 0.12), transparent 60%), rgb(12 16 20 / calc(0.52 - var(--glass-transparency) * 0.22));
+  --lg-tint-smoked: linear-gradient(160deg, rgb(235 240 249 / 0.09), transparent 48%), rgb(12 15 17 / calc(0.66 - var(--glass-transparency) * 0.18));
+  --lg-tint-champagne: radial-gradient(ellipse at 22% -12%, rgb(255 236 196 / 0.32), transparent 58%), radial-gradient(ellipse at 82% 125%, rgb(246 203 133 / 0.27), transparent 64%), linear-gradient(155deg, rgb(89 66 35 / calc(0.70 - var(--glass-transparency) * 0.24)), rgb(30 23 17 / calc(0.79 - var(--glass-transparency) * 0.19)) 62%);
+  --lg-tint-frosted: radial-gradient(ellipse at 14% 0%, rgb(242 240 234 / 0.10), transparent 55%), var(--fs-glass-frosted-tint);
+  --lg-tint-readable: radial-gradient(ellipse at 16% 0%, rgb(240 242 245 / 0.08), transparent 48%), var(--fs-glass-readable-tint);
+  --lg-rim-clear: inset 0 0 0 1px rgb(243 248 255 / calc(var(--glass-reflections) * 0.19));
+  --lg-rim-gold: inset 0 0 0 1px rgb(255 228 182 / calc(var(--glass-reflections) * 0.34));
+  --lg-rim-panel: inset 0 0 0 1px rgb(243 248 255 / calc(var(--glass-reflections) * 0.13));
+  --lg-lift: 0 5px 16px -6px rgb(0 0 0 / 0.58);
+  --lg-lift-panel: 0 4px 10px -6px rgb(0 0 0 / 0.48), 0 32px 64px -20px rgb(0 0 0 / 0.62);
+}
+
+/* ------------------------------------------------------------ the host */
+
+:where([data-lg]) { position: relative; }
+[data-lg] {
+  isolation: isolate;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: var(--lg-shadow) !important;
+  opacity: 1 !important;
+  /* A filter on the host would cut its own lens off from the scene, like opacity. */
+  filter: none !important;
+  --lg-shadow: var(--lg-lift);
+  --lg-rim: var(--lg-rim-clear);
+}
+[data-lg] [data-lg] { --lg-fade: 1; }
+[data-lg="crystal"] { --lg-fallback: var(--fs-glass-clear-filter); --lg-tint: var(--lg-tint-clear); }
+[data-lg="frosted"] { --lg-fallback: var(--fs-glass-frosted-filter); --lg-tint: var(--lg-tint-frosted); --lg-rim: var(--lg-rim-panel); --lg-shadow: var(--lg-lift-panel); }
+[data-lg="readable"] { --lg-fallback: var(--fs-glass-readable-filter); --lg-tint: var(--lg-tint-readable); --lg-rim: var(--lg-rim-panel); }
+[data-tint="clear"] { --lg-tint: var(--lg-tint-clear); }
+[data-tint="smoked"] { --lg-tint: var(--lg-tint-smoked); }
+[data-tint="champagne"] { --lg-tint: var(--lg-tint-champagne); --lg-rim: var(--lg-rim-gold); --lg-edge: 255 234 196; }
+
+/* Contain the lens sampling area without clipping controls, focus rings or tooltips. */
+.glass-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-lg]:not([data-lens]) > .glass-backdrop {
+  -webkit-backdrop-filter: var(--lg-fallback);
+  backdrop-filter: var(--lg-fallback);
+  opacity: var(--lg-fade, 1);
+}
+[data-lens] > .glass-backdrop { overflow: clip; }
+.glass-optics {
+  display: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  -webkit-backdrop-filter: var(--lg-fallback);
+  backdrop-filter: var(--lg-fallback);
+  opacity: var(--lg-fade, 1);
+}
+[data-lens] > .glass-backdrop > .glass-optics { display: block; inset: calc(-1 * var(--lg-bleed, 12px)); }
+/* Panels: the frosted centre inside the clear rim band, so text sits on a calm field. */
+.glass-frost {
+  display: none;
+  --feather: 14px;
+  position: absolute;
+  inset: calc(var(--lg-band, 20px) - var(--feather) / 2);
+  border-radius: max(4px, calc(var(--lg-r, 24px) - var(--lg-band, 20px)));
+  pointer-events: none;
+  /* Feathered: the frost thickens over a few pixels, so the clear rim melts into the frosted field. */
+  -webkit-mask: linear-gradient(90deg, transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent), linear-gradient(180deg, transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent), linear-gradient(180deg, transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent);
+  mask-composite: intersect;
+  -webkit-backdrop-filter: var(--lg-fallback);
+  backdrop-filter: var(--lg-fallback);
+  opacity: var(--lg-fade, 1);
+}
+[data-lens] > .glass-backdrop > .glass-frost { display: block; }
+.glass-tint {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--lg-tint);
+  box-shadow: var(--lg-rim);
+  opacity: var(--lg-fade, 1);
+  transition: box-shadow 0.26s var(--gl-ease);
+}
+.glass-tint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  background: linear-gradient(146deg, rgb(var(--lg-edge, 242 247 255) / 0.88), transparent 35% 62%, rgb(var(--lg-edge, 242 247 255) / 0.44)) border-box;
+  mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0) border-box;
+  mask-composite: exclude;
+  opacity: var(--glass-reflections);
+}
+/* A soft internal reflection follows the pointer across an active control. */
+.glass-tint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(58% 110% at var(--lg-mx, 32%) var(--lg-my, 0%), rgb(var(--lg-edge, 242 247 255) / 0.28), transparent 72%);
+  opacity: 0;
+  transition: opacity 0.34s var(--gl-ease);
+}
+[data-lg="crystal"]:is(:hover, :focus-visible) > .glass-tint::after { opacity: var(--glass-reflections); }
+.glass-content { opacity: var(--lg-fade, 1); }
+[data-lg-fade] > :not(.glass-backdrop, .glass-tint) { opacity: var(--lg-fade, 1); }
+/* Disabled controls dim their content and flatten their lens; the host never goes transparent. */
+[data-lg]:is(:disabled, [aria-disabled="true"]) > :not(.glass-backdrop, .glass-tint) { opacity: 0.65; }
+[data-lg]:focus-visible { outline: 2px solid rgb(246 224 172 / 0.95); outline-offset: 3px; }
+
+/* Behind a dialog the painting holds still (no drift, no particles): the glass over it is then drawn once, not every frame. */
+body:has(.gl-scrim) .cn-app .cn-backdrop[data-moving] .cn-art-drift { animation-play-state: paused; }
+body:has(.gl-scrim) .cn-app .cn-backdrop canvas { visibility: hidden; }
+/* The screen behind the dialog is hidden; nothing in it keeps animating either. */
+body:has(.gl-scrim) .cn-view :is(*, *::before, *::after) { animation-play-state: paused !important; }
+
+/* A dialog stands alone on the scene: the screen's own panels and text step back, so nothing reads through
+   its glass. Not in play: the paused game stays in view behind Settings. body:has, because the account
+   window (app/online-shell.tsx) is rendered outside the game's own tree. */
+.cn-app .cn-view { transition: opacity 0.3s var(--gl-ease); }
+body:has(.gl-scrim) .cn-app:not([data-screen="play"]) .cn-view { opacity: 0; }
+/* The spoken line's caption floats over every screen (fixed, outside the view): it steps back too, or it reads through the dialog. */
+.cn-app .cn-narration { transition: opacity 0.3s var(--gl-ease); }
+body:has(.gl-scrim) .cn-app .cn-narration { opacity: 0; }
+
+/* ------------------------------------------------------------ buttons */
+
+:is(button, a).lg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--lg-ivory);
+  font: 500 15px/1 var(--gl-ui);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.42s var(--gl-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-btn > .glass-content { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; text-shadow: 0 1px 2px rgb(0 0 0 / 0.55), 0 0 12px rgb(0 0 0 / 0.25); }
+.lg-btn > .glass-content > svg { flex: none; color: var(--lg-gold); }
+.lg-btn[data-tint="champagne"] { color: #fff7e6; font: 600 18px/1 var(--gl-serif); letter-spacing: 0.015em; }
+.lg-btn[data-tint="champagne"] > .glass-content > svg { color: #fff1cf; }
+.lg-btn[data-size="sm"] { min-height: 36px; padding: 0 15px; font-size: 13.5px; }
+.lg-btn[data-size="lg"] { min-height: 54px; padding: 0 30px; font-size: 19px; }
+.lg-btn[data-size="icon"] { width: 44px; min-height: 44px; padding: 0; }
+.lg-btn:hover:not(:disabled) { --lg-rim: var(--lg-rim-clear), 0 0 0 0 transparent; }
+.lg-btn[data-tint="champagne"]:hover:not(:disabled) { --lg-rim: var(--lg-rim-gold), inset 0 0 22px rgb(255 214 140 / 0.18); }
+.lg-btn:active:not(:disabled) { transform: scale(0.98); transition-duration: 0.12s; }
+.lg-btn:disabled { cursor: not-allowed; }
+.lg-btn:disabled > .glass-content { opacity: 0.5; }
+.lg-btn:disabled > .glass-tint { filter: saturate(0.25); }
+.lg-btn[data-state="success"] { --lg-tint: var(--lg-tint-champagne); --lg-rim: var(--lg-rim-gold), inset 0 0 26px rgb(255 210 120 / 0.35); --lg-shadow: 0 0 34px -6px rgb(236 190 100 / 0.6), var(--lg-lift); }
+
+/* ------------------------------------------------------------ fields */
+
+.lg-field { display: grid; gap: 7px; }
+.lg-field-label { color: var(--lg-ivory-2); font: 500 13.5px/1.2 var(--gl-ui); }
+.lg-well { display: flex; align-items: center; min-height: 48px; border-radius: 14px; --lg-tint: linear-gradient(180deg, rgb(2 4 9 / 0.42), rgb(2 4 9 / 0.26)); --lg-rim: inset 0 0 0 1px rgb(255 255 255 / 0.16), inset 0 2px 4px rgb(0 0 0 / 0.3), inset 0 -1px 0 rgb(255 255 255 / 0.07); --lg-shadow: none; }
+.lg-well > :is(input, select, textarea) { flex: 1; min-width: 0; min-height: 48px; padding: 0 16px; border: 0; border-radius: inherit; background: transparent; color: var(--lg-ivory); font: 400 15.5px/1.3 var(--gl-ui); outline: none; appearance: none; }
+.lg-well > :is(input, textarea)::placeholder { color: rgb(248 238 219 / 0.62); }
+.lg-well > input:autofill { color-scheme: dark; -webkit-text-fill-color: var(--lg-ivory); transition: background-color 9999s; }
+.lg-well:focus-within { --lg-rim: inset 0 0 0 1.5px rgb(246 224 172 / 0.9), inset 0 2px 4px rgb(0 0 0 / 0.3), 0 0 0 4px rgb(236 200 128 / 0.16); }
+.lg-well[data-invalid] { --lg-rim: inset 0 0 0 1.5px rgb(240 143 123 / 0.9), inset 0 2px 4px rgb(0 0 0 / 0.3); }
+.lg-field-error { color: #f5a593; font: 500 12.5px/1.3 var(--gl-ui); }
+.lg-field-hint { color: var(--lg-ivory-2); font: 400 12.5px/1.35 var(--gl-ui); }
+/* Inside the well: a reveal button (password), or a select's chevron. */
+.lg-well > :is(button, .gl-icon) { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-right: 4px; border: 0; border-radius: 10px; background: transparent; color: var(--lg-ivory-2); cursor: pointer; }
+.lg-well > :is(button, .gl-icon):hover { color: var(--lg-ivory); background: rgb(255 255 255 / 0.08); }
+.lg-well > :is(button, .gl-icon):focus-visible { outline: 2px solid rgb(246 224 172 / 0.95); outline-offset: -2px; }
+.lg-well > select { padding-right: 40px; cursor: pointer; }
+.lg-well > select option { background: #1c2028; color: var(--lg-ivory); }
+.lg-well > .gl-chev { position: absolute; right: 16px; top: 50%; translate: 0 -50%; color: var(--lg-ivory-2); pointer-events: none; }
+.lg-well > :is(input, select):disabled { cursor: not-allowed; color: rgb(248 238 219 / 0.6); }
+.lg-field-hint { color: rgb(248 238 219 / 0.7); font: 400 12.5px/1.3 var(--gl-ui); }
+
+/* ------------------------------------------------------------ toolbar */
+
+.lg-navbar { display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px; border-radius: 999px; }
+.lg-navbar > :not(.glass-backdrop, .glass-tint, .lg-drop) { position: relative; z-index: 1; }
+.lg-navbar > .lg-drop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  pointer-events: none;
+  --lg-fade: 0;
+  --lg-shadow: none;
+  --lg-tint: radial-gradient(80% 90% at 50% 20%, rgb(255 246 222 / 0.16), rgb(255 246 222 / 0.04) 70%);
+  --lg-rim: inset 0 0 0 1px rgb(255 236 196 / 0.3), inset 0 1px 0 rgb(255 248 230 / 0.5);
+  transition: transform 0.46s var(--gl-spring), width 0.3s var(--gl-ease), height 0.3s var(--gl-ease), --lg-fade 0.24s var(--gl-ease);
+}
+
+/* ------------------------------------------------------------ switch */
+
+.lg-switch { position: relative; flex: none; width: 58px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: rgb(200 210 232 / 0.14); box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(226 232 245 / 0.15); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lg-switch::after { display: none; }
+.lg-switch-fill { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, #f5dc9e, #cf9f53 70%, #b8873f); box-shadow: inset 0 1px 0 rgb(255 248 225 / 0.7), inset 0 -1px 2px rgb(110 70 20 / 0.4); opacity: 0; transition: opacity 0.3s var(--gl-ease); }
+.lg-switch[aria-checked="true"] > .lg-switch-fill { opacity: 1; }
+.lg-bead { position: absolute; top: 3px; left: 3px; width: 32px; height: 26px; border-radius: 999px; pointer-events: none; --lg-shadow: 0 2px 7px rgb(0 0 0 / 0.42); --lg-tint: radial-gradient(90% 90% at 40% 22%, rgb(255 255 255 / 0.7), rgb(244 238 226 / 0.38) 58%, rgb(214 204 186 / 0.3)); --lg-rim: inset 0 0 0 1px rgb(255 255 255 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.8), inset 0 -1px 0 rgb(0 0 0 / 0.12); transition: transform 0.5s var(--gl-spring), width 0.24s var(--gl-ease); }
+.lg-bead > .glass-tint { transition: opacity 0.24s var(--gl-ease); }
+/* Touched, the white thumb clears to glass and bends the gold under it. */
+:is(.lg-switch:is(:hover, :active, :focus-visible), .lg-slider:is(:hover, :focus-within)) .lg-bead > .glass-tint { opacity: 0.35; }
+.lg-switch[aria-checked="true"] > .lg-bead { transform: translateX(20px); }
+.lg-switch:active:not(:disabled) > .lg-bead { width: 38px; }
+.lg-switch[aria-checked="true"]:active:not(:disabled) > .lg-bead { transform: translateX(14px); }
+.lg-switch:disabled { cursor: not-allowed; }
+.lg-switch:disabled > :is(.lg-switch-fill, .lg-bead) { filter: saturate(0.3) brightness(0.8); }
+.lg-switch:focus-visible { outline: 2px solid rgb(246 224 172 / 0.95); outline-offset: 3px; }
+
+/* ------------------------------------------------------------ slider */
+
+.lg-slider { --v: 0.5; position: relative; display: block; width: 100%; height: 30px; }
+.lg-slider-track { position: absolute; left: 4px; right: 4px; top: 50%; height: 6px; margin-top: -3px; border-radius: 999px; background: rgb(214 222 240 / 0.18); box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.4); }
+.lg-slider-track > i { position: absolute; inset: 0 auto 0 0; width: calc(var(--v) * 100%); border-radius: inherit; background: linear-gradient(90deg, #c8954a, #f0d293); }
+.lg-slider > .lg-bead { top: 2px; left: calc(var(--v) * (100% - 38px)); width: 38px; height: 26px; transition: width 0.24s var(--gl-ease); }
+.lg-slider > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; appearance: none; -webkit-appearance: none; }
+.lg-slider > input::-webkit-slider-thumb { width: 38px; height: 26px; -webkit-appearance: none; }
+.lg-slider > input::-moz-range-thumb { width: 38px; height: 26px; border: 0; }
+.lg-slider > input:disabled { cursor: not-allowed; }
+.lg-slider:has(> input:focus-visible) > .lg-bead { outline: 2px solid rgb(246 224 172 / 0.95); outline-offset: 2px; }
+.lg-slider[data-disabled] > :is(.lg-slider-track, .lg-bead) { filter: saturate(0.3) brightness(0.8); }
+
+/* ------------------------------------------------------------ segmented */
+
+.lg-seg { --n: 3; --i: 0; position: relative; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; padding: 4px; border-radius: 999px; background: rgb(3 6 12 / 0.34); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.38), inset 0 0 0 1px rgb(226 232 245 / 0.1); }
+.lg-seg.gl-seg::before { display: none; }
+.lg-seg-pill { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 999px; pointer-events: none; --lg-shadow: 0 4px 14px -4px rgb(0 0 0 / 0.55); transform: translateX(calc(var(--i) * 100%)); transition: transform 0.46s var(--gl-spring); }
+.lg-seg > button { position: relative; z-index: 1; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--lg-ivory-2); font: 500 14px/1 var(--gl-ui); cursor: pointer; transition: color 0.26s; }
+.lg-seg > button[aria-checked="true"] { color: #fff8ea; text-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+.lg-seg > button:hover { color: var(--lg-ivory); }
+.lg-seg > button:focus-visible { outline: 2px solid rgb(246 224 172 / 0.95); outline-offset: -2px; }
+
+/* ------------------------------------------------------------ tooltip */
+
+[data-skin="cinema"] .gl-tip > .lg-tip { position: absolute; bottom: calc(100% + 10px); left: 50%; z-index: 20; display: block; width: max-content; max-width: 280px; padding: 10px 13px; border-radius: 14px; background: none; box-shadow: none; color: var(--lg-ivory); font: 400 13px/1.45 var(--gl-ui); text-align: left; white-space: normal; visibility: hidden; transform: translate(-50%, 4px); transition: transform 0.26s var(--gl-ease), --lg-fade 0.22s var(--gl-ease), visibility 0s 0.26s; pointer-events: none; --lg-fade: 0; --lg-tint: rgb(8 12 22 / 0.84); }
+[data-skin="cinema"] .gl-tip:is(:hover, :focus-within) > .lg-tip { visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; --lg-fade: 1; }
+[data-skin="cinema"] .gl-tip[data-align="end"] > .lg-tip { left: auto; right: -6px; transform: translate(0, 4px); }
+[data-skin="cinema"] .gl-tip[data-align="end"]:is(:hover, :focus-within) > .lg-tip { transform: translate(0, 0); }
+[data-skin="cinema"] .gl-tip > .lg-tip:not([data-open]) { display: none; }
+
+/* ------------------------------------------------------------ tiers */
+
+/* Solid: high contrast, or the device asks for less transparency. No see-through glass at all. */
+:root[data-glass="solid"] .glass-backdrop { display: none; }
+:root[data-glass="solid"] [data-lg] { --lg-tint: linear-gradient(150deg, #292b2e, #17191c 75%); }
+:root[data-glass="solid"] [data-tint="champagne"] { --lg-tint: radial-gradient(ellipse at 20% 0%, #786248, transparent 76%), linear-gradient(150deg, #4f4131, #2f2720); }
+:root[data-glass="solid"] .lg-bead { --lg-tint: #f2ece0; }
+:root[data-glass="frosted"] { --glass-blur-limit: 30px; }
+[data-screen="play"] .fs-stage { --glass-blur-limit: 16px; }
+[data-screen="play"] :is(.hud2-btn, .fs-stage-fullscreen-btn, .a-btn) > .glass-backdrop { display: none; }
+:is(.do-log, .gs-panel, .ga-body, .lab-panel) { min-width: 0; }
+@supports selector(::-webkit-scrollbar) {
+  :is(.cn-app .cn-screen.cn-brief, .cn-app .cn-screen.cn-trials, .cn-app .cn-screen.cn-result, [data-skin="cinema"] .gs-panel, [data-skin="cinema"] .ga-body, .cn-app .dl-screen .do-log, .cn-app .dl-screen .do-offline-content, .cn-app .lab-inspector) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  :is(.cn-screen.cn-brief, .cn-screen.cn-trials, .cn-screen.cn-result, .gs-panel, .ga-body, .do-log, .do-offline-content, .lab-inspector)::-webkit-scrollbar { width: 4px; height: 4px; }
+  :is(.cn-screen.cn-brief, .cn-screen.cn-trials, .cn-screen.cn-result, .gs-panel, .ga-body, .do-log, .do-offline-content, .lab-inspector)::-webkit-scrollbar-thumb { border-radius: 999px; background: rgb(245 231 208 / 0.30); }
+  :is(.cn-screen.cn-brief, .cn-screen.cn-trials, .cn-screen.cn-result, .gs-panel, .ga-body, .do-log, .do-offline-content, .lab-inspector)::-webkit-scrollbar-track { background: transparent; }
+}
+/* No backdrop-filter at all: tints dense enough to read on their own. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-lg] { --lg-tint: rgb(13 17 26 / 0.9); }
+  [data-tint="champagne"] { --lg-tint: linear-gradient(180deg, rgb(122 93 44 / 0.94), rgb(61 43 16 / 0.96)); }
+}
+
+/* Reduced motion (the device, or the in-game setting): no springing, no travelling highlight. */
+@media (prefers-reduced-motion: reduce) {
+  .lg-btn, .lg-bead, .lg-seg-pill, .lg-drop { transition-duration: 1ms !important; }
+  .lg-btn:active:not(:disabled) { transform: none; }
+  .glass-tint::after { display: none; }
+}
+[data-motion="reduced"] :is(.lg-btn, .lg-bead, .lg-seg-pill, .lg-drop) { transition-duration: 1ms !important; }
+[data-motion="reduced"] .lg-btn:active:not(:disabled) { transform: none; }
+[data-motion="reduced"] .glass-tint::after { display: none; }
+
+/* ============================================================ screens */
+
+/* Call to action (chrome.tsx Cta): champagne glass, the strongest control on its screen.
+   Visible overflow: the lens reaches past the button to bend the scene at its rim. */
+.cn-app .cn-cta[data-lg] { overflow: visible; border: 0; border-radius: 999px; color: #fff8e8; text-shadow: 0 1px 2px rgb(0 0 0 / 0.7), 0 0 12px rgb(0 0 0 / 0.48); transition: transform 0.22s var(--gl-ease); }
+.cn-app .cn-cta[data-lg]::before { display: none; }
+.cn-app .cn-cta[data-lg]:hover:not(:disabled) { --lg-shadow: 0 14px 26px -12px rgb(0 0 0 / 0.65); }
+.cn-app .cn-cta[data-lg]:active:not(:disabled) { transform: scale(0.98); transition-duration: 0.12s; }
+.cn-app .cn-cta[data-lg] .cn-cta-text > small { color: rgb(255 244 222 / 0.86); }
+.cn-app .cn-cta[data-lg]:focus-visible { outline: 2px solid rgb(255 236 190 / 0.95); outline-offset: 4px; }
+
+/* The corner toolbar (chrome.tsx CornerIcons): a floating glass bar; a bead of glass rolls under the hovered icon. */
+.cn-app .cn-corner[data-lg] { display: flex; border: 0; padding: 3px 8px; }
+.cn-app:is([data-screen="brief"], [data-screen="trials"], [data-screen="result"]) .cn-corner[data-lg] { --lg-tint: var(--lg-tint-smoked); }
+.cn-app .cn-corner .cn-icon-btn:hover { background: transparent; }
+.cn-app .cn-corner .cn-icon-btn { text-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+.cn-app :is(.cn-icon-btn, .cn-sigil)[data-tip]:is(:hover, :focus-visible)::after { border: 0; border-radius: 10px; background: rgb(8 12 22 / 0.8); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); box-shadow: var(--lg-rim-panel), 0 10px 24px -10px rgb(0 0 0 / 0.6); }
+
+/* Inside a pane of glass, cards and disclosures are etched into it, not laid on it: a faint recess with a
+   shadowed top edge and a lit lower one, no fill of their own (no plastic). */
+[data-lg="frosted"] :is(.gl-thin, .gl-disclosure, .gl-banner:not([data-tone="err"], [data-tone="warn"])) {
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.07));
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(255 255 255 / 0.11);
+}
+a.lg-btn { text-decoration: none; }
+
+/* Ghost buttons (cinema.css .cn-ghost): smoked glass pills now. */
+.cn-app .cn-ghost.lg-btn { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; color: var(--lg-ivory); }
+.cn-app .cn-topbar-right > .cn-ghost.lg-btn { min-height: 50px; padding: 0 20px; }
+
+/* The briefing: a frosted pane; its modes on an etched track with a champagne lens on the chosen one;
+   the difficulty in a recessed well. */
+.cn-app .cn-brief-panel[data-lg] { border: 0; }
+.cn-app .cn-segmented { border: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0.26), rgb(0 0 0 / 0.14)); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(255 255 255 / 0.1); }
+.cn-app .cn-segmented .cn-tab-line[data-lg] { border: 0; }
+.cn-app .cn-segmented .cn-tab[aria-selected="true"] > span { text-shadow: 0 1px 2px rgb(0 0 0 / 0.55); }
+.cn-app .cn-select[data-lg] {
+  border: 0;
+  border-radius: 999px;
+  --lg-tint: var(--lg-tint-clear);
+  --lg-rim: var(--lg-rim-clear);
+  --lg-shadow: none;
+}
+.cn-app .cn-select[data-lg]:focus-within { outline: 2px solid rgb(246 224 172 / 0.95); outline-offset: 3px; }
+
+/* The map: the chosen island's card on frosted glass, the progress on a smoked plaque. */
+.cn-app :is(.cn-map-panel, .cn-map-progress)[data-lg] { border: 0; }
+.cn-app .cn-map-progress[data-lg] { text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
+
+/* Play menus (pause, results, a lost model): plates of glass over the paused game. Champagne resumes or plays
+   again; smoked does the rest. */
+.cn-app[data-skin="cinema"] .a-btn[data-lg] { border: 0; border-radius: 14px; text-shadow: 0 1px 2px rgb(0 0 0 / 0.55); }
+.cn-app[data-skin="cinema"] .a-btn[data-lg]:is(:hover, :focus-visible):not(:disabled) { --lg-rim: var(--lg-rim-gold); }
+.cn-app[data-skin="cinema"] .a-btn[data-lg]:active:not(:disabled) { transform: scale(0.98); transition-duration: 0.12s; }
+/* The veil's pane over the game: frosted glass with a lit rim (no lens: the game draws behind it). */
+.cn-app[data-skin="cinema"] .fs-veil-panel[data-lg] { border: 0; border-radius: 26px; }
+/* HUD controls over live play: small smoked beads. */
+.hud2-btn[data-lg] { border: 0; color: #ffe6b0; }
+.hud2-btn[data-lg] > svg { position: relative; }
+.fs-stage-fullscreen-btn[data-lg] { border: 0; border-radius: 12px; color: var(--lg-ivory); }

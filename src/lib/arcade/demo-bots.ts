@@ -140,7 +140,7 @@ function caveDemo(s: CaveState, mem: DemoMemory, apply: Apply) {
  * then keeps to open ground, so the film never shows Odysseus caught. It reads the
  * real state, as a demonstration may; nothing it does is recorded.
  */
-const LOTUS_DEMO_MS = 230, LOTUS_LOOKAHEAD_MS = 3000, LOTUS_TICK_MS = 48;
+const LOTUS_DEMO_MS = 230, LOTUS_LOOKAHEAD_MS = 4500, LOTUS_TICK_MS = 48;
 const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 type LotusPolicy = "goal" | "moly" | "flee" | "haven";
 
@@ -238,6 +238,24 @@ function lotusRollout(start: LotusState, step: [number, number] | null, policy: 
 
 /** Two sailors home and none in hand: the rescue has been shown, and the demonstration keeps clear. */
 const evading = (s: LotusState) => !s.practice && s.rescued >= 2 && !s.carrying;
+
+/**
+ * The garden demonstration on a bare board (the Rescue Race's own garden, not
+ * a trial round): it counts down `dt`, then returns the step it takes now, if
+ * any, with the key that takes it. The move is the caller's to apply.
+ */
+export function lotusDemoMove(s: LotusState, mem: DemoMemory, dt: number): { dx: number; dy: number; key: string } | null {
+  mem.wait = Math.max(0, mem.wait - dt);
+  if (mem.want) mem.wantIn = (mem.wantIn ?? 0) - dt;
+  const out: { move: { dx: number; dy: number; key: string } | null } = { move: null };
+  lotusDemo(s, mem, (action, id, pause = 160, key = null) => {
+    if (action.type !== "move") return;
+    out.move = { dx: action.dx, dy: "dy" in action ? action.dy : 0, key: key ?? "W" };
+    mem.wait = pause;
+    if (id === mem.want) mem.want = null;
+  });
+  return out.move;
+}
 
 function lotusDemo(s: LotusState, mem: DemoMemory, apply: Apply) {
   if (mem.wait > 0 || s.moveClock > 0 || s.done) return;

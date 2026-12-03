@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, Captions, Clapperboard, Cpu, Info, KeyRound, Loader2, Mic2, Monitor, RefreshCw, RotateCcw, Sparkles, Volume1, Volume2, WifiOff, Vibrate, Contrast, Wind, MessageSquareQuote, Play } from "lucide-react";
+import { BookOpen, BotOff, Captions, Clapperboard, Cpu, Info, KeyRound, Loader2, Mic2, Monitor, Moon, RefreshCw, RotateCcw, Sparkles, Sun, Volume1, Volume2, WifiOff, Vibrate, Contrast, Layers, Wind, MessageSquareQuote, Play } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { defaultPreferences, type OnlinePreferences } from "../../lib/online/online";
 import { QUALITY_LABELS, type Quality, type QualityChoice } from "../../lib/cinema/quality";
@@ -9,6 +9,9 @@ import type { OfflineSwitch } from "../../lib/ai/offline";
 import { playsWithoutModel } from "../../lib/ai/offline";
 import { GlassDialog, GlassNav, InfoTip, Range, Segmented, Switch } from "../glass/glass";
 import { LaurelBranch } from "./icons";
+import { applyGlassAppearance, GlassButton, GlassLink, LiquidGlassSurface } from "../glass/liquid";
+import { DEFAULT_GLASS_APPEARANCE, GLASS_APPEARANCES, GLASS_CONTROLS, readGlassAppearance, type GlassAppearance } from "../../lib/glass/appearance";
+import { envSrc } from "../../lib/cinema/art";
 
 export type SettingsTab = "sound" | "display" | "ai" | "about";
 type RivalInfo = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null; offline?: OfflineSwitch };
@@ -33,6 +36,40 @@ function Level({ title, value, onChange, step, disabled }: { title: string; valu
   return <div className="gs-level" data-off={disabled || undefined}><span className="gs-row-icon" aria-hidden="true">{value > 0.5 ? <Volume2 size={18} strokeWidth={1.5} /> : <Volume1 size={18} strokeWidth={1.5} />}</span><span className="gs-level-name">{title}</span><Range value={value} onChange={onChange} label={`${title} volume`} step={step} /><output>{Math.round(value * 100)}%</output></div>;
 }
 
+const APPEARANCE_CONTROLS = Object.entries(GLASS_CONTROLS) as [keyof GlassAppearance, string][];
+
+function GlassAppearanceSettings({ solid }: { solid: boolean }) {
+  const [appearance, setAppearance] = useState(readGlassAppearance);
+  const [daylight, setDaylight] = useState(false);
+  function change(next: GlassAppearance) {
+    applyGlassAppearance(next, true);
+    setAppearance(next);
+  }
+  return <section className="gs-appearance" aria-labelledby="gs-glass-title">
+    <div className="gs-appearance-head">
+      <h3 id="gs-glass-title">Glass Appearance</h3>
+      <button type="button" className="gl-link gs-reset" onClick={() => change(DEFAULT_GLASS_APPEARANCE)}><RotateCcw size={14} />Reset to Default</button>
+    </div>
+    <div className="gs-glass-preview" style={{ backgroundImage: `url("${daylight ? envSrc("aeolus") : "/art/cinematic/environments/00-home.webp"}")` }} aria-label="Live glass preview">
+      <LiquidGlassSurface className="gs-glass-sample"><span>Glass preview</span></LiquidGlassSurface>
+      <GlassButton size="icon" variant="smoked" aria-label={daylight ? "Preview in moonlight" : "Preview in daylight"} title={daylight ? "Preview in moonlight" : "Preview in daylight"} onClick={() => setDaylight(value => !value)}>{daylight ? <Moon size={18} /> : <Sun size={18} />}</GlassButton>
+      <div className="gs-presets" role="group" aria-label="Glass presets">
+        {Object.entries(GLASS_APPEARANCES).map(([id, { label, values }]) => {
+          const selected = APPEARANCE_CONTROLS.every(([key]) => appearance[key] === values[key]);
+          return <GlassButton key={id} size="sm" variant={selected ? "primary" : "smoked"} aria-pressed={selected} onClick={() => change(values)}>{label}</GlassButton>;
+        })}
+      </div>
+    </div>
+    <div className="gs-material-controls">
+      {APPEARANCE_CONTROLS.map(([key, label]) => <div className="gs-material-control" key={key}>
+        <span>{label}</span><output>{appearance[key]}%</output>
+        <Range value={appearance[key] / 100} label={label} onChange={value => change({ ...appearance, [key]: Math.round(value * 100) })} />
+      </div>)}
+    </div>
+    {solid && <p className="gs-hint">High contrast or reduced transparency is using solid glass.</p>}
+  </section>;
+}
+
 type Props = {
   open: boolean;
   initialTab: SettingsTab;
@@ -50,12 +87,18 @@ type Props = {
   rival: RivalInfo;
   onCheck: () => void;
   onOffline: (on: boolean) => void;
+  /** No-AI mode ("No AI, no internet"): true turns the AI back on. */
+  onAi: (ai: boolean) => void;
   oracleOn: boolean;
   onOracle: () => void;
   quality: QualityChoice;
   resolved: Quality;
   onQuality: (q: QualityChoice) => void;
   systemStill: boolean;
+  /** See-through glass or solid panels: the effective choice, and what the device asks for. */
+  solidGlass: boolean;
+  systemSolid: boolean;
+  onSolidGlass: (solid: boolean) => void;
   showcase: ReactNode;
   onCredits: () => void;
 };
@@ -88,12 +131,14 @@ export function SettingsPanel(p: Props) {
     const d = defaultPreferences();
     p.setPrefs(o => ({ ...o, visuals: d.visuals, shake: d.shake, contrast: d.contrast, still: p.systemStill }));
     p.onQuality("auto");
+    p.onSolidGlass(p.systemSolid);
   };
   const reset = tab === "sound" ? resetSound : tab === "display" ? resetDisplay : null;
-  const status = withoutAi ? { tone: "warn", text: "Playing without AI" } : online ? { tone: "ok", text: "Connected" } : checking ? { tone: "ai", text: "Checking…" } : { tone: "err", text: "Not connected" };
+  const noAi = p.rival.offline?.ai === false;
+  const status = withoutAi ? { tone: "warn", text: noAi ? "AI off" : "Playing without AI" } : online ? { tone: "ok", text: "Connected" } : checking ? { tone: "ai", text: "Checking…" } : { tone: "err", text: "Not connected" };
 
-  return <GlassDialog open={p.open} onClose={p.onClose} title="Settings" width={940} className="gs-window" initialFocus={`#gs-tab-${p.initialTab}`}
-    footer={<>{reset ? <button type="button" className="gl-link gs-reset" onClick={reset}><RotateCcw size={17} strokeWidth={1.6} />Reset {tab === "sound" ? "sound" : "display"}</button> : <span />}<button type="button" className="gl-btn-gold gs-done" onClick={p.onClose}>Done</button></>}>
+  return <GlassDialog open={p.open} onClose={p.onClose} title="Settings" width={800} className="gs-window" initialFocus={`#gs-tab-${p.initialTab}`}
+    footer={<>{reset ? <button type="button" className="gl-link gs-reset" onClick={reset}><RotateCcw size={17} strokeWidth={1.6} />Reset {tab === "sound" ? "sound" : "display"}</button> : <span />}<GlassButton variant="primary" className="gs-done" onClick={p.onClose}>Done</GlassButton></>}>
     <div className="gs-body">
       <nav className="gs-side"><GlassNav value={tab} items={NAV} onChange={setTab} label="Settings sections" idPrefix="gs" /></nav>
       <div className="gs-panel" id="gs-panel" role="tabpanel" aria-labelledby={`gs-tab-${tab}`} key={tab}>
@@ -115,12 +160,13 @@ export function SettingsPanel(p: Props) {
           <ToggleRow icon={<MessageSquareQuote size={19} strokeWidth={1.5} />} title="Live commentary" tip="The bard and your rival react as you play. Needs a connected model." on={p.voicePrefs.commentary} onChange={() => p.setVoicePrefs(v => ({ ...v, commentary: !v.commentary }))} />
           <Row icon={<Mic2 size={19} strokeWidth={1.5} />} title="Spoken voice" tip={voiceNotes[p.voiceStatus]}
             sub={`${voiceLabels[p.voiceStatus]}${p.voiceStatus === "loading" && p.voiceLoad.progress > 0 && p.voiceLoad.progress < 1 ? ` · ${Math.round(p.voiceLoad.progress * 100)}%${p.voiceLoad.sizeMb ? ` of ${p.voiceLoad.sizeMb} MB` : ""}` : ""}`}>
-            <button type="button" className="gl-btn gs-test" disabled={!p.voicePrefs.voice} onClick={p.onTestVoice}><Play size={15} strokeWidth={1.7} />Test</button>
+            <GlassButton className="gs-test" disabled={!p.voicePrefs.voice} onClick={p.onTestVoice}><Play size={15} strokeWidth={1.7} />Test</GlassButton>
             <Switch on={p.voicePrefs.voice} onChange={() => p.setVoicePrefs(v => ({ ...v, voice: !v.voice }))} label="Spoken voice" />
           </Row>
         </>}
 
         {tab === "display" && <>
+          <GlassAppearanceSettings solid={p.solidGlass || p.prefs.contrast} />
           <div className="gs-stack">
             <span className="gs-label">Graphics<InfoTip text={p.quality === "auto" ? `Automatic chose ${QUALITY_LABELS[p.resolved]} for this device.` : "Lite keeps the paintings still, without drifting light, particles or camera sway."} /></span>
             <Segmented label="Graphics" value={p.quality} onChange={p.onQuality} options={(Object.keys(QUALITY_LABELS) as QualityChoice[]).map(q => ({ id: q, label: q === "lite" ? "Lite" : QUALITY_LABELS[q] }))} />
@@ -129,6 +175,7 @@ export function SettingsPanel(p: Props) {
           <div className="gs-mixer"><div className="gs-level"><span className="gs-row-icon" aria-hidden="true"><Sparkles size={18} strokeWidth={1.5} /></span><span className="gs-level-name">Particles & glow</span><Range value={p.prefs.visuals} step={0.05} label="Particles and glow" onChange={v => p.setPrefs(o => ({ ...o, visuals: v }))} /><output>{Math.round(p.prefs.visuals * 100)}%</output></div></div>
           <ToggleRow icon={<Wind size={19} strokeWidth={1.5} />} title="Reduced motion" tip={`Holds the scenes still and skips the films. Gameplay stays live.${p.systemStill ? " Your device asks for reduced motion; turn this off to see the motion anyway." : ""}`} on={p.prefs.still} onChange={() => p.setPrefs(o => ({ ...o, still: !o.still }))} />
           <ToggleRow icon={<Vibrate size={19} strokeWidth={1.5} />} title="Camera shake" tip="Screen movement on heavy impacts." on={p.prefs.shake} onChange={() => p.setPrefs(o => ({ ...o, shake: !o.shake }))} />
+          <ToggleRow icon={<Layers size={19} strokeWidth={1.5} />} title="Reduce transparency" tip={`Solid panels instead of see-through glass.${p.systemSolid ? " Your device asks for reduced transparency (on Windows: Transparency effects is off); turn this off to see the glass anyway." : ""}`} on={p.solidGlass} onChange={() => p.onSolidGlass(!p.solidGlass)} />
           <ToggleRow icon={<Contrast size={19} strokeWidth={1.5} />} title="High contrast" tip="Brighter text and more solid panels." on={p.prefs.contrast} onChange={() => p.setPrefs(o => ({ ...o, contrast: !o.contrast }))} />
           {p.showcase && <Row icon={<Clapperboard size={19} strokeWidth={1.5} />} title="Showcase films" tip="Watch Odysseus sail on to the next trial, or the Oracle’s key open a gate. Your voyage is unchanged.">{p.showcase}</Row>}
         </>}
@@ -137,7 +184,7 @@ export function SettingsPanel(p: Props) {
           <div className="gs-connection gl-thin" data-tone={status.tone}>
             <div className="gs-connection-head">
               <span className="gs-connection-state"><i className="gl-dot" aria-hidden="true" /><b>{status.text}</b></span>
-              <button type="button" className="gl-btn" disabled={checking} onClick={p.onCheck}>{checking ? <Loader2 size={16} className="gl-spin" /> : <RefreshCw size={16} strokeWidth={1.6} />}Test connection</button>
+              <GlassButton disabled={checking} onClick={p.onCheck}>{checking ? <Loader2 size={16} className="gl-spin" /> : <RefreshCw size={16} strokeWidth={1.6} />}Test connection</GlassButton>
             </div>
             <p role="status" className="gs-connection-msg">{p.rival.message}</p>
             {online && <dl className="gs-facts">
@@ -147,16 +194,21 @@ export function SettingsPanel(p: Props) {
               <div><dt>Voice</dt><dd>{voiceLabels[p.voiceStatus]}</dd></div>
             </dl>}
           </div>
+          {p.rival.offline && (p.rival.offline.available || p.rival.offline.forced) && <ToggleRow icon={<BotOff size={19} strokeWidth={1.5} />} title="No AI, no internet" on={noAi}
+            onChange={() => { if (p.rival.offline?.available && !checking) p.onAi(noAi); }} disabled={p.rival.offline.forced}
+            sub={p.rival.offline.forced ? "Set in .env" : noAi ? "Every trial starts straight away" : undefined}
+            tip="Play the game directly: no Oracle's question before a trial, no commentary and no Pythia, and nothing leaves this computer. The rivals play by the game's rules as always; the Lotus race and hunt keep their trained rival, which runs in your browser." />}
           {p.rival.offline && (p.rival.offline.available || p.rival.offline.forced) && <ToggleRow icon={<WifiOff size={19} strokeWidth={1.5} />} title="No-internet mode" on={p.rival.offline.on}
-            onChange={() => { if (p.rival.offline?.available && !checking) p.onOffline(!p.rival.offline.on); }} disabled={p.rival.offline.forced}
-            sub={p.rival.offline.forced ? "Set by FARSHORE_OFFLINE in .env" : undefined}
+            onChange={() => { if (p.rival.offline?.available && !checking && !noAi) p.onOffline(!p.rival.offline.on); }} disabled={p.rival.offline.forced || noAi}
+            sub={p.rival.offline.forced ? "Set in .env" : noAi ? "On while the AI is off" : undefined}
             tip="Everything runs on this computer. With Ollama (qwen3:4b-instruct and embeddinggemma:300m) the AI runs here; with no model here, you play without AI: no Oracle's question and no commentary. Kaggle, Colab and accounts are not used." />}
-          <ToggleRow icon={<KeyRound size={19} strokeWidth={1.5} />} title="The Oracle’s key" tip="Answer a question from Homer and the scholars before a trial counts." on={p.oracleOn} onChange={p.onOracle} />
+          <ToggleRow icon={<KeyRound size={19} strokeWidth={1.5} />} title="The Oracle’s key" tip="Answer a question from Homer and the scholars before a trial counts." on={p.oracleOn && !noAi} onChange={p.onOracle} disabled={noAi} sub={noAi ? "No question while the AI is off" : undefined} />
           <details className="gl-disclosure"><summary><Cpu size={17} strokeWidth={1.5} />How to connect a model</summary><ol className="gs-steps">
             <li><b>Colab or Kaggle.</b> Run <code>farshore_model_server.ipynb</code> (the same file in <code>colab/</code> and <code>kaggle/</code>) on a GPU and paste the printed <code>FARSHORE_*</code> lines into <code>.env</code>. Both hosts run the same models, so either can take over when the other fails.</li>
             <li><b>This computer.</b> Install Ollama, run <code>ollama pull qwen3:4b-instruct</code>, set <code>FARSHORE_MODEL_URL=http://127.0.0.1:11434/v1/chat/completions</code> and <code>FARSHORE_MODEL_NAME=qwen3:4b-instruct</code> in <code>.env</code>, then restart the game server.</li>
             <li><b>Online accounts.</b> Add an OpenAI, Groq or OpenRouter connection under Account.</li>
             <li><b>No internet.</b> Turn on No-internet mode above. It needs no change to <code>.env</code>.</li>
+            <li><b>No AI at all.</b> Turn on No AI, no internet above to play every trial straight away.</li>
           </ol></details>
           <p className="gs-note">The Lotus-Eaters race and hunt need no language model: their rival is a trained policy that runs in your browser.</p>
         </>}
@@ -164,7 +216,7 @@ export function SettingsPanel(p: Props) {
         {tab === "about" && <div className="gs-about">
           <p className="gs-about-lead">FARSHORE adapts Homer’s <em>Odyssey</em> into eight trials.</p>
           <p className="gs-note">Progress saves in this browser, or to your account when signed in.</p>
-          <div className="gs-actions"><button type="button" className="gl-btn" onClick={p.onCredits}>Credits</button><a className="gl-btn" href="/story-sources.md" target="_blank" rel="noreferrer">Story &amp; sources</a></div>
+          <div className="gs-actions"><GlassButton onClick={p.onCredits}>Credits</GlassButton><GlassLink href="/story-sources.md" target="_blank" rel="noreferrer">Story &amp; sources</GlassLink></div>
         </div>}
       </div>
     </div>

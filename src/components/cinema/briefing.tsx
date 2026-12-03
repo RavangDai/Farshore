@@ -7,11 +7,13 @@ import { RACE_LAYOUTS } from "../../lib/encounters/lotus-layouts";
 import { fieldNotes } from "../../lib/story/field-notes";
 import { TRIAL_COPY, TRIAL_LOOKS, chapterOf } from "../../lib/cinema/scenes";
 import { ChapterTitle, Cta, DifficultySelect, Drawer, RetryCall, Subtitle, Wordmark } from "./chrome";
-import { LaurelBranch } from "./icons";
+import { GlassLayers } from "../glass/liquid";
 
 export type BriefMode = "story" | "race" | "hunt" | "practice";
 
 const MODE_LABELS: Record<BriefMode, string> = { story: "Story", race: "AI Race", hunt: "Hunt", practice: "Practice" };
+/** The chosen mode sits on a small champagne lens that glides between the four. */
+const TAB_PILL = { refraction: 8, bezel: 0.45, chroma: 0.14, specular: 0.55 };
 
 type Props = {
   id: TrialId;
@@ -54,14 +56,14 @@ export function Briefing(props: Props) {
   const chapter = trials.findIndex(t => t.id === id) + 1;
   return <main className="cn-screen cn-brief" style={{ "--cn-accent": TRIAL_LOOKS[id].accent } as CSSProperties}>
     <header className="cn-topbar"><Wordmark onClick={props.onBack} back />{corner}</header>
-    <section className="cn-brief-panel cn-glass">
+    <section className="cn-brief-panel cn-glass" data-lg="frosted">
+      <GlassLayers preset="frosted" />
       <span className="cn-ceremonial cn-ruled">{chapterOf(id)}</span>
       <ChapterTitle lines={[copy.short]} still={still} headingRef={headingRef} revealKey={id} className="cn-title-brief" />
-      <div className="cn-divider" aria-hidden="true"><i /><LaurelBranch size={16} flip /><LaurelBranch size={16} /><i /></div>
       <p className="cn-objective cn-objective-lead">{copy.objective}</p>
       <div className="cn-tabs cn-segmented" role="tablist" aria-label="How to play this trial">
         {modes.map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className="cn-tab" onClick={() => props.onMode(m)}>
-          {mode === m && <motion.i layoutId="cn-tab-line" className="cn-tab-line" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span>{MODE_LABELS[m]}</span>
+          {mode === m && <motion.i layoutId="cn-tab-line" className="cn-tab-line" data-lg="crystal" data-tint="champagne" aria-hidden="true" transition={{ type: "spring", stiffness: 500, damping: 38 }}><GlassLayers preset="crystal" tune={TAB_PILL} /></motion.i>}<span>{MODE_LABELS[m]}</span>
         </button>)}
       </div>
       <div className="cn-brief-status">{status}</div>

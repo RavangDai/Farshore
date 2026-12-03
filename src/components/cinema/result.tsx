@@ -7,6 +7,7 @@ import type { GameState } from "../../lib/arcade/arcade-runtime";
 import { TRIAL_COPY, TRIAL_LOOKS, chapterOf } from "../../lib/cinema/scenes";
 import { Cta, Drawer, RetryCall, Subtitle, Wordmark } from "./chrome";
 import { LaurelWreath } from "./icons";
+import { GlassLayers } from "../glass/liquid";
 
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
@@ -26,6 +27,7 @@ type Props = {
   recap: { speaker: string; text: string } | "pending" | null;
   /** Why the closing recap did not come; "" when it came or was not asked for. */
   recapError: string;
+  narration?: ReactNode;
   onRetryRecap: () => void;
   details: ReactNode;
   scoreLabel: string;
@@ -48,7 +50,7 @@ function Figure({ value, still, format = (n: number) => Math.round(n).toLocaleSt
     if (!ref.current) return;
     if (still) { ref.current.textContent = format(value); return; }
     const o = { n: 0 };
-    const tween = gsap.to(o, { n: value, duration: 1.4, delay: 0.9, ease: "power2.out", onUpdate: () => { if (ref.current) ref.current.textContent = format(o.n); } });
+    const tween = gsap.to(o, { n: value, duration: 0.72, delay: 0.18, ease: "power2.out", onUpdate: () => { if (ref.current) ref.current.textContent = format(o.n); } });
     return () => { tween.kill(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, still]);
@@ -73,16 +75,17 @@ export function ResultScreen(p: Props) {
           .from(".cn-wreath-leaf", { scale: 0, opacity: 0, transformOrigin: "center", duration: 0.6, stagger: 0.035, ease: "back.out(2)" }, "<0.25")
           .from(".cn-result-medal", { opacity: 0, scale: 0.6, duration: 0.8, ease: "back.out(1.8)" }, "<0.4");
       }
-      tl.from(".cn-result-label", { opacity: 0, y: 10, duration: 0.8 }, tone === "victory" ? "<0.1" : 0.3)
-        .from(".cn-result-title", { opacity: 0, y: 24, letterSpacing: tone === "victory" ? "0.3em" : "0.06em", filter: "blur(8px)", duration: 1.3 }, "<0.1")
-        .fromTo(".cn-result-line, .cn-result-stats > *, .cn-result-actions > *", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.8, stagger: 0.08, clearProps: "opacity,transform" }, "<0.5");
+      tl.from(".cn-result-label", { opacity: 0, y: 6, duration: 0.25 }, 0)
+        .from(".cn-result-title", { opacity: 0, y: 10, duration: 0.42 }, 0.08)
+        .fromTo(".cn-result-line, .cn-result-stats > *", { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.34, stagger: 0.03, clearProps: "opacity,transform" }, 0.11);
     }, root);
     return () => ctx.revert();
   }, [still, tone]);
   const recap = p.recap && p.recap !== "pending" ? p.recap : null;
   return <main ref={root} className="cn-screen cn-result" data-tone={tone} style={{ "--cn-accent": TRIAL_LOOKS[id].accent } as CSSProperties}>
     <header className="cn-topbar"><Wordmark onClick={p.onMenu} />{p.corner}</header>
-    <section className="cn-result-core cn-glass">
+    <section className="cn-result-core cn-glass" data-lg="frosted">
+      <GlassLayers preset="frosted" />
       {tone === "victory" && <div className="cn-result-crown" data-medal={medal ?? undefined}><LaurelWreath size={190} /><span className="cn-result-medal">{medal ? `${medal}` : ""}</span></div>}
       <span className="cn-ceremonial cn-result-label">{chapterOf(id)} · {copy.short}</span>
       <h1 ref={p.headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-result-title">{title}</h1>
@@ -107,9 +110,10 @@ export function ResultScreen(p: Props) {
         </div>
       </div>
     </section>
+    <div className="cn-result-narration">{p.narration}
     {p.recap === "pending" ? <Subtitle speaker="The bard" text={null} />
       : recap ? <Subtitle speaker={recap.speaker} text={recap.text} action={<button type="button" className="cn-hear" onClick={p.onHear} aria-label="Hear it again"><Volume2 size={16} strokeWidth={1.5} /></button>} />
-      : p.recapError && <Subtitle notice speaker="Commentary" text={`The round’s closing line did not arrive. ${p.recapError}`} action={<RetryCall onClick={p.onRetryRecap} label="Ask the model for the closing line again" />} />}
+      : p.recapError && <Subtitle notice speaker="Commentary" text={`The round’s closing line did not arrive. ${p.recapError}`} action={<RetryCall onClick={p.onRetryRecap} label="Ask the model for the closing line again" />} />}</div>
     <Drawer open={details} title={won ? "How the round went" : "What happened"} onClose={() => setDetails(false)} wide>{p.details}</Drawer>
   </main>;
 }

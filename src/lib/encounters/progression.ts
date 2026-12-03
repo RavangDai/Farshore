@@ -83,8 +83,12 @@ export const LOTUS = {
   wardens: [[2, 2, 2], [2, 2, 3], [3, 3, 3]] as ByTier,
   /** Steps a warden keeps hunting after losing you. */
   memorySteps: [[0, 1, 2], [4, 4, 5], [8, 9, 10]] as ByTier,
-  /** How long a moly flower wards you, ms. */
-  molyMs: [[14000, 14000, 14000], [10000, 10000, 10000], [7000, 7000, 7000]] as ByTier,
+  /**
+   * How long a moly flower wards you, ms. Short on purpose: a garden takes a
+   * direct player 15-20 s, and the old 14/10/7 s ward covered most of it, so
+   * Odysseus could walk straight between the wardens (2026-12-02).
+   */
+  molyMs: [[6000, 5000, 4000], [4000, 3500, 3000], [3000, 2500, 2000]] as ByTier,
 };
 /** The garden the PPO rival was trained and evaluated in. Never ramped. */
 export const LOTUS_TRAINED = { guardStepMs: [1050, 780, 600], chaseRange: [0, 7, 7], molyMs: 14000 } as const;
@@ -165,7 +169,7 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
       { key: "chaseRange", label: "Chase range", unit: "steps", harder: "higher", table: LOTUS.chaseRange, note: "How near, walking the paths, you must come before a warden gives chase. Hedges block its senses.", limit: 14, integer: true },
       { key: "wardens", label: "Wardens", unit: "", harder: "higher", table: LOTUS.wardens, note: "Wardens in the garden. A third rises from the far ruins on Medium's last sailor.", limit: 3, integer: true },
       { key: "memorySteps", label: "Chase memory", unit: "steps", harder: "higher", table: LOTUS.memorySteps, note: "How many steps a warden keeps hunting after you slip out of range.", limit: 12, integer: true },
-      { key: "molyMs", label: "Moly ward", unit: "ms", harder: "lower", table: LOTUS.molyMs, note: "How long a moly flower keeps the wardens off you.", limit: 5000 },
+      { key: "molyMs", label: "Moly ward", unit: "ms", harder: "lower", table: LOTUS.molyMs, note: "How long a moly flower keeps the wardens off you: enough to slip past one warden, not to walk through the garden.", limit: 1500 },
     ],
   },
   cyclops: {

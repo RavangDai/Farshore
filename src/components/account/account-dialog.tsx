@@ -9,6 +9,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { GlassDialog, Segmented, Switch } from "../glass/glass";
 import { providerDetails, type ModelProvider, type ModelSettings } from "../../lib/online/ai-account";
 import type { OnlinePlayer } from "../../lib/online/online";
+import { GlassButton, GlassInput } from "../glass/liquid";
 
 export type AuthView = "login" | "signup" | "recover";
 export type Tone = "ok" | "warn" | "err";
@@ -30,8 +31,9 @@ export function CompassEmblem({ size = 64 }: { size?: number }) {
   </svg>;
 }
 
+/** A labelled field in a recessed glass well (liquid.tsx GlassInput): the rim bends, the text stays crisp; one short line when it is wrong. */
 function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
-  return <label className="gl-field ga-field"><span>{label}</span><span className="gl-input" data-invalid={error ? "" : undefined}>{children}</span>{error && <p className="gl-error" role="alert">{error}</p>}</label>;
+  return <GlassInput label={label} error={error} className="ga-field">{children}</GlassInput>;
 }
 
 function PasswordInput({ value, onChange, autoComplete, minLength, disabled, invalid, placeholder, required = true }: { value: string; onChange: (v: string) => void; autoComplete: string; minLength?: number; disabled?: boolean; invalid?: boolean; placeholder?: string; required?: boolean }) {
@@ -109,14 +111,14 @@ export function AccountDialog(p: AccountDialogProps) {
   const title = p.player ? "Your account" : copy.title;
 
   return <div data-skin="cinema" className="ga-root">
-    <GlassDialog open={p.open} onClose={p.onClose} title={title} label={title} width={p.player ? 560 : 500} showTitle={false} className="ga-dialog" initialFocus={p.player ? undefined : "input"}>
-      <button type="button" className="gl-icon ga-close" onClick={p.onClose} aria-label="Close"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button>
+    <GlassDialog open={p.open} onClose={p.onClose} title={title} label={title} width={p.player ? 500 : 420} showTitle={false} className="ga-dialog" initialFocus={p.player ? undefined : "input"}>
+      <GlassButton size="icon" variant="smoked" className="ga-close" onClick={p.onClose} aria-label="Close"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></GlassButton>
       <div className="ga-body">
         <header className="ga-head">
-          <CompassEmblem size={p.player ? 46 : 58} />
+          <CompassEmblem size={42} />
           <span className="ga-wordmark">FARSHORE</span>
           <h2>{title}</h2>
-          {!p.player && <p className="ga-lead">{copy.lead}</p>}
+          {!p.player && p.view !== "login" && <p className="ga-lead">{copy.lead}</p>}
         </header>
 
         {p.player ? <>
@@ -126,10 +128,10 @@ export function AccountDialog(p: AccountDialogProps) {
             <p className="ga-note">Arcade progress is saved to your account. Earlier game modes keep their progress on this device.</p>
             {p.message && <div className="gl-banner" data-tone={p.tone} role="status"><i className="gl-dot" aria-hidden="true" /><p>{p.message}</p></div>}
             <div className="ga-actions">
-              {p.canImport && <button type="button" className="gl-btn" onClick={p.onImport}>Bring this device’s voyage</button>}
-              {p.status === "pending" && <button type="button" className="gl-btn" onClick={p.onRetry}><RefreshCw size={16} strokeWidth={1.6} />Retry online save</button>}
-              {p.status === "conflict" && <button type="button" className="gl-btn" onClick={p.onReload}>Load latest online voyage</button>}
-              <button type="button" className="gl-btn" disabled={p.busy} onClick={p.onSignOut}>{p.busy ? <Loader2 size={16} className="gl-spin" /> : <LogOut size={16} strokeWidth={1.6} />}{p.busy ? "Signing out…" : "Sign out"}</button>
+              {p.canImport && <GlassButton onClick={p.onImport}>Bring this device’s voyage</GlassButton>}
+              {p.status === "pending" && <GlassButton onClick={p.onRetry}><RefreshCw size={16} strokeWidth={1.6} />Retry online save</GlassButton>}
+              {p.status === "conflict" && <GlassButton onClick={p.onReload}>Load latest online voyage</GlassButton>}
+              <GlassButton disabled={p.busy} onClick={p.onSignOut}>{p.busy ? <Loader2 size={16} className="gl-spin" /> : <LogOut size={16} strokeWidth={1.6} />}{p.busy ? "Signing out…" : "Sign out"}</GlassButton>
             </div>
           </div> : <form className="ga-section" onSubmit={p.onSaveAi}>
             <p className="ga-note">Add your provider and model. Your model writes the Oracle’s questions and the commentary.</p>
@@ -141,14 +143,14 @@ export function AccountDialog(p: AccountDialogProps) {
             <div className="ga-switch-row"><span>Use this connection<small>{p.provider === "ollama" ? "Ollama must be running on this computer." : "Your key is encrypted on the server and never sent back to the browser. Your provider bills the usage."}</small></span><Switch on={p.enabled} onChange={() => p.setEnabled(!p.enabled)} label="Use this connection" disabled={p.aiBusy} /></div>
             {p.aiMessage && <div className="gl-banner" role="status"><i className="gl-dot" aria-hidden="true" /><p>{p.aiMessage}</p></div>}
             <div className="ga-actions">
-              <button className="gl-btn-gold" disabled={p.aiBusy}>{p.aiBusy ? "Working…" : "Save connection"}</button>
-              <button type="button" className="gl-btn" disabled={p.aiBusy || !p.settings} onClick={p.onCheckAi}><RefreshCw size={16} strokeWidth={1.6} />Check</button>
+              <GlassButton variant="primary" type="submit" disabled={p.aiBusy}>{p.aiBusy ? "Working…" : "Save connection"}</GlassButton>
+              <GlassButton disabled={p.aiBusy || !p.settings} onClick={p.onCheckAi}><RefreshCw size={16} strokeWidth={1.6} />Check</GlassButton>
               {p.settings && <button type="button" className="gl-link ga-remove" disabled={p.aiBusy} onClick={p.onRemoveAi}><Trash2 size={15} strokeWidth={1.6} />Remove</button>}
             </div>
           </form>}
         </> : <>
           {!p.configured && <div className="gl-banner" data-tone="warn" role="status"><i className="gl-dot" aria-hidden="true" /><p>Accounts are being set up. You can play on this device now.</p></div>}
-          {p.configured && p.methods.google && p.view !== "recover" && <button type="button" className="gl-btn ga-google" disabled={p.busy} onClick={p.onGoogle}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>Continue with Google</button>}
+          {p.configured && p.methods.google && p.view !== "recover" && <GlassButton className="ga-google" disabled={p.busy} onClick={p.onGoogle}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>Continue with Google</GlassButton>}
           {(p.methods.email || !p.configured) && <form className="ga-form" onSubmit={submit} noValidate>
             {p.view === "signup" && <Field label="Display name" error={nameError}><input required minLength={2} maxLength={40} autoComplete="nickname" value={p.displayName} onBlur={() => touch("name")} onChange={e => p.setDisplayName(e.target.value)} disabled={p.busy} aria-invalid={!!nameError || undefined} /></Field>}
             <Field label="Email" error={emailError}><input type="email" required autoComplete="email" maxLength={254} value={p.email} onBlur={() => touch("email")} onChange={e => p.setEmail(e.target.value)} disabled={p.busy} aria-invalid={!!emailError || undefined} /></Field>
@@ -156,13 +158,13 @@ export function AccountDialog(p: AccountDialogProps) {
               <PasswordInput value={p.password} onChange={v => { p.setPassword(v); if (p.view === "signup" && v.length >= 12) touch("password"); }} autoComplete={p.view === "signup" ? "new-password" : "current-password"} minLength={p.view === "signup" ? 12 : 1} disabled={p.busy} invalid={!!passwordError} placeholder={p.view === "signup" ? "At least 12 characters" : undefined} />
             </Field>}
             {p.message && <div className="gl-banner" data-tone={p.tone} role={p.tone === "err" ? "alert" : "status"}><i className="gl-dot" aria-hidden="true" /><p>{p.message}</p></div>}
-            <button className="gl-btn-gold ga-submit" disabled={p.busy || !p.configured}>{p.busy ? <><Loader2 size={18} className="gl-spin" />{copy.busy}</> : copy.submit}</button>
+            <GlassButton variant="primary" className="ga-submit" type="submit" disabled={p.busy || !p.configured}>{p.busy ? <><Loader2 size={18} className="gl-spin" />{copy.busy}</> : copy.submit}</GlassButton>
           </form>}
           <div className="ga-links">
             {p.view === "login" ? <><button type="button" className="gl-link" onClick={() => switchView("signup")}>Create account</button><i aria-hidden="true" /><button type="button" className="gl-link" onClick={() => switchView("recover")}>Forgot password?</button></>
               : <button type="button" className="gl-link" onClick={() => switchView("login")}>Back to sign in</button>}
           </div>
-          <button type="button" className="gl-btn ga-guest" onClick={p.onClose}>Continue as guest</button>
+          <GlassButton className="ga-guest" onClick={p.onClose}>Continue as guest</GlassButton>
         </>}
       </div>
     </GlassDialog>

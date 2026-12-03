@@ -11,6 +11,7 @@ import { encounterCue, fieldNotes } from "../../lib/story/field-notes";
 import { ART } from "../../lib/art";
 import type { InspectorMode } from "../ai/ai-inspector";
 import { SigilGlyph } from "../cinema/icons";
+import { GlassLayers, HUD_GLASS } from "../glass/liquid";
 
 function Hearts({ lives, max }: { lives: number; max: number }) {
   return (
@@ -154,7 +155,7 @@ export function ArcadeHUD({
               <Brain size={17} />
             </button>
           )}
-          <button className="hud2-btn" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)">
+          <button className="hud2-btn" data-lg="crystal" data-tint="smoked" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)"><GlassLayers preset="crystal" tune={HUD_GLASS} />
             <Pause size={17} fill="currentColor" strokeWidth={1} />
           </button>
         </div>
@@ -268,7 +269,7 @@ function SongHUD({
             <Brain size={17} />
           </button>
         )}
-        <button className="hud2-btn" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)">
+        <button className="hud2-btn" data-lg="crystal" data-tint="smoked" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)"><GlassLayers preset="crystal" tune={HUD_GLASS} />
           <Pause size={17} fill="currentColor" strokeWidth={1} />
         </button>
       </div>
@@ -365,7 +366,7 @@ function StraitHUD({
             <Brain size={17} />
           </button>
         )}
-        <button className="hud2-btn" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)">
+        <button className="hud2-btn" data-lg="crystal" data-tint="smoked" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)"><GlassLayers preset="crystal" tune={HUD_GLASS} />
           <Pause size={17} fill="currentColor" strokeWidth={1} />
         </button>
       </div>

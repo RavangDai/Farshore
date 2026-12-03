@@ -7,9 +7,11 @@ import { CHECKPOINTS, DELPHI, MAP_ART, MARKER_ART, ROUTE, markerStateLabel, mark
 import { QUALITY_BUDGET, type Quality } from "../../lib/cinema/quality";
 import { TRIAL_COPY, TRIAL_LOOKS, chapterOf } from "../../lib/cinema/scenes";
 import { AmbientFx } from "./ambient-fx";
+import { FADED, SHOWN } from "../glass/glass";
 import { Cta, Wordmark } from "./chrome";
 import { DelphicE } from "../delphi/ornaments";
 import { Helmet, LaurelBranch } from "./icons";
+import { GlassButton, GlassLayers } from "../glass/liquid";
 
 type Props = {
   save: ArcadeSave;
@@ -41,12 +43,16 @@ function statusOf(state: MarkerState, record: ArcadeSave["records"][TrialId]): s
   return state === "locked" ? "Locked" : null;
 }
 
+/** The progress plaque: a slab of smoked glass, gently curved. */
+const PLAQUE = { refraction: 10, bezel: 0.5, chroma: 0.14, specular: 0.5 };
+
 /**
  * The voyage chart: the painted map in a stage with its exact 1672:941 ratio,
  * the sample sea route over it, and one real button per checkpoint at the
  * layout's anchors. Art, route, effects and markers share the stage, so any
  * crop or pan moves them together and the markers never drift off their islands.
  */
+
 export function VoyageMap({ save, selected, quality, still, corner, headingRef, onSelect, onEnter, onTrials, onMenu, onOracle, awaiting }: Props) {
   const states = markerStates(save);
   const index = ROUTE.indexOf(selected), copy = TRIAL_COPY[selected];
@@ -122,13 +128,14 @@ export function VoyageMap({ save, selected, quality, still, corner, headingRef, 
         <Wordmark onClick={onMenu} />
         <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1}>Voyage map</h1>
       </div>
-      <div className="cn-topbar-right"><button type="button" className="cn-ghost" onClick={onTrials}><Helmet size={18} /><span>Trials</span></button>{corner}</div>
+      <div className="cn-topbar-right"><GlassButton variant="smoked" className="cn-ghost" onClick={onTrials}><Helmet size={18} /><span>Trials</span></GlassButton>{corner}</div>
     </header>
 
-    <p className="cn-map-progress cn-glass" aria-label={`${cleared} of 8 trials cleared`}><LaurelBranch size={22} /><span>{cleared} / 8 trials</span><LaurelBranch size={22} flip /></p>
+    <p className="cn-map-progress cn-glass" data-lg="crystal" data-tint="smoked" aria-label={`${cleared} of 8 trials cleared`}><GlassLayers preset="crystal" tune={PLAQUE} /><LaurelBranch size={22} /><span>{cleared} / 8 trials</span><LaurelBranch size={22} flip /></p>
 
     <AnimatePresence mode="wait">
-      {atDelphi ? <motion.aside key="delphi" className="cn-map-panel cn-glass" aria-live="polite" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+      {atDelphi ? <motion.aside key="delphi" className="cn-map-panel cn-glass" data-lg="frosted" data-lg-fade="" aria-live="polite" initial={{ ...FADED, y: 14 }} animate={{ ...SHOWN, y: 0 }} exit={{ ...FADED, y: -8 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+        <GlassLayers preset="frosted" />
         <img className="cn-map-panel-art" src="/art/oracle/temple-card.webp" alt="" style={{ objectPosition: "50% 22%" }} />
         <div className="cn-map-panel-body">
           <h2>Oracle of Delphi</h2>
@@ -136,7 +143,8 @@ export function VoyageMap({ save, selected, quality, still, corner, headingRef, 
           {awaiting > 0 && <p className="cn-map-panel-status">{awaiting} {awaiting === 1 ? "prophecy awaits" : "prophecies await"} trial</p>}
           <Cta onClick={onOracle} className="cn-cta-enter" wide>Enter temple</Cta>
         </div>
-      </motion.aside> : <motion.aside key={selected} className="cn-map-panel cn-glass" aria-live="polite" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+      </motion.aside> : <motion.aside key={selected} className="cn-map-panel cn-glass" data-lg="frosted" data-lg-fade="" aria-live="polite" initial={{ ...FADED, y: 14 }} animate={{ ...SHOWN, y: 0 }} exit={{ ...FADED, y: -8 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+        <GlassLayers preset="frosted" />
         <img className="cn-map-panel-art" src={envCard(selected)} alt="" style={{ objectPosition: `${ENVIRONMENTS[selected].card}% 50%` }} />
         <div className="cn-map-panel-body">
           <h2>{copy.short}</h2>

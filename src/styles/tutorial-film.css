@@ -1,48 +1,93 @@
-/* A trial's narrated "How to play" (components/play/tutorial-film.tsx).
-   Letterbox bars over the live demonstration: the trial's name above, the
-   bard's line and the keys he is teaching below. The one bold thing is the
-   keycaps going down with the demonstration; everything else stays black,
-   quiet and out of the way of the game. */
+/* A trial's narrated "How to play" (components/play/tutorial-film.tsx), played
+   before every round. It opens on black: the letterbox is closed, light draws
+   along its seam and the trial's name rises out of the dark. The bars part on
+   the live demonstration with a flash of light, and the camera takes a shot
+   for each of the bard's lines (shotFor in lib/arcade/tutorial.ts). After
+   "Your turn." the words stand alone in the frame, then the bars leave. A
+   skip closes the bars to black before the cut. Grain and a vignette keep the
+   whole of it looking like film; the keycaps going down stay the one bold
+   thing on screen while the bard teaches. */
 
 .cn-app .fs-tut {
   --film-top: clamp(40px, 7.6%, 56px);
   --film-low: clamp(96px, 18%, 124px);
   --film-ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+  --part-ease: cubic-bezier(0.7, 0, 0.18, 1);
+  --gold-light: #f6d68e;
   position: absolute;
   inset: 0;
   z-index: 45;
+  overflow: hidden;
   pointer-events: none;
   outline: none;
   color: var(--gl-text);
 }
 .cn-app .fs-tut :is(button, a) { pointer-events: auto; }
 
-/* The bars: true black, sliding in from the frame's edges and back out at the end. */
-.cn-app .fs-tut-bar { position: absolute; left: 0; right: 0; background: #000; }
-.cn-app .fs-tut-top {
+/* The bars: true black. Closed, they meet in the middle of the frame (the title, and a skip's cut to black); open, they frame the film; at the end they leave by the frame's edges. */
+.cn-app .fs-tut-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: #000;
+  transition: height 1s var(--part-ease), transform 0.7s var(--film-ease);
+}
+.cn-app .fs-tut-top { top: 0; height: var(--film-top); }
+.cn-app .fs-tut-low { bottom: 0; height: var(--film-low); }
+.cn-app .fs-tut:is([data-act="title"], [data-act="cut"]) .fs-tut-bar { height: calc(50% + 1px); }
+.cn-app .fs-tut[data-act="cut"] .fs-tut-bar { transition: height 0.42s cubic-bezier(0.55, 0, 0.7, 1); }
+.cn-app .fs-tut[data-act="out"] .fs-tut-top { transform: translateY(-100%); }
+.cn-app .fs-tut[data-act="out"] .fs-tut-low { transform: translateY(100%); }
+
+/* A hairline of light along each bar's inner edge, brighter while a move is shown. */
+.cn-app .fs-tut-top::after,
+.cn-app .fs-tut-low::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 4%, rgba(246, 214, 142, 0.42) 50%, transparent 96%);
+  opacity: 0.55;
+  transition: opacity 0.5s;
+}
+.cn-app .fs-tut-top::after { bottom: 0; }
+.cn-app .fs-tut-low::before { top: 0; }
+.cn-app .fs-tut[data-focus] .fs-tut-top::after,
+.cn-app .fs-tut[data-focus] .fs-tut-low::before { opacity: 1; }
+.cn-app .fs-tut:is([data-act="title"], [data-act="cut"]) .fs-tut-top::after,
+.cn-app .fs-tut:is([data-act="title"], [data-act="cut"]) .fs-tut-low::before { opacity: 0; transition-duration: 0.15s; }
+
+/* A new line: light runs along the subtitle bar's edge. */
+.cn-app .fs-tut-sweep {
+  position: absolute;
   top: 0;
+  left: 0;
+  z-index: 1;
+  width: 38%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #fff1c8 50%, transparent);
+  box-shadow: 0 0 12px 1px rgba(246, 214, 142, 0.65);
+  animation: fs-tut-sweep 1.5s var(--film-ease) both;
+}
+
+/* The top bar's title and the line marks, pinned to the frame's edge however tall the bar is. */
+.cn-app .fs-tut-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   height: var(--film-top);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 16px;
   padding: 0 clamp(14px, 2vw, 26px);
-  animation: fs-tut-top-in 0.8s var(--film-ease) both;
+  transition: opacity 0.6s 0.4s;
 }
-.cn-app .fs-tut-low {
-  bottom: 0;
-  height: var(--film-low);
-  display: grid;
-  grid-template-columns: minmax(0, 760px);
-  justify-content: center;
-  align-items: center;
-  column-gap: clamp(20px, 3vw, 40px);
-  padding: 0 clamp(16px, 3vw, 40px);
-  animation: fs-tut-low-in 0.8s var(--film-ease) both;
-}
-.cn-app .fs-tut-low[data-keys] { grid-template-columns: auto minmax(0, 620px); }
-.cn-app .fs-tut[data-ending] .fs-tut-top { animation: fs-tut-top-out 0.7s var(--film-ease) both; }
-.cn-app .fs-tut[data-ending] .fs-tut-low { animation: fs-tut-low-out 0.7s var(--film-ease) both; }
+.cn-app .fs-tut:is([data-act="title"], [data-act="cut"]) .fs-tut-head { opacity: 0; transition: opacity 0.15s; }
 
 .cn-app .fs-tut-name { display: flex; align-items: baseline; gap: 12px; min-width: 0; margin: 0; white-space: nowrap; }
 .cn-app .fs-tut-name em { color: var(--gl-gold-hi); font: italic 500 17px/1 var(--gl-serif); }
@@ -54,8 +99,12 @@
 .cn-app .fs-tut-beats li[data-state="done"] { background: rgba(244, 222, 168, 0.7); }
 .cn-app .fs-tut-beats li[data-state="now"] { background: var(--gl-gold-hi); box-shadow: 0 0 10px rgba(244, 210, 140, 0.7); }
 
+/* Skip: on screen from the first frame, in the top bar's corner. */
 .cn-app .fs-tut-skip {
-  justify-self: end;
+  position: absolute;
+  top: calc(var(--film-top) / 2);
+  right: clamp(14px, 2vw, 26px);
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -63,31 +112,52 @@
   padding: 0 6px 0 14px;
   border: 1px solid rgba(244, 234, 214, 0.22);
   border-radius: 999px;
-  background: transparent;
+  background: rgba(0, 0, 0, 0.35);
   color: var(--gl-text-2);
   font: 500 13.5px/1 var(--gl-ui);
   cursor: pointer;
-  transition: color 0.2s, border-color 0.2s, background 0.2s;
+  transform: translateY(-50%);
+  transition: color 0.2s, border-color 0.2s, background 0.2s, opacity 0.3s;
 }
 .cn-app .fs-tut-skip:hover { border-color: rgba(244, 222, 168, 0.6); background: rgba(244, 222, 168, 0.08); color: var(--gl-text); }
 .cn-app .fs-tut-skip:focus-visible { outline: 2px solid var(--gl-gold-hi); outline-offset: 2px; }
 .cn-app .fs-tut-skip kbd { padding: 4px 7px; border-radius: 999px; background: rgba(244, 234, 214, 0.12); color: var(--gl-text-2); font: 600 11px/1 var(--gl-ui); }
+.cn-app .fs-tut:is([data-act="out"], [data-act="cut"]) .fs-tut-skip { opacity: 0; pointer-events: none; }
 
-/* The bard's line: a subtitle, set like a film's. */
+/* The subtitle bar: the bard's line, and the keys he is teaching. */
+.cn-app .fs-tut-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--film-low);
+  display: grid;
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+  align-items: center;
+  column-gap: clamp(20px, 3vw, 40px);
+  padding: 0 clamp(16px, 3vw, 40px);
+}
+.cn-app .fs-tut-foot[data-keys] { grid-template-columns: auto minmax(0, 620px); }
+
+/* The bard's line, set like a film's subtitle: its words rise into place one after another. */
 .cn-app .fs-tut-line {
   margin: 0;
   color: #f6eedd;
   font: 500 clamp(19px, 2.9vh, 25px)/1.3 var(--gl-serif);
   text-align: center;
   text-wrap: balance;
-  animation: fs-tut-line-in 0.5s ease-out both;
 }
-.cn-app .fs-tut-low[data-keys] .fs-tut-line { text-align: left; }
+.cn-app .fs-tut-foot[data-keys] .fs-tut-line { text-align: left; }
 /* Subtitles off: a line that is heard is not also written (screen readers still get it). */
 .cn-app .fs-tut-line[data-quiet] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* Type that rises: each word (or a title's letter) comes up out of a blur, one after another. */
+.cn-app .fs-tut-word { display: inline-block; white-space: nowrap; }
+.cn-app .fs-tut-rise { display: inline-block; animation: fs-tut-rise 0.75s var(--film-ease) both; animation-delay: calc(var(--i) * var(--step)); }
+
 /* The keys being taught: real keycaps, ivory, with a side to them. */
-.cn-app .fs-tut-keys { display: flex; align-items: flex-end; gap: 18px; animation: fs-tut-line-in 0.45s ease-out both; }
+.cn-app .fs-tut-keys { display: flex; align-items: flex-end; gap: 18px; animation: fs-tut-keys-in 0.55s var(--film-ease) both; }
 .cn-app .fs-tut-group { display: grid; justify-items: center; gap: 13px; }
 .cn-app .fs-tut-group small { color: var(--gl-text-2); font: 500 12.5px/1 var(--gl-ui); }
 .cn-app .fs-tut-caps { display: flex; gap: 7px; }
@@ -126,37 +196,148 @@
 .cn-app .fs-tut-keys kbd[data-you] { --ring: #8fd6e2; animation: fs-cap-down 0.5s ease-out; }
 .cn-app .fs-tut-keys kbd:is([data-down], [data-you])::after { animation: fs-cap-ring 0.6s ease-out; }
 
-/* The title, before the first line. */
+/* The title on black: "How to play" above the seam where the bars meet, the trial's name below it, gold dust rising out of the gap. */
 .cn-app .fs-tut-title {
   position: absolute;
-  inset: var(--film-top) 0 var(--film-low);
+  inset: 0;
+  z-index: 2;
   display: grid;
-  place-content: center;
+  grid-template-rows: 1fr auto 1fr;
   justify-items: center;
-  gap: 10px;
-  background: radial-gradient(ellipse 60% 45% at 50% 50%, rgba(0, 0, 0, 0.62), transparent 75%);
-  animation: fs-tut-title 2.2s ease-out both;
+  transition: opacity 0.4s ease-in, transform 1s var(--part-ease);
 }
-.cn-app .fs-tut-title em { color: var(--gl-gold-hi); font: italic 500 clamp(20px, 3.2vh, 26px)/1 var(--gl-serif); }
-.cn-app .fs-tut-title b { color: #fbf3e2; font: 500 clamp(32px, 6.4vh, 54px)/1.05 var(--gl-title); text-align: center; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.7); animation: fs-tut-track 2.2s var(--film-ease) both; }
+.cn-app .fs-tut[data-act="film"] .fs-tut-title { opacity: 0; transform: scale(1.05); }
+.cn-app .fs-tut-title em {
+  align-self: end;
+  margin-bottom: clamp(14px, 2.6vh, 24px);
+  color: var(--gl-gold-hi);
+  font: italic 500 clamp(18px, 2.9vh, 25px)/1 var(--gl-serif);
+  letter-spacing: 0.08em;
+}
+.cn-app .fs-tut-title em .fs-tut-rise { animation-delay: calc(0.15s + var(--i) * var(--step)); }
+.cn-app .fs-tut-title b {
+  align-self: start;
+  max-width: 92%;
+  margin-top: clamp(16px, 2.8vh, 26px);
+  color: #fbf3e2;
+  font: 500 clamp(34px, 6.8vh, 60px)/1.08 var(--gl-title);
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-shadow: 0 0 30px rgba(246, 214, 142, 0.28), 0 2px 18px rgba(0, 0, 0, 0.9);
+}
+.cn-app .fs-tut-title b .fs-tut-rise { animation-name: fs-tut-letter; animation-duration: 0.9s; animation-delay: calc(0.6s + var(--i) * var(--step)); }
+/* The seam: light drawn out from the middle along the gap between the closed bars, which bursts as they part. */
+.cn-app .fs-tut-seam {
+  display: block;
+  width: min(620px, 70vw);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(246, 214, 142, 0.85) 28%, #fff6dc 50%, rgba(246, 214, 142, 0.85) 72%, transparent);
+  box-shadow: 0 0 16px 2px rgba(246, 214, 142, 0.5);
+  animation: fs-tut-seam 1.3s 0.3s var(--film-ease) both;
+}
+.cn-app .fs-tut[data-act="film"] .fs-tut-seam { animation: fs-tut-seam-burst 0.45s ease-out both; }
+.cn-app .fs-tut-motes { position: absolute; inset: 0; overflow: hidden; }
+.cn-app .fs-tut-motes i {
+  position: absolute;
+  top: 50%;
+  border-radius: 50%;
+  background: var(--gold-light);
+  box-shadow: 0 0 6px 1px rgba(246, 214, 142, 0.7);
+  opacity: 0;
+  animation: fs-tut-mote linear infinite both;
+}
 
-/* The frame darkens at its edges; a demonstrated move draws it in. */
-.cn-app .fs-tut-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 78% 70% at 50% 46%, transparent 58%, rgba(0, 0, 0, 0.55) 100%); transition: opacity 0.6s; }
+/* The bars part: light spills out of the seam over the frame. */
+.cn-app .fs-tut-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(ellipse 72% 20% at 50% 50%, rgba(255, 241, 206, 0.6), rgba(246, 214, 142, 0.18) 45%, transparent 72%);
+  animation: fs-tut-flash 1s ease-out both;
+}
+
+/* "Your turn": stamped into the middle of the frame across a streak of light, then gone with the bars. */
+.cn-app .fs-tut-finale {
+  position: absolute;
+  inset: var(--film-top) 0 var(--film-low);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse 52% 38% at 50% 50%, rgba(0, 0, 0, 0.6), transparent 78%);
+  animation: fs-tut-fade 0.45s ease-out both;
+  transition: opacity 0.5s, transform 0.7s var(--film-ease);
+}
+.cn-app .fs-tut[data-act="out"] .fs-tut-finale { opacity: 0; transform: scale(1.06); }
+.cn-app .fs-tut-finale b {
+  grid-area: 1 / 1;
+  color: #fff7e4;
+  font: 500 clamp(46px, 9.5vh, 88px)/1 var(--gl-title);
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 36px rgba(246, 214, 142, 0.5), 0 2px 20px rgba(0, 0, 0, 0.85);
+}
+.cn-app .fs-tut-finale b .fs-tut-rise { animation-name: fs-tut-stamp; animation-duration: 0.7s; }
+.cn-app .fs-tut-flare {
+  grid-area: 1 / 1;
+  width: min(980px, 92vw);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(246, 214, 142, 0.5) 25%, #fff3d2 50%, rgba(246, 214, 142, 0.5) 75%, transparent);
+  box-shadow: 0 0 24px 3px rgba(246, 214, 142, 0.55);
+  animation: fs-tut-flare 1.3s 0.2s var(--film-ease) both;
+}
+
+/* Film: grain over the whole frame, and edges that darken; a demonstrated move draws them in. */
+.cn-app .fs-tut-grain {
+  position: absolute;
+  inset: -48px;
+  z-index: 4;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") repeat;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  animation: fs-tut-grain 0.8s steps(1, end) infinite;
+}
+.cn-app .fs-tut-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 78% 70% at 50% 46%, transparent 58%, rgba(0, 0, 0, 0.55) 100%); transition: opacity 0.6s, background 0.6s; }
 .cn-app .fs-tut[data-focus] .fs-tut-vignette { background: radial-gradient(ellipse 62% 56% at 50% 46%, transparent 48%, rgba(0, 0, 0, 0.68) 100%); }
-.cn-app .fs-tut[data-ending] .fs-tut-vignette { opacity: 0; }
+.cn-app .fs-tut[data-act="out"] .fs-tut-vignette { opacity: 0; }
 
-/* The camera: a slow push in over the film, and a short one on each demonstrated move. */
-.cn-app .fs-arena[data-film] { transform-origin: 50% 46%; animation: fs-tut-push 40s cubic-bezier(0.25, 0.1, 0.25, 1) both; transition: transform 0.9s var(--film-ease, ease-out); }
-.cn-app .fs-arena[data-film][data-focus] { transform: scale(1.045); transition-duration: 0.45s; }
+/* The camera on the demonstration (a trial's arena, the race's boards, the hunt's field; set from shotFor): a slow move to each line's shot, a short push on each demonstrated move, and a focus pull as the bars part. */
+.cn-app [data-film] {
+  transform-origin: 50% 46%;
+  scale: var(--shot-s, 1);
+  translate: var(--shot-x, 0) var(--shot-y, 0);
+  transition:
+    scale 3.6s cubic-bezier(0.45, 0, 0.2, 1),
+    translate 3.6s cubic-bezier(0.45, 0, 0.2, 1),
+    transform 0.9s cubic-bezier(0.2, 0.75, 0.2, 1);
+  animation: fs-tut-reveal 1.5s ease-out var(--film-part, 2300ms) forwards;
+}
+/* Small on top of the shot, so text the scene draws near its edges stays in frame. */
+.cn-app [data-film][data-focus] { transform: scale(1.03); transition-duration: 3.6s, 3.6s, 0.45s; }
 
-@keyframes fs-tut-top-in { from { transform: translateY(-100%); } }
-@keyframes fs-tut-low-in { from { transform: translateY(100%); } }
-@keyframes fs-tut-top-out { to { transform: translateY(-100%); } }
-@keyframes fs-tut-low-out { to { transform: translateY(100%); } }
-@keyframes fs-tut-line-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes fs-tut-title { 0% { opacity: 0; } 22% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes fs-tut-track { from { letter-spacing: 0.14em; } to { letter-spacing: 0.04em; } }
-@keyframes fs-tut-push { from { scale: 1; } to { scale: 1.05; } }
+@keyframes fs-tut-sweep { from { opacity: 0; transform: translateX(-100%); } 20% { opacity: 1; } 80% { opacity: 1; } to { opacity: 0; transform: translateX(265%); } }
+@keyframes fs-tut-rise { from { opacity: 0; transform: translateY(0.4em); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fs-tut-letter { from { opacity: 0; transform: translateY(0.25em) scale(1.12); filter: blur(10px); } 60% { opacity: 1; } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fs-tut-stamp { from { opacity: 0; transform: scale(1.7); filter: blur(12px); } 55% { opacity: 1; filter: blur(0); } 75% { transform: scale(0.97); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fs-tut-keys-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
+@keyframes fs-tut-seam { from { transform: scaleX(0); opacity: 0; } 30% { opacity: 1; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes fs-tut-seam-burst { from { transform: scaleX(1); opacity: 1; } to { transform: scale(1.5, 18); opacity: 0; } }
+@keyframes fs-tut-mote {
+  0% { opacity: 0; transform: translate(0, 0); }
+  18% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(var(--drift, 0), -30vh); }
+}
+@keyframes fs-tut-flash { from { opacity: 1; transform: scaleY(0.35); } 30% { opacity: 0.9; } to { opacity: 0; transform: scaleY(2.4); } }
+@keyframes fs-tut-flare { from { transform: scaleX(0); opacity: 0; } 25% { opacity: 1; } 70% { transform: scaleX(1); opacity: 0.85; } to { transform: scaleX(1.12); opacity: 0; } }
+@keyframes fs-tut-fade { from { opacity: 0; } }
+@keyframes fs-tut-grain {
+  0% { transform: translate(0, 0); }
+  17% { transform: translate(-22px, 13px); }
+  33% { transform: translate(17px, -19px); }
+  50% { transform: translate(-12px, -7px); }
+  67% { transform: translate(21px, 16px); }
+  83% { transform: translate(-9px, 23px); }
+  100% { transform: translate(6px, -12px); }
+}
+@keyframes fs-tut-reveal { from { filter: brightness(1.75) saturate(0.45) blur(6px); } 45% { filter: brightness(1.15) saturate(0.9) blur(0.6px); } to { filter: none; } }
 @keyframes fs-cap-down {
   0% { transform: translateY(0); }
   22% { transform: translateY(var(--rise)); box-shadow: 0 0 0 #6f6046, 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 22px 4px var(--ring); }
@@ -165,15 +346,15 @@
 }
 @keyframes fs-cap-ring { 0% { opacity: 0.95; transform: scale(1); } 100% { opacity: 0; transform: scale(1.55); } }
 
-/* Reduced motion: the bars and words appear without travelling, keys light without moving, the camera stays put. */
-.cn-app .fs-tut[data-still] :is(.fs-tut-top, .fs-tut-low, .fs-tut-line, .fs-tut-keys, .fs-tut-title, .fs-tut-title b) { animation-name: fs-tut-fade; }
-.cn-app .fs-tut[data-still][data-ending] :is(.fs-tut-top, .fs-tut-low) { animation: fs-tut-fade 0.3s reverse both; }
+/* Reduced motion (the in-game setting, which also stops every animation): the same order of title, lines and "Your turn", but the bars and words appear without travelling, there is no grain, and the camera stays put. */
+.cn-app .fs-tut[data-still] .fs-tut-bar { transition: none; }
+.cn-app .fs-tut[data-still] :is(.fs-tut-grain, .fs-tut-flash, .fs-tut-flare) { display: none; }
+.cn-app .fs-tut[data-still] .fs-tut-title { transition: none; }
+.cn-app [data-film-still],
+.cn-app[data-motion="reduced"] [data-film] { scale: none; translate: none; transform: none; animation: none; transition: none; }
 /* A press still shows when it happens: a short glow, with no movement. */
 .cn-app .fs-tut[data-still] .fs-tut-keys kbd:is([data-down], [data-you]) { animation: fs-tut-glow 0.6s ease-out; }
 .cn-app .fs-tut[data-still] .fs-tut-keys kbd::after { display: none; }
-.cn-app[data-motion="reduced"] .fs-arena[data-film] { animation: none; transform: none; }
-@media (prefers-reduced-motion: reduce) { .cn-app .fs-arena[data-film] { animation: none; transform: none; } }
-@keyframes fs-tut-fade { from { opacity: 0; } }
 @keyframes fs-tut-glow { 0%, 45% { box-shadow: 0 var(--rise) 0 #6f6046, 0 0 18px 3px var(--ring), inset 0 1px 0 rgba(255, 255, 255, 0.85); } }
 
 /* Short windows: slimmer bars and keys. */
@@ -182,14 +363,14 @@
   .cn-app .fs-tut-keys kbd { --cap: 40px; }
   .cn-app .fs-tut-keys[data-layout="wasd"] kbd { --cap: 29px; }
 }
-/* Phones: the keys above the line, the title shortened to fit. */
+/* Phones: the keys above the line, the top bar's title left to the opening. */
 @media (max-width: 760px) {
   .cn-app .fs-tut { --film-top: 46px; --film-low: 172px; }
-  .cn-app .fs-tut-top { grid-template-columns: minmax(0, 1fr) auto; }
+  .cn-app .fs-tut-head { grid-template-columns: minmax(0, 1fr) auto; }
   .cn-app .fs-tut-beats { display: none; }
   .cn-app .fs-tut-name span { display: none; }
-  .cn-app .fs-tut-low, .cn-app .fs-tut-low[data-keys] { grid-template-columns: minmax(0, 1fr); align-content: center; row-gap: 12px; }
-  .cn-app .fs-tut-low[data-keys] .fs-tut-line { text-align: center; }
+  .cn-app .fs-tut-foot, .cn-app .fs-tut-foot[data-keys] { grid-template-columns: minmax(0, 1fr); align-content: center; row-gap: 12px; }
+  .cn-app .fs-tut-foot[data-keys] .fs-tut-line { text-align: center; }
   .cn-app .fs-tut-keys { justify-content: center; }
   .cn-app .fs-tut-keys kbd { --cap: 40px; }
   .cn-app .fs-tut-keys[data-layout="wasd"] kbd { --cap: 30px; }

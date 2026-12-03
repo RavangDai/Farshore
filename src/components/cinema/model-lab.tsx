@@ -8,6 +8,7 @@ import { agentStep, observe } from "../../lib/ai/lotus-agent";
 import { LOTUS_MODEL_META_URL, loadLotusPolicy } from "../../lib/ai/lotus-onnx";
 import { RACE_LAYOUTS } from "../../lib/encounters/lotus-layouts";
 import { newRace } from "../../lib/encounters/lotus-race";
+import { GlassButton } from "../glass/liquid";
 
 type Meta = {
   label: string; run: string; steps: number; seed: number; obsVersion: number; obsSize: number; exportedAt: string; sha256: string;
@@ -76,7 +77,7 @@ export function ModelLab({ model }: { model: ModelInfo }) {
         {meta.parity && <div><dt>Browser parity</dt><dd>{meta.parity.mismatches} of {meta.parity.observations} moves differ from Python · max logit gap {meta.parity.maxLogitDifference.toExponential(1)}</dd></div>}
       </dl> : <p className="cn-note">{metaError ? `Model description unavailable (${metaError}).` : "Reading the model description…"}</p>}
       <div className="cn-bench">
-        <button type="button" className="cn-ghost" onClick={run} disabled={bench === "running"}>{bench === "running" ? <Loader2 size={16} className="cn-spin" /> : <Gauge size={16} strokeWidth={1.4} />}<span>{bench === "running" ? "Measuring…" : "Measure inference on this device"}</span></button>
+        <GlassButton variant="smoked" className="cn-ghost" onClick={run} disabled={bench === "running"}>{bench === "running" ? <Loader2 size={16} className="cn-spin" /> : <Gauge size={16} strokeWidth={1.4} />}<span>{bench === "running" ? "Measuring…" : "Measure inference on this device"}</span></GlassButton>
         {bench && bench !== "running" && <dl className="cn-facts cn-bench-out">
           <div><dt>Per decision</dt><dd>median {bench.median.toFixed(2)} ms · p95 {bench.p95.toFixed(2)} ms · fastest {bench.min.toFixed(2)} ms</dd></div>
           <div><dt>Sample</dt><dd>{bench.runs} decisions on the classic garden, played forward by the policy itself</dd></div>

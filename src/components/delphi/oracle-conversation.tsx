@@ -5,6 +5,7 @@ import { STAGE_WORDS, type OracleStage } from "../../lib/delphi/client";
 import type { OracleTurn } from "../../lib/delphi/types";
 import { LaurelBranch } from "../cinema/icons";
 import { MicButton, useSpokenQuestion } from "./oracle-voice-controls";
+import { BUBBLE, GlassButton, GlassLayers, WELL } from "../glass/liquid";
 
 /** The answer being spoken now: its checked sentences so far. */
 export type LiveAnswer = { kind: "greeting" | "answer"; sentences: string[] };
@@ -54,7 +55,7 @@ function Medallion() {
 }
 
 function Turn({ turn }: { turn: OracleTurn }) {
-  if (turn.role === "player") return <li className="do-msg do-me"><div className="do-bubble"><span className="do-avatar" aria-hidden="true"><User size={17} strokeWidth={1.6} /></span><p>{turn.text}</p></div></li>;
+  if (turn.role === "player") return <li className="do-msg do-me"><div className="do-bubble" data-lg="crystal" data-tint="clear"><GlassLayers preset="crystal" tune={BUBBLE} /><span className="do-avatar" aria-hidden="true"><User size={17} strokeWidth={1.6} /></span><p>{turn.text}</p></div></li>;
   return <li className="do-msg do-her" data-kind={turn.kind}>
     <Medallion />
     <div className="do-bubble">
@@ -148,19 +149,27 @@ export function OracleConversation({ turns, live, stage, greeting, error, state,
   const mode: Mode = state.status === "checking" ? "checking" : state.status === "silent" ? "silent" : listening ? "listening" : stage ? "thinking" : live || speaking ? "speaking" : "ready";
   const words: Record<Mode, string> = { checking: "Seeking the Oracle", silent: "Silent", listening: "Hearing you", thinking: stage ? STAGE_WORDS[stage] : "Thinking", speaking: "Speaking", ready: "Listening" };
   let day = "";
-  return <section className="gl do-panel" data-expanded={expanded || undefined} aria-label="Conversation with Pythia">
+  return <section className="gl do-panel" data-lg="frosted" data-thinking={busy || undefined} data-expanded={expanded || undefined} aria-label="Conversation with Pythia">
+    <GlassLayers preset="frosted" />
     <header className="do-head">
       <button type="button" className="dl-grip do-grip" aria-expanded={expanded} aria-label={expanded ? "Show the temple" : "Expand the conversation"} onClick={() => onExpand(!expanded)}><i /></button>
       <div className="do-title">{heading}<i className="do-rule" aria-hidden="true" /><Presence mode={mode} text={words[mode]} /></div>
       <div className="do-tools">{voice}<button type="button" className="gl-icon" onClick={onJournal} aria-label="Consult journal" title="Consult journal"><BookOpen size={19} strokeWidth={1.5} /></button></div>
     </header>
 
-    {state.status === "silent" && <div className="gl-banner do-banner" data-tone="err" role="status"><i className="gl-dot" aria-hidden="true" />
-      <p><b>The Oracle is silent.</b> {state.message}</p>
-      <button type="button" className="gl-icon" onClick={onCheck} aria-label="Check the connection again" title="Check again"><RefreshCw size={16} strokeWidth={1.7} /></button>
-      <button type="button" className="gl-icon" onClick={onSettings} aria-label="AI settings" title="AI settings"><Settings2 size={16} strokeWidth={1.7} /></button>
+    {state.status === "silent" && <div className="do-offline">
+      <p role="status"><i className="gl-dot" aria-hidden="true" />Oracle offline</p>
+      <details className="do-offline-details">
+        <summary>Details<ChevronDown size={14} aria-hidden="true" /></summary>
+        <div className="do-offline-content">
+          <p>{state.message}</p>
+          <div>
+            <GlassButton size="sm" onClick={onCheck}><RefreshCw size={14} />Try again</GlassButton>
+            <GlassButton size="sm" onClick={onSettings}><Settings2 size={14} />AI settings</GlassButton>
+          </div>
+        </div>
+      </details>
     </div>}
-    {state.status === "checking" && <div className="gl-banner do-banner" role="status"><i className="gl-dot" data-tone="ai" aria-hidden="true" /><p>Seeking the Oracle…</p></div>}
 
     <ol ref={log} className="do-log" role="log" aria-live="polite" aria-relevant="additions" tabIndex={0} aria-label="What has been said" onScroll={e => { const el = e.currentTarget; stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
       {turns.map(t => {
@@ -170,25 +179,24 @@ export function OracleConversation({ turns, live, stage, greeting, error, state,
       })}
       {live && <li className="do-msg do-her" data-live data-kind={live.kind} aria-hidden="true"><Medallion /><div className="do-bubble"><LiveSpeech sentences={live.sentences} still={still} /></div></li>}
       {busy && !live && <li className="do-msg do-her do-thinking" aria-hidden="true"><Medallion /><div className="do-bubble"><span className="do-dots"><i /><i /><i /></span><em>{STAGE_WORDS[stage]}</em></div></li>}
-      {error && <li className="do-msg"><div className="gl-banner" data-tone="err" role="alert"><i className="gl-dot" aria-hidden="true" /><p>{error.text}</p>{error.retry && <button type="button" className="gl-btn" onClick={onRetry}><RefreshCw size={14} strokeWidth={1.7} aria-hidden="true" />Ask again</button>}</div></li>}
-      {state.status === "silent" && turns.length === 0 && <li className="do-empty"><p>Pythia speaks only through a connected AI model. Your journal and your record are still here.</p><button type="button" className="gl-btn" onClick={onJournal}><BookOpen size={16} strokeWidth={1.5} />Open your record</button></li>}
+      {error && <li className="do-msg"><div className="gl-banner" data-tone="err" role="alert"><i className="gl-dot" aria-hidden="true" /><p>{error.text}</p>{error.retry && <GlassButton onClick={onRetry}><RefreshCw size={14} strokeWidth={1.7} aria-hidden="true" />Ask again</GlassButton>}</div></li>}
     </ol>
 
     <footer className="do-foot">
       {ready && !busy && !question && <ul className="do-chips" aria-label="Questions you might ask">
-        {suggestions.slice(0, 2).map(s => { const c = chipFor(s); return <li key={s}><button type="button" className="gl-chip" onClick={() => send(s)} aria-label={s} title={s}>{c.icon}{c.label}</button></li>; })}
-        <li><button type="button" className="gl-chip" disabled={held} onClick={onProphecy}><Sparkles size={16} strokeWidth={1.6} />Prophecy</button></li>
+        {suggestions.slice(0, 2).map(s => { const c = chipFor(s); return <li key={s}><GlassButton size="sm" className="gl-chip" onClick={() => send(s)} aria-label={s} title={s}>{c.icon}{c.label}</GlassButton></li>; })}
+        <li><GlassButton size="sm" className="gl-chip" disabled={held} onClick={onProphecy}><Sparkles size={16} strokeWidth={1.6} />Prophecy</GlassButton></li>
       </ul>}
       {issue && <p className="do-issue" role="status">{issue}</p>}
-      <form className="do-composer" data-off={!ready || undefined} data-listening={listening || undefined} onSubmit={e => { e.preventDefault(); send(question); }}>
+      <form className="do-composer" data-lg="crystal" data-tint="smoked" data-off={!ready || undefined} data-listening={listening || undefined} onSubmit={e => { e.preventDefault(); send(question); }}>
+        <GlassLayers preset="crystal" tune={WELL} />
         <label className="sr-only" htmlFor="dl-question">Your question for Pythia</label>
         <textarea id="dl-question" ref={inputRef} rows={1} value={question} maxLength={QUESTION_MAX} disabled={!ready} placeholder={ready ? (listening ? "Listening…" : "Speak to Pythia…") : "The Oracle cannot answer now"}
           onChange={e => setQuestion(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(question); } }} />
         <MicButton state={spoken.state} method={spoken.method} disabled={!ready || held} onClick={() => { setIssue(""); spoken.toggle(); }} />
-        {busy && !(greeting && question.trim().length > 1) ? <button type="button" className="do-send" data-stop aria-label="Withdraw the question" title="Withdraw the question" onClick={onCancel}><span className="do-send-stop" /></button>
-          : <button type="submit" className="do-send" aria-label="Ask Pythia" disabled={!ready || question.trim().length < 2}><Send size={19} strokeWidth={1.8} /></button>}
+        {busy && !(greeting && question.trim().length > 1) ? <GlassButton variant="primary" size="icon" className="do-send" data-stop aria-label="Withdraw the question" title="Withdraw the question" onClick={onCancel}><span className="do-send-stop" /></GlassButton>
+          : <GlassButton variant="primary" size="icon" type="submit" className="do-send" aria-label="Ask Pythia" disabled={!ready || question.trim().length < 2}><Send size={19} strokeWidth={1.8} /></GlassButton>}
       </form>
-      <button type="button" className="do-journal" onClick={onJournal}><BookOpen size={17} strokeWidth={1.5} /><span>Consult journal</span></button>
     </footer>
   </section>;
 }

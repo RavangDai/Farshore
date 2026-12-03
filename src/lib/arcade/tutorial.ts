@@ -6,7 +6,7 @@
 // scripts/audio/master_tutorial.py) into public/audio/farshore/tutorial.
 
 import type { TrialId } from "./arcade.ts";
-import type { HowToControl } from "./how-to.ts";
+import type { Exhibition, HowToControl } from "./how-to.ts";
 
 export type TutorialBeat = {
   /** The audio file's name, without extension. */
@@ -74,6 +74,60 @@ export const TUTORIAL: Record<TrialId, TutorialBeat[]> = {
   ],
 };
 
+/**
+ * The Rescue Race and the Lotus Hunt: the same narrated film, over a live
+ * demonstration against the trained policy (exhibition-demo.ts).
+ */
+export const EXHIBITION_TUTORIAL: Record<Exhibition, TutorialBeat[]> = {
+  race: [
+    { id: "race-1", text: "The trained rival runs the same garden beside you, on the same clock.", control: null },
+    { id: "race-2", text: "Walk the paths with W, A, S and D, or the arrow keys.", spoken: "Walk the paths with Double-you, Eigh, Ess, and Dee, or the arrow keys.", control: "move" },
+    { id: "race-3", text: "Lead each sailor back to your ship. The guardians hunt you both.", control: "move" },
+    { id: "race-4", text: "Caught three times, and you are out of the race.", control: null },
+    { id: "race-5", text: "Bring all three sailors aboard before the rival does. Your turn.", control: null },
+  ],
+  hunt: [
+    { id: "hunt-1", text: "Now you are the guardians, and the trained Odysseus is leading his crew home.", control: null },
+    { id: "hunt-2", text: "Step your hunter with W, A, S and D, or the arrow keys.", spoken: "Step your hunter with Double-you, Eigh, Ess, and Dee, or the arrow keys.", control: "chase" },
+    { id: "hunt-3", text: "Press Tab to take over your other hunter, the one nearer to him.", control: "swap" },
+    { id: "hunt-4", text: "Press Space to raise a third hunter. While it walks, he can leap.", control: "third" },
+    { id: "hunt-5", text: "He sprints when you close in. Catch him three times before six sailors are home. Your turn.", control: null },
+  ],
+};
+
+/** Every narrated line, the trials' and the exhibitions'. */
+export const ALL_TUTORIAL_BEATS = (): TutorialBeat[] => [...Object.values(TUTORIAL), ...Object.values(EXHIBITION_TUTORIAL)].flat();
+
+/**
+ * The film's own timing, in milliseconds. It opens on black: the title holds
+ * at the seam of the closed letterbox, then the bars part on the live
+ * demonstration and the bard's first line begins. After "Your turn." a title
+ * card holds before the bars leave. A skip closes the bars to black first.
+ * Reduced motion keeps the order but shortens every part.
+ */
+export const FILM = {
+  full: { part: 2300, first: 2700, finale: 1500, out: 700, cut: 420 },
+  still: { part: 900, first: 900, finale: 700, out: 250, cut: 0 },
+} as const;
+
+/** The camera on the demonstration: a scale, and an offset in percent of the frame. */
+export type Shot = { s: number; x: number; y: number };
+
+/**
+ * Where the camera sits for each part of the film. Tight under the title, so
+ * the reveal eases out onto the scene; in and lifted above the subtitle bar
+ * for a line that teaches a control, from alternate sides; a little wider for
+ * a line that sets the scene or warns; and back to the trial's own frame for
+ * the last line, so the hand-over to the round is not a jump. An offset never
+ * exceeds what the scale has to spare, so the frame's edge is never seen.
+ */
+export function shotFor(beat: number, beats: TutorialBeat[]): Shot {
+  if (beat < 0) return { s: 1.07, x: 0, y: -0.6 };
+  if (beat >= beats.length - 1) return { s: 1, x: 0, y: 0 };
+  const side = beat % 2 ? 1 : -1;
+  return beats[beat].control ? { s: 1.04, x: 0.8 * side, y: -1 } : { s: 1.02, x: 0.4 * side, y: -0.3 };
+}
+
 /** How long a line lasts when it cannot be heard (voice off or unavailable): a calm reading pace, so the subtitle can be read. */
 export const readingMs = (text: string) => 900 + text.split(/\s+/).length * 330;
 
@@ -82,6 +136,7 @@ export const VERB: Record<string, string> = {
   move: "Walk", lane: "Change lane", jump: "Jump", slide: "Slide", steer: "Steer", sail: "Sail", column: "Move", rotate: "Turn", drop: "Drop",
   "string-0": "Red", "string-1": "Blue", "string-2": "Green", "string-3": "Gold", row: "Row", guard: "Shield",
   hop: "Hop", side: "Step", back: "Back", aim: "Aim", draw: "Draw", loose: "Loose",
+  chase: "Chase", swap: "Swap hunter", third: "Third hunter",
 };
 
 /** Does a control the demonstration (or the player) just used belong to this line? */
@@ -92,9 +147,10 @@ export const shownControls = (beat: TutorialBeat, controls: HowToControl[]) => (
 
 const ARROWS: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
 
-/** A pressed key as the keycaps name it ("Space", "↑", "W"), or null for a key no keycap shows. */
+/** A pressed key as the keycaps name it ("Space", "↑", "W", "Tab"), or null for a key no keycap shows. */
 export function keyLabel(key: string): string | null {
   if (key === " ") return "Space";
+  if (key === "Tab") return "Tab";
   if (ARROWS[key]) return ARROWS[key];
   return /^[a-z]$/i.test(key) ? key.toUpperCase() : null;
 }

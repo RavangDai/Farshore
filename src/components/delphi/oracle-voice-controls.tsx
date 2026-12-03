@@ -1,6 +1,7 @@
 "use client";
 import { Captions, CaptionsOff, Mic, RotateCcw, Square, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { GlassButton } from "../glass/liquid";
 import { DictationSession, dictationIssue, dictationMethod, type DictationMethod, type DictationState, type SpeechRecognition as Recognition } from "../../lib/speech/dictation";
 
 type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
@@ -48,9 +49,9 @@ export function useSpokenQuestion(onText: (text: string) => void, onIssue: (mess
 export function MicButton({ state, method, disabled, onClick }: { state: DictationState; method: DictationMethod; disabled?: boolean; onClick: () => void }) {
   const on = state !== "idle";
   const label = on ? (state === "starting" ? "Opening the microphone. Press to cancel" : "Listening. Press to finish") : method === "browser" ? "Speak your question" : ELSEWHERE[method];
-  return <button type="button" className="dl-mic" data-on={on || undefined} aria-pressed={on} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+  return <GlassButton variant="smoked" size="icon" className="dl-mic" data-on={on || undefined} aria-pressed={on} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
     {on ? <Square size={14} fill="currentColor" strokeWidth={0} /> : <Mic size={19} strokeWidth={1.5} />}
-  </button>;
+  </GlassButton>;
 }
 
 /** Pythia's voice: heard or not, the last answer again, and subtitles. */

@@ -3,6 +3,7 @@ import { database } from "./mongodb";
 import { modelConnection } from "./ai-account";
 import { progressRepository } from "./progress-repository";
 import { runtimeConfig } from "./runtime-config";
+import { noAiReply } from "./offline";
 import { canonicalRequest, checkWriteRequest, json, readJson } from "./http";
 import { mockAthena, mockCommentary, mockDecision, mockDelphi, mockMode, mockOracle, mockStatus, mockStrategy } from "./mock-ai";
 import type { ModelConnection } from "../turn";
@@ -24,6 +25,9 @@ export function modelApi(get: Get, post: Post, limits: { bucket: string; perMinu
       const answer = { commentary: mockCommentary, decide: mockDecision, athena: mockAthena, oracle: mockOracle, delphi: mockDelphi }[limits.bucket] ?? mockStrategy;
       return answer(request, mock);
     }
+    // No-AI mode (lib/offline.ts): no model job runs, wherever a model might answer.
+    const off = noAiReply(request.method);
+    if (off) return off;
     const config = runtimeConfig();
     try {
       const player = await verifiedPlayer(request);

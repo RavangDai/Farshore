@@ -42,3 +42,22 @@ export const QUALITY_BUDGET: Record<Quality, { particles: number; dpr: number; d
   balanced: { particles: 0.5, dpr: 1, drift: true },
   lite: { particles: 0, dpr: 1, drift: false },
 };
+
+// See-through glass, per device like the graphics tier. "auto" follows the
+// device's own setting (prefers-reduced-transparency; on Windows, Settings >
+// Personalisation > Colours > Transparency effects); the in-game switch
+// overrides it either way, as Reduced motion does.
+export type TransparencyChoice = "auto" | "glass" | "solid";
+export const TRANSPARENCY_KEY = "farshore-transparency-v1";
+
+export function readTransparencyChoice(): TransparencyChoice {
+  try {
+    const v = localStorage.getItem(TRANSPARENCY_KEY);
+    return v === "glass" || v === "solid" ? v : "auto";
+  } catch { return "auto"; }
+}
+export function writeTransparencyChoice(choice: TransparencyChoice) {
+  try { if (choice === "auto") localStorage.removeItem(TRANSPARENCY_KEY); else localStorage.setItem(TRANSPARENCY_KEY, choice); } catch { /* Storage is optional. */ }
+}
+/** Whether the glass is solid: the player's choice, or the device's when they have not made one. */
+export const reducesTransparency = (choice: TransparencyChoice, device: boolean) => choice === "solid" || (choice === "auto" && device);

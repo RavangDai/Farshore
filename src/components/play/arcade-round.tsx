@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, LogOut, Play, RotateCcw, Settings as SettingsIcon } from "lucide-react";
 import { difficultyNames, planLabel, planNames, trialFor, trials, type Difficulty, type OpponentPlan, type TrialId } from "../../lib/arcade/arcade";
 import { statusLabel } from "../../lib/encounters/mythic";
-import { createGame, gameAction, tickGame, isAdventure, isBow, isCave, isSong, demonstrate, pendingMenu, roundStage, type GameAction, type GameState, isStrait } from "../../lib/arcade/arcade-runtime";
+import { createGame, gameAction, tickGame, isAdventure, isBow, isCave, isSong, pendingMenu, roundStage, type GameAction, type GameState, isStrait } from "../../lib/arcade/arcade-runtime";
 import { PROGRESSION, type Stage } from "../../lib/encounters/progression";
 import { HOW_TO } from "../../lib/arcade/how-to";
 import { demoDone, demoStep, demoWant, newDemoMemory, type DemoMemory } from "../../lib/arcade/demo-bots";
@@ -30,6 +30,7 @@ import { CaveGame } from "./cave-game";
 import { HallGame } from "./hall-game";
 import { SIGHT_PER_PX } from "../../lib/render/hall-view";
 import { GameStage } from "./game-stage";
+import { DEMO_DURATION_MS, DemoGuide, demoControl } from "./demo-guide";
 import { ArcadeHUD } from "./arcade-hud";
 import { AIInspector, nextMode, type InspectorMode } from "../ai/ai-inspector";
 import { InsightsDrawer } from "../ai/insights-drawer";
@@ -61,15 +62,15 @@ type Props = {
   quality?: SceneQuality;
   modelPrepared?: boolean;
   originalCave?: boolean;
-  demo?: boolean;
+  demo?: { onReplay: () => void };
   /**
    * Forces the world-space prediction and history overlays on, regardless of
    * the player's own inspector mode choice — the AI Lab's presenter toggles.
    */
   labOverlay?: { showPrediction: boolean; showHistory: boolean };
-  onSettings: () => void;
+  onSettings?: () => void;
   /** The finished round, with what happened in it and what was said, for the results screen. */
-  onFinish: (round: GameState, log: RoundLog) => void;
+  onFinish?: (round: GameState, log: RoundLog) => void;
   onLeave: () => void;
   /** What was measured in the round, finished or left, for the Oracle of Delphi. Not called for the demonstration. */
   onTrace?: (draft: AttemptDraft) => void;
@@ -136,11 +137,12 @@ export function ArcadeRound({
     w.__round = { state: () => current.current };
     return () => { delete w.__round; };
   }, []);
-  // Every round of a trial opens with the bard's narrated "How to play" over a live demonstration (skippable); demonstrations and lab runs go straight in.
+  // Voyage rounds open with the narrated film. Gallery demos and Lab runs go straight to the encounter.
   const filmed = !demo && !labOverlay && !originalCave && !!HOW_TO[id] && !!TUTORIAL[id];
-  const [phase, setPhase] = useState<"howto" | "countdown" | "active" | "paused">(() => (filmed ? "howto" : "countdown"));
+  const [phase, setPhase] = useState<"howto" | "countdown" | "active" | "paused" | "demo-complete">(() => (filmed ? "howto" : "countdown"));
+  const practiced = useRef(new Set<string>());
   const [count, setCount] = useState(3);
-  const countdown = useRef(3000);
+  const countdown = useRef(demo ? 0 : 3000);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [inspector, setInspector] = useState<InspectorMode>("immersive");
   // The opening countdown doubles as the encounter's title card; a resume
@@ -339,7 +341,19 @@ export function ArcadeRound({
     decider.current?.offer(pendingMenu(next));
     // Sound and commentary are both derived from what just changed in the
     // engine. The final word on a round belongs to the results screen.
-    callbacks.current.onAudio?.(audioFrame(old, next));
+    const sound = audioFrame(old, next);
+    if (demo) {
+      if (next.done || next.elapsed >= DEMO_DURATION_MS) {
+        finished.current = true;
+        held.current.clear();
+        setPhase("demo-complete");
+        callbacks.current.onAudio?.({ ...sound, loops: {}, cues: [] });
+      } else {
+        callbacks.current.onAudio?.(sound);
+      }
+      return;
+    }
+    callbacks.current.onAudio?.(sound);
     const m = detectMoment(old, next);
     if (m) report.current = logEvent(report.current, { at: Math.round(next.elapsed), kind: m.kind, detail: m.detail ?? "" });
     if (m && m.priority < 3 && phaseRef.current === "active" && next.id !== "sirens") director.current?.offer(m, next, statusOf(next));
@@ -347,14 +361,23 @@ export function ArcadeRound({
       finished.current = true;
       trace(next.won ? "won" : "lost");
       // A won Lotus garden or Aeolus voyage plays its arrival (the ship away, the ship into harbour) before the results.
-      if ((next.id === "lotus" || next.id === "aeolus") && next.won) finishTimer.current = window.setTimeout(() => callbacks.current.onFinish(next, report.current), still ? 500 : 2400);
-      else callbacks.current.onFinish(next, report.current);
+      if ((next.id === "lotus" || next.id === "aeolus") && next.won) finishTimer.current = window.setTimeout(() => callbacks.current.onFinish?.(next, report.current), still ? 500 : 2400);
+      else callbacks.current.onFinish?.(next, report.current);
     }
+  }
+
+  function playerAction(state: GameState, action: GameAction) {
+    const next = gameAction(state, action);
+    if (demo && next !== state) {
+      const control = demoControl(id, action);
+      if (control) practiced.current.add(control);
+    }
+    return next;
   }
 
   function act(action: GameAction) {
     if (phase !== "active" || finished.current) return;
-    commit(gameAction(current.current, action));
+    commit(playerAction(current.current, action));
   }
 
   /** Aeolus: the helm from the steering keys held now (both held: the last pressed). */
@@ -374,7 +397,7 @@ export function ArcadeRound({
   }
   function pause() {
     // The demonstration is not the round: nothing to pause.
-    if (phaseRef.current === "howto") return;
+    if (phaseRef.current === "howto" || finished.current) return;
     release();
     director.current?.hold();
     callbacks.current.onSilence?.();
@@ -422,19 +445,20 @@ export function ArcadeRound({
   }
   const openHowTo = () => beginFilm(true);
   function resume() {
-    countdown.current = 3000;
+    countdown.current = demo ? 0 : 3000;
     setCount(3);
     setConfirmLeave(false);
-    setPhase("countdown");
+    setPhase(demo && !openingRef.current ? "active" : "countdown");
   }
 
   useEffect(() => {
     if (phase === "active") arena.current?.focus();
+    else if (demo && phase === "demo-complete") document.getElementById("fs-demo-replay")?.focus({ preventScroll: true });
     else if (phase === "paused") overlay.current?.querySelector<HTMLButtonElement>("button")?.focus();
   }, [phase, confirmLeave]);
 
   useEffect(() => {
-    if (phase === "paused") return;
+    if (phase === "paused" || phase === "demo-complete") return;
     let previous = 0, handle = 0, pending = 0;
     function frame(now: number) {
       const gap = previous ? now - previous : 0;
@@ -479,7 +503,7 @@ export function ArcadeRound({
         if (opening && !readyRef.current) {
           heldSince.current += delta;
           if (heldSince.current < 12000) {
-            countdown.current = 3000;
+            countdown.current = demo ? 0 : 3000;
             handle = requestAnimationFrame(frame);
             return;
           }
@@ -508,16 +532,15 @@ export function ArcadeRound({
           if (isAdventure(next) && next.id === "lotus") {
             const dx = Number(held.current.has("arrowright") || held.current.has("d")) - Number(held.current.has("arrowleft") || held.current.has("a"));
             const dy = Number(held.current.has("arrowdown") || held.current.has("s")) - Number(held.current.has("arrowup") || held.current.has("w"));
-            if (dx || dy) next = gameAction(next, { type: "move", dx: dx ? dx : 0, dy: dx ? 0 : dy });
+            if (dx || dy) next = playerAction(next, { type: "move", dx: dx ? dx : 0, dy: dx ? 0 : dy });
           }
           if (isBow(next) && next.phase === "player") {
             // Held arrows or WASD steer the sight about 90 stage pixels a second; Shift slows it to 22 for fine adjustment.
             const dx = Number(held.current.has("arrowright") || held.current.has("d")) - Number(held.current.has("arrowleft") || held.current.has("a"));
             const dy = Number(held.current.has("arrowup") || held.current.has("w")) - Number(held.current.has("arrowdown") || held.current.has("s"));
             const step = (held.current.has("shift") ? 22 : 90) * SIGHT_PER_PX * pending / 1000;
-            if (dx || dy) next = gameAction(next, { type: "sight", aim: next.aim.aim + dx * step, elevation: next.aim.elevation + dy * step });
+            if (dx || dy) next = playerAction(next, { type: "sight", aim: next.aim.aim + dx * step, elevation: next.aim.elevation + dy * step });
           }
-          if (demo) next = demonstrate(next);
           commit(tickGame(next, pending));
           pending = 0;
         }
@@ -561,6 +584,10 @@ export function ArcadeRound({
       }
       if (e.key === "Escape") {
         e.preventDefault();
+        if (demo) {
+          if (!e.repeat) onLeave();
+          return;
+        }
         // A finished round (the Lotus-Eaters' victory reveal) runs to its results.
         if (finished.current) return;
         if (phase === "paused") resume();
@@ -578,7 +605,7 @@ export function ArcadeRound({
         }
         return;
       }
-      if (demo || phase !== "active" || (e.target as HTMLElement).closest("input,select,a,summary")) return;
+      if (phase !== "active" || (e.target as HTMLElement).closest("input,select,a,summary")) return;
       const k = e.key.toLowerCase(), state = current.current;
       if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) && !(e.target as HTMLElement).closest("button"))
         e.preventDefault();
@@ -710,7 +737,7 @@ export function ArcadeRound({
         : "The rival reacts as you play.";
 
   const veil =
-    phase !== "active" && phase !== "howto" ? (
+    !demo && phase !== "active" && phase !== "howto" ? (
       <div
         ref={overlay}
         className={`fs-stage-veil${phase === "countdown" && opening ? ` fs-title-veil${id === "lotus" ? " fs-title-veil-clear" : ""}` : ""}`}
@@ -810,13 +837,14 @@ export function ArcadeRound({
 
   const view = phase === "howto" && demoView ? demoView : round;
   const playing = phase === "active" || phase === "howto";
+  const paused = phase === "paused" || phase === "demo-complete";
 
   return (
     <GameStage
-      label={`${trial.title} ${practice ? "practice" : "challenge"}`}
+      label={`${trial.title} ${demo ? "demo" : practice ? "practice" : "challenge"}`}
       fullscreenKey={id !== "sirens"}
       labMode={labRun && !immersive && inspector === "lab" && !!feed}
-      hud={phase === "howto" ? null : (
+      hud={demo || phase === "howto" ? null : (
         <ArcadeHUD
           state={view}
           difficulty={difficulty}
@@ -831,6 +859,9 @@ export function ArcadeRound({
       overlay={
         <>
           {veil}
+          {demo && <DemoGuide title={trial.title} round={round} practiced={practiced.current}
+            status={phase === "demo-complete" ? "complete" : phase === "active" ? "playing" : phase === "paused" ? "paused" : "loading"}
+            onReplay={demo.onReplay} onExit={onLeave} onResume={resume} />}
           {phase === "howto" && HOW_TO[id] && TUTORIAL[id] && (
             <TutorialFilm
               title={trial.title}
@@ -879,7 +910,7 @@ export function ArcadeRound({
         data-focus={phase === "howto" && focusAt ? "" : undefined}
         style={phase === "howto" ? shotStyle(shotFor(filmBeat, TUTORIAL[id] ?? [])) : undefined}
         className={`fs-arena${perspective ? " fs-arena-perspective" : scene ? " fs-arena-scene" : " fs-legacy-scene"}`}
-        aria-label={`${trial.kind}. ${trial.controls}`}
+        aria-label={demo ? trial.title : `${trial.kind}. ${trial.controls}`}
         data-trial={id}
       >
         {isBow(view) ? (
@@ -895,7 +926,7 @@ export function ArcadeRound({
           <CaveGame
             state={view}
             active={playing}
-            paused={phase === "paused"}
+            paused={paused}
             quality={quality}
             onReady={markReady}
             still={still}
@@ -909,17 +940,17 @@ export function ArcadeRound({
             onAction={act}
           />
         ) : isSong(view) ? (
-          <SirensScene state={view} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} act={act} onReady={markReady} />
+          <SirensScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} act={act} onReady={markReady} temporaryTiming={!!demo} />
         ) : isAdventure(view) && view.id === "lotus" ? (
-          <LotusScene state={view} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
+          <LotusScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
         ) : isAdventure(view) && view.id === "aeolus" ? (
-          <WindScene state={view} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+          <WindScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : isAdventure(view) && view.id === "calypso" ? (
-          <RaftScene state={view} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+          <RaftScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : view.id === "circe" ? (
-          <CirceScene state={view as PotionState} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+          <CirceScene state={view as PotionState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : view.id === "scylla" ? (
-          <StraitScene state={view as StraitState} active={playing} paused={phase === "paused"} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+          <StraitScene state={view as StraitState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : (
           <div className="fs-legacy-inner" inert={phase !== "active"}>
             {isAdventure(view) ? (

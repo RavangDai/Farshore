@@ -1,11 +1,12 @@
 "use client";
 import gsap from "gsap";
 import { BookOpen, Map as MapIcon, Play } from "lucide-react";
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, type MouseEventHandler, type ReactNode, type RefObject } from "react";
 import { TRIAL_COPY } from "../../lib/cinema/scenes";
 import type { TrialId } from "../../lib/arcade/arcade";
 import { Cta } from "./chrome";
 import { Constellation, Rule, SigilGlyph, Trident } from "./icons";
+import { GlassLayers } from "../glass/liquid";
 
 type Props = {
   started: boolean;
@@ -15,7 +16,7 @@ type Props = {
   corner: ReactNode;
   headingRef: RefObject<HTMLElement | null>;
   onContinue: () => void;
-  onNewVoyage: () => void;
+  onNewVoyage: MouseEventHandler<HTMLButtonElement>;
   onMap: () => void;
   onOracle: () => void;
   onHowTo: () => void;
@@ -44,7 +45,7 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
         // fromTo with clearProps: the buttons have CSS transitions, so a .from() could read a mid-transition end state.
         // Glass fades on its layers (--lg-fade), never its own opacity: a transparent host cuts its lens off from the scene.
         .fromTo(".cn-cta-menu", { "--lg-fade": 0, y: 10 }, { "--lg-fade": 1, y: 0, duration: 0.45, clearProps: "transform" }, "<0.15")
-        .from(".cn-menu-links", { opacity: 0, y: 6, duration: 0.4, clearProps: "opacity,transform" }, "<0.08")
+        .fromTo(".cn-menu-item", { "--lg-fade": 0, y: 6 }, { "--lg-fade": 1, y: 0, duration: 0.4, clearProps: "transform" }, "<0.08")
         .from(".cn-menu-foot", { opacity: 0, y: 12, duration: 1 }, "<0.3")
         .fromTo(".cn-corner", { "--lg-fade": 0, y: -10 }, { "--lg-fade": 1, y: 0, duration: 1, clearProps: "transform" }, "<");
     }, root);
@@ -59,10 +60,10 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
           ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={next ? TRIAL_COPY[next].short : "Return to Ithaca"} onClick={onContinue} className="cn-cta-menu" laurels>Continue</Cta>
           : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub="Set sail from Troy" onClick={onNewVoyage} className="cn-cta-menu" laurels>Begin</Cta>}
         <div className="cn-menu-links">
-          <button type="button" className="cn-menu-item" onClick={onNewVoyage}><StarIcon /><span>New Voyage</span></button>
-          <button type="button" className="cn-menu-item" onClick={onMap}><MapIcon size={21} strokeWidth={1.3} /><span>Voyage Map</span></button>
-          <button type="button" className="cn-menu-item" onClick={onOracle}><SigilGlyph size={21} /><span>Oracle of Delphi</span></button>
-          <button type="button" className="cn-menu-item" onClick={onHowTo}><BookOpen size={21} strokeWidth={1.3} /><span>How to Play</span></button>
+          <MenuAction onClick={onNewVoyage} icon={<StarIcon />}>New Voyage</MenuAction>
+          <MenuAction onClick={onMap} icon={<MapIcon size={21} strokeWidth={1.3} />}>Voyage Map</MenuAction>
+          <MenuAction onClick={onOracle} icon={<SigilGlyph size={21} />}>Oracle of Delphi</MenuAction>
+          <MenuAction onClick={onHowTo} icon={<BookOpen size={21} strokeWidth={1.3} />}>How to Play</MenuAction>
         </div>
       </nav>
     </section>
@@ -71,6 +72,12 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
       <div className="cn-progress-label"><Rule className="cn-rule-short" /><span>{cleared} / 8 Trials</span><Rule className="cn-rule-short" /></div>
     </footer>
   </main>;
+}
+
+function MenuAction({ icon, children, onClick }: { icon: ReactNode; children: ReactNode; onClick: MouseEventHandler<HTMLButtonElement> }) {
+  return <button type="button" className="cn-menu-item" data-lg="crystal" data-lg-fade="" onClick={onClick}>
+    <GlassLayers preset="crystal" />{icon}<span>{children}</span>
+  </button>;
 }
 
 function StarIcon({ big }: { big?: boolean }) {

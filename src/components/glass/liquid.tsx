@@ -5,15 +5,14 @@
  *
  * A surface is three layers in one host element:
  *   .glass-optics  aria-hidden. The lens: `backdrop-filter: url(#lens)` that
- *                  bends the live scene behind the host (in Chromium). It
- *                  reaches past the host by a bleed, so the rim bends real
- *                  pixels, and is clipped to the host's rounded box. The crop
- *                  is therefore always the scene directly behind, aligned by
- *                  the compositor, even while the painting drifts.
+ *                  bends the live scene behind the host (in Chromium). The
+ *                  compositor keeps the crop aligned as the painting drifts.
+ *   .glass-light   aria-hidden. Concentrates light from the refracted scene
+ *                  through the edge, following its local colour.
  *   .glass-tint    aria-hidden. Colour, rim light and the moving specular.
  *   .glass-content The text and icons, never inside the lens, never bent.
- * Outside Chromium, on the frosted tier, and until the lens map is decoded,
- * the optics layer falls back to a CSS blur (styles/liquid-glass.css).
+ * Outside Chromium and until the lens map is decoded, the optics layer falls
+ * back to a CSS blur (styles/liquid-glass.css).
  *
  * One ResizeObserver and one batched measure for every surface; lens maps are
  * cached by the engine and shared between surfaces of the same size; at most
@@ -22,7 +21,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import { useIsPresent } from "motion/react";
 import { createGlass, createSpring, engine, reducedMotion, type Glass, type Spring } from "../../lib/glass/liquid-glass";
-import { bleedFor, lensFor, lensRadius, LENS_BUDGET, PRESETS, refracts, roomIn, STATE_REFRACTION, type GlassPreset, type GlassState, type GlassTier, type LensOptics } from "../../lib/glass/presets";
+import { lensFor, lensRadius, LENS_BUDGET, PRESETS, STATE_REFRACTION, type GlassPreset, type GlassState, type GlassTier, type LensOptics } from "../../lib/glass/presets";
 import { DEFAULT_GLASS_APPEARANCE, GLASS_APPEARANCE_KEY, type GlassAppearance } from "../../lib/glass/appearance";
 
 export type { GlassPreset, GlassState, GlassTier } from "../../lib/glass/presets";
@@ -85,7 +84,7 @@ export function glassReport() {
   return {
     tier, engine, surfaces: list.length, lenses: list.filter(s => s.glasses.length).length,
     moving: sceneMoving,
-    hosts: list.map(s => ({ preset: s.preset, lens: s.glasses.length ? "lens" : s.panel && sceneMoving ? "frost (scene moves)" : "frost", w: s.w, h: s.h, r: s.r, room: Math.round(s.room), bleed: s.bleed, filter: s.layer.style.backdropFilter || "", host: describe(s.host) })),
+    hosts: list.map(s => ({ preset: s.preset, lens: s.glasses.length ? "lens" : s.panel && sceneMoving ? "frost (scene moves)" : "frost", w: s.w, h: s.h, r: s.r, filter: s.layer.style.backdropFilter || "", host: describe(s.host) })),
   };
 }
 const describe = (el: Element) => `${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/).filter(Boolean).slice(0, 3).join(".")}`;
@@ -108,12 +107,13 @@ type Surface = {
   state: GlassState;
   pointer: "rest" | "hover" | "pressed";
   factor: number;
-  bleed: number;
-  w: number; h: number; r: number; room: number;
+  w: number; h: number; r: number;
   off: (() => void) | null;
 };
 
 const surfaces = new Set<Surface>();
+const LENS_BLEED = 8;
+const LITE_LENS_BUDGET = 10;
 let resizer: ResizeObserver | null = null;
 let frame = 0;
 const owners = new WeakMap<Element, Surface>();
@@ -127,31 +127,37 @@ function shown(s: Surface): GlassState {
   return s.pointer === "rest" ? s.state : s.pointer;
 }
 
-/** The bend for a state's strength, never past the window's edge (presets.ts lensFor). */
+/** Convex edges sample inward. Size limits the bend, even flush with the viewport. */
 function refractionAt(s: Surface, factor: number) {
-  const strength = (s.tune.refraction ?? PRESETS[s.preset].refraction) * appearance.refraction / 64;
-  return Math.round(Math.min(strength * factor, s.bleed - 2, Math.max(2, s.room - 2)) * 10) / 10;
+  const shortest = Math.min(s.w, s.h);
+  const fullStrength = Math.min((s.tune.refraction ?? PRESETS[s.preset].refraction) / 0.64, shortest * 0.95);
+  return Math.round(Math.min(fullStrength * appearance.refraction / 100 * factor, shortest) * 10) / 10;
 }
 
 /** The preset's lens for this tier and state, with the surface's own tuning (a bead, a pill, a well) on top. */
 function lens(s: Surface, state = shown(s)): LensOptics {
-  const base = lensFor(s.preset, tier, state, s.room, { width: s.w, height: s.h }, sceneMoving && !s.host.closest(".gl-scrim")), t = s.tune;
-  // CSS draws the user-controlled reflection so dragging its slider never regenerates displacement maps.
+  const base = lensFor(s.preset, tier, state, { width: s.w, height: s.h }, sceneMoving && !s.host.closest(".gl-scrim")), t = s.tune;
+  // The scene light is sampled separately, so the lens never paints a white highlight.
   return { ...base, ...t, specular: 0, chroma: base.chroma === 0 ? 0 : t.chroma ?? base.chroma, refraction: refractionAt(s, STATE_REFRACTION[state]) };
 }
 
 /** Whether this surface may draw a real lens now (see setGlassScene). */
 function lensAllowed(s: Surface) {
-  if (s.gone || !appearance.refraction || !refracts(tier) || engine !== "blink" || lensCount() >= LENS_BUDGET || s.w < 1) return false;
+  if (s.gone || !appearance.refraction || tier === "solid" || engine !== "blink" || s.w < 1 || s.h < 1) return false;
   if ((playing && s.host.closest(".cn-app")) || s.host.closest(".fs-stage")) return false;
-  if (s.panel) return !!s.host.closest(".gs-glass-preview") || (!sceneMoving && s.w * s.h < 260_000 && !s.host.closest(".do-panel, .lab-panel"));
+  if (tier === "frosted") return s.preset === "crystal" && s.w * s.h <= 26_000 && lensCount() < LITE_LENS_BUDGET;
+  if (lensCount() >= LENS_BUDGET) return false;
+  if (s.panel) return !!s.host.closest(".gs-glass-preview, .cn-demo-card") || (!sceneMoving && s.w * s.h < 260_000 && !s.host.closest(".do-panel, .lab-panel"));
   return true;
 }
 
 function attach(s: Surface) {
-  s.w = 0; // measure afresh: the reach (bleed) depends on the tier too
   measure(s);
-  if (!lensAllowed(s)) return;
+  ensureLens(s);
+}
+
+function ensureLens(s: Surface) {
+  if (s.glasses.length || s.settling || !lensAllowed(s)) return;
   // A pane waits until it has come to rest (a dialog springing in), then refracts: its lens is drawn once, not every frame of the spring.
   if (s.panel) { settle(s); return; }
   lensOn(s);
@@ -172,7 +178,7 @@ function settle(s: Surface) {
 
 function lensOn(s: Surface) {
   const o = lens(s);
-  s.glasses = [createGlass(s.layer, { ...o, mode: "backdrop", clip: true, fallback: PRESETS[s.preset].fallback, x: s.bleed, y: s.bleed, width: s.w, height: s.h, radius: s.r })];
+  s.glasses = [createGlass(s.layer, { ...o, mode: "backdrop", clip: true, fallback: PRESETS[s.preset].fallback, x: LENS_BLEED, y: LENS_BLEED, width: s.w, height: s.h, radius: s.r })];
   s.host.dataset.lens = "";
   s.factor = STATE_REFRACTION[shown(s)];
   // Refraction is a cheap attribute on the existing filter (no new lens map): it can follow a spring every frame.
@@ -192,19 +198,17 @@ function detach(s: Surface) {
 /** Reads one surface's box (no writes in between, when called for a batch). */
 function read(s: Surface) {
   const w = s.host.offsetWidth, h = s.host.offsetHeight;
-  return { w, h, r: lensRadius(getComputedStyle(s.host).borderTopLeftRadius, w, h), room: roomIn(s.host.getBoundingClientRect(), innerWidth, innerHeight) };
+  return { w, h, r: lensRadius(getComputedStyle(s.host).borderTopLeftRadius, w, h) };
 }
 
 function write(s: Surface, m: ReturnType<typeof read>) {
-  const sized = m.w !== s.w || m.h !== s.h || m.r !== s.r, moved = Math.abs(m.room - s.room) >= 1;
-  if (!sized && !moved) return;
+  if (m.w === s.w && m.h === s.h && m.r === s.r) return;
   Object.assign(s, m);
-  // On the host: the lens layers, the frost and the tint all follow the same corner and reach.
-  if (sized) s.host.style.setProperty("--lg-r", `${m.r}px`);
-  const bleed = bleedFor(s.preset, tier, s.room, (s.tune.refraction ?? PRESETS[s.preset].refraction) * 1.56, s.tune.chroma);
-  if (bleed !== s.bleed) { s.bleed = bleed; s.host.style.setProperty("--lg-bleed", `${bleed}px`); }
+  s.host.style.setProperty("--lg-r", `${m.r}px`);
+  const band = s.panel && PRESETS[s.preset].band;
+  if (band) s.host.style.setProperty("--lg-band", `${Math.min(band, Math.min(m.w, m.h) * 0.3)}px`);
   if (!s.glasses.length) return;
-  for (const g of s.glasses) g.update({ x: s.bleed, y: s.bleed, width: s.w, height: s.h, radius: s.r, bezel: lens(s).bezel, refraction: refractionAt(s, s.factor) });
+  for (const g of s.glasses) g.update({ width: s.w, height: s.h, radius: s.r, bezel: lens(s).bezel, refraction: refractionAt(s, s.factor) });
 }
 
 function measure(s: Surface) { write(s, read(s)); }
@@ -213,6 +217,7 @@ function measureAll() {
   frame = 0;
   const list = [...surfaces], seen = list.map(read);
   list.forEach((s, i) => write(s, seen[i]));
+  list.forEach(ensureLens);
 }
 
 function requestMeasure() {
@@ -252,10 +257,8 @@ function listen(s: Surface) {
 function register(host: HTMLElement, layer: HTMLElement, preset: GlassPreset, tune: Partial<LensOptics>, interactive: boolean): Surface {
   if (!host.dataset.lg) host.dataset.lg = preset;
   const spec = PRESETS[preset], panel = !!spec.band && !tune.bezel;
-  const s: Surface = { host, layer, preset, panel, gone: false, settling: 0, tune, glasses: [], spring: null, state: "rest", pointer: "rest", factor: 1, bleed: -1, w: 0, h: 0, r: 0, room: Infinity, off: null };
-  if (panel) {
-    host.style.setProperty("--lg-band", `${spec.band}px`);
-  }
+  const s: Surface = { host, layer, preset, panel, gone: false, settling: 0, tune, glasses: [], spring: null, state: "rest", pointer: "rest", factor: 1, w: 0, h: 0, r: 0, off: null };
+  host.style.setProperty("--lg-bleed", `${LENS_BLEED}px`);
   surfaces.add(s);
   owners.set(host, s);
   attach(s);
@@ -263,6 +266,7 @@ function register(host: HTMLElement, layer: HTMLElement, preset: GlassPreset, tu
   resizer ??= new ResizeObserver(entries => {
     const list = entries.map(e => owners.get(e.target)).filter((x): x is Surface => !!x), seen = list.map(read);
     list.forEach((x, i) => write(x, seen[i]));
+    list.forEach(ensureLens);
   });
   resizer.observe(host);
   if (surfaces.size === 1) addEventListener("resize", requestMeasure);
@@ -278,6 +282,7 @@ function unregister(s: Surface) {
   owners.delete(s.host);
   surfaces.delete(s);
   if (!surfaces.size) removeEventListener("resize", requestMeasure);
+  else requestMeasure();
 }
 
 function setState(s: Surface, state: GlassState) {
@@ -319,6 +324,7 @@ export function GlassLayers({ preset = "crystal", state = "rest", tune }: { pres
   return <>
     <span className="glass-backdrop" aria-hidden="true">
       <span ref={layer} className="glass-optics" />
+      <span className="glass-light" />
       {panel && <span className="glass-frost" />}
     </span>
     <span className="glass-tint" aria-hidden="true" />
@@ -344,6 +350,7 @@ export function LiquidGlassSurface({ as: Tag = "div", preset = "frosted", tint, 
 }
 
 export type GlassButtonVariant = "primary" | "secondary" | "smoked";
+const AMBER: Partial<LensOptics> = { refraction: 30, bezel: 0.76, chroma: 0.12 };
 
 /**
  * A real glass button. primary: champagne-tinted glass, the one action that
@@ -360,7 +367,7 @@ export function GlassButton({ variant = "secondary", size = "md", state, tune, c
   ref?: Ref<HTMLButtonElement>;
 }) {
   return <button ref={ref} type={type} className={`lg lg-btn ${className}`} data-lg="crystal" data-tint={variant === "primary" ? "champagne" : variant === "smoked" ? "smoked" : "clear"} data-size={size} {...rest}>
-    <GlassLayers preset="crystal" state={state === "success" ? "success" : rest.disabled ? "disabled" : state ?? "rest"} tune={tune} />
+    <GlassLayers preset="crystal" state={state === "success" ? "success" : rest.disabled ? "disabled" : state ?? "rest"} tune={tune ?? (variant === "primary" ? AMBER : undefined)} />
     <span className="glass-content">{children}</span>
   </button>;
 }
@@ -372,7 +379,7 @@ export function GlassLink({ variant = "secondary", size = "md", className = "", 
   ref?: Ref<HTMLAnchorElement>;
 }) {
   return <a ref={ref} className={`lg lg-btn ${className}`} data-lg="crystal" data-tint={variant === "primary" ? "champagne" : variant === "smoked" ? "smoked" : "clear"} data-size={size} {...rest}>
-    <GlassLayers preset="crystal" />
+    <GlassLayers preset="crystal" tune={variant === "primary" ? AMBER : undefined} />
     <span className="glass-content">{children}</span>
   </a>;
 }
@@ -393,9 +400,9 @@ export const MENU_GLASS: Partial<LensOptics> = { refraction: 12, bezel: 0.5, chr
 /** A HUD control over live play (pause, fullscreen): a small, shallow bead; colour splits only under the pointer. */
 export const HUD_GLASS: Partial<LensOptics> = { refraction: 8, bezel: 0.7, curvature: 3, chroma: 0.14, specular: 0.6 };
 /** A recessed well: a shallow rim, no frost, so typed text stays crisp. Also the Oracle's composer. */
-export const WELL: Partial<LensOptics> = { refraction: 8, bezel: 0.5, blur: 0, specular: 0.15 };
+export const WELL: Partial<LensOptics> = { refraction: 16, bezel: 0.65, curvature: 2, blur: 0, specular: 0.15 };
 /** A speech bubble: a gentle lens, so the words on it never seem to swim. */
-export const BUBBLE: Partial<LensOptics> = { refraction: 9, bezel: 0.4, curvature: 3, chroma: 0.12, specular: 0.45 };
+export const BUBBLE: Partial<LensOptics> = { refraction: 17, bezel: 0.6, curvature: 2, chroma: 0.12, specular: 0.45 };
 
 /**
  * A floating glass toolbar. A small glass lens glides under whichever of its
@@ -434,7 +441,7 @@ export function GlassNavbar({ label, children, className = "", role = "toolbar" 
     {children}
   </nav>;
 }
-const BAR: Partial<LensOptics> = { refraction: 12, bezel: 0.45, chroma: 0.12, specular: 0.45 };
+const BAR: Partial<LensOptics> = { refraction: 24, bezel: 0.8, chroma: 0.1, specular: 0.45 };
 const DROP: Partial<LensOptics> = { refraction: 14, bezel: 0.9, curvature: 3, chroma: 0.2, specular: 0.7 };
 
 /** A liquid switch: the thumb is a glass bead that magnifies the track under it, and stretches while pressed. */

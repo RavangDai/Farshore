@@ -1,7 +1,7 @@
 "use client";
 import gsap from "gsap";
 import { ArrowRight, RotateCcw, Volume2 } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEventHandler, type ReactNode, type RefObject } from "react";
 import { difficultyNames, trials, type Medal, type TrialId } from "../../lib/arcade/arcade";
 import type { GameState } from "../../lib/arcade/arcade-runtime";
 import { TRIAL_COPY, TRIAL_LOOKS, chapterOf } from "../../lib/cinema/scenes";
@@ -15,7 +15,6 @@ type Props = {
   id: TrialId;
   state: GameState;
   medal: Medal | null;
-  demo: boolean;
   still: boolean;
   corner: ReactNode;
   headingRef: RefObject<HTMLElement | null>;
@@ -39,7 +38,7 @@ type Props = {
   onMenu: () => void;
   /** To the Oracle of Delphi, who has just watched this round. */
   onOracle?: () => void;
-  onAssist?: () => void;
+  onAssist?: MouseEventHandler<HTMLButtonElement>;
   onHear: () => void;
 };
 
@@ -64,7 +63,7 @@ export function ResultScreen(p: Props) {
   const won = state.won, practice = state.practice;
   const tone = practice ? "practice" : won ? "victory" : "defeat";
   const copy = TRIAL_COPY[id], trial = trials.find(t => t.id === id)!;
-  const title = practice ? (p.demo ? "A lesson in cunning" : "Practice complete") : won ? "Victory" : "Trial failed";
+  const title = practice ? "Practice complete" : won ? "Victory" : "Trial failed";
   const line = practice ? "Nothing was saved. Take what you learned into the trial." : won ? trial.success : state.feedback;
   useLayoutEffect(() => {
     if (still || !root.current) return;

@@ -13,9 +13,9 @@
   --lg-ivory: #f8eedb;
   --lg-ivory-2: rgba(248, 238, 219, 0.86);
   --lg-gold: #ecc97f;
-  --lg-tint-clear: radial-gradient(ellipse at 22% 0%, rgb(245 249 255 / 0.12), transparent 60%), rgb(12 16 20 / calc(0.52 - var(--glass-transparency) * 0.22));
+  --lg-tint-clear: radial-gradient(ellipse at 22% -12%, rgb(245 249 255 / 0.12), transparent 60%), radial-gradient(ellipse at 50% 55%, rgb(6 11 17 / calc(0.39 - var(--glass-transparency) * 0.14)), transparent 78%), linear-gradient(155deg, rgb(20 27 34 / calc(0.41 - var(--glass-transparency) * 0.24)), rgb(9 13 17 / calc(0.49 - var(--glass-transparency) * 0.24)));
   --lg-tint-smoked: linear-gradient(160deg, rgb(235 240 249 / 0.09), transparent 48%), rgb(12 15 17 / calc(0.66 - var(--glass-transparency) * 0.18));
-  --lg-tint-champagne: radial-gradient(ellipse at 22% -12%, rgb(255 236 196 / 0.32), transparent 58%), radial-gradient(ellipse at 82% 125%, rgb(246 203 133 / 0.27), transparent 64%), linear-gradient(155deg, rgb(89 66 35 / calc(0.70 - var(--glass-transparency) * 0.24)), rgb(30 23 17 / calc(0.79 - var(--glass-transparency) * 0.19)) 62%);
+  --lg-tint-champagne: radial-gradient(ellipse at 20% -18%, rgb(255 236 196 / 0.32), transparent 64%), radial-gradient(ellipse at 82% 130%, rgb(246 203 133 / 0.24), transparent 66%), radial-gradient(ellipse at 50% 54%, rgb(22 14 8 / calc(0.46 - var(--glass-transparency) * 0.11)), transparent 80%), linear-gradient(155deg, rgb(85 61 35 / calc(0.56 - var(--glass-transparency) * 0.26)), rgb(30 23 17 / calc(0.68 - var(--glass-transparency) * 0.23)));
   --lg-tint-frosted: radial-gradient(ellipse at 14% 0%, rgb(242 240 234 / 0.10), transparent 55%), var(--fs-glass-frosted-tint);
   --lg-tint-readable: radial-gradient(ellipse at 16% 0%, rgb(240 242 245 / 0.08), transparent 48%), var(--fs-glass-readable-tint);
   --lg-rim-clear: inset 0 0 0 1px rgb(243 248 255 / calc(var(--glass-reflections) * 0.19));
@@ -39,7 +39,9 @@
   filter: none !important;
   --lg-shadow: var(--lg-lift);
   --lg-rim: var(--lg-rim-clear);
+  --lg-edge-paint: 1;
 }
+:root:is([data-glass="optical"], [data-glass="light"]) [data-lens] { --lg-edge-paint: 0.36; }
 [data-lg] [data-lg] { --lg-fade: 1; }
 [data-lg="crystal"] { --lg-fallback: var(--fs-glass-clear-filter); --lg-tint: var(--lg-tint-clear); }
 [data-lg="frosted"] { --lg-fallback: var(--fs-glass-frosted-filter); --lg-tint: var(--lg-tint-frosted); --lg-rim: var(--lg-rim-panel); --lg-shadow: var(--lg-lift-panel); }
@@ -71,11 +73,26 @@
   backdrop-filter: var(--lg-fallback);
   opacity: var(--lg-fade, 1);
 }
-[data-lens] > .glass-backdrop > .glass-optics { display: block; inset: calc(-1 * var(--lg-bleed, 12px)); }
+[data-lens] > .glass-backdrop > .glass-optics { display: block; inset: calc(-1 * var(--lg-bleed)); }
+
+/* Concentrate the scene's own light along the edge of the refracted image. */
+.glass-light {
+  display: none;
+  position: absolute;
+  inset: 0;
+  padding: min(5px, 8%);
+  border-radius: inherit;
+  backdrop-filter: brightness(calc(1 + 1.55 * var(--glass-reflections)));
+  mask: linear-gradient(145deg, #000, rgb(0 0 0 / 0.28) 54%, rgb(0 0 0 / 0.62)), linear-gradient(#000 0 0) content-box;
+  mask-composite: subtract;
+  opacity: var(--lg-fade, 1);
+}
+:root:is([data-glass="optical"], [data-glass="light"]) [data-lens] > .glass-backdrop > .glass-light { display: block; }
+
 /* Panels: the frosted centre inside the clear rim band, so text sits on a calm field. */
 .glass-frost {
   display: none;
-  --feather: 14px;
+  --feather: min(14px, var(--lg-band, 20px));
   position: absolute;
   inset: calc(var(--lg-band, 20px) - var(--feather) / 2);
   border-radius: max(4px, calc(var(--lg-r, 24px) - var(--lg-band, 20px)));
@@ -110,7 +127,7 @@
   background: linear-gradient(146deg, rgb(var(--lg-edge, 242 247 255) / 0.88), transparent 35% 62%, rgb(var(--lg-edge, 242 247 255) / 0.44)) border-box;
   mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0) border-box;
   mask-composite: exclude;
-  opacity: var(--glass-reflections);
+  opacity: calc(var(--glass-reflections) * var(--lg-edge-paint));
 }
 /* A soft internal reflection follows the pointer across an active control. */
 .glass-tint::after {
@@ -122,7 +139,7 @@
   opacity: 0;
   transition: opacity 0.34s var(--gl-ease);
 }
-[data-lg="crystal"]:is(:hover, :focus-visible) > .glass-tint::after { opacity: var(--glass-reflections); }
+[data-lg="crystal"]:is(:hover, :focus-visible) > .glass-tint::after { opacity: calc(var(--glass-reflections) * var(--lg-edge-paint)); }
 .glass-content { opacity: var(--lg-fade, 1); }
 [data-lg-fade] > :not(.glass-backdrop, .glass-tint) { opacity: var(--lg-fade, 1); }
 /* Disabled controls dim their content and flatten their lens; the host never goes transparent. */
@@ -274,7 +291,7 @@ body:has(.gl-scrim) .cn-app .cn-narration { opacity: 0; }
 :root[data-glass="solid"] [data-tint="champagne"] { --lg-tint: radial-gradient(ellipse at 20% 0%, #786248, transparent 76%), linear-gradient(150deg, #4f4131, #2f2720); }
 :root[data-glass="solid"] .lg-bead { --lg-tint: #f2ece0; }
 :root[data-glass="frosted"] { --glass-blur-limit: 30px; }
-[data-screen="play"] .fs-stage { --glass-blur-limit: 16px; }
+[data-screen="play"] .fs-stage .fs-veil-panel[data-lg="frosted"] { --lg-fallback: blur(min(16px, calc(8px + var(--glass-frost) * 12px))) saturate(115%) brightness(0.78); }
 [data-screen="play"] :is(.hud2-btn, .fs-stage-fullscreen-btn, .a-btn) > .glass-backdrop { display: none; }
 :is(.do-log, .gs-panel, .ga-body, .lab-panel) { min-width: 0; }
 @supports selector(::-webkit-scrollbar) {
@@ -312,6 +329,11 @@ body:has(.gl-scrim) .cn-app .cn-narration { opacity: 0; }
 .cn-app .cn-cta[data-lg]:active:not(:disabled) { transform: scale(0.98); transition-duration: 0.12s; }
 .cn-app .cn-cta[data-lg] .cn-cta-text > small { color: rgb(255 244 222 / 0.86); }
 .cn-app .cn-cta[data-lg]:focus-visible { outline: 2px solid rgb(255 236 190 / 0.95); outline-offset: 4px; }
+.cn-app .cn-menu-item[data-lg] {
+  --lg-shadow: none;
+  --lg-rim: inset 0 0 0 1px rgb(243 248 255 / calc(var(--glass-reflections) * 0.09));
+}
+.cn-app .cn-menu-item[data-lg] > .glass-tint::before { opacity: calc(var(--glass-reflections) * var(--lg-edge-paint) * 0.48); }
 
 /* The corner toolbar (chrome.tsx CornerIcons): a floating glass bar; a bead of glass rolls under the hovered icon. */
 .cn-app .cn-corner[data-lg] { display: flex; border: 0; padding: 3px 8px; }

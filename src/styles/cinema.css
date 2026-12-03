@@ -68,7 +68,8 @@
 
 /* ============================================================== screens == */
 .cn-app .cn-view { position: relative; z-index: 2; }
-.cn-app .cn-screen { position: fixed; inset: 0; overflow: hidden; animation: cn-screen-in 0.9s var(--cn-ease) both; }
+/* Release the opacity animation's backdrop root once the screen has faded in. */
+.cn-app .cn-screen { position: fixed; inset: 0; overflow: hidden; animation: cn-screen-in 0.9s var(--cn-ease) backwards; }
 .cn-app .cn-topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: clamp(14px, 3.2vh, 30px) clamp(18px, 3.2vw, 44px); pointer-events: none; }
 .cn-app .cn-topbar > *, .cn-app .cn-topbar-right > * { pointer-events: auto; }
 .cn-app .cn-topbar-right { display: flex; align-items: center; gap: clamp(10px, 1.4vw, 20px); }
@@ -354,10 +355,6 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
 .cn-app .cn-facts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 26px; width: min(860px, 100%); text-align: left; }
 .cn-app .cn-quote { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding-left: 16px; border-left: 2px solid var(--cn-accent); color: var(--cn-ivory); font: italic 500 19px/1.5 var(--cn-font-serif); }
 .cn-app .cn-details-stack { display: grid; gap: 18px; }
-.cn-app .cn-control-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.cn-app .cn-control-list li { display: grid; grid-template-columns: 46px 1fr; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--cn-line-soft); }
-.cn-app .cn-control-list h3 { margin: 0 0 4px; color: var(--cn-ivory); font: 500 16px/1.2 var(--cn-font-title); letter-spacing: 0.06em; }
-.cn-app .cn-control-list p { color: var(--cn-ivory-2); font-size: 14px; }
 
 /* ============================================================= settings == */
 .cn-app .cn-settings-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--cn-line-soft); margin-top: -6px; }
@@ -420,11 +417,6 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
 .cn-app .cn-page-body { position: absolute; inset: clamp(76px, 13vh, 120px) clamp(20px, 6vw, 100px) clamp(16px, 4vh, 40px); display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2vh, 18px); overflow-y: auto; text-align: center; scrollbar-width: thin; }
 .cn-app .cn-page-title { max-width: 920px; margin: 0; color: var(--cn-ivory); font: 500 clamp(28px, min(3.8vw, 7vh), 56px)/1.12 var(--cn-font-title); letter-spacing: 0.02em; filter: drop-shadow(0 4px 20px rgba(0, 0, 0, 0.6)); }
 .cn-app .cn-page-title.cn-small { font-size: clamp(24px, min(2.8vw, 5.4vh), 40px); }
-.cn-app .cn-pillars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); width: min(1120px, 100%); margin-top: clamp(4px, 1vh, 10px); }
-.cn-app .cn-pillars article { display: grid; align-content: start; gap: 8px; padding: clamp(14px, 2.6vh, 24px) 18px; border: 1px solid var(--cn-line-soft); border-radius: 4px; background: rgba(8, 12, 19, 0.6); text-align: left; backdrop-filter: blur(8px); }
-.cn-app .cn-pillars svg { color: var(--cn-gold); }
-.cn-app .cn-pillars h2 { margin: 4px 0 0; color: var(--cn-ivory); font: 500 16.5px/1.25 var(--cn-font-title); letter-spacing: 0.04em; }
-.cn-app .cn-pillars p { margin: 0; color: var(--cn-ivory-3); font: 400 14px/1.55 var(--cn-font-ui); }
 .cn-app .cn-page-body .cn-actions { margin-top: clamp(4px, 1vh, 10px); }
 .cn-app .cn-credits .cn-mark-name { font-size: clamp(40px, min(5vw, 9vh), 70px); }
 .cn-app .cn-ending-laurels { display: flex; align-items: center; gap: 12px; color: var(--cn-gold); }
@@ -523,7 +515,6 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
   .cn-app .cn-brief .cn-subtitle-slot, .cn-app .cn-subtitle-slot { position: static; width: 100%; transform: none; justify-content: center; }
   .cn-app .cn-tabs { width: 100%; overflow-x: auto; }
   .cn-app .cn-cta-begin, .cn-app .cn-cta-menu { width: 100%; min-width: 0; }
-  .cn-app .cn-pillars { grid-template-columns: 1fr 1fr; }
   .cn-app .cn-ending-list, .cn-app .cn-facts-grid { grid-template-columns: 1fr 1fr; }
   .cn-app .cn-models { grid-template-columns: 1fr; }
   .cn-app .cn-model-card[data-kind="trained"] { grid-row: auto; }
@@ -536,7 +527,7 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
   .cn-app .cn-letterbox { display: none; }
 }
 @media (max-width: 420px) {
-  .cn-app .cn-pillars, .cn-app .cn-ending-list, .cn-app .cn-facts-grid { grid-template-columns: 1fr; }
+  .cn-app .cn-ending-list, .cn-app .cn-facts-grid { grid-template-columns: 1fr; }
   .cn-app .cn-wordmark { letter-spacing: 0.3em; }
 }
 /* Short desktop windows: the menu's progress line tucks up. */

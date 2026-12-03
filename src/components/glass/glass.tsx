@@ -21,12 +21,12 @@ export const SHOWN = { "--lg-fade": 1 } as unknown as { opacity: number };
 const FOCUSABLE = "button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex='-1'])";
 
 /** Keeps Tab inside `root` while `active`, closes on Escape, and gives focus back on close. */
-export function useFocusTrap(root: RefObject<HTMLElement | null>, active: boolean, onEscape: () => void, initial?: string) {
+export function useFocusTrap(root: RefObject<HTMLElement | null>, active: boolean, onEscape: () => void, initial?: string, returnFocus?: RefObject<HTMLElement | null>) {
   const escape = useRef(onEscape);
   escape.current = onEscape;
   useEffect(() => {
     if (!active) return;
-    const opener = document.activeElement as HTMLElement | null;
+    const opener = returnFocus?.current ?? (document.activeElement as HTMLElement | null);
     const items = () => Array.from(root.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(el => !el.hasAttribute("disabled") && el.getClientRects().length > 0);
     const id = requestAnimationFrame(() => {
       const first = initial ? root.current?.querySelector<HTMLElement>(initial) : null;
@@ -42,7 +42,7 @@ export function useFocusTrap(root: RefObject<HTMLElement | null>, active: boolea
     };
     document.addEventListener("keydown", key, true);
     return () => { cancelAnimationFrame(id); document.removeEventListener("keydown", key, true); opener?.focus?.({ preventScroll: true }); };
-  }, [active, root, initial]);
+  }, [active, root, initial, returnFocus]);
 }
 
 /**
@@ -53,27 +53,30 @@ export function useFocusTrap(root: RefObject<HTMLElement | null>, active: boolea
  * own opacity (that would cut its glass off from the scene mid-fade).
  * `width` is its widest size.
  */
-export function GlassDialog({ open, onClose, title, label, width = 560, children, footer, className = "", headExtra, initialFocus, showTitle = true }: {
+export function GlassDialog({ open, onClose, title, label, width = 560, children, description, footer, className = "", headExtra, initialFocus, returnFocus, showTitle = true }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   /** The accessible name when the title is not plain text. */
   label?: string;
   width?: number;
-  children: ReactNode;
+  children?: ReactNode;
+  description?: ReactNode;
   footer?: ReactNode;
   className?: string;
   headExtra?: ReactNode;
   initialFocus?: string;
+  returnFocus?: RefObject<HTMLElement | null>;
   showTitle?: boolean;
 }) {
-  const panel = useRef<HTMLElement>(null), reduce = useReducedMotion(), titleId = useId();
-  useFocusTrap(panel, open, onClose, initialFocus);
+  const panel = useRef<HTMLElement>(null), reduce = useReducedMotion(), titleId = useId(), descriptionId = useId();
+  useFocusTrap(panel, open, onClose, initialFocus, returnFocus);
   return <AnimatePresence>{open && <motion.div key="scrim" className="gl-scrim" data-skin="cinema" initial={{ backgroundColor: "transparent" }} animate={{ backgroundColor: "var(--fs-glass-dim)" }} exit={{ backgroundColor: "transparent" }} transition={{ duration: reduce ? 0.01 : 0.28 }} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-    <motion.section ref={panel} className={`gl gl-dialog ${className}`} data-lg="frosted" data-lg-fade="" style={{ "--gl-w": `${width}px` } as CSSProperties} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-label={label} tabIndex={-1}
+    <motion.section ref={panel} className={`gl gl-dialog ${className}`} data-lg="frosted" data-lg-fade="" style={{ "--gl-w": `${width}px` } as CSSProperties} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-describedby={description ? descriptionId : undefined} aria-label={label} tabIndex={-1}
       initial={reduce ? FADED : { ...FADED, y: 22, scale: 0.955 }} animate={{ ...SHOWN, y: 0, scale: 1 }} exit={reduce ? FADED : { ...FADED, y: 10, scale: 0.975, transition: { duration: 0.18 } }} transition={reduce ? { duration: 0.01 } : { ...GLASS_SPRING, "--lg-fade": { duration: 0.24, ease: "easeOut" } }}>
       <GlassLayers preset="frosted" />
       {showTitle && <header className="gl-dialog-head"><h2 id={titleId}>{title}</h2>{headExtra}<button type="button" className="gl-icon" onClick={onClose} aria-label="Close"><X size={22} strokeWidth={1.5} /></button></header>}
+      {description && <p id={descriptionId} className="gl-dialog-description">{description}</p>}
       {children}
       {footer && <footer className="gl-dialog-foot">{footer}</footer>}
     </motion.section>

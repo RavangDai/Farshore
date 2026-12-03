@@ -2,7 +2,7 @@
 import gsap from "gsap";
 import { ChevronDown, CircleUser, FlaskConical, RefreshCw, Settings, Volume2, VolumeX, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type MouseEventHandler, type ReactNode, type RefObject } from "react";
 import { difficultyNames, type Difficulty } from "../../lib/arcade/arcade";
 import { Helmet, LaurelBranch, SigilGlyph } from "./icons";
 import { uiSound } from "../../lib/audio/ui-bus";
@@ -44,7 +44,7 @@ export function CornerIcons({ sound, onSound, onLab, account, onSettings, sigil 
 }
 
 /** The call to action: champagne-tinted glass, the strongest button on its screen. Laurels for the ceremonial ones. */
-export function Cta({ children, sub, icon, onClick, disabled, laurels, className = "", kbd, wide, sfx }: { children: ReactNode; sub?: ReactNode; icon?: ReactNode; onClick: () => void; disabled?: boolean; laurels?: boolean; className?: string; kbd?: string; wide?: boolean; /** The interface sound this button makes (voyage-audio.ts UI_SOUNDS). */ sfx?: string }) {
+export function Cta({ children, sub, icon, onClick, disabled, laurels, className = "", kbd, wide, sfx }: { children: ReactNode; sub?: ReactNode; icon?: ReactNode; onClick: MouseEventHandler<HTMLButtonElement>; disabled?: boolean; laurels?: boolean; className?: string; kbd?: string; wide?: boolean; /** The interface sound this button makes (voyage-audio.ts UI_SOUNDS). */ sfx?: string }) {
   return <button type="button" className={`cn-cta ${className}`} data-lg="crystal" data-tint="champagne" data-lg-fade="" data-laurels={laurels || undefined} data-wide={wide || undefined} data-sfx={sfx} onClick={onClick} disabled={disabled}>
     <GlassLayers preset="crystal" state={disabled ? "disabled" : "rest"} tune={CTA} />
     {laurels && <LaurelBranch className="cn-cta-laurel" size={30} />}
@@ -56,7 +56,7 @@ export function Cta({ children, sub, icon, onClick, disabled, laurels, className
 }
 
 /** A wide pane: a broad dome would bend the whole scene; a wide rim bends the edge and leaves the middle clear. */
-const CTA = { bezel: 0.55, refraction: 20, chroma: 0.22, specular: 0.7 };
+const CTA = { bezel: 0.76, refraction: 34, chroma: 0.13, specular: 0.7 };
 
 /** A chapter title whose lines rise into place (GSAP); still mode shows them at once. */
 export function ChapterTitle({ lines, still, className = "", headingRef, revealKey }: { lines: string[]; still: boolean; className?: string; headingRef?: RefObject<HTMLElement | null>; revealKey?: string }) {

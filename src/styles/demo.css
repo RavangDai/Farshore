@@ -1,0 +1,191 @@
+/* How to Play gallery */
+.cn-app[data-screen="howto"] .cn-grade {
+  background: linear-gradient(180deg, rgb(5 8 13 / 0.24), rgb(5 8 13 / 0.45));
+}
+
+.cn-app .cn-screen.cn-howto {
+  --gallery-inset: clamp(16px, 4vw, 74px);
+  display: block;
+  overflow: auto;
+  padding: 0 var(--gallery-inset) 30px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(245 231 208 / 0.28) transparent;
+}
+
+.cn-app .cn-howto .cn-topbar {
+  position: relative;
+  max-width: 1450px;
+  margin-inline: auto;
+  padding: clamp(10px, 2.2vh, 24px) 0;
+}
+
+.cn-app .cn-demo-gallery { max-width: 1450px; margin-inline: auto; }
+.cn-app .cn-demo-gallery h1 {
+  margin: 0 0 clamp(14px, 2.5vh, 28px);
+  color: var(--cn-ivory);
+  font: 550 clamp(31px, 4vw, 58px)/1.1 var(--cn-font-title);
+  text-shadow: 0 3px 20px rgb(0 0 0 / 0.64);
+}
+
+.cn-app .cn-demo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.4vw, 20px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cn-app .cn-demo-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: end;
+  min-height: clamp(185px, 28vh, 292px);
+  min-width: 0;
+  padding: 10px;
+  overflow: clip;
+  border-radius: 25px;
+  background: #15171b;
+  box-shadow: 0 12px 26px -9px rgb(0 0 0 / 0.74);
+}
+
+.cn-app .cn-demo-card .cn-art { z-index: -2; transition: transform 0.24s var(--gl-ease); }
+.cn-app .cn-demo-card::before,
+.cn-app .cn-demo-card::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.cn-app .cn-demo-card::before {
+  z-index: -1;
+  background: linear-gradient(155deg, rgb(5 7 10 / 0.44), transparent 40%), linear-gradient(0deg, rgb(5 7 10 / 0.55), transparent 48%);
+}
+.cn-app .cn-demo-card::after {
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgb(255 248 230 / calc(var(--glass-reflections) * 0.65));
+}
+.cn-app .cn-demo-number {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  color: #fff5df;
+  font: 650 14px/1 var(--cn-font-title);
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 4px #000, 0 2px 10px #000;
+}
+.cn-app .cn-demo-card-info {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.cn-app .cn-demo-card-info h2 {
+  display: grid;
+  align-content: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 13px;
+  --lg-shadow: none;
+  color: var(--cn-ivory);
+  font: 600 clamp(15px, 1.35vw, 21px)/1.13 var(--cn-font-title);
+  text-wrap: balance;
+}
+.cn-app .cn-demo-card-info .lg-btn {
+  min-height: 40px;
+  padding-inline: 12px;
+  font: 550 12.5px/1 var(--cn-font-ui);
+}
+.cn-app .cn-demo-card-info .glass-content { gap: 6px; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cn-app[data-motion="full"] .cn-demo-card:hover .cn-art { transform: scale(1.04); }
+}
+@media (max-width: 1100px) {
+  .cn-app .cn-demo-card-info { grid-template-columns: minmax(0, 1fr); }
+  .cn-app .cn-demo-card-info .lg-btn { justify-self: start; }
+}
+@media (max-width: 760px) {
+  .cn-app .cn-screen.cn-howto { overflow: visible; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .cn-app .cn-howto .cn-wordmark { font-size: 12px; letter-spacing: 0.19em; }
+  .cn-app .cn-howto .cn-corner :is(.cn-icon-btn, .cn-sigil[data-compact]) { width: 33px; }
+  .cn-app .cn-demo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cn-app .cn-demo-card { min-height: clamp(178px, 49vw, 270px); padding: 7px; border-radius: 19px; }
+  .cn-app .cn-demo-number { top: 11px; left: 12px; }
+  .cn-app .cn-demo-card-info h2 { min-height: calc(2.26em + 10px); }
+  .cn-app .cn-demo-card-info .lg-btn { justify-self: stretch; min-height: 44px; }
+}
+
+/* Guidance stays outside the encounter's own hit targets. */
+.cn-app .fs-demo-ui {
+  position: absolute;
+  inset: 12px 16px auto;
+  z-index: 9;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: none;
+}
+.cn-app .fs-demo-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  width: 100%;
+}
+.cn-app .fs-demo-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 7px 13px;
+  border-radius: 16px;
+  background: rgb(12 14 18 / 0.8);
+  color: var(--cn-ivory);
+}
+.cn-app .fs-demo-name span { color: var(--cn-gold); font: 650 10px/1 var(--cn-font-ui); letter-spacing: 0.14em; text-transform: uppercase; }
+.cn-app .fs-demo-name h1 { margin: 0; font: 600 clamp(15px, 1.6vw, 23px)/1.2 var(--cn-font-title); }
+.cn-app .fs-demo-actions { display: flex; align-items: center; gap: 6px; }
+.cn-app .fs-demo-actions button, .cn-app .fs-demo-hint button { min-height: 40px; pointer-events: auto; }
+.cn-app .fs-demo-hint {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  --lg-fallback: blur(calc(5px + var(--glass-frost) * 7px)) brightness(0.66);
+  --lg-tint: var(--lg-tint-smoked);
+  --lg-shadow: none;
+}
+.cn-app .fs-demo-hint p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #fff6e5;
+  font: 550 13px/1.35 var(--cn-font-ui);
+}
+.cn-app .fs-demo-hint p > span { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.cn-app .fs-demo-hint .fs-demo-touch { display: none; }
+@media (pointer: coarse) {
+  .cn-app .fs-demo-hint .fs-demo-keyboard { display: none; }
+  .cn-app .fs-demo-hint .fs-demo-touch { display: block; }
+  .cn-app .fs-demo-actions button, .cn-app .fs-demo-hint button { min-height: 44px; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .cn-app .fs-demo-ui {
+    position: sticky;
+    top: 0;
+    inset-inline: auto;
+    order: -1;
+    padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+    background: #101216;
+  }
+  .cn-app .fs-demo-name { padding: 3px 0; background: none; }
+  .cn-app .fs-demo-toolbar { gap: 2px 8px; }
+  .cn-app .fs-demo-actions .lg-btn { padding-inline: 10px; font-size: 12px; }
+  .cn-app .fs-demo-hint { border-radius: 12px; }
+}

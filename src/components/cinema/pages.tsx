@@ -1,13 +1,14 @@
 "use client";
-import { ArrowRight, BrainCircuit, Compass, FlaskConical, KeyRound, Play, Trophy } from "lucide-react";
-import { useState, type ReactNode, type RefObject } from "react";
-import { trials, type ArcadeSave } from "../../lib/arcade/arcade";
+import { ArrowRight, Play } from "lucide-react";
+import type { MouseEventHandler, ReactNode, RefObject } from "react";
+import { trials, type ArcadeSave, type TrialId } from "../../lib/arcade/arcade";
 import { TRIAL_COPY } from "../../lib/cinema/scenes";
 import { prologue } from "../../lib/story/prologue";
-import { ChapterTitle, Cta, Drawer, Wordmark } from "./chrome";
+import { ChapterTitle, Cta, Wordmark } from "./chrome";
 import { Constellation, LaurelBranch, Rule } from "./icons";
 import { FarshoreMark } from "./main-menu";
-import { GlassButton, GlassLink } from "../glass/liquid";
+import { ChapterArt } from "./trial-carousel";
+import { GlassButton, GlassLayers, GlassLink } from "../glass/liquid";
 
 export function Prologue({ slide, still, corner, headingRef, onNext, onSkip, onMenu }: { slide: number; still: boolean; corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onNext: () => void; onSkip: () => void; onMenu: () => void }) {
   const s = prologue[slide];
@@ -27,30 +28,25 @@ export function Prologue({ slide, still, corner, headingRef, onNext, onSkip, onM
   </main>;
 }
 
-export function HowToPlay({ corner, headingRef, canDemo, onDemo, onLab, onMenu }: { corner: ReactNode; headingRef: RefObject<HTMLElement | null>; canDemo: boolean; onDemo: () => void; onLab: () => void; onMenu: () => void }) {
-  const [controls, setControls] = useState(false);
-  const pillars: [ReactNode, string, string][] = [
-    [<Compass key="c" size={26} strokeWidth={1.2} />, "Follow the voyage", "Eight trials, in any order. Continue opens the next unfinished one."],
-    [<KeyRound key="k" size={26} strokeWidth={1.2} />, "Win the Oracle’s key", "Before a trial counts, answer one question drawn from Homer’s text."],
-    [<BrainCircuit key="b" size={26} strokeWidth={1.2} />, "Face a living rival", "Each rival adapts to your last attempts. The game keeps every rule."],
-    [<Trophy key="t" size={26} strokeWidth={1.2} />, "Earn your laurels", "No hits for gold, two or fewer for silver, any finish for bronze."],
-  ];
-  return <main className="cn-screen cn-page">
+export function HowToPlay({ corner, headingRef, onDemo, onMenu }: { corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onDemo: (trial: TrialId) => void; onMenu: () => void }) {
+  return <main className="cn-screen cn-howto" aria-labelledby="cn-howto-title">
     <header className="cn-topbar"><Wordmark onClick={onMenu} back />{corner}</header>
-    <section className="cn-page-body">
-      <span className="cn-ceremonial cn-ceremonial-rule">How to play</span>
-      <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-page-title">Every trial keeps its own rules.</h1>
-      <div className="cn-pillars">{pillars.map(([icon, title, text]) => <article key={title}>{icon}<h2>{title}</h2><p>{text}</p></article>)}</div>
-      <p className="cn-note cn-center">Escape pauses and silences the voices. F toggles fullscreen. The AI Lab shows how a rival decides (F3 there).</p>
-      <div className="cn-actions cn-center">
-        <Cta onClick={onDemo} disabled={!canDemo} icon={<Play size={18} fill="currentColor" strokeWidth={0} />} sub={canDemo ? "Demonstration · not saved" : "Connect a model first"}>Watch a rescue</Cta>
-        <GlassButton variant="smoked" className="cn-ghost" onClick={() => setControls(true)}><span>Controls for every trial</span></GlassButton>
-        <GlassButton variant="smoked" className="cn-ghost" onClick={onLab}><FlaskConical size={17} strokeWidth={1.3} /><span>AI Lab</span></GlassButton>
-      </div>
+    <section className="cn-demo-gallery">
+      <h1 id="cn-howto-title" ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1}>How to Play</h1>
+      <ol className="cn-demo-grid" role="list">
+        {trials.map(({ id }) => {
+          const { numeral, short } = TRIAL_COPY[id];
+          return <li className="cn-demo-card" key={id}>
+            <ChapterArt id={id} />
+            <span className="cn-demo-number" aria-label={`Trial ${numeral}`}>{numeral}</span>
+            <div className="cn-demo-card-info">
+              <h2 data-lg="frosted"><GlassLayers preset="frosted" />{short}</h2>
+              <GlassButton id={`cn-demo-${id}`} size="sm" variant="primary" aria-label={`Play Demo: ${short}`} onClick={() => onDemo(id)}><Play size={14} fill="currentColor" />Play Demo</GlassButton>
+            </div>
+          </li>;
+        })}
+      </ol>
     </section>
-    <Drawer open={controls} title="Controls" onClose={() => setControls(false)} wide>
-      <ol className="cn-control-list">{trials.map(t => <li key={t.id}><span className="cn-ceremonial">{TRIAL_COPY[t.id].numeral}</span><div><h3>{TRIAL_COPY[t.id].short}</h3><p>{t.controls}</p></div></li>)}</ol>
-    </Drawer>
   </main>;
 }
 
@@ -75,7 +71,7 @@ export function Credits({ corner, headingRef, onMenu }: { corner: ReactNode; hea
   </main>;
 }
 
-export function Ending({ save, corner, headingRef, onMap, onNewVoyage, onMenu }: { save: ArcadeSave; corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onMap: () => void; onNewVoyage: () => void; onMenu: () => void }) {
+export function Ending({ save, corner, headingRef, onMap, onNewVoyage, onMenu }: { save: ArcadeSave; corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onMap: () => void; onNewVoyage: MouseEventHandler<HTMLButtonElement>; onMenu: () => void }) {
   const done = trials.map(t => save.records[t.id].cleared !== "pending");
   return <main className="cn-screen cn-page cn-ending">
     <header className="cn-topbar"><Wordmark onClick={onMenu} />{corner}</header>

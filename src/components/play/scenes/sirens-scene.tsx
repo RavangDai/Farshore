@@ -116,6 +116,7 @@ export function SirensScene({
   quality,
   act,
   onReady,
+  temporaryTiming = false,
 }: {
   state: SongState;
   active: boolean;
@@ -125,6 +126,7 @@ export function SirensScene({
   quality: SceneQuality;
   act: (action: Action) => void;
   onReady?: () => void;
+  temporaryTiming?: boolean;
 }) {
   useTrialAssets("sirens");
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -177,7 +179,7 @@ export function SirensScene({
 
   const nudge = (by: number, why?: string) => {
     offset.current = Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, Math.round(offset.current + by)));
-    saveOffset(offset.current);
+    if (!temporaryTiming) saveOffset(offset.current);
     const value = `${offset.current > 0 ? "+" : ""}${offset.current} ms`;
     setToast({ text: why ? `${why} Timing offset ${value}. [ and ] fine-tune.` : `Timing offset ${value}`, key: Date.now() });
   };
@@ -236,7 +238,7 @@ export function SirensScene({
   return (
     <div ref={host} className="sc-scene sc-sirens2" data-phase={s.phase}>
       <canvas ref={canvas} className="sc-canvas" aria-hidden="true" />
-      {s.phase === "tutorial" && (
+      {s.phase === "tutorial" && !temporaryTiming && (
         <div className="sr2-tutorial" role="status">
           <b>Press the matching key when a note reaches the golden line.</b>
           <span>

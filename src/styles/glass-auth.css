@@ -19,6 +19,9 @@
 [data-skin="cinema"] .ga-links > i { width: 1px; height: 18px; background: var(--gl-hair-2); }
 [data-skin="cinema"] .ga-links .gl-link { color: var(--gl-text); font-size: 15px; }
 [data-skin="cinema"] .ga-links .gl-link:hover { color: var(--gl-gold-hi); }
+/* Edge's own reveal button would sit beside the dialog's show-password button. */
+.ga-dialog input::-ms-reveal, .ga-dialog input::-ms-clear { display: none; }
+[data-skin="cinema"] .gl-banner .ga-inbox { flex: none; padding: 6px 8px; color: var(--gl-gold-hi); font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
 [data-skin="cinema"] .ga-guest { width: 100%; min-height: 42px; font: 500 17px/1 var(--gl-serif); }
 
 [data-skin="cinema"] .ga-tabs { margin: 4px 0 2px; }

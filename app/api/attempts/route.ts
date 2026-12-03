@@ -12,10 +12,9 @@ export const dynamic = "force-dynamic";
 const RETRY_MS = 30_000;
 const shared = globalThis as typeof globalThis & { farshoreAttemptsDown?: { until: number; error: string } };
 // The player's last five rounds of every trial, in MongoDB: a signed-in player's under their account,
-// a guest's under an anonymous cookie id. Without a database (or in no-internet mode) they stay on the device.
+// a guest's under an anonymous cookie id. Without a database they stay on the device.
 async function handle(request: Request) {
   const config = runtimeConfig(), started = Date.now();
-  if (config.offline) return json({ error: "No-internet mode: your last five rounds are kept on this device.", code: "offline" }, 503);
   if (!config.mongoUri) return json({ error: "MongoDB is not connected: your last five rounds are kept on this device.", code: "not_configured" }, 503);
   if (/<(db_)?password>/i.test(config.mongoUri)) return json({ error: "MONGODB_URI in .env still has the <db_password> placeholder: your last five rounds are kept on this device.", code: "not_configured" }, 503);
   const down = shared.farshoreAttemptsDown;

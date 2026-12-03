@@ -21,9 +21,15 @@ Earlier mystery and advice modes remain available from Settings.
 
 ### Sign in on this PC
 
-The development account launcher runs MongoDB and a local verification inbox. Place the [Mailpit executable](https://mailpit.axllent.org/docs/install/) in `.cache/local-accounts/` or set `FARSHORE_MAILPIT_BINARY` to its path. Stop the regular Farshore dev server and run `npm.cmd run dev:accounts`. Open `http://localhost:3000`, create an account, and open `http://127.0.0.1:8025` to confirm it before signing in.
+Accounts need `MONGODB_URI` (Atlas below), `BETTER_AUTH_URL` (`http://localhost:3000` in `.env.local`), and a way to send the confirmation email. With no mail provider set, `npm.cmd run dev` sends that email to a verification inbox on this PC instead: it starts [Mailpit](https://mailpit.axllent.org/docs/install/) from `.cache/local-accounts/` (or `FARSHORE_MAILPIT_BINARY`) at `http://127.0.0.1:8025`, and the server prints `Accounts on: …`. Open `http://localhost:3000`, choose **Create account**, then **Inbox on this PC** in the account window, open the email, and follow its link. The game opens with "Email confirmed", and you can sign in. Password reset emails arrive in the same inbox. Nothing is emailed to the real address. Set `FARSHORE_LOCAL_INBOX=off` to keep the inbox closed. A production server (`npm.cmd start`) never uses it.
 
-The launcher binds the game, database, and inbox to this PC. It keeps accounts and saves in `.cache/local-accounts/mongo` across restarts. The inbox captures Farshore messages locally. Hosted sign-in uses the Atlas and sign-in provider settings below.
+For everything on this PC, including the database, stop the regular dev server and run `npm.cmd run dev:accounts`. It runs a MongoDB replica set in `.cache/local-accounts/mongo` (kept across restarts) and the same inbox. Hosted sign-in uses the Atlas and sign-in provider settings below.
+
+Accounts work in no-internet mode and in *No AI, no internet* too. Those modes keep AI services off the internet, but your database still serves accounts and saved rounds.
+
+### Real email for other players
+
+The local inbox only reaches this PC. For other people's addresses, add a mail provider to `.env.local` and restart. With Gmail, turn on 2-Step Verification, create an app password at <https://myaccount.google.com/apppasswords>, and set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER=<your Gmail address>`, `SMTP_PASSWORD=<the 16-letter app password>` and `MAIL_FROM=Farshore <your Gmail address>`. Once `SMTP_HOST` is set, the local inbox is not started.
 
 ## Connect MongoDB later
 

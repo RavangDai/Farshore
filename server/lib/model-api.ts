@@ -31,7 +31,8 @@ export function modelApi(get: Get, post: Post, limits: { bucket: string; perMinu
     const config = runtimeConfig();
     try {
       const player = await verifiedPlayer(request);
-      if (!player) {
+      // No internet: this computer's model, even for a player whose account names a hosted provider.
+      if (!player || config.offline) {
         if (config.local && config.localModelUrl && config.localModelName) {
           const connection = { url: config.localModelUrl, model: config.localModelName, key: config.localModelKey };
           return request.method === "GET" ? get(connection) : post(request, connection);

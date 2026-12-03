@@ -5,6 +5,8 @@ if (!["dev", "build", "start"].includes(command)) throw new Error("Expected dev,
 if (command === "dev") {
   const { prepareLocalEnvironment } = await import("./local-online-env.mjs");
   prepareLocalEnvironment();
+  const { useLocalInboxForAccounts } = await import("./local-inbox.mjs");
+  await useLocalInboxForAccounts();
 }
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 const cli = new URL("../node_modules/next/dist/bin/next", import.meta.url);

@@ -332,8 +332,7 @@ Nothing is scripted in her place. With no model the temple, the journal and the 
 - **Models.** Every model job (rival preparation, commentary, the Oracle's questions, Pythia) goes to `FARSHORE_OFFLINE_URL` (Ollama, `127.0.0.1:11434`) with one model, `FARSHORE_OFFLINE_MODEL` (`qwen3:4b-instruct`), whatever `FARSHORE_MODEL_URL` and the per-job models name. The remote key is never sent there.
 - **The Oracle's library** is bundled with the game. It is searched with Ollama's embeddings (`FARSHORE_OFFLINE_EMBED_MODEL`, `embeddinggemma:300m`) and without a reranker. Switching the mode moves the search to the other embedding service, with its own cached index, and a search does not wait more than 8 s for an index still being built.
 - **Voice and checks.** The built-in Kokoro voice is used, never `FARSHORE_TTS_URL`. Kokoro and all-MiniLM-L6-v2 load from `.cache/models` with downloads off, so a missing file fails at once (the browser voice speaks, the meaning check is skipped and says so) instead of waiting on the network.
-- **Accounts** are off (`accountsConfigured()` is false), because they need the database and mail online. The player is a guest and progress stays in the browser.
-- **The database** is used only when `MONGODB_URI` names this computer (`mongodb://localhost` or `127.0.0.1`). An Atlas cluster is the internet, so the last-five rounds and Pythia's memory stay in the browser until the mode is off (since 2026-12-02).
+- **Accounts and the database** stay on (since 2026-12-03, when the user asked to sign in while playing without AI). `MONGODB_URI`, Atlas included, keeps serving accounts, the last-five rounds and Pythia's memory; the mode only keeps AI services off the internet. A signed-in player's saved provider connection is not used: `modelApi` hands every model job this computer's connection, signed in or not.
 
 ### No AI, no internet
 

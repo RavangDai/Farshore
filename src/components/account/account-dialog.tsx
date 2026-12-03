@@ -5,7 +5,7 @@
  * dialog; the shell (app/online-shell.tsx) owns every request and state.
  */
 import { Eye, EyeOff, Loader2, LogOut, RefreshCw, Trash2 } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { GlassDialog, Segmented, Switch } from "../glass/glass";
 import { providerDetails, type ModelProvider, type ModelSettings } from "../../lib/online/ai-account";
 import type { OnlinePlayer } from "../../lib/online/online";
@@ -52,6 +52,8 @@ export type AccountDialogProps = {
   player: OnlinePlayer | null;
   configured: boolean;
   local: boolean;
+  /** A development server's inbox on this PC, where the confirmation and reset emails wait. */
+  inbox?: string;
   methods: { email: boolean; google: boolean };
   // Signing in.
   view: AuthView;
@@ -98,6 +100,10 @@ export function AccountDialog(p: AccountDialogProps) {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const touch = (k: string) => setTouched(t => ({ ...t, [k]: true }));
   const switchView = (v: AuthView) => { setTouched({}); p.onView(v); };
+  // A new view, or a request that went through, starts the fields fresh (the shell clears the password).
+  useEffect(() => { if (p.tone === "ok") setTouched({}); }, [p.view, p.tone, p.message]);
+  // The confirmation and reset emails wait in the inbox on this PC; once confirmed, there is nothing to open.
+  const inboxLink = !!p.inbox && !/^Email confirmed/.test(p.message);
   const emailError = touched.email && p.email && !EMAIL.test(p.email.trim()) ? "Enter an email address like name@example.com." : touched.email && !p.email ? "Enter your email address." : "";
   const passwordError = p.view === "recover" || !touched.password ? "" : !p.password ? "Enter your password." : p.view === "signup" && p.password.length < 12 ? `Use at least 12 characters (${p.password.length} so far).` : "";
   const nameError = p.view === "signup" && touched.name && p.displayName.trim().length < 2 ? "Use at least 2 characters." : "";
@@ -157,12 +163,12 @@ export function AccountDialog(p: AccountDialogProps) {
             {p.view !== "recover" && <Field label="Password" error={passwordError}>
               <PasswordInput value={p.password} onChange={v => { p.setPassword(v); if (p.view === "signup" && v.length >= 12) touch("password"); }} autoComplete={p.view === "signup" ? "new-password" : "current-password"} minLength={p.view === "signup" ? 12 : 1} disabled={p.busy} invalid={!!passwordError} placeholder={p.view === "signup" ? "At least 12 characters" : undefined} />
             </Field>}
-            {p.message && <div className="gl-banner" data-tone={p.tone} role={p.tone === "err" ? "alert" : "status"}><i className="gl-dot" aria-hidden="true" /><p>{p.message}</p></div>}
+            {p.message && <div className="gl-banner" data-tone={p.tone} role={p.tone === "err" ? "alert" : "status"}><i className="gl-dot" aria-hidden="true" /><p>{p.message}</p>{inboxLink && <a className="gl-link ga-inbox" href={p.inbox} target="_blank" rel="noreferrer">Open inbox</a>}</div>}
             <GlassButton variant="primary" className="ga-submit" type="submit" disabled={p.busy || !p.configured}>{p.busy ? <><Loader2 size={18} className="gl-spin" />{copy.busy}</> : copy.submit}</GlassButton>
           </form>}
           <div className="ga-links">
             {p.view === "login" ? <><button type="button" className="gl-link" onClick={() => switchView("signup")}>Create account</button><i aria-hidden="true" /><button type="button" className="gl-link" onClick={() => switchView("recover")}>Forgot password?</button></>
-              : <button type="button" className="gl-link" onClick={() => switchView("login")}>Back to sign in</button>}
+              : <><button type="button" className="gl-link" onClick={() => switchView("login")}>Back to sign in</button>{p.inbox && <><i aria-hidden="true" /><a className="gl-link" href={p.inbox} target="_blank" rel="noreferrer" title="Confirmation and reset emails arrive here, on this PC">Inbox on this PC</a></>}</>}
           </div>
           <GlassButton className="ga-guest" onClick={p.onClose}>Continue as guest</GlassButton>
         </>}

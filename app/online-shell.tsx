@@ -28,7 +28,7 @@ function storedQueue(key: string): Pending[] {
 }
 
 export function OnlineShell() {
-  const [player, setPlayer] = useState<OnlinePlayer | null>(null), [sessionReady, setSessionReady] = useState(false), [configured, setConfigured] = useState(false), [local, setLocal] = useState(false), [methods, setMethods] = useState({ email: true, google: false });
+  const [player, setPlayer] = useState<OnlinePlayer | null>(null), [sessionReady, setSessionReady] = useState(false), [configured, setConfigured] = useState(false), [local, setLocal] = useState(false), [inbox, setInbox] = useState<string | undefined>(), [methods, setMethods] = useState({ email: true, google: false });
   const [GameComponent, setGameComponent] = useState<Game | null>(null), [mode, setMode] = useState("arcade");
   const [initial, setInitial] = useState<OnlineRecord | null>(null), [gameReady, setGameReady] = useState(false), [gameKey, setGameKey] = useState(0);
   const [status, setStatus] = useState<Status>("loading"), [saveError, setSaveError] = useState(""), [cacheError, setCacheError] = useState("");
@@ -81,7 +81,7 @@ export function OnlineShell() {
     void api("/api/auth/session").then(({ response, data }) => {
       if (!alive) return;
       if (!response.ok) { setAuthTone("err"); setAuthMessage(data.error); setConfigured(true); }
-      else { setPlayer(data.player); setConfigured(data.configured); setLocal(data.local); setMethods(data.methods); }
+      else { setPlayer(data.player); setConfigured(data.configured); setLocal(data.local); setMethods(data.methods); setInbox(data.inbox); }
       setSessionReady(true);
     }).catch(() => { if (alive) { setSessionReady(true); setAuthTone("warn"); setAuthMessage("The sign-in service could not be reached. You can still play on this device."); } });
     return () => { alive = false; generation.current++; active.current?.abort(); };
@@ -131,7 +131,7 @@ export function OnlineShell() {
       setPassword("");
       if (!result.response.ok) { setAuthTone("err"); setAuthMessage(result.data.error); }
       else if (result.data.player) window.location.assign("/");
-      else { setAuthTone("ok"); setAuthMessage(result.data.message); }
+      else { setAuthTone("ok"); setAuthMessage(result.data.message); if (authView === "signup") setAuthView("login"); }
     } catch { setAuthTone("err"); setAuthMessage("The connection failed. Try again."); } finally { setAuthBusy(false); }
   }
   async function signInWithGoogle() {
@@ -202,7 +202,7 @@ export function OnlineShell() {
     {showBar && <header className="o-account-bar"><span className="o-wordmark">FARSHORE <small>ONLINE</small></span><span className={`o-save-status o-${status}`} role="status"><i/>{label}</span><button className="o-account-button" onClick={() => openAccount()}>{player ? player.displayName : "Sign in"}<span aria-hidden="true">↗</span></button></header>}
     <div className="o-game" inert={accountOpen}>{gameReady && GameComponent ? <GameComponent key={`${player?.id || "guest"}:${gameKey}:${mode}`} online={gameOnline} account={account}/> :<main className="o-loading"><h1><FarshoreLogo/></h1><span className="fs-loading-tagline">Eight Trials. One Journey Home.</span><span className="fs-loading-track" aria-hidden="true"><i/></span><p>{saveError || "Loading your voyage..."}</p>{saveError && <button className="a-btn" onClick={() => setGameKey(k => k + 1)}>Try again</button>}</main>}</div>
     {(saveError || cacheError) && <aside className="o-save-notice" role="status"><p>{saveError || cacheError}</p>{status === "conflict" ? <button onClick={() => void reloadVoyage()}>Load latest online voyage</button> : status === "expired" ? <button onClick={() => openAccount()}>Sign in again</button> : player ? <button onClick={() => void retrySaving()}>Retry save</button> : null}</aside>}
-    <AccountDialog open={accountOpen} onClose={closeAccount} player={player} configured={configured} local={local} methods={methods}
+    <AccountDialog open={accountOpen} onClose={closeAccount} player={player} configured={configured || !sessionReady} local={local} inbox={inbox} methods={methods}
       view={authView} onView={v => { setAuthView(v); setPassword(""); setAuthMessage(""); }} email={email} setEmail={setEmail} password={password} setPassword={setPassword} displayName={displayName} setDisplayName={setDisplayName}
       busy={authBusy} message={authMessage} tone={authTone} onSubmit={e => void authenticate(e)} onGoogle={() => void signInWithGoogle()}
       tab={accountTab} onTab={setAccountTab} saveLabel={label} saveTone={status === "saved" ? "ok" : status === "pending" || status === "conflict" || status === "expired" ? "warn" : "ok"} status={status}

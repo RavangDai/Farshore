@@ -14,8 +14,8 @@ import { json } from "./http.ts";
  *   reranker.
  * - The voice is the built-in Kokoro, never a remote speech server, and model
  *   files load from .cache only, without downloading.
- * - Accounts are off (they need the database and mail on the internet), so
- *   progress stays in this browser.
+ * - Accounts and the last five rounds still use the player's own database
+ *   (MONGODB_URI), when one is set: signing in is the player's own choice.
  *
  * It is on when FARSHORE_OFFLINE=on in .env, or when switched on in Settings.
  *

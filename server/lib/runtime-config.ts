@@ -5,8 +5,9 @@ export function runtimeConfig() {
   // No-internet mode is a server on the player's own computer, whatever its build (lib/offline.ts).
   const offline = isOffline(env), local = env.NODE_ENV !== "production" || offline;
   return {
-    // No internet: only a database on this computer (an Atlas cluster is the internet).
-    mongoUri: offline && !/^mongodb:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(env.MONGODB_URI ?? "") ? undefined : env.MONGODB_URI,
+    // The player's own database, in every mode: the no-internet modes keep AI services off this
+    // computer, but accounts and the last five rounds still use it (an unreachable one just waits).
+    mongoUri: env.MONGODB_URI,
     mongoDatabase: env.MONGODB_DATABASE || "farshore",
     authSecret: env.BETTER_AUTH_SECRET,
     appUrl: env.BETTER_AUTH_URL,
@@ -19,6 +20,8 @@ export function runtimeConfig() {
     mailFrom: env.MAIL_FROM,
     googleClientId: env.GOOGLE_CLIENT_ID,
     googleClientSecret: env.GOOGLE_CLIENT_SECRET,
+    // `npm run dev` sends account email to Mailpit on this PC when no mail provider is set (scripts/local-inbox.mjs).
+    localInbox: local ? env.FARSHORE_LOCAL_INBOX?.match(/^http:\/\/(127\.0\.0\.1|localhost):\d+$/)?.[0] : undefined,
     localModelUrl: offline ? offlineConnection(env).url : local ? env.FARSHORE_MODEL_URL : undefined,
     localModelName: offline ? offlineConnection(env).model : local ? env.FARSHORE_MODEL_NAME : undefined,
     localModelKey: offline ? "" : local ? env.FARSHORE_API_KEY : undefined,
@@ -33,7 +36,5 @@ export function authMethods() {
 }
 export function accountsConfigured() {
   const c = runtimeConfig(), methods = authMethods();
-  // Accounts need the database and mail on the internet; offline, progress stays on this device.
-  if (c.offline) return false;
   return !!(c.mongoUri && c.authSecret && c.authSecret.length >= 32 && c.appUrl && (methods.email || methods.google));
 }

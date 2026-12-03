@@ -47,16 +47,17 @@ test("offline, every service is this computer's: Ollama's model and embeddings, 
   assert.equal(OFFLINE_DEFAULTS.model, "qwen3:4b-instruct");
 });
 
-test("offline, guests play with Ollama here, whatever FARSHORE_MODEL_URL says, and accounts are off", async () => {
+test("offline, guests play with Ollama here, whatever FARSHORE_MODEL_URL says, and accounts stay on", async () => {
   await withEnv({ ...KAGGLE, FARSHORE_OFFLINE: "on", MONGODB_URI: "mongodb+srv://example", BETTER_AUTH_SECRET: "x".repeat(40), BETTER_AUTH_URL: "http://localhost:3000", GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" }, async () => {
     const c = runtimeConfig();
     assert.equal(c.offline, true);
     assert.equal(c.localModelUrl, "http://127.0.0.1:11434/v1/chat/completions");
     assert.equal(c.localModelName, "qwen3:4b-instruct");
     assert.equal(c.localModelKey, "", "the Kaggle key never leaves for Ollama");
-    // With accounts off, getAuth() finds no player without touching the database, and modelApi
-    // (server/lib/model-api.ts) hands every request this local connection.
-    assert.equal(accountsConfigured(), false, "accounts need the internet");
+    // Accounts use the player's own database in every mode; modelApi (server/lib/model-api.ts)
+    // still hands every model request this local connection, signed in or not.
+    assert.equal(c.mongoUri, "mongodb+srv://example");
+    assert.equal(accountsConfigured(), true, "signing in is the player's own choice");
   });
 });
 
@@ -180,10 +181,9 @@ test("no AI, no internet: no model is asked, the trials start straight away, not
     assert.equal(isOffline(), true, "no AI is no internet too");
     assert.equal(process.env.FARSHORE_OFFLINE, undefined, "the no-internet switch keeps its own setting");
     assert.equal(JSON.parse(readFileSync(path.join(cache, "offline.json"), "utf8")).ai, false, "kept for the next start");
-    // Nothing leaves this computer: not the Atlas database, the speech server or accounts.
-    assert.equal(runtimeConfig().mongoUri, undefined);
+    // No AI service and no speech server; the player's own database stays for accounts and saved rounds.
+    assert.equal(runtimeConfig().mongoUri, "mongodb+srv://example");
     assert.equal(voiceConfig().engine, "builtin");
-    assert.equal(accountsConfigured(), false);
     // And no model is asked, not even one answering on this computer.
     const old = globalThis.fetch, asked = [];
     globalThis.fetch = async url => { asked.push(String(url)); return Response.json({ data: [{ id: "qwen3:4b-instruct" }] }); };

@@ -6,9 +6,12 @@ import { runtimeConfig, accountsConfigured } from "../../../server/lib/runtime-c
 import { checkWriteRequest, json, readJson } from "../../../server/lib/http";
 import { modelSettingsSchema } from "../../../src/lib/online/ai-account";
 import { encryptSecret } from "../../../server/lib/secrets";
+import { isOnlineDeployment, notInThisEdition } from "../../../server/lib/deployment";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 async function handle(request: Request) {
+  // The online edition keeps no AI connection and no AI API key (server/lib/deployment.ts).
+  if (isOnlineDeployment()) return notInThisEdition("AI connections");
   if (request.method !== "GET") { const invalid = checkWriteRequest(request); if (invalid) return invalid; }
   if (!accountsConfigured()) return json({ error: "Accounts are being set up.", code: "not_configured" }, 503);
   try {

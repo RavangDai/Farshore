@@ -256,6 +256,10 @@ Local Llama 3.2 3B was connected and verified through the API and browser on Sep
 
 Keep Ollama running while you play. Settings checks the model service's `/models` endpoint and confirms that the configured model is listed. If Ollama was closed, open it and select **Check connection again**. A successful status check confirms availability; a real turn still needs to produce a valid reply. The app allows up to 90 seconds for a reply, including loading the model. A failed turn keeps your counsel and offers **Try AI again** or **Send in Story mode**. Story mode is used only when you choose it.
 
+## Deploy online (Vercel)
+
+Set `FARSHORE_DEPLOYMENT_MODE=online` to build the online edition from this same code: no language model, Ollama, Kaggle or Colab, no AI API keys and no built-in voice. Every trial starts straight away with the recorded narration, voices and music. The rule-based rivals, the trained Lotus rival, the AI Lab charts, accounts and saved progress stay. Leave the variable unset for the full local game. Vercel setup, environment variables and what is hidden: [`docs/DEPLOY-VERCEL.md`](docs/DEPLOY-VERCEL.md).
+
 ## Other commands
 
 ```sh

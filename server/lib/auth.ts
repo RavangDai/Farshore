@@ -70,7 +70,9 @@ export async function getAuth() {
     const config = runtimeConfig(), methods = authMethods(), connection = await database();
     if (!connection) return null;
     const url = new URL(config.appUrl!);
-    if (!config.local && url.protocol !== "https:") throw new Error("HTTPS is required for hosted accounts.");
+    // A hosted server needs HTTPS; this computer's own address (a preview of the online edition) is a secure context already.
+    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (!config.local && url.protocol !== "https:" && !loopback) throw new Error("HTTPS is required for hosted accounts.");
     const transport = methods.email ? nodemailer.createTransport({
       host: config.smtpHost, port: config.smtpPort, secure: config.smtpSecure,
       requireTLS: !config.local,

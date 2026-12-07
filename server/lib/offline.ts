@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { json } from "./http.ts";
+import { DEPLOYMENT_SWITCH, isOnlineDeployment } from "./deployment.ts";
 
 /**
  * No-internet mode: the game server on this computer reaches nothing beyond it.
@@ -30,6 +31,10 @@ import { json } from "./http.ts";
  * applied to process.env, so every setting reads them the same way. Only a
  * server running on the player's own computer (not a production deployment)
  * can be switched from the game.
+ *
+ * The online edition (FARSHORE_DEPLOYMENT_MODE=online, lib/deployment.ts) has
+ * neither switch: it has no AI at all and uses the internet for its database,
+ * so both read as off there, whatever .env or the saved file says.
  */
 
 export const OFFLINE_DEFAULTS = {
@@ -40,9 +45,9 @@ export const OFFLINE_DEFAULTS = {
 
 const yes = (v: string | undefined) => /^(on|1|true|yes)$/i.test(v?.trim() ?? "");
 /** No AI and no internet: no model job is run, wherever a model might answer. */
-export const isNoAi = (env: Record<string, string | undefined> = process.env) => yes(env.FARSHORE_NO_AI);
+export const isNoAi = (env: Record<string, string | undefined> = process.env) => !isOnlineDeployment(env) && yes(env.FARSHORE_NO_AI);
 /** No internet: nothing beyond this computer. No-AI mode is no internet too. */
-export const isOffline = (env: Record<string, string | undefined> = process.env) => yes(env.FARSHORE_OFFLINE) || isNoAi(env);
+export const isOffline = (env: Record<string, string | undefined> = process.env) => !isOnlineDeployment(env) && (yes(env.FARSHORE_OFFLINE) || isNoAi(env));
 
 /** Where everything goes in no-internet mode. */
 export function offlineConnection(env: Record<string, string | undefined> = process.env) {
@@ -67,7 +72,7 @@ const file = () => path.join(process.env.FARSHORE_MODEL_CACHE || path.join(proce
 function applySaved() {
   if (state.loaded) return;
   state.loaded = true;
-  if (state.forced) return;
+  if (state.forced || isOnlineDeployment()) return;
   try {
     const saved = JSON.parse(readFileSync(file(), "utf8")) as { on?: unknown; ai?: unknown };
     if (saved.on === true) process.env.FARSHORE_OFFLINE = "on";
@@ -82,6 +87,7 @@ applySaved();
  * internet for any reason; `ai` is false in no-AI mode.
  */
 export function offlineSwitch(env: Record<string, string | undefined> = process.env) {
+  if (isOnlineDeployment(env)) return { ...DEPLOYMENT_SWITCH };
   const local = env.NODE_ENV !== "production";
   return { on: isOffline(env), forced: !!state.forced, available: local && !state.forced, ai: !isNoAi(env) };
 }
@@ -95,7 +101,7 @@ function save() {
 
 /** Turns no-internet mode on or off for this server, and remembers it. */
 export function setOffline(on: boolean) {
-  if (state.forced) throw new Error("forced");
+  if (state.forced || isOnlineDeployment()) throw new Error("forced");
   if (on) process.env.FARSHORE_OFFLINE = "on"; else delete process.env.FARSHORE_OFFLINE;
   save();
   return offlineSwitch();
@@ -103,7 +109,7 @@ export function setOffline(on: boolean) {
 
 /** Turns the AI off (no-AI mode, which is also no internet) or back on, and remembers it. */
 export function setAi(ai: boolean) {
-  if (state.forced) throw new Error("forced");
+  if (state.forced || isOnlineDeployment()) throw new Error("forced");
   if (ai) delete process.env.FARSHORE_NO_AI; else process.env.FARSHORE_NO_AI = "on";
   save();
   return offlineSwitch();

@@ -50,7 +50,8 @@ export function HowToPlay({ corner, headingRef, onDemo, onMenu }: { corner: Reac
   </main>;
 }
 
-export function Credits({ corner, headingRef, onMenu }: { corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onMenu: () => void }) {
+/** `hosted`: the online edition, which runs no language model and no built-in voice. */
+export function Credits({ corner, headingRef, onMenu, hosted = false }: { corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onMenu: () => void; hosted?: boolean }) {
   return <main className="cn-screen cn-page cn-credits">
     <header className="cn-topbar"><Wordmark onClick={onMenu} back />{corner}</header>
     <section className="cn-page-body cn-center">
@@ -60,7 +61,7 @@ export function Credits({ corner, headingRef, onMenu }: { corner: ReactNode; hea
       <dl className="cn-facts cn-facts-grid">
         <div><dt>Project</dt><dd>FARSHORE · Bibek Pathak</dd></div>
         <div><dt>Worlds</dt><dd>Painted environments and voyage map from the FARSHORE asset pack, with live atmosphere</dd></div>
-        <div><dt>AI</dt><dd>PPO rival in ONNX Runtime Web · rule-based rivals with search · your connected language model for the Oracle and commentary · Kokoro-82M voices</dd></div>
+        <div><dt>AI</dt><dd>{hosted ? "PPO rival in ONNX Runtime Web · rule-based rivals with search" : "PPO rival in ONNX Runtime Web · rule-based rivals with search · your connected language model for the Oracle and commentary · Kokoro-82M voices"}</dd></div>
         <div><dt>Motion</dt><dd>GSAP and Motion</dd></div>
         <div><dt>Type</dt><dd>Cinzel, Cormorant Garamond and Inter (SIL OFL) · Lucide icons (ISC)</dd></div>
         <div><dt>Built with</dt><dd>React, TypeScript, Next.js</dd></div>

@@ -24,8 +24,8 @@ type Props = {
   onEnter: (id: TrialId) => void;
   onTrials: () => void;
   onMenu: () => void;
-  /** Into the Oracle of Delphi, which is open from anywhere on the voyage. */
-  onOracle: () => void;
+  /** Into the Oracle of Delphi, which is open from anywhere on the voyage. Absent in the online edition: no Delphi on the chart. */
+  onOracle?: () => void;
   /** Prophecies still waiting on a trial, told beside Delphi. */
   awaiting: number;
 };
@@ -113,13 +113,13 @@ export function VoyageMap({ save, selected, quality, still, corner, headingRef, 
             </button>;
           })}
         </div>
-        <div className="cn-markers">
+        {onOracle && <div className="cn-markers">
           <button type="button" ref={delphi} className="cn-marker cn-marker-delphi" data-on={atDelphi || undefined} style={{ left: `${DELPHI.x}%`, top: `${DELPHI.y}%` }} aria-pressed={atDelphi}
             aria-label={`Delphi. The Oracle${awaiting ? `, ${awaiting} ${awaiting === 1 ? "prophecy" : "prophecies"} awaiting trial` : ""}`} onClick={() => (atDelphi ? onOracle() : setAtDelphi(true))}>
             <span className="cn-marker-medallion"><DelphicE size={74} /></span>
             <span className="cn-marker-name">Delphi</span>
           </button>
-        </div>
+        </div>}
       </div>
     </div>
 
@@ -134,7 +134,7 @@ export function VoyageMap({ save, selected, quality, still, corner, headingRef, 
     <p className="cn-map-progress cn-glass" data-lg="crystal" data-tint="smoked" aria-label={`${cleared} of 8 trials cleared`}><GlassLayers preset="crystal" tune={PLAQUE} /><LaurelBranch size={22} /><span>{cleared} / 8 trials</span><LaurelBranch size={22} flip /></p>
 
     <AnimatePresence mode="wait">
-      {atDelphi ? <motion.aside key="delphi" className="cn-map-panel cn-glass" data-lg="frosted" data-lg-fade="" aria-live="polite" initial={{ ...FADED, y: 14 }} animate={{ ...SHOWN, y: 0 }} exit={{ ...FADED, y: -8 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+      {atDelphi && onOracle ? <motion.aside key="delphi" className="cn-map-panel cn-glass" data-lg="frosted" data-lg-fade="" aria-live="polite" initial={{ ...FADED, y: 14 }} animate={{ ...SHOWN, y: 0 }} exit={{ ...FADED, y: -8 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
         <GlassLayers preset="frosted" />
         <img className="cn-map-panel-art" src="/art/oracle/temple-card.webp" alt="" style={{ objectPosition: "50% 22%" }} />
         <div className="cn-map-panel-body">

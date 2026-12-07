@@ -77,7 +77,8 @@ export type AccountDialogProps = {
   onRetry: () => void;
   onReload: () => void;
   onSignOut: () => void;
-  // The AI connection.
+  // The AI connection. The online edition has none (server/lib/deployment.ts): no tab, no key.
+  aiConnection?: boolean;
   settings: ModelSettings | null;
   provider: ModelProvider; setProvider: (p: ModelProvider) => void;
   model: string; setModel: (v: string) => void;
@@ -128,8 +129,8 @@ export function AccountDialog(p: AccountDialogProps) {
         </header>
 
         {p.player ? <>
-          <Segmented label="Account sections" value={p.tab} onChange={p.onTab} options={[{ id: "account", label: "Account" }, { id: "ai", label: "AI connection" }]} className="ga-tabs" />
-          {p.tab === "account" ? <div className="ga-section">
+          {p.aiConnection !== false && <Segmented label="Account sections" value={p.tab} onChange={p.onTab} options={[{ id: "account", label: "Account" }, { id: "ai", label: "AI connection" }]} className="ga-tabs" />}
+          {p.tab === "account" || p.aiConnection === false ? <div className="ga-section">
             <div className="ga-player gl-thin"><b>{p.player.displayName}</b><small>{p.player.email}</small><span className="ga-save" data-tone={p.saveTone}><i className="gl-dot" aria-hidden="true" />{p.saveLabel}</span></div>
             <p className="ga-note">Arcade progress is saved to your account. Earlier game modes keep their progress on this device.</p>
             {p.message && <div className="gl-banner" data-tone={p.tone} role="status"><i className="gl-dot" aria-hidden="true" /><p>{p.message}</p></div>}

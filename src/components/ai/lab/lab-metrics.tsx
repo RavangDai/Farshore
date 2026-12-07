@@ -78,7 +78,7 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <div className="lab-empty"><p>{children}</p></div>;
 }
 
-export function LabMetrics({ trial, onTrial, store, memory, model, modelFree, onMeasure }: { trial: TrialId; onTrial: (t: TrialId) => void; store: LabStore; memory: OracleMemory; model: ModelInfo; modelFree: boolean; onMeasure: () => Promise<string | null> }) {
+export function LabMetrics({ trial, onTrial, store, memory, model, modelFree, hosted = false, onMeasure }: { trial: TrialId; onTrial: (t: TrialId) => void; store: LabStore; memory: OracleMemory; model: ModelInfo; modelFree: boolean; /** The online edition: no language model card. */ hosted?: boolean; onMeasure: () => Promise<string | null> }) {
   const data = useSyncExternalStore(memory.subscribe, memory.snapshot, memory.snapshot);
   const [source, setSource] = useState<"lab" | "voyage">("lab"), [range, setRange] = useState<"10" | "25" | "all">("10");
   const t = trials.find(x => x.id === trial)!;
@@ -153,7 +153,7 @@ export function LabMetrics({ trial, onTrial, store, memory, model, modelFree, on
 
     <h3 className="lab-section">Models</h3>
     <div className="lab-models">
-      <LanguageModelCard model={model} modelFree={modelFree} store={store} onMeasure={onMeasure} />
+      {!hosted && <LanguageModelCard model={model} modelFree={modelFree} store={store} onMeasure={onMeasure} />}
       <TrainedModelCard />
     </div>
     <details className="gl-disclosure lab-tech">

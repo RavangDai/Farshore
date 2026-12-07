@@ -153,7 +153,7 @@ function LiveDemo({ settings, onSettings, store, locked, onLaunch, onClear }: { 
   </div>;
 }
 
-export function AILab({ tab, onTab, settings, onSettings, store, memory, attempts, difficulty, model, modelFree, locked, onLaunch, onClear, onMeasure, corner, headingRef, onBack }: {
+export function AILab({ tab, onTab, settings, onSettings, store, memory, attempts, difficulty, model, modelFree, hosted = false, locked, onLaunch, onClear, onMeasure, corner, headingRef, onBack }: {
   tab: LabTab;
   onTab: (t: LabTab) => void;
   settings: LabSettings;
@@ -166,6 +166,8 @@ export function AILab({ tab, onTab, settings, onSettings, store, memory, attempt
   difficulty: Difficulty;
   model: ModelInfo;
   modelFree: boolean;
+  /** The online edition: no language model, so no model status and no model card; the game's own AI is all here. */
+  hosted?: boolean;
   locked?: string;
   onLaunch: (d: Difficulty) => void;
   onClear: (trial: TrialId) => void;
@@ -184,7 +186,7 @@ export function AILab({ tab, onTab, settings, onSettings, store, memory, attempt
     </header>
     <div className="lab-title">
       <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1}><FlaskConical size={26} strokeWidth={1.3} aria-hidden="true" />AI Lab</h1>
-      <span className="lab-status" data-tone={tone}><i className="gl-dot" aria-hidden="true" />{word}{model.status === "online" && model.commentary ? <small>{model.commentary}</small> : null}</span>
+      {!hosted && <span className="lab-status" data-tone={tone}><i className="gl-dot" aria-hidden="true" />{word}{model.status === "online" && model.commentary ? <small>{model.commentary}</small> : null}</span>}
       <Segmented label="AI Lab sections" value={tab} onChange={onTab} options={[{ id: "live", label: <><Sparkles size={15} strokeWidth={1.6} />Live demo</> }, { id: "curve", label: <><TrendingUp size={15} strokeWidth={1.6} />Difficulty</> }, { id: "history", label: <><ListOrdered size={15} strokeWidth={1.6} />Your last 5</> }, { id: "models", label: <><Shield size={15} strokeWidth={1.6} />Models & metrics</> }]} className="lab-tabs" />
     </div>
     <section className="gl lab-panel" data-glass="readable" data-lg="readable" aria-label={tab === "live" ? "Live demonstration" : tab === "curve" ? "Difficulty by stage" : tab === "history" ? "Your last five rounds" : "Models and metrics"}>
@@ -194,7 +196,7 @@ export function AILab({ tab, onTab, settings, onSettings, store, memory, attempt
         ? <LiveDemo settings={settings} onSettings={onSettings} store={store} locked={locked} onLaunch={onLaunch} onClear={onClear} />
         : tab === "curve" ? <LabDifficulty trial={settings.trial} onTrial={t => onSettings({ ...settings, trial: t })} memory={memory} />
         : tab === "history" ? <LabHistory trial={settings.trial} onTrial={t => onSettings({ ...settings, trial: t })} attempts={attempts} difficulty={historyDifficulty} onDifficulty={setHistoryDifficulty} />
-        : <LabMetrics trial={settings.trial} onTrial={t => onSettings({ ...settings, trial: t })} store={store} memory={memory} model={model} modelFree={modelFree} onMeasure={onMeasure} />}
+        : <LabMetrics trial={settings.trial} onTrial={t => onSettings({ ...settings, trial: t })} store={store} memory={memory} model={model} modelFree={modelFree} hosted={hosted} onMeasure={onMeasure} />}
     </section>
   </main>;
 }

@@ -18,7 +18,8 @@ type Props = {
   onContinue: () => void;
   onNewVoyage: MouseEventHandler<HTMLButtonElement>;
   onMap: () => void;
-  onOracle: () => void;
+  /** Absent in the online edition, which has no Oracle of Delphi. */
+  onOracle?: () => void;
   onHowTo: () => void;
 };
 
@@ -62,7 +63,7 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
         <div className="cn-menu-links">
           <MenuAction onClick={onNewVoyage} icon={<StarIcon />}>New Voyage</MenuAction>
           <MenuAction onClick={onMap} icon={<MapIcon size={21} strokeWidth={1.3} />}>Voyage Map</MenuAction>
-          <MenuAction onClick={onOracle} icon={<SigilGlyph size={21} />}>Oracle of Delphi</MenuAction>
+          {onOracle && <MenuAction onClick={onOracle} icon={<SigilGlyph size={21} />}>Oracle of Delphi</MenuAction>}
           <MenuAction onClick={onHowTo} icon={<BookOpen size={21} strokeWidth={1.3} />}>How to Play</MenuAction>
         </div>
       </nav>

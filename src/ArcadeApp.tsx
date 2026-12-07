@@ -110,7 +110,12 @@ const openingFacts = (objective: string) => ({ score: 0, hits: 0, misses: 0, str
 /** Screens drawn over a cinematic backdrop. Play and the films bring their own renderers. */
 const MENU_SCREENS: Screen[] = ["title", "splash", "intro", "trials", "map", "brief", "result", "ending", "howto", "credits", "lab"];
 
-export default function ArcadeApp({ online, account }: { online?: OnlineGame; account?: AccountChip } = {}) {
+/**
+ * `hosted`: the online edition (FARSHORE_DEPLOYMENT_MODE=online, server/lib/deployment.ts). No model is
+ * asked for or waited on: every trial starts straight away, the game's recorded voices speak, and the AI
+ * features (the Oracle's question, commentary, Pythia's temple, the built-in voice) are not shown.
+ */
+export default function ArcadeApp({ online, account, hosted = false }: { online?: OnlineGame; account?: AccountChip; hosted?: boolean } = {}) {
   const saveKey = online ? `${online.storageKey}:voyage` : ARCADE_SAVE;
   const preferencesKey = online ? `${online.storageKey}:preferences` : ARCADE_PREFS;
   const [save, setSave] = useState<ArcadeSave>(() => { if (online) return online.initialSave; try { return readArcade(localStorage.getItem(saveKey)) || newArcade(); } catch { return newArcade(); } });
@@ -127,7 +132,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const confirmTrigger = useRef<HTMLButtonElement>(null);
   const [storageError, setStorageError] = useState(""), [audioError, setAudioError] = useState("");
   const [aiState, setAiState] = useState<AiState>("idle"), [aiTaunt, setAiTaunt] = useState("");
-  const [rival, setRival] = useState<Rival>({ status: "checking", message: "Looking for your AI rival...", model: null, commentary: null });
+  const [rival, setRival] = useState<Rival>(() => hosted ? { status: "offline", message: "", model: null, commentary: null, offline: { on: false, forced: true, available: false, ai: false } } : { status: "checking", message: "Looking for your AI rival...", model: null, commentary: null });
   const [voicePrefs, setVoicePrefs] = useState<VoicePrefs>(readVoicePrefs), [speaking, setSpeaking] = useState(false), [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("checking"), [voiceLoad, setVoiceLoad] = useState<VoiceLoad>({ progress: 0, sizeMb: null });
   const [recap, setRecap] = useState<{ speaker: Speaker; text: string } | "pending" | null>(null);
   /** Why the rival's opening line or the closing recap did not come, shown with a way to ask again. */
@@ -243,7 +248,9 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     window.addEventListener("keydown", wake, true);
     return remove;
   }, [prefs.sound]);
+  // The online edition speaks with the recorded voices only: no built-in voice is asked for.
   useEffect(() => {
+    if (hosted) { setVoiceStatus("unavailable"); return; }
     const box = new VoiceBox(); voice.current = box; box.onSpeaking(setSpeaking); box.onStatus(setVoiceStatus); box.onLoad(setVoiceLoad);
     // The AI voices play on the game's own audio graph while it is live: mixed, ducked under and limited with everything else.
     box.setOutput(() => audio.current?.voiceOutput() ?? null);
@@ -307,10 +314,10 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   // A natural voice ducks the score from inside the engine; the browser's own speech can only tell it that someone is speaking.
   const audioTrial = demo?.id ?? selected;
   useEffect(() => { audio.current?.update({ enabled: prefs.sound, music: prefs.music, effects: prefs.effects, ducked: speaking && voiceStatus !== "neural", quiet: false, mood: screen === "ending" ? "home" : screen === "play" ? audioTrial === "bow" ? "home" : "danger" : "voyage", master: mixer.master, ambience: mixer.ambience, voice: voicePrefs.voice ? voicePrefs.volume : 0, narration: mixer.narrationVolume, ui: mixer.ui }); }, [prefs.sound, prefs.music, prefs.effects, screen, audioTrial, speaking, voiceStatus, mixer, voicePrefs.voice, voicePrefs.volume]);
-  useEffect(() => { void checkModel(); }, []);
-  // Starting a model service is noticed without a reload.
+  useEffect(() => { if (!hosted) void checkModel(); }, []);
+  // Starting a model service is noticed without a reload. The online edition has none to wait for.
   useEffect(() => {
-    if (rival.status !== "offline" || screen === "play") return;
+    if (hosted || rival.status !== "offline" || screen === "play") return;
     const poll = window.setInterval(() => void checkModel(true), 15000);
     return () => clearInterval(poll);
   }, [rival.status, screen]);
@@ -365,13 +372,13 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
     recap: recap === "pending" ? "pending" : recap ? "text" : "none", dialog: restart || assistance || oracleOpen,
     // Divine Wrath: the hardest difficulty, in a real round (not a practice, a demo or the lab).
     wrath: prefs.difficulty === "hard" && !demo && !run?.practice && !run?.lab, oracleThinking, achievement,
-    tutorial: screen === "play" && (tutorialOn || !!demo),
+    tutorial: screen === "play" && (tutorialOn || !!demo), hosted,
   });
   // The round's narrated "How to play": the bard's lines, and whether it is running.
   const tutor = useMemo(() => ({ tell: director.tell, hush: director.hush, preload: director.preloadTutorial }), [director.tell, director.hush, director.preloadTutorial]);
   const speakLive = director.speakLive;
   // A live line waits for a recorded one to finish rather than talking over it.
-  const speak = useCallback((text: string, id: VoiceId) => { if (voicePrefsRef.current.voice) speakLive(() => voice.current?.say(text, id)); }, [speakLive]);
+  const speak = useCallback((text: string, id: VoiceId) => { if (!hosted && voicePrefsRef.current.voice) speakLive(() => voice.current?.say(text, id)); }, [speakLive, hosted]);
   const silence = useCallback(() => voice.current?.stop(), []);
   /** Pythia's lines queue in order and are all heard, unlike commentary. */
   const speakAsPythia = useCallback((text: string, options?: SayOptions) => { if (voicePrefsRef.current.voice) speakLive(() => voice.current?.say(text, "oracle", options)); }, [speakLive]);
@@ -455,7 +462,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   }
   /** To Delphi: the scene falls dark, and the temple opens out of it. */
   function enterOracle() {
-    if (passage) return;
+    if (passage || hosted) return;
     wakeAudio(); cancelAi(); setOracleFrom(screen === "title" || screen === "result" ? screen : "map");
     if (sceneStill) { setScreen("oracle"); return; }
     setPassage(true);
@@ -731,8 +738,10 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
   const sigilLabel = rival.status === "checking" ? "Seeking the Oracle" : modelFree ? "Playing without AI" : !rivalOnline ? "Oracle unavailable" : oracle.status === "loading" ? "The Oracle is writing" : aiState === "loading" ? `${trial.character} chooses words` : recap === "pending" ? "The bard is writing" : "Oracle connected";
   const sigilDetail = !rivalOnline ? (rival.status === "checking" ? "One moment" : modelFree ? rival.offline?.ai === false ? "No AI, no internet" : "No-internet mode · no model on this computer" : "Connect a model in Settings") : rival.commentary ?? rival.model ?? undefined;
   const cornerSigil = <OracleSigil state={sigilState} label={sigilLabel} detail={sigilDetail} compact onClick={() => openSettings("ai")} />;
-  const corner = <CornerIcons sound={prefs.sound} onSound={() => void toggleSound()} onLab={() => navigate("lab")} account={account ? { name: account.name ?? null, label: account.label, open: account.open } : undefined} onSettings={() => openSettings("sound")} sigil={cornerSigil} />;
-  const briefStatus = exhibition
+  const corner = <CornerIcons sound={prefs.sound} onSound={() => void toggleSound()} onLab={() => navigate("lab")} account={account ? { name: account.name ?? null, label: account.label, open: account.open } : undefined} onSettings={() => openSettings("sound")} sigil={hosted ? null : cornerSigil} />;
+  // The online edition's trials need no model, so only the trained Lotus rival has a status to show.
+  const oracleEntry = hosted ? undefined : enterOracle;
+  const briefStatus = hosted && !exhibition ? null : exhibition
     ? <OracleSigil state="trained" label="Trained rival ready" detail={trainedMeta ? `${trainedMeta.label} · runs in your browser` : "PPO policy · runs in your browser"} />
     : <OracleSigil state={sigilState} label={!rivalOnline ? sigilLabel : thinking ? sigilLabel : "AI ready"} detail={!rivalOnline ? sigilDetail : `${planLabel(selected, tactic.plan)} · ${rival.commentary ?? rival.model ?? "model connected"}`} onClick={() => openSettings("ai")} />;
 
@@ -749,15 +758,15 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
 
   let view: ReactNode = null;
   if (screen === "title" || screen === "splash") view = <MainMenu started={save.started} next={nextTrial?.id ?? null} done={doneFlags} still={sceneStill} corner={corner} headingRef={heading}
-    onContinue={continueVoyage} onNewVoyage={save.started ? confirmRestart : newVoyage} onMap={() => navigate("map")} onOracle={enterOracle} onHowTo={() => navigate("howto")} />;
+    onContinue={continueVoyage} onNewVoyage={save.started ? confirmRestart : newVoyage} onMap={() => navigate("map")} onOracle={oracleEntry} onHowTo={() => navigate("howto")} />;
   else if (screen === "intro") view = <Prologue slide={intro} still={sceneStill} corner={corner} headingRef={heading} onNext={() => (intro === 0 ? setIntro(1) : openTrial("lotus", "title"))} onSkip={() => navigate("map")} onMenu={() => navigate("title")} />;
   else if (screen === "trials") view = <TrialCarousel save={save} selected={selected} difficulty={prefs.difficulty} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onDifficulty={setDifficulty} onMap={() => navigate("map")} onMenu={() => navigate("title")} />;
-  else if (screen === "map") view = <VoyageMap save={save} selected={selected} quality={quality} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onTrials={() => navigate("trials")} onMenu={() => navigate("title")} onOracle={enterOracle} awaiting={delphi.snapshot().prophecies.filter(x => verdictFor(x, delphi.snapshot().attempts, delphi.snapshot().verdicts).status === "awaiting").length} />;
+  else if (screen === "map") view = <VoyageMap save={save} selected={selected} quality={quality} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onTrials={() => navigate("trials")} onMenu={() => navigate("title")} onOracle={oracleEntry} awaiting={delphi.snapshot().prophecies.filter(x => verdictFor(x, delphi.snapshot().attempts, delphi.snapshot().verdicts).status === "awaiting").length} />;
   else if (screen === "brief") view = <Briefing id={selected} save={save} difficulty={prefs.difficulty} mode={selected === "lotus" ? briefMode : briefMode === "practice" ? "practice" : "story"} still={sceneStill} corner={corner} status={briefStatus} headingRef={heading}
     ready={briefReady} holdLabel={rival.status === "checking" ? "Seeking the Oracle" : "Connect the Oracle"} oracleFirst={rivalOnline && oracleOn && !oracleKeys.includes(selected)} garden={raceGarden}
     taunt={aiState === "ready" && aiTaunt && !tauntError ? { speaker: trial.character, text: aiTaunt } : null}
     tauntError={aiState === "ready" ? tauntError : ""} onRetryTaunt={() => void prepare()}
-    rival={{ character: trial.character, tactic: planLabel(selected, tactic.plan), reason: pressureNote ? `${tactic.reason} ${pressureNote}` : tactic.reason, effect: PLAN_EFFECTS[selected]?.[tactic.plan.planId] ?? trial.adaptive, models: { commentary: rival.commentary, oracle: rival.oracle ?? rival.model } }}
+    rival={{ character: trial.character, tactic: planLabel(selected, tactic.plan), reason: pressureNote ? `${tactic.reason} ${pressureNote}` : tactic.reason, effect: PLAN_EFFECTS[selected]?.[tactic.plan.planId] ?? trial.adaptive, models: hosted ? null : { commentary: rival.commentary, oracle: rival.oracle ?? rival.model } }}
     trainedMeta={trainedMeta ? { label: trainedMeta.label, steps: trainedMeta.steps } : null}
     onMode={setBriefMode} onGarden={setRaceGarden} onDifficulty={setDifficulty} onBegin={begin} onBlocked={() => (rival.status === "checking" ? void checkModel() : openSettings("ai"))}
     onBack={() => navigate(briefFrom)} onHear={() => aiTaunt && speak(aiTaunt, selected)} />;
@@ -771,22 +780,22 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       recapError={recapError} onRetryRecap={() => requestRecap(result)}
       narration={mixer.subtitles && <NarrationCaption caption={director.caption} />}
       scoreLabel={selected === "bow" ? "Axes" : selected === "circe" ? "Brew points" : "Score"} rivalScore={selected === "bow" || selected === "circe" ? `${result.rivalScore}` : undefined}
-      details={<div className="cn-details-stack"><ResultFrieze state={result} /><PerformanceSeals state={result} /><RoundReport state={result} log={roundLog} recap={recap} bardName={voices.bard.name} rivalName={trial.character} tactic={run && !run.lab ? { label: planLabel(selected, run.plan), reason: run.tacticReason ?? "" } : null} oracle={oracleLog[selected] ?? []} oracleOn={oracleOn} withoutModel={!!run?.withoutModel} models={{ commentary: rival.commentary, oracle: rival.oracle ?? rival.model }} onSpeak={(text, speaker) => speak(text, speaker === "bard" ? "bard" : selected)} /></div>}
+      details={<div className="cn-details-stack"><ResultFrieze state={result} /><PerformanceSeals state={result} /><RoundReport state={result} log={roundLog} recap={recap} bardName={voices.bard.name} rivalName={trial.character} tactic={run && !run.lab ? { label: planLabel(selected, run.plan), reason: run.tacticReason ?? "" } : null} oracle={oracleLog[selected] ?? []} oracleOn={oracleOn} withoutModel={!!run?.withoutModel} hosted={hosted} models={{ commentary: rival.commentary, oracle: rival.oracle ?? rival.model }} onSpeak={(text, speaker) => speak(text, speaker === "bard" ? "bard" : selected)} /></div>}
       onContinue={() => (finale ? navigate("ending") : sailTo(selected, nextTrial!.id))}
       onRetry={() => (save.started ? run && launch(result.practice, run.originalCave, run) : newVoyage())}
-      onBrief={() => navigate("brief")} onMap={() => navigate("map")} onMenu={() => navigate("title")} onOracle={enterOracle}
+      onBrief={() => navigate("brief")} onMap={() => navigate("map")} onMenu={() => navigate("title")} onOracle={oracleEntry}
       onAssist={!result.practice && !result.won ? event => { confirmTrigger.current = event.currentTarget; setAssistance(true); } : undefined}
       onHear={() => recap && recap !== "pending" && speak(recap.text, recap.speaker === "bard" ? "bard" : selected)} />;
   }
-  else if (screen === "oracle") view = <OracleOfDelphi save={save} memory={delphi} player={{ name: account?.name ?? null, signedIn: !!online }} quality={quality} still={sceneStill}
+  else if (screen === "oracle" && !hosted) view = <OracleOfDelphi save={save} memory={delphi} player={{ name: account?.name ?? null, signedIn: !!online }} quality={quality} still={sceneStill}
     model={{ status: rival.status, message: rival.message, name: rival.model }} voiceOn={voicePrefs.voice} speaking={speaking} subtitles={mixer.subtitles} corner={corner} headingRef={heading}
     onSpeak={speakAsPythia} onSilence={silence} onVoice={on => setVoicePrefs(old => ({ ...old, voice: on }))} onSubtitles={on => setMixer(old => ({ ...old, subtitles: on }))}
     onSound={cues => audio.current?.play(cues)} onStage={stage => setOracleThinking(stage !== null)} onMusic={moment => moment === "prophecy" ? audio.current?.stinger("prophecy") : audio.current?.uiSound("oracle")}
     onLeave={() => navigate(oracleFrom === "result" && !result ? "map" : oracleFrom)} onMenu={() => navigate("title")} onCheck={() => void checkModel()} onSettings={() => openSettings("ai")} />;
   else if (screen === "ending") view = <Ending save={save} corner={corner} headingRef={heading} onMap={() => navigate("map")} onNewVoyage={confirmRestart} onMenu={() => navigate("title")} />;
   else if (screen === "howto") view = <HowToPlay corner={corner} headingRef={heading} onDemo={launchDemo} onMenu={() => navigate("title")} />;
-  else if (screen === "credits") view = <Credits corner={corner} headingRef={heading} onMenu={() => navigate("title")} />;
-  else if (screen === "lab") view = <AILab tab={labTab} onTab={setLabTab} settings={lab} onSettings={setLab} store={labStore} memory={delphi} attempts={attempts} difficulty={prefs.difficulty} model={rival} modelFree={modelFree}
+  else if (screen === "credits") view = <Credits hosted={hosted} corner={corner} headingRef={heading} onMenu={() => navigate("title")} />;
+  else if (screen === "lab") view = <AILab tab={labTab} onTab={setLabTab} settings={lab} onSettings={setLab} store={labStore} memory={delphi} attempts={attempts} difficulty={prefs.difficulty} model={rival} modelFree={modelFree} hosted={hosted}
     locked={canStart ? undefined : rival.status === "checking" ? "Looking for the AI model…" : "Connect a model in Settings to run a demo."} onLaunch={launchLab}
     onClear={id => setLabStore(old => clearLabRuns(old, id))} onMeasure={measureModel} corner={corner} headingRef={heading} onBack={() => navigate("title")} />;
 
@@ -825,7 +834,7 @@ export default function ArcadeApp({ online, account }: { online?: OnlineGame; ac
       {passage && <div className="dl-passage" aria-hidden="true" />}
       {mixer.subtitles && screen !== "result" && <NarrationCaption caption={director.caption} />}
       {(storageError || audioError) && <div className="a-notice cn-notice" role="status">{storageError || audioError}</div>}
-      <SettingsPanel open={settings} initialTab={settingsTab} onClose={() => setSettings(false)} prefs={prefs} setPrefs={setPrefs} onToggleSound={() => void toggleSound()}
+      <SettingsPanel hosted={hosted} open={settings} initialTab={settingsTab} onClose={() => setSettings(false)} prefs={prefs} setPrefs={setPrefs} onToggleSound={() => void toggleSound()}
         mixer={mixer} setMixer={setMixer}
         voicePrefs={voicePrefs} setVoicePrefs={setVoicePrefs} voiceStatus={voiceStatus} voiceLoad={voiceLoad} onTestVoice={() => speak(TEST_LINE, "bard")}
         rival={rival} onCheck={() => void checkModel()} onOffline={on => void switchOffline({ on })} onAi={ai => void switchOffline({ ai })} oracleOn={oracleOn} onOracle={() => setOracleOn(v => { writeOracleEnabled(!v); return !v; })}

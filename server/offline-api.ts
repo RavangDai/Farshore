@@ -1,6 +1,7 @@
 import { z } from "zod/v3";
 import { checkWriteRequest, json, readJson } from "./lib/http.ts";
 import { offlineConnection, offlineSwitch, setAi, setOffline } from "./lib/offline.ts";
+import { isOnlineDeployment, notInThisEdition } from "./lib/deployment.ts";
 
 /**
  * GET /api/offline: whether no-internet mode and no-AI mode are on, whether
@@ -17,6 +18,7 @@ function describe() {
 }
 
 export async function offlineApi(request: Request): Promise<Response> {
+  if (isOnlineDeployment()) return notInThisEdition("The no-internet and no-AI switches");
   if (request.method === "GET") return json(describe());
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, { Allow: "GET, POST" });
   const invalid = checkWriteRequest(request);

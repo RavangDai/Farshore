@@ -4,6 +4,7 @@ import { modelConnection } from "./ai-account";
 import { progressRepository } from "./progress-repository";
 import { runtimeConfig } from "./runtime-config";
 import { noAiReply } from "./offline";
+import { deploymentReply } from "./deployment";
 import { canonicalRequest, checkWriteRequest, json, readJson } from "./http";
 import { mockAthena, mockCommentary, mockDecision, mockDelphi, mockMode, mockOracle, mockStatus, mockStrategy } from "./mock-ai";
 import type { ModelConnection } from "../turn";
@@ -12,6 +13,9 @@ type Post = (request: Request, connection?: ModelConnection) => Promise<Response
 /** Live commentary asks far more often than strategy preparation, so it has its own budget. */
 export function modelApi(get: Get, post: Post, limits: { bucket: string; perMinute: number; maxBytes?: number } = { bucket: "model", perMinute: 6 }) {
   return async (request: Request) => {
+    // The online edition has no model at all (lib/deployment.ts): answered before the body, the session or the database.
+    const hosted = deploymentReply(request.method);
+    if (hosted) return hosted;
     request = canonicalRequest(request);
     if (request.method === "POST") {
       const invalid = checkWriteRequest(request); if (invalid) return invalid;

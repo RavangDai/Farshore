@@ -101,6 +101,8 @@ type Props = {
   onSolidGlass: (solid: boolean) => void;
   showcase: ReactNode;
   onCredits: () => void;
+  /** The online edition (server/lib/deployment.ts): no AI tab, no commentary and no AI voice, only the recorded voices. */
+  hosted?: boolean;
 };
 
 const NAV = [
@@ -116,8 +118,10 @@ const NAV = [
  * game had before is here; longer explanations live in hints.
  */
 export function SettingsPanel(p: Props) {
-  const [tab, setTab] = useState<SettingsTab>(p.initialTab);
-  useEffect(() => { if (p.open) setTab(p.initialTab); }, [p.open, p.initialTab]);
+  const opening: SettingsTab = p.hosted && p.initialTab === "ai" ? "sound" : p.initialTab;
+  const nav = p.hosted ? NAV.filter(n => n.id !== "ai") : NAV;
+  const [tab, setTab] = useState<SettingsTab>(opening);
+  useEffect(() => { if (p.open) setTab(opening); }, [p.open, opening]);
   const online = p.rival.status === "online", checking = p.rival.status === "checking";
   const withoutAi = playsWithoutModel(p.rival.status, p.rival.offline);
   const soundOff = !p.prefs.sound;
@@ -137,10 +141,10 @@ export function SettingsPanel(p: Props) {
   const noAi = p.rival.offline?.ai === false;
   const status = withoutAi ? { tone: "warn", text: noAi ? "AI off" : "Playing without AI" } : online ? { tone: "ok", text: "Connected" } : checking ? { tone: "ai", text: "Checking…" } : { tone: "err", text: "Not connected" };
 
-  return <GlassDialog open={p.open} onClose={p.onClose} title="Settings" width={800} className="gs-window" initialFocus={`#gs-tab-${p.initialTab}`}
+  return <GlassDialog open={p.open} onClose={p.onClose} title="Settings" width={800} className="gs-window" initialFocus={`#gs-tab-${opening}`}
     footer={<>{reset ? <button type="button" className="gl-link gs-reset" onClick={reset}><RotateCcw size={17} strokeWidth={1.6} />Reset {tab === "sound" ? "sound" : "display"}</button> : <span />}<GlassButton variant="primary" className="gs-done" onClick={p.onClose}>Done</GlassButton></>}>
     <div className="gs-body">
-      <nav className="gs-side"><GlassNav value={tab} items={NAV} onChange={setTab} label="Settings sections" idPrefix="gs" /></nav>
+      <nav className="gs-side"><GlassNav value={tab} items={nav} onChange={setTab} label="Settings sections" idPrefix="gs" /></nav>
       <div className="gs-panel" id="gs-panel" role="tabpanel" aria-labelledby={`gs-tab-${tab}`} key={tab}>
         <h3 className="gs-title">{NAV.find(n => n.id === tab)?.label}</h3>
 
@@ -152,17 +156,19 @@ export function SettingsPanel(p: Props) {
             <Level title="Ambience" value={p.mixer.ambience} disabled={soundOff} onChange={v => p.setMixer(m => ({ ...m, ambience: v }))} />
             <Level title="Effects" value={p.prefs.effects} disabled={soundOff} onChange={v => p.setPrefs(o => ({ ...o, effects: v }))} />
             <Level title="Narration" value={p.mixer.narrationVolume} disabled={soundOff} onChange={v => p.setMixer(m => ({ ...m, narrationVolume: v }))} />
-            <Level title="AI voices" value={p.voicePrefs.volume} step={0.05} disabled={soundOff} onChange={v => p.setVoicePrefs(o => ({ ...o, volume: v }))} />
+            {!p.hosted && <Level title="AI voices" value={p.voicePrefs.volume} step={0.05} disabled={soundOff} onChange={v => p.setVoicePrefs(o => ({ ...o, volume: v }))} />}
             <Level title="Interface" value={p.mixer.ui} disabled={soundOff} onChange={v => p.setMixer(m => ({ ...m, ui: v }))} />
           </section>
           <ToggleRow icon={<BookOpen size={19} strokeWidth={1.5} />} title="Cinematic narration" tip="The bard narrates the opening, each trial's arrival and the homecoming, once per voyage." on={p.mixer.narration} onChange={() => p.setMixer(m => ({ ...m, narration: !m.narration }))} />
           <ToggleRow icon={<Captions size={19} strokeWidth={1.5} />} title="Subtitles" tip="Narration, characters and the Oracle appear as subtitles while they speak." on={p.mixer.subtitles} onChange={() => p.setMixer(m => ({ ...m, subtitles: !m.subtitles }))} />
+          {!p.hosted && <>
           <ToggleRow icon={<MessageSquareQuote size={19} strokeWidth={1.5} />} title="Live commentary" tip="The bard and your rival react as you play. Needs a connected model." on={p.voicePrefs.commentary} onChange={() => p.setVoicePrefs(v => ({ ...v, commentary: !v.commentary }))} />
           <Row icon={<Mic2 size={19} strokeWidth={1.5} />} title="Spoken voice" tip={voiceNotes[p.voiceStatus]}
             sub={`${voiceLabels[p.voiceStatus]}${p.voiceStatus === "loading" && p.voiceLoad.progress > 0 && p.voiceLoad.progress < 1 ? ` · ${Math.round(p.voiceLoad.progress * 100)}%${p.voiceLoad.sizeMb ? ` of ${p.voiceLoad.sizeMb} MB` : ""}` : ""}`}>
             <GlassButton className="gs-test" disabled={!p.voicePrefs.voice} onClick={p.onTestVoice}><Play size={15} strokeWidth={1.7} />Test</GlassButton>
             <Switch on={p.voicePrefs.voice} onChange={() => p.setVoicePrefs(v => ({ ...v, voice: !v.voice }))} label="Spoken voice" />
           </Row>
+          </>}
         </>}
 
         {tab === "display" && <>
@@ -180,7 +186,7 @@ export function SettingsPanel(p: Props) {
           {p.showcase && <Row icon={<Clapperboard size={19} strokeWidth={1.5} />} title="Showcase films" tip="Watch Odysseus sail on to the next trial, or the Oracle’s key open a gate. Your voyage is unchanged.">{p.showcase}</Row>}
         </>}
 
-        {tab === "ai" && <>
+        {tab === "ai" && !p.hosted && <>
           <div className="gs-connection gl-thin" data-tone={status.tone}>
             <div className="gs-connection-head">
               <span className="gs-connection-state"><i className="gl-dot" aria-hidden="true" /><b>{status.text}</b></span>

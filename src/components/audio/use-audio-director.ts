@@ -50,6 +50,8 @@ type Input = {
   achievement: boolean;
   /** A trial's narrated "How to play" is running: the bard is teaching over a demonstration, not the round. */
   tutorial?: boolean;
+  /** The online edition (server/lib/deployment.ts): no Oracle to be silent, so it does not say so. */
+  hosted?: boolean;
 };
 
 const seconds = () => performance.now() / 1000;
@@ -248,14 +250,14 @@ export function useAudioDirector(input: Input) {
   // when none is connected there the Oracle says so, once.
   useEffect(() => {
     const playable = input.exhibition || input.modelFree;
-    if (screen !== "brief" || !playable || input.rivalOnline || input.rivalChecking || !live || unavailableSaid.current) return;
+    if (input.hosted || screen !== "brief" || !playable || input.rivalOnline || input.rivalChecking || !live || unavailableSaid.current) return;
     // After the chapter has begun, so the Oracle's line follows it instead of being cut short by it.
     const t = window.setTimeout(() => {
       unavailableSaid.current = true;
       void say("oracle-unavailable", () => latest.current.screen === "brief" && (latest.current.exhibition || latest.current.modelFree) && !latest.current.rivalOnline);
     }, 1800);
     return () => clearTimeout(t);
-  }, [screen, input.exhibition, input.modelFree, input.rivalOnline, input.rivalChecking, live, say]);
+  }, [screen, input.exhibition, input.modelFree, input.rivalOnline, input.rivalChecking, input.hosted, live, say]);
 
   // A round begins: the rival takes up the challenge.
   useEffect(() => {

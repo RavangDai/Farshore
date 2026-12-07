@@ -33,7 +33,8 @@ type Props = {
   /** Why the model's opening line did not come; "" when it came or was not asked for. */
   tauntError: string;
   onRetryTaunt: () => void;
-  rival: { character: string; tactic: string; reason: string; effect: string; models: { commentary: string | null; oracle: string | null } };
+  /** `models` is null in the online edition, which has no language model to name. */
+  rival: { character: string; tactic: string; reason: string; effect: string; models: { commentary: string | null; oracle: string | null } | null };
   trainedMeta: { label: string; steps: number } | null;
   onMode: (m: BriefMode) => void;
   onGarden: (g: string) => void;
@@ -111,8 +112,8 @@ export function Briefing(props: Props) {
         <p className="cn-note">{rival.reason}</p>
         <dl className="cn-facts">
           <div><dt>Tactic</dt><dd>The game chooses it from up to five recent attempts.</dd></div>
-          <div><dt>Commentary</dt><dd>{rival.models.commentary ?? "No model connected"}</dd></div>
-          <div><dt>Oracle</dt><dd>{rival.models.oracle ?? "No model connected"}</dd></div>
+          {rival.models && <div><dt>Commentary</dt><dd>{rival.models.commentary ?? "No model connected"}</dd></div>}
+          {rival.models && <div><dt>Oracle</dt><dd>{rival.models.oracle ?? "No model connected"}</dd></div>}
           <div><dt>Difficulty</dt><dd>{difficultyNames[difficulty]}</dd></div>
         </dl>
         {taunt && <blockquote className="cn-quote">“{taunt.text}”<button type="button" className="cn-hear" onClick={props.onHear} aria-label={`Hear ${rival.character}`}><Volume2 size={16} strokeWidth={1.5} /></button></blockquote>}

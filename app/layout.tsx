@@ -11,6 +11,7 @@ import "../src/styles/glass.css";
 import "../src/styles/glass-settings.css";
 import "../src/styles/glass-auth.css";
 import "../src/styles/glass-key.css";
+import { deploymentMode } from "../server/lib/deployment";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -22,5 +23,6 @@ export const metadata: Metadata = {
   icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }] },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+  // Which edition this server is (server/lib/deployment.ts): "online" has no AI features.
+  return <html lang="en" data-deployment={deploymentMode()}><body>{children}</body></html>;
 }

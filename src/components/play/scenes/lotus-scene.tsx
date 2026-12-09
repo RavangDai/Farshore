@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { lotusGlideMs, mazePath, type AdventureAction, type LotusState, type Point } from "../../../lib/encounters/odyssey-games";
+import { lotusGlideMs, lotusGuardStepMs, mazePath, type AdventureAction, type LotusState, type Point } from "../../../lib/encounters/odyssey-games";
 import { loadImage, sprite, useTrialAssets } from "../../../lib/assets/preload";
 import { spriteUrl } from "../../../lib/assets/manifest";
 import { LotusIsoRenderer, type IsoActor } from "../../../lib/render/lotus-iso";
@@ -65,6 +65,7 @@ export function LotusScene({
   act,
   onReady,
   introClock,
+  onFootstep,
 }: {
   state: LotusState;
   active: boolean;
@@ -77,20 +78,23 @@ export function LotusScene({
   onReady?: () => void;
   /** Milliseconds into the opening film (3000 or more once play has begun). */
   introClock?: () => number;
+  /** A cast footfall: what is underfoot, its weight and pan (the footstep sound follows the feet). */
+  onFootstep?: (surface: "stone" | "wood", intensity: number, pan: number) => void;
 }) {
   useTrialAssets("lotus");
   const host = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<"3d" | "2d">("3d");
   const latest = useRef(state);
   latest.current = state;
-  const opts = useRef({ paused, still, effects, quality, shake, introClock, onReady });
-  opts.current = { paused, still, effects, quality, shake, introClock, onReady };
+  const opts = useRef({ paused, still, effects, quality, shake, introClock, onReady, onFootstep });
+  opts.current = { paused, still, effects, quality, shake, introClock, onReady, onFootstep };
 
   useEffect(() => {
     if (mode !== "3d") return;
     const node = host.current;
     if (!node) return;
     let world: LotusWorld | null = null, disposed = false, handle = 0, previous = 0, clock = 0, announced = false;
+    const opened = performance.now();
     const hero = glide(latest.current.player);
     const wardens = latest.current.guardians.map(glide);
     // A catch holds Odysseus where the warden reached him for a moment before he is back at the ship.
@@ -137,6 +141,9 @@ export function LotusScene({
           rescued: s.rescued,
           done: s.done,
           won: s.won,
+          hits: s.hits,
+          wardenStepMs: lotusGuardStepMs(s),
+          ...(s.wardenModes ? { wardenModes: s.wardenModes } : { wardenLabel: s.debug?.state }),
         };
         const sprites = {
           hero: sprite("odysseus-lotus"),
@@ -159,9 +166,13 @@ export function LotusScene({
           intro,
           victory: doneAt >= 0 ? Math.min(1, (clock - doneAt) / VICTORY_MS) : 0,
           shake: o.shake * hurt * 0.6,
+          // The cast's limbs keep real time in reduced motion: a still screen, not frozen legs.
+          motionDt: Math.min(0.05, raw / 1000),
+          onFootstep: o.onFootstep,
         });
         world.setSprites(sprites, s.guardians.length);
-        if (drawn && !announced) {
+        // The garden opens once its cast has loaded (or the painted figures stand in), or after 12 s regardless.
+        if (drawn && !announced && (world.ready || performance.now() - opened > 12000)) {
           announced = true;
           o.onReady?.();
         }
@@ -169,7 +180,11 @@ export function LotusScene({
       handle = requestAnimationFrame(frame);
     };
     handle = requestAnimationFrame(frame);
+    // Development only: the browser checks read the cast's motion state here.
+    const hook = window as unknown as { __motion?: () => unknown };
+    if (process.env.NODE_ENV !== "production") hook.__motion = () => world?.motionSnapshot() ?? null;
     return () => {
+      if (process.env.NODE_ENV !== "production") delete hook.__motion;
       disposed = true;
       cancelAnimationFrame(handle);
       world?.dispose();

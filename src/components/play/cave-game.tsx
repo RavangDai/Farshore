@@ -32,6 +32,7 @@ export function CaveGame({
   overlay,
   onAction,
   onReady,
+  onFootstep,
 }: {
   state: CaveState;
   active: boolean;
@@ -44,19 +45,23 @@ export function CaveGame({
   onAction: (action: { type: "move"; dx: number } | { type: "jump" } | { type: "slide" }) => void;
   /** Called once the cave has drawn its first real frame (the world is built and its shaders compiled). */
   onReady?: () => void;
+  /** Odysseus' footfall: what is underfoot, its weight and pan (the footstep sound follows his feet). */
+  onFootstep?: (surface: "stone" | "sand", intensity: number, pan: number) => void;
 }) {
   const ready = useRef(onReady);
   ready.current = onReady;
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(state);
-  const options = useRef({ still, shakeStrength, effectStrength, overlay });
+  const options = useRef({ still, shakeStrength, effectStrength, overlay, paused, onFootstep });
   const hero = useFarshoreSprites();
   const items = useFarshoreItems();
   const sprites = useRef({ hero, items });
 
   latest.current = state;
-  options.current = { still, shakeStrength, effectStrength, overlay };
+  options.current = { still, shakeStrength, effectStrength, overlay, paused, onFootstep };
+  const tier = useRef(quality);
+  tier.current = quality;
   sprites.current = { hero, items };
 
   useEffect(() => {
@@ -70,12 +75,14 @@ export function CaveGame({
     let previous = 0;
     let decorative = 0;
     let announced = false;
+    // The cave opens once Odysseus himself has loaded, or after 12 s with the painted runner standing in.
+    const opened = performance.now();
     // The world module carries three.js, so it is fetched only for this encounter.
     import("../../lib/render/cave-world")
       .then(({ CaveWorld }) => {
         if (disposed) return;
         try {
-          world = new CaveWorld(host, node);
+          world = new CaveWorld(host, node, { quality: tier.current });
         } catch {
           host.querySelector(".fs-cave-gl")?.remove();
           flat = new CaveScene();
@@ -97,10 +104,12 @@ export function CaveGame({
         effectStrength: options.current.effectStrength,
         overlay: options.current.overlay,
         sprites: sprites.current,
+        paused: options.current.paused,
+        onFootstep: options.current.onFootstep,
       };
       if (world) {
         world.render(latest.current, { now: decorative, dt }, settings);
-        if (!announced) {
+        if (!announced && (world.ready || now - opened > 12000)) {
           announced = true;
           ready.current?.();
         }
@@ -111,7 +120,11 @@ export function CaveGame({
       handle = requestAnimationFrame(frame);
     };
     handle = requestAnimationFrame(frame);
+    // Development only: the browser checks read the runner's motion state here.
+    const hook = window as unknown as { __motion?: () => unknown };
+    if (process.env.NODE_ENV !== "production") hook.__motion = () => world?.motionSnapshot() ?? null;
     return () => {
+      if (process.env.NODE_ENV !== "production") delete hook.__motion;
       disposed = true;
       cancelAnimationFrame(handle);
       world?.dispose();

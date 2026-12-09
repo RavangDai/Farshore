@@ -167,6 +167,8 @@ export class VoyageAudio {
   private loops: Partial<Record<LoopName, number>> = {};
   private nextStep: Partial<Record<"giant" | "run" | "row" | "heart", number>> = {};
   private stride = 1;
+  /** A rig sounds its own footfalls (see AudioFrame.stepsDriven): the clocked running steps stand down. */
+  private stepsDriven = false;
   // ---- the audio pack and the score
   private format: AudioFormat | null = null;
   private samples = new Map<string, AudioBuffer>();
@@ -285,6 +287,7 @@ export class VoyageAudio {
 
   /** Sound for one simulation step: what was heard, the continuous loops, and where we are. */
   frame(frame: AudioFrame) {
+    this.stepsDriven = !!frame.stepsDriven;
     this.setScene(frame.scene);
     this.setLoops(frame.loops);
     this.play(frame.cues);
@@ -988,7 +991,7 @@ export class VoyageAudio {
     // Continuous sounds run on their own clocks, independent of the score.
     const giant = this.loops.giant ?? 0, run = this.loops.run ?? 0, row = this.loops.row ?? 0;
     this.steps("giant", giant > .03, .55 - giant * .34, () => ({ sound: "giant-step", gain: .25 + .75 * giant, rate: 1 - .08 * giant, distance: 0.75 - 0.7 * giant }));
-    this.steps("run", run > .05, .42 - .12 * run, () => ({ sound: "step-stone", gain: .35 + .4 * run, pan: (this.stride = -this.stride) * .15 }));
+    this.steps("run", run > .05 && !this.stepsDriven, .42 - .12 * run, () => ({ sound: "step-stone", gain: .35 + .4 * run, pan: (this.stride = -this.stride) * .15 }));
     this.steps("row", row > .5, 1.15, () => ({ sound: "oar", pan: -.3 }));
     // Near defeat: a heartbeat, quickening and rising as the end nears.
     const inPlay = this.scoreInput?.screen === "play";

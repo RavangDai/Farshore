@@ -4,10 +4,15 @@
 // bundle is fetched while the player is still on the voyage map or reading
 // the briefing (`preloadTrial`), so a round normally opens on decoded pixels;
 // the loading film reports the real progress when it has not finished.
+//
+// Trials with rigged characters (the cave, the garden) also fetch and parse
+// their character and motion GLBs ahead, through the motion engine's own
+// cache, so the scene's first frame finds them ready.
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TrialId } from "../arcade/arcade";
 import { spriteUrl, trialUrls, type SpriteId } from "./manifest";
+import { MOTION_ASSETS, MOTION_URL } from "../../engine/animation/assets.ts";
 
 const pending = new Map<string, Promise<HTMLImageElement | null>>();
 const decoded = new Map<string, HTMLImageElement>();
@@ -71,7 +76,24 @@ export const trialReady = (trial: TrialId) => trialProgress(trial) >= 1;
 
 /** Fetch every image a trial draws. Safe to call repeatedly. */
 export function preloadTrial(trial: TrialId): Promise<void> {
-  return Promise.all(trialUrls(trial).map(loadImage)).then(() => undefined);
+  return Promise.all([...trialUrls(trial).map(loadImage), preloadMotion(trial)]).then(() => undefined);
+}
+
+/**
+ * A trial's rigged characters and motion clips, loaded into the motion
+ * engine's cache. three.js arrives with them in its own chunk, so the voyage
+ * map's bundle does not grow. A failure is left for the scene, which falls
+ * back to its painted figures.
+ */
+function preloadMotion(trial: TrialId): Promise<void> {
+  const urls = MOTION_ASSETS[trial];
+  if (!urls?.length || typeof window === "undefined") return Promise.resolve();
+  return import("../../engine/animation/three/character-library.ts")
+    .then(lib => Promise.all([lib.loadMotionLibrary(), ...urls.filter(url => url !== MOTION_URL).map(url => lib.loadGltf(url))]))
+    .then(
+      () => undefined,
+      () => undefined,
+    );
 }
 
 /**

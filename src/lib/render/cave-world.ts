@@ -27,6 +27,8 @@ import {
   type CaveState,
 } from "../encounters/cave-runner.ts";
 import type { CaveSceneOptions } from "./cave-scene.ts";
+import type { SceneQuality } from "./scene-kit.ts";
+import { CaveHero, type CaveView } from "./cave-hero.ts";
 import { EventStamp, Particles, clamp, clamp01, easeOut, hash01, lerp, roundedRect, type StageFrame } from "./stage.ts";
 import { FLOOR_PERIOD, LANE_WIDTH, PATH_WIDTH, paintCaveTextures, type CaveTextures } from "./cave-textures.ts";
 import {
@@ -195,7 +197,13 @@ function slotRange(distance: number, step: number, behind = BEHIND, ahead = AHEA
 // The world
 // ---------------------------------------------------------------------------
 
-export type CaveWorldOptions = CaveSceneOptions;
+export type CaveWorldOptions = CaveSceneOptions & {
+  /** The round is paused: the runner holds his pose. */
+  paused?: boolean;
+  /** A footfall, for the footstep sound: the surface, 0-1 weight, and -1..1 pan. */
+  /** One call with weight 0 comes first, as the rig appears: from then on his feet sound the steps. */
+  onFootstep?: (surface: "stone" | "sand", intensity: number, pan: number) => void;
+};
 
 type ScreenPoint = { x: number; y: number; on: boolean };
 
@@ -240,6 +248,15 @@ export class CaveWorld {
 
   // Actors.
   private hero: THREE.Mesh;
+  /** The rigged Odysseus; the painted card above stands in until he has loaded. */
+  private hero3d: CaveHero;
+  /**
+   * The engine commits about every 32 ms; the view runs at the display rate.
+   * Between commits it carries the run forward at the committed speed, so the
+   * world, the camera and Odysseus move every frame instead of every other.
+   */
+  private commit = { state: null as CaveState | null, at: 0, distance: 0, running: false };
+  private view: CaveView = { laneX: 0, lead: 0, jump: 0, slide: 0, running: false };
   private heroShadow: THREE.Mesh;
   private heroMaterial: THREE.MeshBasicMaterial;
   private heroSource: HTMLImageElement | null = null;
@@ -264,6 +281,8 @@ export class CaveWorld {
   private lastDistance = 0;
   private lastElapsed = 0;
   private footDistance = 0;
+  /** What the floor under him is: stone in the cave, sand once he is out in the daylight. */
+  private surface: "stone" | "sand" = "stone";
   private settled = new Set<number>();
   private size = { w: 0, h: 0, ratio: 1 };
   private maxRatio: number;
@@ -272,7 +291,7 @@ export class CaveWorld {
   private v = new THREE.Vector3();
   private scratch = { matrix: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), sc: new THREE.Vector3(), colour: new THREE.Color() };
 
-  constructor(host: HTMLElement, overlay: HTMLCanvasElement) {
+  constructor(host: HTMLElement, overlay: HTMLCanvasElement, options: { quality?: SceneQuality } = {}) {
     this.host = host;
     this.overlay = overlay;
     this.glCanvas = document.createElement("canvas");
@@ -459,6 +478,8 @@ export class CaveWorld {
     this.heroShadow = new THREE.Mesh(geometry.floorPlane, m.blob);
     this.heroShadow.renderOrder = 1;
     this.scene.add(this.heroShadow);
+    // The cape is simulated cloth except on the lite tier, where it hangs posed.
+    this.hero3d = new CaveHero(this.scene, (options.quality ?? "cinematic") !== "lite");
 
     this.giant = new THREE.Mesh(
       new THREE.PlaneGeometry(5.4, 10.8).rotateX(-Math.PI / 2),
@@ -558,11 +579,12 @@ export class CaveWorld {
 
     const travelled = Math.max(0, s.distance - this.lastDistance);
     this.lastDistance = s.distance;
+    this.advanceView(s, options);
 
-    this.placeCamera(s, now, options, collapse);
+    this.placeCamera(s, now, options, collapse, frame.dt);
     this.scrollSurfaces(s.distance, now);
     this.streamScenery(s.distance, now, outside, options);
-    this.placeHero(s, now, options);
+    this.placeHero(s, now, options, frame.dt, outside);
     this.placeGiant(s, now, options);
     this.placeEntities(s, now);
     this.placeThrows(s, now);
@@ -574,7 +596,62 @@ export class CaveWorld {
     this.drawOverlay(s, frame, now, options, travelled, collapse);
   }
 
+  /** Odysseus' motion state, for the development hook (`window.__motion`). */
+  motionSnapshot() {
+    const rig = this.hero3d.rig;
+    if (!rig) return null;
+    const p = rig.pose;
+    return {
+      state: p.state,
+      phase: +p.phase.toFixed(3),
+      cadence: +p.cadence.toFixed(2),
+      lean: +p.lean.toFixed(3),
+      pitch: +p.pitch.toFixed(3),
+      speed: +rig.input.speed.toFixed(2),
+      feet: [+rig.feet.left.y.toFixed(3), +rig.feet.right.y.toFixed(3)],
+      layers: p.layers.filter(l => l.weight > 0.02).map(l => `${l.clip}:${l.weight.toFixed(2)}`),
+      additive: p.additive.filter(l => l.weight > 0.02).map(l => `${l.clip}:${l.weight.toFixed(2)}`),
+      view: { laneX: +this.view.laneX.toFixed(3), lead: +this.view.lead.toFixed(3) },
+      render: { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, programs: this.renderer.info.programs?.length ?? 0 },
+    };
+  }
+
+  /** The rig is loaded (or has failed and the card stands in): the cave can open. */
+  get ready() {
+    return this.hero3d.settled;
+  }
+
+  private stepsAnnounced = false;
+
+  /**
+   * Bring the committed engine state up to this display frame: how far the
+   * run has gone since the commit, where the lane change has eased to, how
+   * much jump and slide are left. Each matches what the engine's next tick
+   * will commit, so nothing jumps when it arrives.
+   */
+  private advanceView(s: CaveState, options: CaveWorldOptions) {
+    const wall = performance.now();
+    const c = this.commit;
+    if (s !== c.state) {
+      c.running = !s.done && s.distance > c.distance;
+      c.distance = s.distance;
+      c.state = s;
+      c.at = wall;
+    }
+    const v = this.view;
+    v.running = c.running && !options.paused;
+    const since = v.running && s.hitstop <= 0 ? Math.min(40, wall - c.at) : 0;
+    v.lead = (s.speed * since) / 1000;
+    const target = (s.lane - 1) * LANE_SPAN;
+    v.laneX = s.changing > 0 ? s.laneX + (target - s.laneX) * Math.min(1, since / 90) : s.laneX;
+    v.jump = s.jump > 0 ? Math.max(0, s.jump - since) : 0;
+    v.slide = s.slide > 0 ? Math.max(0, s.slide - since) : 0;
+  }
+
   private resetRun() {
+    this.hero3d.reset();
+    this.commit.state = null;
+    this.commit.distance = 0;
     for (const view of [...this.obstacles.values(), ...this.sheep.values(), ...this.coins.values()]) this.scene.remove(view);
     for (const view of this.thrown.values()) this.scene.remove(view.group, view.shadow);
     this.obstacles.clear();
@@ -659,9 +736,10 @@ export class CaveWorld {
     this.sunGlow.visible = outside > 0.01;
   }
 
-  private placeCamera(s: CaveState, now: number, options: CaveWorldOptions, collapse: number) {
-    const heroX = s.laneX * LANE_WIDTH;
-    const lift = s.jump > 0 ? Math.sin((1 - s.jump / JUMP_MS) * Math.PI) * 1.55 : 0;
+  private placeCamera(s: CaveState, now: number, options: CaveWorldOptions, collapse: number, dt: number) {
+    const v = this.view;
+    const heroX = v.laneX * LANE_WIDTH;
+    const lift = s.jump > 0 ? Math.sin((1 - v.jump / JUMP_MS) * Math.PI) * 1.55 : 0;
     const strength = options.shakeStrength;
     const shake = Math.min(1, s.shake / 420) * strength;
     // Polyphemus' footfalls thud through the floor once he is close.
@@ -671,16 +749,35 @@ export class CaveWorld {
     const rumble = options.still ? 0 : collapse * 0.025 * strength;
     const sx = Math.sin(now * 0.08) * 0.16 * shake + Math.sin(now * 0.043) * rumble;
     const sy = Math.cos(now * 0.113) * 0.11 * shake + Math.cos(now * 0.057) * rumble - thud;
-    const run = options.still || s.jump > 0 ? 0 : Math.abs(Math.sin((s.distance / 1.9) * Math.PI)) * 0.035;
-    this.camera.position.set(heroX * 0.55 + sx, 3.75 + lift * 0.28 + run + sy, 5.7);
-    this.camera.lookAt(heroX * 0.72, 0.55 + lift * 0.22, -9.5);
+    // The run's own motion: a bob timed to his footfalls once the rig runs
+    // (the old distance-paced bob until then), a dip on landing, and the lens
+    // widening with speed. All of it is off in reduced motion.
+    const rig = this.hero3d.rig;
+    const pose = rig?.pose;
+    const striding = pose && (pose.state === "run" || pose.state === "sprint" || pose.state === "strafe" || pose.state === "stumble") ? 1 : 0;
+    const cam = this.hero3d.camera.update({
+      dt,
+      phase: pose?.phase ?? 0,
+      stride: rig ? striding * clamp01(pose!.cadence / 1.2) : 0,
+      speed: clamp01((s.speed - 15) / 13),
+      landStamp: s.landedAt,
+      hitStamp: s.struckAt,
+      heavy: s.struckBy === "boulder" || s.struckBy === "block",
+      still: options.still,
+      shake: options.shakeStrength,
+    });
+    const run = rig ? cam.y : options.still || s.jump > 0 ? 0 : Math.abs(Math.sin((s.distance / 1.9) * Math.PI)) * 0.035;
+    this.camera.position.set(heroX * 0.55 + sx + cam.x, 3.75 + lift * 0.28 + run + sy, 5.7 - v.lead);
+    this.camera.lookAt(heroX * 0.72, 0.55 + lift * 0.22, -9.5 - v.lead);
+    if (cam.pitch) this.camera.rotateX(cam.pitch);
+    if (cam.roll) this.camera.rotateZ(cam.roll);
     // A little roll into a lane change: pure arcade, and it sells the move.
     const pull = clamp((s.lane - 1) * LANE_SPAN - s.laneX, -1, 1);
     if (!options.still) this.camera.rotateZ(-pull * 0.035 * strength);
     const aspect = this.size.w / Math.max(1, this.size.h);
     // Narrow frames widen the lens so all three lanes and the parapets stay in shot.
     const base = aspect >= 1.6 ? 56 : 56 + (1.6 - aspect) * 26;
-    const fov = Math.min(84, base + clamp01((s.speed - 15) / 13) * 5);
+    const fov = Math.min(84, base + (rig ? cam.fov : clamp01((s.speed - 15) / 13) * 5));
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
@@ -949,10 +1046,29 @@ export class CaveWorld {
   // Actors
   // -------------------------------------------------------------------------
 
-  private placeHero(s: CaveState, now: number, options: CaveWorldOptions) {
-    const x = s.laneX * LANE_WIDTH;
-    const jumpT = s.jump > 0 ? 1 - s.jump / JUMP_MS : 0;
+  private placeHero(s: CaveState, now: number, options: CaveWorldOptions, dt: number, outside: number) {
+    const v = this.view;
+    const x = v.laneX * LANE_WIDTH;
+    const jumpT = s.jump > 0 ? 1 - v.jump / JUMP_MS : 0;
     const lift = s.jump > 0 ? Math.sin(jumpT * Math.PI) * 1.55 : 0;
+    const rig = this.hero3d.rig;
+    if (rig) {
+      this.hero.visible = false;
+      this.hero3d.update(s, v, x, lift, dt, !!options.paused);
+      this.hero3d.tint(s, now, this.mood.hero);
+      this.surface = outside > 0.5 ? "sand" : "stone";
+      // Footsteps are sound as well as dust: heard even with effects or motion turned down.
+      if (!this.stepsAnnounced && options.onFootstep) {
+        options.onFootstep(this.surface, 0, 0);
+        this.stepsAnnounced = true;
+      }
+      if (rig.footfalls && options.onFootstep) options.onFootstep(this.surface, rig.footfallIntensity, clamp(x / (LANE_WIDTH * 1.6), -1, 1));
+      // Contact shadow: tight under his feet, spreading and fading as he leaves the ground.
+      const shrink = 1 - lift / 3.2;
+      this.heroShadow.position.set(x, 0.015, 0.05 - v.lead);
+      this.heroShadow.scale.set(0.95 * shrink, 1, (s.slide > 0 ? 1.6 : 0.75) * shrink);
+      return;
+    }
     const sliding = s.slide > 0;
     const stepPhase = s.distance / 1.9;
     const grounded = s.jump <= 0 && !sliding;
@@ -961,10 +1077,10 @@ export class CaveWorld {
     const pull = clamp((s.lane - 1) * LANE_SPAN - s.laneX, -1, 1);
     const struck = clamp01(1 - (s.elapsed - s.struckAt) / 420);
 
-    this.hero.position.set(x, lift + bob, 0);
+    this.hero.position.set(x, lift + bob, -v.lead);
     this.hero.rotation.set(0, Math.atan2(this.camera.position.x - x, this.camera.position.z), -pull * 0.2 + sway + Math.sin(struck * 18) * struck * 0.2);
     if (sliding) {
-      const t = 1 - s.slide / SLIDE_MS;
+      const t = 1 - v.slide / SLIDE_MS;
       this.hero.scale.set(1.14, 0.5 + easeOut(t) * 0.06, 1);
     } else if (s.jump > 0) {
       const tuck = Math.sin(jumpT * Math.PI);
@@ -977,7 +1093,7 @@ export class CaveWorld {
     this.heroMaterial.opacity = ghost ? 0.38 : 1;
     if (struck > 0) this.heroMaterial.color.lerp(HURT, struck * 0.7);
 
-    this.heroShadow.position.set(x, 0.015, 0.1);
+    this.heroShadow.position.set(x, 0.015, 0.1 - v.lead);
     const shrink = 1 - lift / 3.2;
     this.heroShadow.scale.set(1.3 * shrink, 1, (sliding ? 1.4 : 0.9) * shrink);
   }
@@ -1275,8 +1391,8 @@ export class CaveWorld {
 
   private spawnEffects(s: CaveState, options: CaveWorldOptions, travelled: number, collapse: number, dt: number) {
     if (options.effectStrength <= 0) return;
-    const feet = this.toScreen(s.laneX * LANE_WIDTH, 0.05, 0);
-    const chest = this.toScreen(s.laneX * LANE_WIDTH, 1.2, 0);
+    const feet = this.toScreen(this.view.laneX * LANE_WIDTH, 0.05, -this.view.lead);
+    const chest = this.toScreen(this.view.laneX * LANE_WIDTH, 1.2, -this.view.lead);
     const scale = Math.max(0.6, this.size.h / 900);
     if (this.hitStamp.fired(s.struckAt) && s.struckAt > 0) {
       this.particles.burst(chest.x, chest.y, 22, i => ({
@@ -1314,9 +1430,21 @@ export class CaveWorld {
       this.particles.spawn({ x: chest.x, y: chest.y - 20 * scale, vx: 0, vy: 0, size: 24 * scale, colour: "#ffd27a", gravity: 0, max: 460, kind: "ring" });
     }
     if (options.still) return;
-    // Footfall dust, paced by distance so it tracks real speed.
-    this.footDistance += travelled;
-    if (this.footDistance >= 1.9 && s.jump <= 0) {
+    const rig = this.hero3d.rig;
+    if (rig) {
+      // Dust kicked up where each foot actually lands.
+      if (rig.footfalls & 1) this.footDust(rig.feet.left, rig.footfallIntensity, scale);
+      if (rig.footfalls & 2) this.footDust(rig.feet.right, rig.footfallIntensity, scale);
+      // A slide ploughs a spray along the floor.
+      this.footDistance += travelled;
+      if (s.slide > 0 && this.footDistance >= 1.1) {
+        this.footDistance = 0;
+        this.footDust(rig.feet.left, 1.6, scale);
+      }
+    }
+    // Footfall dust, paced by distance so it tracks real speed (the painted runner).
+    if (!rig) this.footDistance += travelled;
+    if (!rig && this.footDistance >= 1.9 && s.jump <= 0) {
       this.footDistance = 0;
       this.particles.burst(feet.x + (Math.random() - 0.5) * 30 * scale, feet.y, s.slide > 0 ? 6 : 3, i => ({
         vx: (hash01(i + s.distance) - 0.5) * 150 * scale,
@@ -1342,6 +1470,22 @@ export class CaveWorld {
         kind: "dust",
       });
     }
+  }
+
+  /** A puff of dust where a foot lands; `weight` grows it with speed. */
+  private footDust(at: THREE.Vector3, weight: number, scale: number) {
+    const p = this.toScreen(at.x, Math.max(0.02, at.y), at.z);
+    if (!p.on) return;
+    const n = weight > 1.2 ? 6 : 3;
+    this.particles.burst(p.x, p.y, n, i => ({
+      vx: (hash01(i + at.z * 7.3) - 0.5) * 150 * scale,
+      vy: (-25 - hash01(i + at.x) * 55 * weight) * scale,
+      size: (3 + hash01(i * 3 + at.z) * 4 * weight) * scale,
+      colour: this.surface === "sand" ? "#e0cfa6" : "#cdb894",
+      gravity: 300,
+      max: 380,
+      kind: "dust",
+    }));
   }
 
   /** Thin streaks off the screen edges once the run is really moving. */
@@ -1486,6 +1630,9 @@ export class CaveWorld {
   // -------------------------------------------------------------------------
 
   dispose() {
+    // The rig shares geometry and textures with the loaded character, which the
+    // next round reuses: take it out of the scene before the sweep below.
+    this.hero3d.dispose();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     const collect = (object: THREE.Object3D) => {

@@ -13,7 +13,7 @@ import { DecisionDirector, type ChoiceAction } from "../../lib/arcade/decisions"
 import { AthenaCounsel } from "./athena-counsel";
 import { adventureStatus } from "../../lib/encounters/odyssey-games";
 import { caveStatus } from "../../lib/encounters/cave-runner";
-import { audioFrame, type AudioFrame } from "../../lib/audio/cues";
+import { audioFrame, type AudioFrame, type Cue } from "../../lib/audio/cues";
 import { CommentaryDirector, detectMoment, moment, type CommentaryLine } from "../../lib/arcade/commentary";
 import type { VoiceId } from "../../lib/arcade/rivals";
 import { AdventureGame } from "./adventure-game";
@@ -129,6 +129,12 @@ export function ArcadeRound({
 }: Props) {
   const [round, setRound] = useState(() => createGame(id, difficulty, plan, practice, seed, originalCave, decisions, { adapt }));
   const current = useRef(round), finished = useRef(false), held = useRef(new Set<string>());
+  /** Lotus: with two directions held, the axis the next step takes (they alternate, so Odysseus walks the diagonal). */
+  const diagonalX = useRef(true);
+  /** Footfalls the scene's characters sounded since the last commit: they go out with its audio frame. */
+  const footfalls = useRef<Cue[]>([]);
+  /** Set by the first footfall: from then on the characters' feet, not a clock, sound the steps. */
+  const stepsDriven = useRef(false);
   const lastHelm = useRef<-1 | 1>(-1);
   // Development only: browser checks read the live round (the wardens' catches, the Cyclops' lock).
   useEffect(() => {
@@ -341,7 +347,11 @@ export function ArcadeRound({
     decider.current?.offer(pendingMenu(next));
     // Sound and commentary are both derived from what just changed in the
     // engine. The final word on a round belongs to the results screen.
-    const sound = audioFrame(old, next);
+    const sound = audioFrame(old, next, { stepsDriven: stepsDriven.current });
+    if (footfalls.current.length) {
+      sound.cues.push(...footfalls.current);
+      footfalls.current.length = 0;
+    }
     if (demo) {
       if (next.done || next.elapsed >= DEMO_DURATION_MS) {
         finished.current = true;
@@ -362,6 +372,8 @@ export function ArcadeRound({
       trace(next.won ? "won" : "lost");
       // A won Lotus garden or Aeolus voyage plays its arrival (the ship away, the ship into harbour) before the results.
       if ((next.id === "lotus" || next.id === "aeolus") && next.won) finishTimer.current = window.setTimeout(() => callbacks.current.onFinish?.(next, report.current), still ? 500 : 2400);
+      // The cave holds on Odysseus' last moment, his fall or his arms raised in the daylight, before the results.
+      else if (isCave(next)) finishTimer.current = window.setTimeout(() => callbacks.current.onFinish?.(next, report.current), still ? 600 : 1800);
       else callbacks.current.onFinish?.(next, report.current);
     }
   }
@@ -373,6 +385,14 @@ export function ArcadeRound({
       if (control) practiced.current.add(control);
     }
     return next;
+  }
+
+  /** A character's foot came down in the scene: queue its sound for the next audio frame. */
+  function footstep(surface: "stone" | "sand" | "wood", intensity: number, pan: number) {
+    stepsDriven.current = true;
+    if (footfalls.current.length >= 4 || intensity < 0.03) return;
+    const sound = surface === "wood" ? "step-wood" : surface === "sand" ? "step-sand" : "step-stone";
+    footfalls.current.push({ sound, gain: 0.3 + 0.6 * Math.min(1, intensity), pan: Math.max(-1, Math.min(1, pan)), rate: 0.94 + Math.random() * 0.12 });
   }
 
   function act(action: GameAction) {
@@ -532,7 +552,17 @@ export function ArcadeRound({
           if (isAdventure(next) && next.id === "lotus") {
             const dx = Number(held.current.has("arrowright") || held.current.has("d")) - Number(held.current.has("arrowleft") || held.current.has("a"));
             const dy = Number(held.current.has("arrowdown") || held.current.has("s")) - Number(held.current.has("arrowup") || held.current.has("w"));
-            if (dx || dy) next = playerAction(next, { type: "move", dx: dx ? dx : 0, dy: dx ? 0 : dy });
+            if (dx && dy) {
+              // Both axes held: alternate them step by step, a staircase along the diagonal;
+              // if the turn's axis is walled off, slide along the wall on the other.
+              const ready = next.moveClock <= 0;
+              const first = diagonalX.current ? { type: "move" as const, dx, dy: 0 } : { type: "move" as const, dx: 0, dy };
+              const other = diagonalX.current ? { type: "move" as const, dx: 0, dy } : { type: "move" as const, dx, dy: 0 };
+              const from = next;
+              next = playerAction(from, first);
+              if (ready && next === from) next = playerAction(from, other);
+              else if (ready) diagonalX.current = !diagonalX.current;
+            } else if (dx || dy) next = playerAction(next, { type: "move", dx, dy });
           }
           if (isBow(next) && next.phase === "player") {
             // Held arrows or WASD steer the sight about 90 stage pixels a second; Shift slows it to 22 for fine adjustment.
@@ -929,6 +959,7 @@ export function ArcadeRound({
             paused={paused}
             quality={quality}
             onReady={markReady}
+            onFootstep={footstep}
             still={still}
             shakeStrength={shake}
             effectStrength={effects}
@@ -942,7 +973,7 @@ export function ArcadeRound({
         ) : isSong(view) ? (
           <SirensScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} act={act} onReady={markReady} temporaryTiming={!!demo} />
         ) : isAdventure(view) && view.id === "lotus" ? (
-          <LotusScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
+          <LotusScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} onFootstep={footstep} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
         ) : isAdventure(view) && view.id === "aeolus" ? (
           <WindScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : isAdventure(view) && view.id === "calypso" ? (

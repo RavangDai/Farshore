@@ -126,6 +126,8 @@ Odysseus steps every 170 ms, so he always stays quicker; Hard is won by route ch
 
 **Win/lose**: win by delivering the required number of sailors before the duration elapses; a caught player (warden contact without moly active) drops any carried sailor and returns to the ship, costing a life — three catches ends the attempt.
 
+**Characters (2026-12-09)**: Odysseus, the sailors and the Wardens are rigged 3D figures (see `DEVELOPMENT.md`); the painted billboards remain as the fallback. Odysseus turns toward where he walks and walks or runs at his real glide speed, and he reaches down to free a sailor. The freed sailor follows the path he walked, never through a hedge. Wardens' bodies show their AI errand: patrolling, searching with a lantern and a head scan, a startle on spotting him and then a run, guarding, and returning. Rescued crew walk the dock and fade aboard. **Diagonals**: holding two directions alternates the axis each step and slides along a wall when one is blocked; one held direction moves as before. No rule, timing or hitbox changed.
+
 ---
 
 ## 2 · Cyclops' Cave — three-lane perspective runner
@@ -154,6 +156,8 @@ Odysseus steps every 170 ms, so he always stays quicker; Hard is won by route ch
 **Win/lose**: survive to daylight to win. The attempt ends after three hits or when the chase gap reaches zero. The boulder lane is telegraphed. Tracking throws can follow lane changes throughout the wind-up, then hold their target from lock through impact.
 
 **Scoring**: dodges, precise jump/slide timing (+200, vs +100 for a lane-change dodge), sheep (+150), coins (+60), and a clear-run bonus on victory.
+
+**Runner (2026-12-09)**: Odysseus is a rigged 3D runner (see `DEVELOPMENT.md`). His stride follows his speed. A lane change leans and twists him, and the jump has a crouch, a rise, a fall and a landing. The slide drops him to the hitbox's height with dust behind. Each kind of hit has its own reaction: a missed jump trips him into a stumble, a beam snaps him back, a pillar stops him dead, and a boulder knocks him down. His feet raise dust and sound on stone or sand, and the camera bob follows his stride. The run holds 1.8 s on its last moment (0.6 s in reduced motion), his fall or his arms raised in the daylight, before the results. Hitboxes, timings and the AI are unchanged.
 
 ---
 

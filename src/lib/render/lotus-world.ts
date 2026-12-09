@@ -22,6 +22,7 @@
 
 import * as THREE from "three";
 import type { Point } from "../encounters/odyssey-games";
+import { LotusCast } from "./lotus-cast.ts";
 
 export type LotusActor = { x: number; y: number; facing: number; moving: boolean; phase: number };
 export type LotusWorldView = {
@@ -39,6 +40,13 @@ export type LotusWorldView = {
   rescued: number;
   done: boolean;
   won: boolean;
+  /** Times caught so far (a catch throws Odysseus down). */
+  hits: number;
+  /** Each warden's errand (campaign garden), or the trained garden's one label: what their bodies show. */
+  wardenModes?: readonly string[];
+  wardenLabel?: string;
+  /** Milliseconds between a warden's steps: the period its gait is paced over. */
+  wardenStepMs?: number;
 };
 export type LotusSprites = {
   hero: HTMLImageElement | null;
@@ -63,8 +71,17 @@ export type LotusFrame = {
   /** 0-1 through the victory reveal. */
   victory: number;
   shake: number;
+  /** Real seconds since the last frame, even in reduced motion (`dt` is 0 then): the cast keeps walking. */
+  motionDt?: number;
+  /**
+   * A footfall, for the footstep sound: what is underfoot, 0-1 weight, and -1..1 pan.
+   * One call with weight 0 comes first, as the cast appears: from then on its feet sound the steps.
+   */
+  onFootstep?: (surface: "stone" | "wood", intensity: number, pan: number) => void;
 };
 
+const MOTE_HOT = new THREE.Color(0xff7ac0);
+const MOTE_CALM = new THREE.Color(0xd6a0ff);
 const WALL_T = 0.46;
 const WALL_H = 0.74;
 const CAP_H = 0.07;
@@ -667,6 +684,7 @@ class Motes {
 type Board = { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; shadow: THREE.Mesh; w: number; h: number };
 type Torch = { light: THREE.PointLight; flame: THREE.Sprite; x: number; z: number; y: number };
 type Bloom = { light: THREE.PointLight | null; glow: THREE.Sprite; phase: number };
+type WardenBoard = Board & { glow: THREE.Sprite; eye: THREE.Sprite; light: THREE.PointLight | null };
 
 export class LotusWorld {
   private renderer: THREE.WebGLRenderer;
@@ -693,7 +711,7 @@ export class LotusWorld {
   private dock = { x: 0, z: 0, dirX: 0, dirZ: 1 };
   private hero: Board | null = null;
   private follower: Board | null = null;
-  private wardens: (Board & { glow: THREE.Sprite; eye: THREE.Sprite; light: THREE.PointLight | null })[] = [];
+  private wardens: WardenBoard[] = [];
   private sailors: Board[] = [];
   private pins: THREE.Sprite[] = [];
   private relics: THREE.Sprite[] = [];
@@ -713,6 +731,11 @@ export class LotusWorld {
   private lastRescued = 0;
   private lastHurt = 0;
   private quality: "cinematic" | "balanced" | "lite" = "cinematic";
+  /** The rigged cast; the billboards above stand in until it has loaded. */
+  private cast: LotusCast | null = null;
+  private tip = new THREE.Vector3();
+  private head = new THREE.Vector3();
+  private stepsAnnounced = false;
 
   constructor(host: HTMLElement) {
     this.host = host;
@@ -1231,7 +1254,19 @@ export class LotusWorld {
       this.face(this.boat, pos.x + this.dock.dirX * sailAway * 0.02, SEA_Y + 0.02 + bob, pos.z + this.dock.dirZ * sailAway * 0.02, this.dock.dirX < 0 ? -1 : 1, sail);
     }
 
-    // Characters.
+    // Characters: the rigged cast once it has loaded, the billboards until then.
+    if (!this.cast) this.cast = new LotusCast(this.group, this.shadowTex, this.quality);
+    if (this.cast.ready) {
+      this.cast.update(view, { dt: f.motionDt ?? dt, still: f.still, quality: this.quality, victory: f.victory }, (x, z) => this.lightAt(x, z), this.dock, this.boat?.mesh.position ?? null);
+      if (f.onFootstep) {
+        if (!this.stepsAnnounced) f.onFootstep("stone", 0, 0);
+        this.stepsAnnounced = true;
+        for (let i = 0; i < this.cast.stepCount; i++) {
+          const step = this.cast.steps[i];
+          f.onFootstep(this.onDock(step.x, step.z) ? "wood" : "stone", step.intensity, Math.max(-1, Math.min(1, (step.x - (this.cols - 1) / 2) / Math.max(1, this.cols / 2))));
+        }
+      }
+    }
     this.placeHero(view, t, f);
     this.placeWardens(view, t, f);
     this.placeItems(view, t, f);
@@ -1241,10 +1276,21 @@ export class LotusWorld {
     return true;
   }
 
+  /** Whether a point is out on the dock's planks rather than the maze's paving. */
+  private onDock(x: number, z: number) {
+    return x < -0.5 || z < -0.5 || x > this.cols - 0.5 || z > this.rows - 0.5;
+  }
+
   private placeHero(view: LotusWorldView, t: number, f: LotusFrame) {
     const hero = this.hero;
     if (!hero) return;
     const h = view.hero;
+    if (this.cast?.ready) {
+      hero.mesh.visible = hero.shadow.visible = false;
+      if (this.follower) this.follower.mesh.visible = this.follower.shadow.visible = false;
+      this.placeWard(h, t, f);
+      return;
+    }
     const walk = h.moving && !f.still;
     const step = walk ? Math.abs(Math.sin(h.phase)) : 0;
     const bob = step * 0.05;
@@ -1267,6 +1313,11 @@ export class LotusWorld {
         this.follower.mat.color.setRGB(l.r, l.g, l.b);
       }
     }
+    this.placeWard(h, t, f);
+  }
+
+  /** The moly ward: a gold ring round his feet while it lasts. */
+  private placeWard(h: LotusWorldView["hero"], t: number, f: LotusFrame) {
     if (this.ward) {
       this.ward.visible = h.ward > 0;
       if (h.ward > 0) {
@@ -1283,6 +1334,12 @@ export class LotusWorld {
     view.wardens.forEach((w, i) => {
       const b = this.wardens[i];
       if (!b) return;
+      const rigged = !!this.cast?.ready && this.cast.wardenTip(i, this.tip);
+      if (rigged) {
+        b.mesh.visible = b.shadow.visible = false;
+        this.placeWardenLight(b, i, view, t, f, this.tip, this.cast!.wardenHead(i, this.head) ? this.head : null);
+        return;
+      }
       const walk = w.moving && !f.still;
       const step = walk ? Math.abs(Math.sin(w.phase)) : 0;
       const sway = f.still ? 0 : Math.sin(t * 2 + i) * 0.03;
@@ -1309,6 +1366,23 @@ export class LotusWorld {
       b.eye.position.copy(tip.clone().addScaledVector(up, 0.35).addScaledVector(right, -flip * b.w * 0.3));
       if (f.fx > 0 && !f.still && Math.random() < 0.05 * f.fx) this.motes.emit(tip.x, tip.y, tip.z, (Math.random() - 0.5) * 0.2, 0.2, (Math.random() - 0.5) * 0.2, 1.4, 0.05, new THREE.Color(hot ? 0xff7ac0 : 0xd6a0ff));
     });
+  }
+
+  /** A rigged warden's lotus light: on its staff's crown, the alarm eye over its head. */
+  private placeWardenLight(b: WardenBoard, i: number, view: LotusWorldView, t: number, f: LotusFrame, tip: THREE.Vector3, head: THREE.Vector3 | null) {
+    b.glow.position.copy(tip);
+    const hot = (view.hunting?.[i] ?? view.pursuit) ? 1 : 0;
+    const pulse = f.still ? 1 : 0.8 + 0.2 * Math.sin(t * (hot ? 9 : 3) + i);
+    b.glow.material.color.setHex(hot ? 0xff4fa8 : 0xc27bff);
+    b.glow.scale.setScalar((0.42 + hot * 0.2) * pulse);
+    if (b.light) {
+      b.light.position.copy(tip);
+      b.light.color.setHex(hot ? 0xff5aa0 : 0xb36bff);
+      b.light.intensity = (2.2 + hot * 2) * pulse;
+    }
+    b.eye.visible = hot > 0 && !!head;
+    if (head) b.eye.position.copy(head);
+    if (f.fx > 0 && !f.still && Math.random() < 0.05 * f.fx) this.motes.emit(tip.x, tip.y, tip.z, (Math.random() - 0.5) * 0.2, 0.2, (Math.random() - 0.5) * 0.2, 1.4, 0.05, hot ? MOTE_HOT : MOTE_CALM);
   }
 
   /** Make a warden billboard (called once the sprite has loaded). */
@@ -1340,10 +1414,16 @@ export class LotusWorld {
       this.pins.push(pin);
       this.group.add(pin);
     }
+    const rigged = !!this.cast?.ready;
     this.sailors.forEach((b, i) => {
       const s = view.sailors[i];
       b.mesh.visible = b.shadow.visible = this.pins[i].visible = !!s;
       if (!s) return;
+      if (rigged) {
+        b.mesh.visible = b.shadow.visible = false;
+        this.pins[i].position.set(s.x, 1.15 + (f.still ? 0 : Math.sin(t * 2.4 + i) * 0.05), s.y + 0.05);
+        return;
+      }
       const sway = f.still ? 0 : Math.sin(t * 1.3 + i) * 0.02;
       this.face(b, s.x, 0, s.y + 0.05, i % 2 ? -1 : 1, sway);
       const l = this.lightAt(s.x, s.y);
@@ -1405,7 +1485,7 @@ export class LotusWorld {
       const at = view.ship;
       for (let k = 0; k < 60 * Math.max(0.4, f.fx); k++)
         this.motes.emit(at.x, 0.3, at.y, (Math.random() - 0.5) * 2.4, 1 + Math.random() * 1.8, (Math.random() - 0.5) * 2.4, 1.1, 0.08, new THREE.Color(0xffd98a), 2.2);
-      if (this.sailorImgA) {
+      if (this.sailorImgA && !this.cast?.ready) {
         const b = this.board(this.sailorImgB ?? this.sailorImgA, 0.82);
         b.mesh.userData.born = t;
         this.boarders.push(b);
@@ -1473,6 +1553,18 @@ export class LotusWorld {
     return { r: Math.min(1.15, r) * exposure, g: Math.min(1.1, g) * exposure, b: Math.min(1.1, b) * exposure };
   }
 
+  /** The cast has loaded (or failed, and the painted figures stand in): the garden can open. */
+  get ready() {
+    return !!this.cast && (this.cast.ready || this.cast.failed);
+  }
+
+  /** The cast's motion state, for the development hook (`window.__motion`). */
+  motionSnapshot() {
+    if (!this.cast?.ready) return null;
+    const { calls, triangles } = this.renderer.info.render;
+    return { ...this.cast.snapshot(), render: { calls, triangles, programs: this.renderer.info.programs?.length ?? 0 } };
+  }
+
   /** Where a grid point lands on screen (CSS pixels within the host), for DOM overlays. */
   project(x: number, y: number, z = 0) {
     const p = new THREE.Vector3(x, z, y).project(this.camera);
@@ -1480,6 +1572,9 @@ export class LotusWorld {
   }
 
   dispose() {
+    // The cast shares geometry and textures with the loaded characters, which
+    // the next round reuses: take it out before the sweep below.
+    this.cast?.dispose();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     this.scene.traverse(child => {

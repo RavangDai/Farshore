@@ -1,0 +1,132 @@
+{
+ "tag": "after",
+ "motion": "no-preference",
+ "trials": {
+  "cyclops": {
+   "shots": [
+    "cave-run",
+    "cave-lane-change",
+    "cave-jump",
+    "cave-slide",
+    "cave-victory",
+    "cave-death"
+   ],
+   "started": true,
+   "stateAtEnd": {
+    "elapsed": 6178,
+    "done": false,
+    "hits": 0,
+    "speed": 24.3,
+    "lane": 0,
+    "jump": 0,
+    "slide": 0
+   },
+   "motion": {
+    "state": "sprint",
+    "phase": 0.076,
+    "cadence": 1.61,
+    "lean": 0,
+    "pitch": 0.003,
+    "speed": 23.89,
+    "feet": [
+     0.022,
+     0.336
+    ],
+    "layers": [
+     "sprint:0.37",
+     "slide_exit:0.63"
+    ],
+    "additive": [],
+    "view": {
+     "laneX": -1,
+     "lead": 0
+    },
+    "render": {
+     "calls": 175,
+     "triangles": 51057,
+     "programs": 24
+    }
+   },
+   "victory": {
+    "won": true,
+    "state": "victory"
+   },
+   "perf": {
+    "frames": 890,
+    "avgMs": 11.24,
+    "p95Ms": 11.2,
+    "p99Ms": 11.3,
+    "over20": 6,
+    "fps": 89,
+    "cpuAvgMs": 3.3,
+    "cpuP95Ms": 5,
+    "render": {
+     "calls": 195,
+     "triangles": 53131,
+     "programs": 23
+    }
+   },
+   "stateAfterPerf": {
+    "elapsed": 11422,
+    "done": false,
+    "hits": 2,
+    "speed": 25.5,
+    "lane": 1,
+    "jump": 0,
+    "slide": 0
+   },
+   "death": {
+    "won": false,
+    "hits": 3,
+    "state": "death"
+   }
+  },
+  "lotus": {
+   "shots": [
+    "lotus-walk",
+    "lotus-walk-down",
+    "lotus-escort",
+    "lotus-wardens"
+   ],
+   "started": true,
+   "wardens": {
+    "modes": [
+     "patrol",
+     "search"
+    ],
+    "guardians": [
+     {
+      "x": 9,
+      "y": 5
+     },
+     {
+      "x": 5,
+      "y": 5
+     }
+    ]
+   },
+   "perf": {
+    "frames": 895,
+    "avgMs": 11.17,
+    "p95Ms": 11.2,
+    "p99Ms": 11.3,
+    "over20": 2,
+    "fps": 89.5,
+    "cpuAvgMs": 4.67,
+    "cpuP95Ms": 7.2,
+    "render": {
+     "calls": 275,
+     "triangles": 354214,
+     "programs": 35
+    }
+   },
+   "stateAfterPerf": {
+    "elapsed": 11411,
+    "done": false,
+    "hits": 0
+   }
+  }
+ },
+ "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "errors": []
+}

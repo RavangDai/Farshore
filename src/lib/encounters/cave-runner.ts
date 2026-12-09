@@ -94,6 +94,13 @@ export type ObstacleKind =
   | "fire" // flame vent: jump
   | "crack"; // cracked floor: jump
 
+/**
+ * What hit the runner, for the animation layer: a jumpable hazard trips him, a
+ * beam catches his shoulders, a blocker stops him dead, a thrown boulder lands
+ * on him. Presentation only; no rule reads it.
+ */
+export type CaveHit = "trip" | "beam" | "block" | "boulder";
+
 /** How each obstacle may be answered. Drives both rules and on-screen prompts. */
 export const AVOIDANCE: Record<ObstacleKind, { jump: boolean; slide: boolean; prompt: string }> = {
   pillar: { jump: false, slide: false, prompt: "DODGE" },
@@ -234,6 +241,8 @@ export type CaveState = {
   landedAt: number;
   pickupAt: number;
   struckAt: number;
+  /** What caused the latest hit (set with `struckAt`). */
+  struckBy?: CaveHit;
   /** Floating callouts the HUD animates. Capped. */
   pops: { at: number; text: string; good: boolean; lane: number }[];
 
@@ -455,7 +464,7 @@ function reward(s: CaveState, points: number, text?: string) {
   if (text) pop(s, text, true);
 }
 
-function damage(s: CaveState, message: string) {
+function damage(s: CaveState, message: string, by: CaveHit) {
   if (s.invulnerable > 0) return false;
   s.hits++;
   s.damageTaken++;
@@ -466,6 +475,7 @@ function damage(s: CaveState, message: string) {
   s.hitstop = 110;
   s.flash = 320;
   s.struckAt = s.elapsed;
+  s.struckBy = by;
   s.cyclops.gap = Math.max(0, s.cyclops.gap - 16);
   pop(s, "HIT", false);
   if (s.hits >= 3) finish(s, false, "Polyphemus closes his hand around the dark. Watch the locked lane and move early.");
@@ -828,7 +838,7 @@ function resolveBoulder(s: CaveState, b: Boulder) {
   const grazing = !hit && s.changing > 0 && s.lane !== b.lane && Math.abs(s.laneX - (b.lane - 1) * LANE_SPAN) < 1;
   observeResolution(s.model, b.lane, !hit);
   if (hit) {
-    damage(s, `The boulder lands in the ${laneName(b.lane).toLowerCase()} lane. Leave the marked lane before it falls.`);
+    damage(s, `The boulder lands in the ${laneName(b.lane).toLowerCase()} lane. Leave the marked lane before it falls.`, "boulder");
   } else {
     reward(s, grazing ? 220 : 160, grazing ? "+220 LATE DODGE" : "+160 DODGE");
     s.cyclops.gap = Math.min(MAX_GAP, s.cyclops.gap + 4);
@@ -861,7 +871,7 @@ function resolveObstacle(s: CaveState, o: Obstacle) {
     s.feedback = rule.slide ? "Under the beam with room to spare." : "Clean vault. Keep your rhythm.";
     return;
   }
-  damage(s, `${o.kind === "beam" ? "The beam catches your shoulders — slide under it." : `A ${o.kind} stops you — ${rule.jump ? "jump it" : "change lanes"}.`}`);
+  damage(s, `${o.kind === "beam" ? "The beam catches your shoulders — slide under it." : `A ${o.kind} stops you — ${rule.jump ? "jump it" : "change lanes"}.`}`, rule.jump ? "trip" : rule.slide ? "beam" : "block");
 }
 
 export function tickCave(state: CaveState, delta: number): CaveState {

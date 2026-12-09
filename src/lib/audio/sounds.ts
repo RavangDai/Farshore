@@ -225,6 +225,10 @@ export const sounds = {
   // --- Moving through the world -------------------------------------------
   "step-stone": { seconds: 0.22, variants: 4, gain: 0.3, render: (sr, r) => layer(sr, 0.22, [thud(sr, r, 0.1, 380, 0.03, 0.3), 1], [thud(sr, r, 0.08, 520, 0.02, 0.2), 0.5, 0.05 + r() * 0.03], [crunch(sr, r, 0.22, 2000, 0.04, [1200, 7000]), 0.3], [burst(sr, r, 0.06, { type: "bandpass", freq: 2200, q: 0.8, attack: 0.001, decay: 0.025 }), 0.2, 0.05]) },
   "step-grass": { seconds: 0.22, variants: 4, gain: 0.26, render: (sr, r) => layer(sr, 0.22, [thud(sr, r, 0.1, 220, 0.035, 0.2), 0.6], [crunch(sr, r, 0.22, 3000, 0.07, [2500, 9000], 0.6, [0.001, 0.004]), 0.7], [burst(sr, r, 0.15, { type: "bandpass", freq: 4000, q: 0.7, attack: 0.004, decay: 0.09, color: "pink" }), 0.35]) },
+  // A bare foot on a dock plank: a knock, the plank's hollow ring under it, a little grit.
+  "step-wood": { seconds: 0.26, variants: 4, gain: 0.3, render: (sr, r) => layer(sr, 0.26, [thud(sr, r, 0.12, 420, 0.03, 0.3), 1], [modal(length(0.26, sr), sr, [{ freq: 180 + r() * 25, decay: 0.07, gain: 1 }, { freq: 415 + r() * 35, decay: 0.045, gain: 0.55 }, { freq: 790 + r() * 50, decay: 0.028, gain: 0.3 }], r), 0.6], [crunch(sr, r, 0.12, 900, 0.02, [1500, 5000], 0.3), 0.15]) },
+  // Sand: a soft thump and a hiss of grains shifting underfoot.
+  "step-sand": { seconds: 0.24, variants: 4, gain: 0.26, render: (sr, r) => layer(sr, 0.24, [thud(sr, r, 0.1, 200, 0.04, 0.2), 0.5], [crunch(sr, r, 0.24, 5000, 0.05, [1800, 7000], 0.5, [0.0005, 0.002]), 0.8], [burst(sr, r, 0.18, { type: "bandpass", freq: 2600, q: 0.6, attack: 0.006, decay: 0.07, color: "pink" }), 0.4]) },
   jump: { seconds: 0.34, variants: 3, gain: 0.32, render: (sr, r) => layer(sr, 0.34, [swish(sr, r, 0.34, 380, 1500, 2.2, 0.1, 0.16), 1], [crunch(sr, r, 0.1, 1500, 0.03, [1500, 6000], 0.4), 0.3]) },
   land: { seconds: 0.28, variants: 3, gain: 0.42, render: (sr, r) => layer(sr, 0.28, [thud(sr, r, 0.2, 260, 0.07, 0.5), 1], [crunch(sr, r, 0.28, 3500, 0.06, [1000, 6000]), 0.6], [burst(sr, r, 0.08, { type: "bandpass", freq: 1800, q: 0.8, attack: 0.001, decay: 0.03 }), 0.25, 0.01]) },
   slide: {

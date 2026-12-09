@@ -4,6 +4,10 @@
 
 The 2026 illustrated FARSHORE assets are original images generated with the built-in Image Generation tool using the user-provided FARSHORE UI concept as a style reference. `public/art/farshore/` contains the moonlit sea backdrop, eight-trial/four-character atlas, and transparent Odysseus/ship sprites. Saved paths and the production prompt set are documented in [FARSHORE-VISUAL-DESIGN.md](FARSHORE-VISUAL-DESIGN.md). The reference screenshot is not used as the interface.
 
+## 3D characters and motion (2026-12-09)
+
+The rigged Odysseus, Ithacan sailor and Lotus Warden in the Cyclops' Cave and the Lotus garden, and their animation, are built from Quaternius' CC0 packs (Universal Animation Library 1 and 2, Universal Base Characters, Modular Character Outfits – Fantasy). Sources, changes, sizes and checksums are listed in [ASSET_LICENSES.md](ASSET_LICENSES.md) and `public/assets/asset-manifest.json`. Odysseus' cape and the Warden's lotus staff are drawn in code.
+
 ## Island of Aeolus (2026-12-01)
 
 `public/assets/aeolus/` is cut from the five user-supplied images in `docs/` ("Aeolus Wind Gauntlet: Aegean Run" gameplay reference, the coastline/islet/harbour sheet, the ship/buoy/Aeolus sheet, the sailing sprite atlas and the painterly water texture) by `scripts/build-aeolus-assets.py`: the sea made seamless, four coast pieces with their matting haze cleared and their painted sea kept as translucent shallows, and the ship, buoy and Aeolus with their alpha. The wind ribbons are drawn in code, not taken from the atlas. The gameplay reference itself is not shown in play.

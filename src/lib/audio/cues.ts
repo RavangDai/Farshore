@@ -19,7 +19,16 @@ export type Cue = { sound: SoundName; pan?: number; gain?: number; rate?: number
  * Oracle never announces a lead that does not exist. `peril` (0..1) is how
  * close the round is to being lost, from the rules that would lose it.
  */
-export type AudioFrame = { cues: Cue[]; loops: Partial<Record<LoopName, number>>; scene: SceneName; lead?: "player" | "rival" | "even"; tension?: number; peril?: number };
+export type AudioFrame = {
+  cues: Cue[];
+  loops: Partial<Record<LoopName, number>>;
+  scene: SceneName;
+  lead?: "player" | "rival" | "even";
+  tension?: number;
+  peril?: number;
+  /** The scene's animated characters sound their own footfalls: the timed and per-tile steps stand down. */
+  stepsDriven?: boolean;
+};
 
 const semitones = (n: number) => 2 ** (n / 12);
 const clamp01 = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
@@ -33,8 +42,8 @@ export const RHYTHM_LOOKAHEAD = 120;
 /** Everything an encounter can sound, so it can be rendered while the briefing is read. */
 const round: SoundName[] = ["countdown", "go", "victory", "defeat"];
 export const encounterSounds: Record<TrialId, SoundName[]> = {
-  cyclops: [...round, "jump", "land", "slide", "swish", "coin", "rescue", "precise", "hit", "pass-by", "windup", "throw", "roar", "crash", "giant-step", "step-stone", "wool", "cave-air", "torch", "drip", "rumble", "wind", "sea"],
-  lotus: [...round, "step-grass", "ui-confirm", "rescue", "blessing", "relic", "hit", "costly", "garden-air", "bird"],
+  cyclops: [...round, "jump", "land", "slide", "swish", "coin", "rescue", "precise", "hit", "pass-by", "windup", "throw", "roar", "crash", "giant-step", "step-stone", "step-sand", "wool", "cave-air", "torch", "drip", "rumble", "wind", "sea"],
+  lotus: [...round, "step-grass", "step-stone", "step-wood", "ui-confirm", "rescue", "blessing", "relic", "hit", "costly", "garden-air", "bird"],
   aeolus: [...round, "flap", "blessing", "precise", "hull-crack", "costly", "wind", "sea", "creak"],
   circe: [...round, "glass-tick", "clink", "plop", "fizz", "coin", "curse", "hall-air", "torch"],
   sirens: [...round, "siren-note", "lyre", "song-won", "song-lost", "sea", "creak", "beat-drum", "beat-tick", "beat-pad", "perfect-chime", "note-miss"],
@@ -43,8 +52,9 @@ export const encounterSounds: Record<TrialId, SoundName[]> = {
   bow: [...round, "bow-draw", "bow-release", "arrow", "thunk", "ting", "gust", "hall-air", "torch"],
 };
 
-export function audioFrame(prev: GameState | null, next: GameState): AudioFrame {
+export function audioFrame(prev: GameState | null, next: GameState, options: { stepsDriven?: boolean } = {}): AudioFrame {
   const frame: AudioFrame = { cues: [], loops: {}, scene: "sea" };
+  if (options.stepsDriven) frame.stepsDriven = true;
   if (isCave(next)) cave(prev && isCave(prev) ? prev : null, next, frame);
   else if (isAdventure(next)) adventure(prev && isAdventure(prev) && prev.id === next.id ? prev : null, next, frame);
   else mythic(prev && !isCave(prev) && !isAdventure(prev) && prev.id === next.id ? prev : null, next, frame);
@@ -214,7 +224,7 @@ function adventure(prev: AdventureState | null, s: AdventureState, frame: AudioF
     frame.scene = "garden";
     if (!prev || prev.id !== "lotus") return;
     const pursuing = (line: string) => /^(Pursuit|Intercept)/.test(line);
-    if (s.player.x !== prev.player.x || s.player.y !== prev.player.y) cues.push({ sound: "step-grass", gain: 0.8, pan: (s.player.x - 7) / 10 });
+    if (!frame.stepsDriven && (s.player.x !== prev.player.x || s.player.y !== prev.player.y)) cues.push({ sound: "step-grass", gain: 0.8, pan: (s.player.x - 7) / 10 });
     if (s.carrying && !prev.carrying) cues.push({ sound: "ui-confirm" });
     if (s.rescued > prev.rescued) cues.push({ sound: "rescue" });
     if (s.protection > prev.protection) cues.push({ sound: "blessing" });

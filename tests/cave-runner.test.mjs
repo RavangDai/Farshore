@@ -225,6 +225,31 @@ test("a jumpable obstacle in the player's lane damages a grounded runner", () =>
   assert.ok(s.struckAt > 0, "the hit is stamped for the renderer");
 });
 
+test("each hit is stamped with what struck him, so the runner reacts to it", () => {
+  const hitBy = (kind, input) => {
+    let s = newCave("normal", plan);
+    s.obstacles = [{ id: 99, lane: 1, kind, z: 6, resolved: false, variant: 0 }];
+    s.sheep = [];
+    s.coins = [];
+    if (input) s = caveAction(s, input);
+    s = run(s, 700);
+    assert.equal(s.hits, 1, `the ${kind} hits`);
+    return s.struckBy;
+  };
+  assert.equal(newCave("normal", plan).struckBy, undefined, "nothing has struck him yet");
+  assert.equal(hitBy("crate"), "trip", "a jumpable obstacle trips him");
+  assert.equal(hitBy("beam", { type: "jump" }), "beam", "a beam catches his shoulders");
+  assert.equal(hitBy("pillar"), "block", "a pillar stops him dead");
+  let s = newCave("normal", plan);
+  s.obstacles = [];
+  s.sheep = [];
+  s.coins = [];
+  s.boulders = [{ id: 1, lane: 1, t: 0, total: 300, decisionId: "test", resolved: false }];
+  s = run(s, 400);
+  assert.equal(s.hits, 1, "the boulder lands on him");
+  assert.equal(s.struckBy, "boulder");
+});
+
 test("a beam requires a slide, not a jump", () => {
   const base = () => {
     const s = newCave("normal", plan);

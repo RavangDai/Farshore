@@ -1,0 +1,102 @@
+// The rigged characters and motion library: every file is the one the
+// manifest records (bytes and sha256), carries a licence on the allowlist,
+// fits the download budget, and has what the motion engine asks of it:
+// every clip a profile or warden activity can play, and every bone the rig
+// drives. Read straight from each GLB's JSON chunk, no three.js needed.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { EXTRA_IDLE_CLIPS, MOTION_ASSETS, MOTION_URL, RIG_BONES } from "../src/engine/animation/assets.ts";
+import { PROFILES, profileClips } from "../src/engine/animation/profiles.ts";
+
+const root = join(import.meta.dirname, "..");
+const manifest = JSON.parse(readFileSync(join(root, "public/assets/asset-manifest.json"), "utf8"));
+const fileOf = url => join(root, "public", url);
+
+/** A GLB's JSON chunk. */
+function gltfJson(url) {
+  const bytes = readFileSync(fileOf(url));
+  assert.equal(bytes.toString("latin1", 0, 4), "glTF", `${url} is a GLB`);
+  const length = bytes.readUInt32LE(12);
+  assert.equal(bytes.toString("latin1", 16, 20), "JSON", `${url} starts with its JSON chunk`);
+  return JSON.parse(bytes.subarray(20, 20 + length).toString("utf8"));
+}
+
+/** Triangles across every primitive (indexed, or three vertices each). */
+function triangles(json) {
+  let n = 0;
+  for (const mesh of json.meshes ?? []) for (const p of mesh.primitives) n += (p.indices !== undefined ? json.accessors[p.indices].count : json.accessors[p.attributes.POSITION].count) / 3;
+  return n;
+}
+
+const MiB = 1024 * 1024;
+
+test("every manifest file exists, unchanged, under an allowed licence", () => {
+  assert.ok(manifest.assets.length >= 7);
+  const allowed = new Set(manifest.licencesAllowed);
+  for (const a of manifest.assets) {
+    assert.ok(existsSync(fileOf(a.url)), `${a.url} exists`);
+    const bytes = readFileSync(fileOf(a.url));
+    assert.equal(bytes.length, a.bytes, `${a.id} size matches the manifest`);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), a.sha256, `${a.id} sha256 matches the manifest`);
+    assert.ok(allowed.has(a.licence), `${a.id} licence ${a.licence} is allowed`);
+    assert.ok(a.sources.length > 0, `${a.id} names its sources`);
+    for (const s of a.sources) {
+      assert.ok(allowed.has(s.licence), `${a.id} source ${s.file} is ${s.licence}`);
+      assert.ok(/^https:\/\//.test(s.page) && /^https:\/\//.test(s.download), `${a.id} source ${s.file} links its page and download`);
+    }
+    if (a.licence === "CC0-1.0") assert.equal(a.attributionRequired, false);
+    assert.ok(a.modifications.length > 0, `${a.id} records what was changed`);
+  }
+});
+
+test("every file a trial loads is in the manifest, and the downloads fit the budget", () => {
+  const byUrl = new Map(manifest.assets.map(a => [a.url, a]));
+  for (const [trial, urls] of Object.entries(MOTION_ASSETS)) {
+    let bytes = 0;
+    for (const url of urls) {
+      assert.ok(byUrl.has(url), `${trial} loads ${url}, which the manifest records`);
+      bytes += byUrl.get(url).bytes;
+    }
+    assert.ok(bytes <= 2.5 * MiB, `${trial} downloads ${(bytes / MiB).toFixed(2)} MiB of characters and motion (budget 2.5)`);
+  }
+  const total = manifest.assets.reduce((sum, a) => sum + a.bytes, 0);
+  assert.ok(total <= 4.5 * MiB, `all 3D assets total ${(total / MiB).toFixed(2)} MiB (budget 4.5)`);
+});
+
+test("character triangle counts match the manifest and stay in budget", () => {
+  for (const a of manifest.assets.filter(a => a.kind === "character")) {
+    const n = triangles(gltfJson(a.url));
+    assert.equal(n, a.triangles, `${a.id} triangle count matches the manifest`);
+    assert.ok(n <= (a.id.endsWith("-lod1") ? 16000 : 35000), `${a.id} has ${n} triangles`);
+  }
+});
+
+test("every character carries every bone the rig drives", () => {
+  for (const a of manifest.assets.filter(a => a.kind === "character")) {
+    const json = gltfJson(a.url);
+    assert.ok(json.skins?.length, `${a.id} is skinned`);
+    const joints = new Set(json.skins.flatMap(s => s.joints.map(j => json.nodes[j].name)));
+    for (const name of Object.values(RIG_BONES)) assert.ok(joints.has(name), `${a.id} has bone ${name}`);
+  }
+});
+
+test("the motion library has every clip the profiles and warden activities ask for", () => {
+  const json = gltfJson(MOTION_URL);
+  const clips = new Map(json.animations.map(a => [a.name, a.extras ?? {}]));
+  const wanted = new Set(EXTRA_IDLE_CLIPS);
+  for (const profile of Object.values(PROFILES)) for (const clip of profileClips(profile)) wanted.add(clip);
+  for (const clip of wanted) assert.ok(clips.has(clip), `motion library has ${clip}`);
+  // Locomotion clips carry their stride, which keeps the feet planted at any speed.
+  for (const profile of Object.values(PROFILES)) {
+    for (const clip of profile.locomotion) {
+      const extras = clips.get(clip);
+      assert.equal(extras.loop, true, `${clip} loops`);
+      assert.ok(extras.metresPerCycle > 0.5, `${clip} records metres per cycle`);
+    }
+  }
+  // Animation only: no meshes ride along in the clip file.
+  assert.equal(json.meshes, undefined);
+});

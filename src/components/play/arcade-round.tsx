@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Keyboard, LogOut, Play, RotateCcw, Settings as SettingsIcon } from "lucide-react";
 import { difficultyNames, planLabel, planNames, trialFor, trials, type Difficulty, type OpponentPlan, type TrialId } from "../../lib/arcade/arcade";
 import { statusLabel } from "../../lib/encounters/mythic";
@@ -41,6 +41,10 @@ import { CommentarySubtitle, EncounterCodex } from "./encounter-codex";
 import { emptyLog, logEvent, logLine, type RoundLog } from "../../lib/arcade/report";
 import { TrialRecorder, type AttemptDraft } from "../../lib/delphi/telemetry";
 import { GlassLayers, MENU_GLASS } from "../glass/liquid";
+import { useControlLabels, useGameInput } from "../../systems/input/use-input";
+import { directions, type Action } from "../../systems/input/profiles";
+import { hudSound } from "../../systems/input/hud-preferences";
+import { gameplaySignal } from "../hud/gameplay-signals";
 
 
 const statusOf = (s: GameState) => (isCave(s) ? caveStatus(s) : isAdventure(s) ? adventureStatus(s) : statusLabel(s));
@@ -128,7 +132,9 @@ export function ArcadeRound({
   onTutorial,
 }: Props) {
   const [round, setRound] = useState(() => createGame(id, difficulty, plan, practice, seed, originalCave, decisions, { adapt }));
-  const current = useRef(round), finished = useRef(false), held = useRef(new Set<string>());
+  const current = useRef(round), finished = useRef(false);
+  const songInput = useRef<((action: Action) => void) | null>(null);
+  const rescueConfirmed = useRef<number | null>(null);
   /** Lotus: with two directions held, the axis the next step takes (they alternate, so Odysseus walks the diagonal). */
   const diagonalX = useRef(true);
   /** Footfalls the scene's characters sounded since the last commit: they go out with its audio frame. */
@@ -151,6 +157,64 @@ export function ArcadeRound({
   const countdown = useRef(demo ? 0 : 3000);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [inspector, setInspector] = useState<InspectorMode>("immersive");
+  const input = useGameInput(originalCave ? "blind-cave" : id, {
+    context: round.done ? "inactive" : phase === "active" ? "play" : phase === "paused" || phase === "demo-complete" ? "pause" : "film",
+    lab: !!(onLabFrame || labOverlay),
+    onPadConnection: () => hudSound("click"),
+    onInterrupt: pause,
+    onTutorialKey: e => {
+      if (phase === "countdown" && e.key === "Escape" && !e.repeat) {
+        e.preventDefault();
+        if (demo) onLeave(); else pause();
+        return;
+      }
+      if (phase !== "howto") return;
+      const onButton = e.target instanceof Element && !!e.target.closest("button");
+      if (e.key === "Escape" || (e.key === "Enter" && !onButton)) {
+        e.preventDefault();
+        if (!e.repeat) (filmSkip.current ?? startTrial)();
+        return;
+      }
+      const label = keyLabel(e.key);
+      if (label && !onButton) {
+        if (e.key !== "Tab") e.preventDefault();
+        if (!e.repeat) setTried({ label, at: performance.now() });
+      }
+    },
+    onPhysicalPress: action => {
+      if (id === "aeolus" && (action === "up" || action === "down")) {
+        lastHelm.current = action === "up" ? -1 : 1;
+        helm();
+      }
+    },
+    onAction: (action, edge) => {
+      if (action === "inspector" && edge === "pressed") { chooseInspector(nextMode(inspector)); return; }
+      if (action === "pause" && edge === "pressed") {
+        if (demo) onLeave();
+        else if (phaseRef.current === "paused") resume();
+        else pause();
+        return;
+      }
+      if (id === "aeolus" && (action === "up" || action === "down")) {
+        if (edge === "released" || edge === "cancelled") helm();
+        return;
+      }
+      if (action === "draw") {
+        act(edge === "cancelled" ? { type: "letdown" } : { type: "draw", held: edge === "pressed" });
+        return;
+      }
+      if (action === "row") { act({ type: "row", held: edge === "pressed" }); return; }
+      if (action === "sail") { act({ type: "sail", held: edge === "pressed" }); return; }
+      if (edge !== "pressed") return;
+      const dir = directions[action];
+      if (id === "sirens") songInput.current?.(action);
+      else if (action === "jump" || action === "slide" || action === "hide" || action === "rotate" || action === "drop") act({ type: action });
+      else if (dir && id === "scylla") act({ type: "guard-step", dir: dir[1] === -1 ? -1 : 1 });
+      else if (dir && id === "circe") act({ type: "column", direction: dir[0] });
+      else if (dir && id !== "bow") act({ type: "move", dx: dir[0], dy: dir[1] });
+    },
+  });
+  const pauseKey = useControlLabels(input.profile)("pause");
   // The opening countdown doubles as the encounter's title card; a resume
   // countdown after a pause is just a countdown.
   const [opening, setOpening] = useState(true);
@@ -341,6 +405,9 @@ export function ArcadeRound({
     if (next === current.current) return;
     const old = current.current;
     current.current = next;
+    if (isAdventure(next) && next.id === "lotus" && isAdventure(old) && old.id === "lotus" && next.rescued > old.rescued) {
+      rescueConfirmed.current = next.elapsed;
+    }
     setRound(next);
     recorder.current?.observe(old, next);
     labFrame.current?.(next);
@@ -355,7 +422,7 @@ export function ArcadeRound({
     if (demo) {
       if (next.done || next.elapsed >= DEMO_DURATION_MS) {
         finished.current = true;
-        held.current.clear();
+        input.clear();
         setPhase("demo-complete");
         callbacks.current.onAudio?.({ ...sound, loops: {}, cues: [] });
       } else {
@@ -402,11 +469,11 @@ export function ArcadeRound({
 
   /** Aeolus: the helm from the steering keys held now (both held: the last pressed). */
   function helm() {
-    const k = held.current, north = k.has("arrowup") || k.has("w"), south = k.has("arrowdown") || k.has("s");
+    const north = input.isHeld("up"), south = input.isHeld("down");
     act({ type: "steer", dir: north && south ? lastHelm.current : north ? -1 : south ? 1 : 0 });
   }
   function release() {
-    held.current.clear();
+    input.clear();
     if (current.current.id === "aeolus") {
       commit(gameAction(current.current, { type: "steer", dir: 0 }));
       commit(gameAction(current.current, { type: "sail", held: false }));
@@ -417,7 +484,7 @@ export function ArcadeRound({
   }
   function pause() {
     // The demonstration is not the round: nothing to pause.
-    if (phaseRef.current === "howto" || finished.current) return;
+    if (phaseRef.current === "howto" || phaseRef.current === "paused" || finished.current) return;
     release();
     director.current?.hold();
     callbacks.current.onSilence?.();
@@ -430,8 +497,9 @@ export function ArcadeRound({
     recorder.current = record(next);
     decider.current?.reset();
     current.current = next;
+    rescueConfirmed.current = null;
     finished.current = false;
-    held.current.clear();
+    input.clear();
     setRound(next);
     setLog([]);
     report.current = emptyLog();
@@ -550,8 +618,8 @@ export function ArcadeRound({
         if (pending >= 32) {
           let next = current.current;
           if (isAdventure(next) && next.id === "lotus") {
-            const dx = Number(held.current.has("arrowright") || held.current.has("d")) - Number(held.current.has("arrowleft") || held.current.has("a"));
-            const dy = Number(held.current.has("arrowdown") || held.current.has("s")) - Number(held.current.has("arrowup") || held.current.has("w"));
+            const dx = input.axis("left", "right");
+            const dy = input.axis("up", "down");
             if (dx && dy) {
               // Both axes held: alternate them step by step, a staircase along the diagonal;
               // if the turn's axis is walled off, slide along the wall on the other.
@@ -566,9 +634,9 @@ export function ArcadeRound({
           }
           if (isBow(next) && next.phase === "player") {
             // Held arrows or WASD steer the sight about 90 stage pixels a second; Shift slows it to 22 for fine adjustment.
-            const dx = Number(held.current.has("arrowright") || held.current.has("d")) - Number(held.current.has("arrowleft") || held.current.has("a"));
-            const dy = Number(held.current.has("arrowup") || held.current.has("w")) - Number(held.current.has("arrowdown") || held.current.has("s"));
-            const step = (held.current.has("shift") ? 22 : 90) * SIGHT_PER_PX * pending / 1000;
+            const dx = input.axis("left", "right");
+            const dy = input.axis("down", "up");
+            const step = (input.isHeld("steady") ? 22 : 90) * SIGHT_PER_PX * pending / 1000;
             if (dx || dy) next = playerAction(next, { type: "sight", aim: next.aim.aim + dx * step, elevation: next.aim.elevation + dy * step });
           }
           commit(tickGame(next, pending));
@@ -581,170 +649,12 @@ export function ArcadeRound({
     return () => cancelAnimationFrame(handle);
   }, [phase]);
 
+  const pauseForAccount = useEffectEvent(pause);
   useEffect(() => {
-    function visibility() {
-      if (document.hidden) pause();
-    }
-    function blur() {
-      pause();
-    }
-    function key(e: KeyboardEvent) {
-      if (document.querySelector(".a-modal")) return;
-      // In the AI Lab, F3 cycles the AI inspector without interrupting play, in every phase.
-      if (labRun && e.key === "F3") {
-        e.preventDefault();
-        chooseInspector(nextMode(inspector));
-        return;
-      }
-      if (phase === "howto") {
-        // Enter or Escape leaves the film; a key it is teaching goes down on screen when the player tries it.
-        const onButton = !!(e.target as HTMLElement).closest("button");
-        if (e.key === "Escape" || (e.key === "Enter" && !onButton)) {
-          e.preventDefault();
-          if (!e.repeat) (filmSkip.current ?? startTrial)();
-          return;
-        }
-        const label = keyLabel(e.key);
-        if (label && !onButton) {
-          // Tab still moves focus to Skip; the other keys would scroll or click.
-          if (e.key !== "Tab") e.preventDefault();
-          if (!e.repeat) setTried({ label, at: performance.now() });
-        }
-        return;
-      }
-      if (e.key === "Escape") {
-        e.preventDefault();
-        if (demo) {
-          if (!e.repeat) onLeave();
-          return;
-        }
-        // A finished round (the Lotus-Eaters' victory reveal) runs to its results.
-        if (finished.current) return;
-        if (phase === "paused") resume();
-        else pause();
-        return;
-      }
-      if (phase === "paused" && e.key === "Tab") {
-        const nodes = [...(overlay.current?.querySelectorAll<HTMLElement>("button, summary") || [])];
-        if (e.shiftKey && document.activeElement === nodes[0]) {
-          e.preventDefault();
-          nodes.at(-1)?.focus();
-        } else if (!e.shiftKey && document.activeElement === nodes.at(-1)) {
-          e.preventDefault();
-          nodes[0]?.focus();
-        }
-        return;
-      }
-      if (phase !== "active" || (e.target as HTMLElement).closest("input,select,a,summary")) return;
-      const k = e.key.toLowerCase(), state = current.current;
-      if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) && !(e.target as HTMLElement).closest("button"))
-        e.preventDefault();
-      if (k === " " && (e.target as HTMLElement).closest("button")) return;
-      if (state.id === "scylla" && ["arrowup", "arrowdown", "w", "s", " "].includes(k)) {
-        // The shield steps one lane per press; Space holds the oars.
-        e.preventDefault();
-        if (e.repeat) return;
-        if (k === " ") act({ type: "row", held: true });
-        else act({ type: "guard-step", dir: k === "arrowup" || k === "w" ? -1 : 1 });
-        return;
-      }
-      if (isAdventure(state) && state.id === "lotus" && ["arrowleft", "arrowright", "arrowup", "arrowdown", "w", "a", "s", "d"].includes(k)) {
-        e.preventDefault();
-        held.current.add(k);
-      }
-      if (isBow(state) && ["arrowleft", "arrowright", "arrowup", "arrowdown", "w", "a", "s", "d", "shift"].includes(k)) {
-        e.preventDefault();
-        held.current.add(k);
-      }
-      if (isAdventure(state) && state.id === "aeolus" && ["arrowup", "arrowdown", "w", "s"].includes(k)) {
-        // The helm stays over while the key is held; the last key pressed wins.
-        e.preventDefault();
-        held.current.add(k);
-        lastHelm.current = k === "arrowup" || k === "w" ? -1 : 1;
-        helm();
-        return;
-      }
-      if (e.repeat) return;
-      if (isCave(state)) {
-        // A / D or arrows change lane, W / Up / Space jump, S / Down slide.
-        if (["arrowleft", "a"].includes(k)) {
-          e.preventDefault();
-          act({ type: "move", dx: -1 });
-        } else if (["arrowright", "d"].includes(k)) {
-          e.preventDefault();
-          act({ type: "move", dx: 1 });
-        } else if (["arrowup", "w", " "].includes(k)) {
-          e.preventDefault();
-          act({ type: "jump" });
-        } else if (["arrowdown", "s"].includes(k)) {
-          e.preventDefault();
-          act({ type: "slide" });
-        }
-      } else if (isAdventure(state)) {
-        const moves: Record<string, [number, number]> = {
-          arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0],
-          arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
-        };
-        if (state.id === "aeolus" && k === " ") {
-          e.preventDefault();
-          act({ type: "sail", held: true });
-        } else if (k === " " && state.id === "calypso") {
-          e.preventDefault();
-          act({ type: "move", dx: 0, dy: -1 });
-        } else if (moves[k]) {
-          e.preventDefault();
-          act({ type: "move", dx: moves[k][0], dy: moves[k][1] });
-        }
-      } else if (state.id === "cyclops") {
-        const moves: Record<string, [number, number]> = {
-          arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0],
-          arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
-        };
-        if (moves[k]) {
-          e.preventDefault();
-          act({ type: "move", dx: moves[k][0], dy: moves[k][1] });
-        } else if (k === " ") {
-          e.preventDefault();
-          act({ type: "hide" });
-        }
-      } else if (state.id === "circe") {
-        if (["arrowleft", "arrowright", "arrowup", "a", "d", "w", " "].includes(k)) {
-          e.preventDefault();
-          if (["arrowleft", "a"].includes(k)) act({ type: "column", direction: -1 });
-          else if (["arrowright", "d"].includes(k)) act({ type: "column", direction: 1 });
-          else act({ type: k === " " ? "drop" : "rotate" });
-        }
-      } else if (state.id === "sirens" && ["a", "s", "d", "f", "1", "2", "3", "4"].includes(k)) {
-        // The Sirens' scene strikes the string itself, stamped with the song time of the press.
-        e.preventDefault();
-      } else if (state.id === "bow" && k === " ") {
-        e.preventDefault();
-        act({ type: "draw", held: true });
-      }
-    }
-    function keyUp(e: KeyboardEvent) {
-      held.current.delete(e.key.toLowerCase());
-      if (current.current.id === "aeolus") {
-        if (["arrowup", "arrowdown", "w", "s"].includes(e.key.toLowerCase())) helm();
-        if (e.key === " ") act({ type: "sail", held: false });
-      }
-      if (e.key === " " && current.current.id === "scylla") act({ type: "row", held: false });
-      // Letting go of Space looses the arrow.
-      if (e.key === " " && current.current.id === "bow") act({ type: "draw", held: false });
-    }
-    window.addEventListener("keydown", key);
-    window.addEventListener("keyup", keyUp);
-    window.addEventListener("blur", blur);
-    document.addEventListener("visibilitychange", visibility);
-    window.addEventListener("farshore:account-open", pause);
-    return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("keyup", keyUp);
-      window.removeEventListener("blur", blur);
-      document.removeEventListener("visibilitychange", visibility);
-      window.removeEventListener("farshore:account-open", pause);
-    };
-  }, [phase, inspector]);
+    const onOpen = () => pauseForAccount();
+    window.addEventListener("farshore:account-open", onOpen);
+    return () => window.removeEventListener("farshore:account-open", onOpen);
+  }, []);
 
   const feed = isCave(round) ? caveFeed(round) : isBow(round) ? bowFeed(round) : isSong(round) ? songFeed(round) : isStrait(round) ? straitFeed(round) : planFeed(planned, difficulty, round.elapsed, [{ key: "now", label: "Right now", value: round.rivalLine || "Watching" }]);
   const status = statusOf(round);
@@ -773,6 +683,14 @@ export function ArcadeRound({
         className={`fs-stage-veil${phase === "countdown" && opening ? ` fs-title-veil${id === "lotus" ? " fs-title-veil-clear" : ""}` : ""}`}
         role={phase === "paused" ? "dialog" : "status"}
         aria-modal={phase === "paused" ? true : undefined}
+        data-input-pause={phase === "paused" ? "" : undefined}
+        onKeyDown={e => {
+          if (phase !== "paused" || e.key !== "Tab") return;
+          const buttons = [...(overlay.current?.querySelectorAll<HTMLElement>("button:not(:disabled), summary") ?? [])];
+          const first = buttons[0], last = buttons.at(-1);
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+        }}
         aria-label={phase === "paused" ? "Encounter paused" : `${trial.title}. Get ready`}
       >
         {phase === "countdown" && opening ? (
@@ -822,7 +740,7 @@ export function ArcadeRound({
                     <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={resume}><GlassLayers preset="crystal" tune={MENU_GLASS} />
                       <Play size={17} />
                       <span><b>Resume</b></span>
-                      <kbd>Esc</kbd>
+                      <kbd>{pauseKey}</kbd>
                     </button>
                     <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={restartRound}><GlassLayers preset="crystal" tune={MENU_GLASS} />
                       <RotateCcw size={17} />
@@ -868,11 +786,18 @@ export function ArcadeRound({
   const view = phase === "howto" && demoView ? demoView : round;
   const playing = phase === "active" || phase === "howto";
   const paused = phase === "paused" || phase === "demo-complete";
+  const rescue = rescueConfirmed.current;
+  const confirmed = rescue !== null && round.elapsed - rescue < 1700;
+  const signal = confirmed ? { id: `rescue-${rescue}`, message: "Sailor safe aboard.", priority: 1 as const, confirmed: true }
+    : gameplaySignal(round, difficulty);
 
   return (
     <GameStage
       label={`${trial.title} ${demo ? "demo" : practice ? "practice" : "challenge"}`}
-      fullscreenKey={id !== "sirens"}
+      input={input}
+      controlsActive={phase === "active" && !round.done}
+      controlsStill={still}
+      signal={phase === "active" ? signal : null}
       labMode={labRun && !immersive && inspector === "lab" && !!feed}
       hud={demo || phase === "howto" ? null : (
         <ArcadeHUD
@@ -882,6 +807,7 @@ export function ArcadeRound({
           mode={inspector}
           onMode={labRun ? chooseInspector : undefined}
           onPause={pause}
+          pauseKey={pauseKey}
           intent={labRun && phase === "active" && !demo && id !== "sirens" && id !== "scylla" ? { who: trial.character, text: intentText } : null}
           scene={scene || isBow(round)}
         />
@@ -951,6 +877,7 @@ export function ArcadeRound({
             shakeStrength={shake}
             effectStrength={effects}
             onAction={act}
+            input={input}
           />
         ) : perspective && isCave(view) ? (
           <CaveGame
@@ -971,17 +898,17 @@ export function ArcadeRound({
             onAction={act}
           />
         ) : isSong(view) ? (
-          <SirensScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} act={act} onReady={markReady} temporaryTiming={!!demo} />
+          <SirensScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} act={act} onReady={markReady} temporaryTiming={!!demo} inputCommands={songInput} input={input} />
         ) : isAdventure(view) && view.id === "lotus" ? (
           <LotusScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} onFootstep={footstep} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
         ) : isAdventure(view) && view.id === "aeolus" ? (
-          <WindScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+          <WindScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} input={input} onReady={markReady} />
         ) : isAdventure(view) && view.id === "calypso" ? (
           <RaftScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : view.id === "circe" ? (
           <CirceScene state={view as PotionState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : view.id === "scylla" ? (
-          <StraitScene state={view as StraitState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+          <StraitScene state={view as StraitState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} input={input} onReady={markReady} />
         ) : (
           <div className="fs-legacy-inner" inert={phase !== "active"}>
             {isAdventure(view) ? (

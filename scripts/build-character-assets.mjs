@@ -519,14 +519,18 @@ async function main() {
       "Redundant keyframes resampled away; meshopt-compressed",
     ],
   });
+  const manifestPath = path.join(OUT, "asset-manifest.json");
+  const retained = fs.existsSync(manifestPath)
+    ? JSON.parse(fs.readFileSync(manifestPath, "utf8")).assets.filter(asset => asset.kind === "controller-glyph")
+    : [];
   const manifest = {
     $schema: "Farshore asset manifest v1",
-    note: "3D characters and animation. Licences are also summarised in docs/ASSET_LICENSES.md; the painted 2D art is credited in docs/ART-CREDITS.md. Rebuild with scripts/build-character-assets.mjs.",
+    note: "3D characters, animation and HUD glyphs. Licences are also summarised in docs/ASSET_LICENSES.md; the painted 2D art is credited in docs/ART-CREDITS.md. Rebuild the 3D assets with scripts/build-character-assets.mjs.",
     built: BUILT,
     licencesAllowed: ["CC0-1.0", "project-original"],
-    assets,
+    assets: [...assets, ...retained],
   };
-  fs.writeFileSync(path.join(OUT, "asset-manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   console.log(`wrote ${publicUrl(path.join(OUT, "asset-manifest.json"))}`);
 }
 

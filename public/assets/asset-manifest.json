@@ -1,6 +1,6 @@
 {
   "$schema": "Farshore asset manifest v1",
-  "note": "3D characters and animation. Licences are also summarised in docs/ASSET_LICENSES.md; the painted 2D art is credited in docs/ART-CREDITS.md. Rebuild with scripts/build-character-assets.mjs.",
+  "note": "3D characters, animation and HUD glyphs. Licences are also summarised in docs/ASSET_LICENSES.md; the painted 2D art is credited in docs/ART-CREDITS.md. Rebuild with scripts/build-character-assets.mjs.",
   "built": "2026-12-09",
   "licencesAllowed": [
     "CC0-1.0",
@@ -449,6 +449,351 @@
         "In-place (no root motion) versions; clips renamed to Farshore's canonical names",
         "Retargeted to the outfit skeleton: rotations kept, bone translation/scale tracks dropped, pelvis track re-based on the character rest pose and scaled by 1.035",
         "Redundant keyframes resampled away; meshopt-compressed"
+      ]
+    },
+    {
+      "id": "hud.xbox-a",
+      "kind": "controller-glyph",
+      "label": "xbox-a",
+      "url": "/assets/hud/controllers/xbox-a.svg",
+      "bytes": 547,
+      "sha256": "d4e5a26168d9ca3cc5f880befea9cc851359f410d6582ea7397e0da51a08c685",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_button_a_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-b",
+      "kind": "controller-glyph",
+      "label": "xbox-b",
+      "url": "/assets/hud/controllers/xbox-b.svg",
+      "bytes": 855,
+      "sha256": "ff2dff9ca5f8ef0e9d7f32ce97f83db807b7a67679d914c10ef0b5aaaf845f75",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_button_b_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-x",
+      "kind": "controller-glyph",
+      "label": "xbox-x",
+      "url": "/assets/hud/controllers/xbox-x.svg",
+      "bytes": 612,
+      "sha256": "025d0ba752f08e010ebc8eec4970f0a9b85143f971626547059bab43da75e640",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_button_x_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-y",
+      "kind": "controller-glyph",
+      "label": "xbox-y",
+      "url": "/assets/hud/controllers/xbox-y.svg",
+      "bytes": 561,
+      "sha256": "86bb6b4010c8c9266d3dde3c2d6652e40af295b6a40dd2a3fc9d33fdd1f85d46",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_button_y_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-lb",
+      "kind": "controller-glyph",
+      "label": "xbox-lb",
+      "url": "/assets/hud/controllers/xbox-lb.svg",
+      "bytes": 721,
+      "sha256": "8646bcb49937539bb150f5f6713448dcae0bfdedc27ffd6e16767cb16f15211a",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_lb_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-rb",
+      "kind": "controller-glyph",
+      "label": "xbox-rb",
+      "url": "/assets/hud/controllers/xbox-rb.svg",
+      "bytes": 903,
+      "sha256": "c18817fc50574852e77826d07764f3f33a7a8f0897782f9f5020a486e8954456",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_rb_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-menu",
+      "kind": "controller-glyph",
+      "label": "xbox-menu",
+      "url": "/assets/hud/controllers/xbox-menu.svg",
+      "bytes": 553,
+      "sha256": "b3452fb97956b9d4621f117a4531e88d52d90595f96a12caa4e369972e733059",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_button_menu_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-up",
+      "kind": "controller-glyph",
+      "label": "xbox-up",
+      "url": "/assets/hud/controllers/xbox-up.svg",
+      "bytes": 502,
+      "sha256": "addf544d6a58f5c888ea5cfb69300cb668eed3d6c83d130290cccd607679cb08",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_dpad_up_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-down",
+      "kind": "controller-glyph",
+      "label": "xbox-down",
+      "url": "/assets/hud/controllers/xbox-down.svg",
+      "bytes": 502,
+      "sha256": "30191d381376e36424aea24977e9681d3dbde19cee0755b764ad56c6ce0854db",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_dpad_down_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-left",
+      "kind": "controller-glyph",
+      "label": "xbox-left",
+      "url": "/assets/hud/controllers/xbox-left.svg",
+      "bytes": 502,
+      "sha256": "ea55e89dd9c1af652abce093589d96ee3188e964a2adccd056e58e5e1b59c703",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_dpad_left_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.xbox-right",
+      "kind": "controller-glyph",
+      "label": "xbox-right",
+      "url": "/assets/hud/controllers/xbox-right.svg",
+      "bytes": 502,
+      "sha256": "579ef69456f160f697103915ce49692873318d7e7833630fcaa1489b314b13df",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Xbox Series/Vector/xbox_dpad_right_outline.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.stick-up",
+      "kind": "controller-glyph",
+      "label": "stick-up",
+      "url": "/assets/hud/controllers/stick-up.svg",
+      "bytes": 1222,
+      "sha256": "a080d8535a66f760f7a135b97843c2fa4b2238f192dc6a4bd454cdae3ad5be4d",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Generic/Vector/generic_stick_up.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.stick-down",
+      "kind": "controller-glyph",
+      "label": "stick-down",
+      "url": "/assets/hud/controllers/stick-down.svg",
+      "bytes": 1289,
+      "sha256": "3fd06ac06aac1e18d1d286e0a9fdddaaed8536d5a0284423ffbeec030f96d3ee",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Generic/Vector/generic_stick_down.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.stick-left",
+      "kind": "controller-glyph",
+      "label": "stick-left",
+      "url": "/assets/hud/controllers/stick-left.svg",
+      "bytes": 1154,
+      "sha256": "e052316eae69344fd1d1c90f17bea736ac2d0e9a67d063d208b23a2fbdd1fe46",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Generic/Vector/generic_stick_left.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
+      ]
+    },
+    {
+      "id": "hud.stick-right",
+      "kind": "controller-glyph",
+      "label": "stick-right",
+      "url": "/assets/hud/controllers/stick-right.svg",
+      "bytes": 1136,
+      "sha256": "1babc63619a19b04ba93da32d45b3e989571095276665a14925b74ee0f642cd3",
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Kenney",
+          "pack": "Input Prompts (1.5A)",
+          "file": "Generic/Vector/generic_stick_right.svg",
+          "page": "https://kenney.nl/assets/input-prompts",
+          "download": "https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Unmodified vector paths, recolored at runtime using a CSS mask."
       ]
     }
   ]

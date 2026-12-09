@@ -16,7 +16,6 @@
   --lg-tint-clear: radial-gradient(ellipse at 22% -12%, rgb(245 249 255 / 0.12), transparent 60%), radial-gradient(ellipse at 50% 55%, rgb(6 11 17 / calc(0.39 - var(--glass-transparency) * 0.14)), transparent 78%), linear-gradient(155deg, rgb(20 27 34 / calc(0.41 - var(--glass-transparency) * 0.24)), rgb(9 13 17 / calc(0.49 - var(--glass-transparency) * 0.24)));
   --lg-tint-smoked: linear-gradient(160deg, rgb(235 240 249 / 0.09), transparent 48%), rgb(12 15 17 / calc(0.66 - var(--glass-transparency) * 0.18));
   --lg-tint-champagne: radial-gradient(ellipse at 20% -18%, rgb(255 236 196 / 0.32), transparent 64%), radial-gradient(ellipse at 82% 130%, rgb(246 203 133 / 0.24), transparent 66%), radial-gradient(ellipse at 50% 54%, rgb(22 14 8 / calc(0.46 - var(--glass-transparency) * 0.11)), transparent 80%), linear-gradient(155deg, rgb(85 61 35 / calc(0.56 - var(--glass-transparency) * 0.26)), rgb(30 23 17 / calc(0.68 - var(--glass-transparency) * 0.23)));
-  --lg-tint-frosted: radial-gradient(ellipse at 14% 0%, rgb(242 240 234 / 0.10), transparent 55%), var(--fs-glass-frosted-tint);
   --lg-tint-readable: radial-gradient(ellipse at 16% 0%, rgb(240 242 245 / 0.08), transparent 48%), var(--fs-glass-readable-tint);
   --lg-rim-clear: inset 0 0 0 1px rgb(243 248 255 / calc(var(--glass-reflections) * 0.19));
   --lg-rim-gold: inset 0 0 0 1px rgb(255 228 182 / calc(var(--glass-reflections) * 0.34));
@@ -44,7 +43,12 @@
 :root:is([data-glass="optical"], [data-glass="light"]) [data-lens] { --lg-edge-paint: 0.36; }
 [data-lg] [data-lg] { --lg-fade: 1; }
 [data-lg="crystal"] { --lg-fallback: var(--fs-glass-clear-filter); --lg-tint: var(--lg-tint-clear); }
-[data-lg="frosted"] { --lg-fallback: var(--fs-glass-frosted-filter); --lg-tint: var(--lg-tint-frosted); --lg-rim: var(--lg-rim-panel); --lg-shadow: var(--lg-lift-panel); }
+[data-lg="frosted"] {
+  --lg-fallback: var(--fs-glass-frosted-filter);
+  --lg-tint: radial-gradient(ellipse at 14% 0%, rgb(242 240 234 / .10), transparent 55%), var(--lg-frosted-body, var(--fs-glass-frosted-tint));
+  --lg-rim: var(--lg-rim-panel);
+  --lg-shadow: var(--lg-lift-panel);
+}
 [data-lg="readable"] { --lg-fallback: var(--fs-glass-readable-filter); --lg-tint: var(--lg-tint-readable); --lg-rim: var(--lg-rim-panel); }
 [data-tint="clear"] { --lg-tint: var(--lg-tint-clear); }
 [data-tint="smoked"] { --lg-tint: var(--lg-tint-smoked); }

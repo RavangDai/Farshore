@@ -1,4 +1,5 @@
 "use client";
+import type { InputManager } from "../../systems/input/manager";
 import { useEffect, useRef, useState } from "react";
 import { statusLabel, type BowState } from "../../lib/encounters/mythic";
 import { HallOverlay, drawFlatHall, type HallOverlayOptions } from "../../lib/render/hall-overlay";
@@ -44,6 +45,7 @@ export function HallGame({
   shakeStrength,
   effectStrength,
   onAction,
+  input,
 }: {
   state: BowState;
   active: boolean;
@@ -51,6 +53,7 @@ export function HallGame({
   shakeStrength: number;
   effectStrength: number;
   onAction: (action: HallAction) => void;
+  input: InputManager;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -142,6 +145,7 @@ export function HallGame({
     if (e.pointerType === "mouse") {
       // The sight sits exactly under the mouse: point at the holes and that is where the arrow is aimed.
       pending.current = sightAt(p.x, p.y);
+      input.pointer("pointer");
       return;
     }
     // A finger drags the sight as far as it travels, so it never covers the sight itself.
@@ -158,7 +162,7 @@ export function HallGame({
       if (e.button !== 0) return;
       onPointerMove(e);
       flush();
-      act.current({ type: "draw", held: true });
+      input.press(`pointer:${e.pointerId}`, "draw", "pointer");
       return;
     }
     setTouch(true);
@@ -170,17 +174,11 @@ export function HallGame({
       if (e.button !== 0) return;
       // The arrow leaves from exactly where the sight was when the button let go.
       flush();
-      act.current({ type: "draw", held: false });
+      input.release(`pointer:${e.pointerId}`);
       return;
     }
     if (drag.current?.id === e.pointerId) drag.current = null;
   }
-  function draw(held: boolean) {
-    if (!live.current && held) return;
-    flush();
-    act.current({ type: "draw", held });
-  }
-
   const aiming = active && state.phase === "player";
   return (
     <div className="fs-cave-view fs-hall-view" data-aiming={aiming}>
@@ -195,8 +193,8 @@ export function HallGame({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={e => {
-            if (e.pointerType === "mouse") draw(false);
+          onLostPointerCapture={e => {
+            input.release(`pointer:${e.pointerId}`, true);
             drag.current = null;
           }}
           onContextMenu={e => e.preventDefault()}
@@ -210,12 +208,14 @@ export function HallGame({
         tabIndex={-1}
         aria-hidden="true"
         onPointerDown={e => {
+          e.preventDefault();
           e.currentTarget.setPointerCapture(e.pointerId);
           setTouch(true);
-          draw(true);
+          flush();
+          input.press(`pointer:${e.pointerId}`, "draw", e.pointerType === "touch" ? "touch" : "pointer");
         }}
-        onPointerUp={() => draw(false)}
-        onPointerCancel={() => draw(false)}
+        onPointerUp={e => { flush(); input.release(`pointer:${e.pointerId}`); }}
+        onLostPointerCapture={e => input.release(`pointer:${e.pointerId}`, true)}
         onContextMenu={e => e.preventDefault()}
       >
         <span>{state.drawing && state.draw >= 1 ? "LET GO" : "DRAW"}</span>

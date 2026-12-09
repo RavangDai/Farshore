@@ -1,4 +1,8 @@
 "use client";
+import type { RefObject } from "react";
+import type { Action as InputAction } from "../../../systems/input/profiles";
+import type { InputManager } from "../../../systems/input/manager";
+import { pointerBinding, useControlLabels } from "../../../systems/input/use-input";
 import { useEffect, useRef, useState } from "react";
 import type { Action, SongState } from "../../../lib/encounters/mythic";
 import { passageProgress, sectionStart } from "../../../lib/encounters/sirens-rhythm";
@@ -38,7 +42,8 @@ export const LANES = [
   { name: "Green", key: "D", color: "#3fe08e", deep: "#0b5a33", freq: 0.028 },
   { name: "Gold", key: "F", color: "#ffcf52", deep: "#7a5208", freq: 0.034 },
 ] as const;
-const KEYS: Record<string, number> = { a: 0, s: 1, d: 2, f: 3, "1": 0, "2": 1, "3": 2, "4": 3 };
+const STRINGS: Partial<Record<InputAction, number>> = { note1: 0, note2: 1, note3: 2, note4: 3 };
+const NOTE_ACTIONS = ["note1", "note2", "note3", "note4"] as const;
 export const OFFSET_KEY = "farshore-rhythm-offset-ms";
 const OFFSET_LIMIT = 150;
 const readOffset = () => {
@@ -92,6 +97,7 @@ function along(L: Layout, lane: number, u: number) {
 
 type Pop = { text: string; lane: number; born: number; color: string; big: boolean };
 type SirenFx = {
+  keys: string[];
   particles: Particles;
   shake: Shake;
   strings: { amp: number; glow: number; miss: number; press: number }[];
@@ -117,6 +123,8 @@ export function SirensScene({
   act,
   onReady,
   temporaryTiming = false,
+  inputCommands,
+  input,
 }: {
   state: SongState;
   active: boolean;
@@ -127,8 +135,12 @@ export function SirensScene({
   act: (action: Action) => void;
   onReady?: () => void;
   temporaryTiming?: boolean;
+  inputCommands: RefObject<((action: InputAction) => void) | null>;
+  input: InputManager;
 }) {
   useTrialAssets("sirens");
+  const label = useControlLabels("sirens");
+  const keys = NOTE_ACTIONS.map(label);
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const box = useLogicalSize(host);
@@ -139,6 +151,7 @@ export function SirensScene({
   const offset = useRef(0);
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
   const fx = useRef<SirenFx>({
+    keys,
     particles: new Particles(520),
     shake: new Shake(),
     strings: LANES.map(() => ({ amp: 0, glow: 0, miss: 0, press: 0 })),
@@ -152,6 +165,7 @@ export function SirensScene({
     mouth: { x: 0, y: 0 },
     real: 0,
   });
+  fx.current.keys = keys;
   useEffect(() => {
     offset.current = readOffset();
   }, []);
@@ -174,32 +188,22 @@ export function SirensScene({
     fx.current.strings[lane].press = 1;
     act({ type: "note", lane, at: songNow() - offset.current });
   };
-  const strikeRef = useRef(strike);
-  strikeRef.current = strike;
 
   const nudge = (by: number, why?: string) => {
     offset.current = Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, Math.round(offset.current + by)));
     if (!temporaryTiming) saveOffset(offset.current);
     const value = `${offset.current > 0 ? "+" : ""}${offset.current} ms`;
-    setToast({ text: why ? `${why} Timing offset ${value}. [ and ] fine-tune.` : `Timing offset ${value}`, key: Date.now() });
+    setToast({ text: why ? `${why} Timing offset ${value}. ${label("timingEarlier")} and ${label("timingLater")} fine-tune.` : `Timing offset ${value}`, key: Date.now() });
   };
 
-  // A S D F (and 1-4) strike from anywhere; [ and ] nudge the timing offset.
   useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
-      const k = e.key.toLowerCase();
-      if (k === "[" || k === "]") {
-        if (!e.repeat) nudge(k === "]" ? 10 : -10);
-        return;
-      }
-      if (!(k in KEYS) || e.repeat) return;
-      e.preventDefault();
-      strikeRef.current(KEYS[k]);
+    inputCommands.current = action => {
+      const lane = STRINGS[action];
+      if (lane !== undefined) strike(lane);
+      else if (action === "timingEarlier" || action === "timingLater") nudge(action === "timingEarlier" ? -10 : 10);
     };
-    window.addEventListener("keydown", down);
-    return () => window.removeEventListener("keydown", down);
-  }, []);
+    return () => { inputCommands.current = null; };
+  });
 
   // When the practice notes are done: if the strikes were consistently early or late, shift the offset toward them.
   const calibrated = useRef(false);
@@ -242,7 +246,7 @@ export function SirensScene({
         <div className="sr2-tutorial" role="status">
           <b>Press the matching key when a note reaches the golden line.</b>
           <span>
-            {tutorialLeft ? `${tutorialLeft} practice ${tutorialLeft === 1 ? "note" : "notes"}` : "Ready"} · A S D F or tap the lanes
+            {tutorialLeft ? `${tutorialLeft} practice ${tutorialLeft === 1 ? "note" : "notes"}` : "Ready"} · {keys.join(" ")} or tap the lanes
           </span>
         </div>
       )}
@@ -273,11 +277,8 @@ export function SirensScene({
                 width: `${(L.spacing / box.w) * 100}%`,
                 height: `${((L.keyY + L.gem * 1.4 - y) / box.h) * 100}%`,
               }}
-              aria-label={`${lane.name} string, key ${lane.key}`}
-              onPointerDown={e => {
-                e.preventDefault();
-                strike(i);
-              }}
+              aria-label={`${lane.name} string, key ${fx.current.keys[i]}`}
+              {...pointerBinding(input, NOTE_ACTIONS[i])}
             />
           );
         })}
@@ -639,7 +640,7 @@ function drawLyre(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, now: numb
     c.font = `700 ${Math.round(size * 0.5)}px "Cinzel Variable", "Cinzel", serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(lane.key, 0, 2);
+    c.fillText(fx.keys[i] ?? lane.key, 0, 2, size * 1.45);
     c.restore();
   });
 

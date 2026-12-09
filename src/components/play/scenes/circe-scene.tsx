@@ -121,7 +121,7 @@ export function CirceScene({
       <div className="sc-circe-pad" aria-label="Brewing controls">
         <button disabled={!active} onClick={() => act({ type: "column", direction: -1 })} aria-label="Move potions left">◀</button>
         <button disabled={!active} onClick={() => act({ type: "rotate" })}>Rotate</button>
-        <button disabled={!active} onClick={() => act({ type: "drop" })} className="sc-circe-drop">Pour <kbd>Space</kbd></button>
+        <button disabled={!active} onClick={() => act({ type: "drop" })} className="sc-circe-drop">Pour</button>
         <button disabled={!active} onClick={() => act({ type: "column", direction: 1 })} aria-label="Move potions right">▶</button>
       </div>
       <div

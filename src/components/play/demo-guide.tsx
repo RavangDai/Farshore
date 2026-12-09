@@ -1,7 +1,6 @@
 import { ArrowLeft, RotateCcw } from "lucide-react";
 import type { TrialId } from "../../lib/arcade/arcade";
 import type { GameAction, GameState } from "../../lib/arcade/arcade-runtime";
-import { HOW_TO } from "../../lib/arcade/how-to";
 import { GlassButton, GlassLayers } from "../glass/liquid";
 
 export const DEMO_DURATION_MS = 30_000;
@@ -82,8 +81,6 @@ export function DemoGuide({ title, round, practiced, status, onReplay, onExit, o
   const carrying = round.id === "lotus" && "carrying" in round && round.carrying;
   const prompt = carrying ? "Lead the sailor back to the ship" : hint?.prompt ?? OBJECTIVES[round.id];
   const touch = round.id === "sirens" ? "Tap a string when its note reaches the golden line" : carrying ? prompt : hint?.touch ?? prompt;
-  const controls = HOW_TO[round.id].controls;
-  const keys = round.id === "sirens" ? controls.flatMap(control => control.keys) : controls.find(control => control.id === hint?.control)?.keys;
   return <div className="fs-demo-ui" data-status={status}>
     <header className="fs-demo-toolbar">
       <div className="fs-demo-name"><span>Demo</span><h1>{title}</h1></div>
@@ -96,7 +93,7 @@ export function DemoGuide({ title, round, practiced, status, onReplay, onExit, o
       <GlassLayers preset="frosted" />
       <div role="status">
         {status === "playing" ? <>
-          <p className="fs-demo-keyboard">{keys && <span>{keys.map(key => <kbd key={key}>{key}</kbd>)}</span>}{prompt}</p>
+          <p className="fs-demo-keyboard">{prompt}</p>
           <p className="fs-demo-touch">{touch}</p>
         </> : <p>{status === "complete" ? "Demo complete" : status === "paused" ? "Demo paused" : "Preparing demo…"}</p>}
       </div>

@@ -1,4 +1,6 @@
 "use client";
+import type { InputManager } from "../../../systems/input/manager";
+import { pointerBinding, useControlLabels } from "../../../systems/input/use-input";
 import { useEffect, useRef } from "react";
 import type { Action, Attack, StraitState } from "../../../lib/encounters/mythic";
 import { straitTuning } from "../../../lib/encounters/scylla-boss";
@@ -163,6 +165,7 @@ export function StraitScene({
   quality,
   shake,
   act,
+  input,
   onReady,
 }: {
   state: StraitState;
@@ -173,9 +176,11 @@ export function StraitScene({
   quality: SceneQuality;
   shake: number;
   act: (action: Action) => void;
+  input: InputManager;
   onReady?: () => void;
 }) {
   useTrialAssets("scylla");
+  const label = useControlLabels("scylla");
   const canvas = useRef<HTMLCanvasElement>(null);
   const seaCanvas = useRef<HTMLCanvasElement>(null);
   const sea = useRef<StraitSea | null | undefined>(undefined);
@@ -257,20 +262,6 @@ export function StraitScene({
   );
 
   // Releasing a held Row button anywhere ends the stroke.
-  const rowing = useRef(false);
-  useEffect(() => {
-    const up = () => {
-      if (!rowing.current) return;
-      rowing.current = false;
-      act({ type: "row", held: false });
-    };
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-    return () => {
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-    };
-  }, [act]);
 
   const s = state;
   const cam = straitCamera(box.w, box.h);
@@ -280,7 +271,7 @@ export function StraitScene({
   const laneGap = (lanes[1].y - lanes[0].y) * cam.k;
   const warned = s.attacks.filter(a => !a.result && s.clock >= a.warnAt).sort((a, b) => a.hitAt - b.hitAt)[0];
   const phaseStarted = s.phase >= 1 && s.strategy && s.clock - (s.ai.decisions.at(-1)?.at ?? -1e9) < 2600;
-  const cue = s.done ? null : warned ? { mode: "defend", text: `${LANE_NAMES[warned.lane]} strike: shield ${LANE_NAMES[warned.lane].toLowerCase()}, release Space` } : s.lull > 0 || s.phase >= 1 ? { mode: "row", text: s.lull > 0 ? "Scylla gathers her heads: row!" : "Scylla recovering: hold Space to row" } : null;
+  const cue = s.done ? null : warned ? { mode: "defend", text: `${LANE_NAMES[warned.lane]} strike: shield ${LANE_NAMES[warned.lane].toLowerCase()}, stop rowing` } : s.lull > 0 || s.phase >= 1 ? { mode: "row", text: s.lull > 0 ? "Scylla gathers her heads: row!" : "Scylla recovering: row now" } : null;
   return (
     <div ref={host} className="sc-scene sc-strait2" data-phase={s.phase} data-rowing={s.rowing || undefined}>
       <canvas ref={seaCanvas} className="sc-canvas st3-sea" aria-hidden="true" />
@@ -317,14 +308,14 @@ export function StraitScene({
             <>
               <b>Move the shield to block.</b>
               <span>
-                Watch the glowing lane, then press <kbd>↑</kbd> <kbd>↓</kbd>
+                Watch the glowing lane, then press <kbd>{label("up")}</kbd> <kbd>{label("down")}</kbd>
               </span>
             </>
           ) : (
             <>
               <b>Row between strikes.</b>
               <span>
-                Hold <kbd>Space</kbd> to row away from the whirlpool · release it to block
+                Hold <kbd>{label("row")}</kbd> to row away from the whirlpool · release it to block
               </span>
             </>
           )}
@@ -350,11 +341,8 @@ export function StraitScene({
           type="button"
           className="st2-key"
           disabled={!active}
-          aria-label="Shield up (W or Up)"
-          onPointerDown={e => {
-            e.preventDefault();
-            act({ type: "guard-step", dir: -1 });
-          }}
+          aria-label="Shield up"
+          {...pointerBinding(input, "up")}
         >
           ↑
         </button>
@@ -362,11 +350,8 @@ export function StraitScene({
           type="button"
           className="st2-key"
           disabled={!active}
-          aria-label="Shield down (S or Down)"
-          onPointerDown={e => {
-            e.preventDefault();
-            act({ type: "guard-step", dir: 1 });
-          }}
+          aria-label="Shield down"
+          {...pointerBinding(input, "down")}
         >
           ↓
         </button>
@@ -383,15 +368,10 @@ export function StraitScene({
           data-on={s.rowing || undefined}
           data-safe={(!warned && s.phase >= 1) || undefined}
           disabled={!active}
-          aria-label="Row (hold Space)"
-          onPointerDown={e => {
-            e.preventDefault();
-            rowing.current = true;
-            act({ type: "row", held: true });
-          }}
-          onKeyDown={e => e.preventDefault()}
+          aria-label="Hold to row"
+          {...pointerBinding(input, "row")}
         >
-          Space
+          Row
         </button>
         <span className="st2-label">Row</span>
       </div>

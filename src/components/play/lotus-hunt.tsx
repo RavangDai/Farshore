@@ -1,4 +1,7 @@
 "use client";
+import { pointerBinding, useControlLabels, useGameInput } from "../../systems/input/use-input";
+import type { Action } from "../../systems/input/profiles";
+import { hudSound } from "../../systems/input/hud-preferences";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Keyboard, LogOut, Pause, Play, RefreshCw, Repeat, RotateCcw, Shuffle, Sparkles, UserPlus } from "lucide-react";
 import { difficultyNames, planLabel, type Difficulty, type OpponentPlan } from "../../lib/arcade/arcade";
@@ -49,6 +52,7 @@ type Props = {
   plan: OpponentPlan;
   layout: LotusLayout;
   onLeave: () => void;
+  onSettings?: () => void;
   onAudio?: (frame: AudioFrame) => void;
   /** The finished hunt, for the Oracle of Delphi. */
   onTrace?: (draft: AttemptDraft) => void;
@@ -75,7 +79,6 @@ const BOARD_H = 11 * LOTUS_UNIT + PAD * 2;
 const LEAP_FLASH_MS = 500;
 const SPRINT_TAG_MS = 700;
 const SAILOR_BLOOM_MS = 900;
-const KEYS: Record<string, [number, number]> = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] };
 
 /** The hunt's events of one kind from the last `ms` milliseconds, newest last. */
 const recent = (h: LotusHunt, kind: HuntEvent["kind"], ms: number) => h.events.filter(e => e.kind === kind && (h.tick - e.tick) * TICK_MS < ms);
@@ -207,7 +210,7 @@ function drawBoard(canvas: HTMLCanvasElement | null, h: LotusHunt, sprites: HTML
 
 // -------------------------------------------------------------- component --
 
-export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeave, onAudio, onTrace, tutor, subtitles = true, still = false, onTutorial }: Props) {
+export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeave, onSettings, onAudio, onTrace, tutor, subtitles = true, still = false, onTutorial }: Props) {
   const traced = useRef(onTrace);
   traced.current = onTrace;
   const [layout, setLayout] = useState(initialLayout);
@@ -221,7 +224,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
   const policy = useRef<LotusPolicy | null>(null);
   const ready = useRef<{ hunt: LotusHunt; tick: number; action: number } | null>(null);
   const inflight = useRef(false);
-  const held = useRef(new Set<string>());
+
   /** Sounds queued by key presses between frames. */
   const extra = useRef<Cue[]>([]);
   /** Where your hunter stood at the last frame, for its footstep. */
@@ -235,6 +238,23 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
   audio.current = onAudio;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const input = useGameInput("lotus-hunt", {
+    context: phase === "running" ? "play" : phase === "paused" ? "pause" : phase === "countdown" ? "film" : "inactive",
+    onPadConnection: () => hudSound("click"),
+    onInterrupt: () => pause(),
+    onTutorialKey: e => { if (e.key === "Escape" && !e.repeat) { e.preventDefault(); pause(); } },
+    onAction: (action, edge) => {
+      if (edge !== "pressed") return;
+      if (action === "pause") {
+        if (phaseRef.current === "paused") resume();
+        else pause();
+      }
+      else if (action === "swap") swap();
+      else if (action === "third") third();
+      else if (action === "hunter1" || action === "hunter2" || action === "hunter3") select(Number(action.at(-1)) - 1);
+    },
+  });
+  const labels = useControlLabels(input.profile);
   const lastHud = useRef("");
   const heard = useRef<LotusState | null>(null);
   // The film's demonstration hunt, and where the film returns: a fresh hunt, or the paused one.
@@ -276,7 +296,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
     hunt.current = newHunt(next, difficulty, plan, Math.floor(Math.random() * 2 ** 31));
     ready.current = null;
     heard.current = structuredClone(hunt.current.board);
-    held.current.clear();
+    input.clear();
     extra.current = [];
     mine.current = "";
     setResult(null);
@@ -297,7 +317,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
   const beginFilm = (next: LotusLayout, pausing = false) => {
     fromPause.current = pausing;
     filmLayout.current = next;
-    held.current.clear();
+    input.clear();
     extra.current = [];
     film.reset();
     newDemo(next);
@@ -334,7 +354,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
 
   const pause = useCallback(() => {
     if (phaseRef.current !== "running" && phaseRef.current !== "countdown") return;
-    held.current.clear();
+    input.clear();
     audio.current?.({ cues: [], loops: {}, scene: "garden" });
     setPhase("paused");
   }, []);
@@ -455,9 +475,8 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
           action = choice.action;
           ready.current = null;
         }
-        const has = (k: string) => held.current.has(k);
-        const dx = Number(has("arrowright") || has("d")) - Number(has("arrowleft") || has("a"));
-        const dy = Number(has("arrowdown") || has("s")) - Number(has("arrowup") || has("w"));
+        const dx = input.axis("left", "right");
+        const dy = input.axis("up", "down");
         const seen = h.events.length;
         huntTick(h, dx || dy ? { dx: dx ? dx : 0, dy: dx ? 0 : dy } : null, action);
         for (const e of h.events.slice(seen)) cues.push(...cuesFor(e));
@@ -487,39 +506,12 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
     return () => cancelAnimationFrame(handle);
   }, [phase, decide, paint, pause]);
 
-  // Keyboard, focus and visibility.
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (document.querySelector(".a-modal")) return;
-      const k = e.key.toLowerCase();
-      if (k === "escape") { e.preventDefault(); if (phaseRef.current === "paused") resume(); else pause(); return; }
-      if (phaseRef.current !== "running") return;
-      if (KEYS[k]) { e.preventDefault(); held.current.add(k); }
-      else if (k === "tab" || k === "q") { e.preventDefault(); if (!e.repeat) swap(); }
-      else if (k === "1" || k === "2" || k === "3") { e.preventDefault(); if (!e.repeat) select(Number(k) - 1); }
-      else if (k === " ") { e.preventDefault(); if (!e.repeat) third(); }
-    };
-    const up = (e: KeyboardEvent) => held.current.delete(e.key.toLowerCase());
-    const hidden = () => { if (document.hidden) pause(); };
-    window.addEventListener("keydown", key);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", pause);
-    document.addEventListener("visibilitychange", hidden);
-    return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", pause);
-      document.removeEventListener("visibilitychange", hidden);
-    };
-  }, [pause]);
-
   useEffect(() => { overlay.current?.querySelector<HTMLButtonElement>("button")?.focus(); }, [phase]);
   // Repaint when the art arrives.
   useEffect(() => { paint(); }, [sprites, items, paint]);
 
-  const press = (k: string, down: boolean) => { if (down && phaseRef.current === "running") held.current.add(k); else held.current.delete(k); };
-  const pad = (k: string, label: string, icon: ReactNode) => (
-    <button aria-label={label} onPointerDown={e => { e.preventDefault(); press(k, true); }} onPointerUp={() => press(k, false)} onPointerLeave={() => press(k, false)} onPointerCancel={() => press(k, false)}>{icon}</button>
+  const pad = (action: Action, label: string, icon: ReactNode) => (
+    <button aria-label={label} {...pointerBinding(input, action)}>{icon}</button>
   );
 
   const h = hud;
@@ -528,7 +520,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
   const chipLabel = (i: number) => {
     if (!h) return "";
     if (i < 2) return h.possessed === i ? "yours" : "patrol";
-    if (h.third === "away") return "Space";
+    if (h.third === "away") return labels("third");
     if (h.third === "arriving") return `rising ${h.thirdS}s`;
     if (h.third === "leaving") return "fading";
     return h.possessed === 2 ? "yours" : "out";
@@ -537,7 +529,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
   const sprintText = !h || h.sprint === "ready" ? "Sprint ready" : h.sprint === "active" ? "Sprinting" : `Sprint ${h.sprintS}s`;
   const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
   const veil = phase === "running" || phase === "howto" ? null : (
-    <div ref={overlay} className="fs-stage-veil fs-race-veil" role={phase === "paused" || phase === "done" || phase === "error" ? "dialog" : "status"} aria-modal={phase === "paused" || phase === "done" ? true : undefined} data-phase={phase}>
+    <div ref={overlay} className="fs-stage-veil fs-race-veil" role={phase === "paused" || phase === "done" || phase === "error" ? "dialog" : "status"} aria-modal={phase === "paused" || phase === "done" ? true : undefined} data-input-pause={phase === "paused" ? "" : undefined} data-phase={phase}>
       <div className="fs-veil-panel fs-race-panel" data-lg="frosted">
         <GlassLayers preset="frosted" />
         {phase === "loading" && <>
@@ -559,10 +551,11 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
           <p className="fs-race-small">Odysseus: {checkpoint}</p>
         </>}
         {phase === "paused" && <>
+          {onSettings && <button type="button" className="a-btn" onClick={onSettings}>Settings</button>}
           <span className="a-eyebrow">HUNT PAUSED</span>
           <h2>The garden holds its breath</h2>
           <p>The clock, Odysseus and every hunter wait for you.</p>
-          <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={resume}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Play size={17} /><span><b>Resume</b><small>A 3-second countdown first</small></span><kbd>Esc</kbd></button>
+          <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={resume}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Play size={17} /><span><b>Resume</b><small>A 3-second countdown first</small></span><kbd>{labels("pause")}</kbd></button>
           <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={again}><GlassLayers preset="crystal" tune={MENU_GLASS} /><RotateCcw size={17} /><span><b>Hunt again</b></span></button>
           <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={newGarden}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Shuffle size={17} /><span><b>New garden</b></span></button>
           <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={() => beginFilm(layout, true)}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Keyboard size={17} /><span><b>How to play</b><small>Watch a demonstration</small></span></button>
@@ -597,6 +590,9 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
 
   return (
     <GameStage
+      input={input}
+      controlsActive={phase === "running"}
+      controlsStill={still}
       label="Lotus-Eaters hunt"
       overlay={phase === "howto" ? (
         <TutorialFilm
@@ -649,13 +645,13 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
             <span className="fs-hunt-leap fs-hunt-sprint" data-state={h?.sprint ?? "ready"} title="Hermes' sandals: he sprints for a moment when a hunter comes within two steps"><Footprints size={13} /> {sprintText}</span>
             <span className="fs-hunt-leap" data-state={h?.leap ?? "sealed"} title="His leap is live while your third hunter is in the garden"><Sparkles size={13} /> {leapText}</span>
           </div>
-          <p className="fs-hunt-hint"><kbd>←↑↓→</kbd> move <kbd>Tab</kbd> swap <kbd>Space</kbd> third <kbd>Esc</kbd> pause</p>
+          <p className="fs-hunt-hint"><kbd>←↑↓→</kbd> move <kbd>Tab</kbd> swap <kbd>Space</kbd> third <kbd>{labels("pause")}</kbd> pause</p>
         </footer>
         <div className="fs-race-pad fs-hunt-pad" aria-label="Drive your hunter">
-          {pad("arrowup", "Move up", <ArrowUp size={20} />)}
-          {pad("arrowleft", "Move left", <ArrowLeft size={20} />)}
-          {pad("arrowdown", "Move down", <ArrowDown size={20} />)}
-          {pad("arrowright", "Move right", <ArrowRight size={20} />)}
+          {pad("up", "Move up", <ArrowUp size={20} />)}
+          {pad("left", "Move left", <ArrowLeft size={20} />)}
+          {pad("down", "Move down", <ArrowDown size={20} />)}
+          {pad("right", "Move right", <ArrowRight size={20} />)}
           <button aria-label="Swap hunter" onClick={swap}><Repeat size={18} /></button>
           <button aria-label="Summon or dismiss the third hunter" onClick={third}><UserPlus size={18} /></button>
         </div>

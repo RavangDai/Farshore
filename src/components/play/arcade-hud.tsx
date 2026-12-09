@@ -7,7 +7,7 @@ import { passageProgress } from "../../lib/encounters/sirens-rhythm";
 import { caveProgress, START_GAP } from "../../lib/encounters/cave-runner";
 import { BOW, bowScoreShown, type SongState, type StraitState } from "../../lib/encounters/mythic";
 import { windEtaMs } from "../../lib/encounters/odyssey-games";
-import { encounterCue, fieldNotes } from "../../lib/story/field-notes";
+import { encounterCue } from "../../lib/story/field-notes";
 import { ART } from "../../lib/art";
 import type { InspectorMode } from "../ai/ai-inspector";
 import { SigilGlyph } from "../cinema/icons";
@@ -49,6 +49,7 @@ export function ArcadeHUD({
   mode,
   onMode,
   onPause,
+  pauseKey,
   intent,
   scene = false,
 }: {
@@ -59,6 +60,7 @@ export function ArcadeHUD({
   /** The AI Insights toggle, offered only in AI Lab runs. */
   onMode?: (mode: InspectorMode) => void;
   onPause: () => void;
+  pauseKey: string;
   /** What the rival is doing right now, read from the engine's own state (never invented). */
   intent?: { who: string; text: string } | null;
   /** Painted scenes carry their own in-world prompts; the cue box is kept for screen readers only. */
@@ -66,12 +68,11 @@ export function ArcadeHUD({
 }) {
   const trial = trialFor(state.id as TrialId);
   const cue = encounterCue(state);
-  const notes = fieldNotes[state.id as TrialId];
   const cave = isCave(state);
   const lotus = isAdventure(state) && state.id === "lotus" ? state : null;
   const song = isSong(state) ? state : null;
-  if (song) return <SongHUD state={song} practice={practice} difficulty={difficulty} mode={mode} onMode={onMode} onPause={onPause} />;
-  if (isStrait(state)) return <StraitHUD state={state} practice={practice} mode={mode} onMode={onMode} onPause={onPause} />;
+  if (song) return <SongHUD state={song} practice={practice} difficulty={difficulty} mode={mode} onMode={onMode} onPause={onPause} pauseKey={pauseKey} />;
+  if (isStrait(state)) return <StraitHUD state={state} practice={practice} mode={mode} onMode={onMode} onPause={onPause} pauseKey={pauseKey} />;
   const lives = cave ? 3 - state.hits : lotus ? 3 - lotus.hits : null;
   const progress = cave ? caveProgress(state) : isBow(state) ? (state.shots.length + state.rivalShots.length) / ((state.practice ? 1 : BOW.turns) * 2) : 0;
   const timed = "duration" in state ? state.duration : null;
@@ -114,6 +115,7 @@ export function ArcadeHUD({
             <span>{trial.title}</span>
             <Laurel flip />
           </h2>
+          {lotus && <p className="hud2-lotus-mission">{lotus.carrying ? "Lead the sailor back to the ship" : "Find a sailor in the garden"}</p>}
           <span className="hud2-objective">
             {practice ? "Practice · " : ""}
             {practice ? trial.kind : <span className="hud2-stage" data-stage={roundStage(state)}>{PROGRESSION[trial.id]?.stages[roundStage(state) - 1] ?? trial.kind}</span>} · {difficultyNames[difficulty]}
@@ -133,6 +135,7 @@ export function ArcadeHUD({
               <span className="hud2-label">
                 <Footprints size={10} /> Polyphemus <b>{Math.round(state.cyclops.gap)} m</b>
               </span>
+              <span className="hud2-label"><b>{Math.round(state.speed)} m/s</b> &middot; {Math.floor(state.elapsed / 1000)} s</span>
               <span className="hud2-chase-bar">
                 <i style={{ width: `${Math.max(2, 100 - (state.cyclops.gap / START_GAP) * 100)}%` }} />
               </span>
@@ -155,7 +158,7 @@ export function ArcadeHUD({
               <Brain size={17} />
             </button>
           )}
-          <button className="hud2-btn" data-lg="crystal" data-tint="smoked" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)"><GlassLayers preset="crystal" tune={HUD_GLASS} />
+          <button className="hud2-btn" data-lg="crystal" data-tint="smoked" onClick={onPause} aria-label={"Pause (" + pauseKey + ")"} title={"Pause (" + pauseKey + ")"}><GlassLayers preset="crystal" tune={HUD_GLASS} />
             <Pause size={17} fill="currentColor" strokeWidth={1} />
           </button>
         </div>
@@ -180,12 +183,7 @@ export function ArcadeHUD({
             <p>{cue.detail}</p>
           </div>
         </div>
-        {/* The Aeolus scene shows its own Steer / Sail keys at the foot of the frame. */}
-        <div className="fs-hud-keys" aria-hidden="true">
-          {(voyage ? [] : notes.keys).map(key => (
-            <kbd key={key}>{key}</kbd>
-          ))}
-        </div>
+
       </footer>
     </>
   );
@@ -204,6 +202,7 @@ function SongHUD({
   mode,
   onMode,
   onPause,
+  pauseKey,
 }: {
   state: SongState;
   practice: boolean;
@@ -212,6 +211,7 @@ function SongHUD({
   /** The AI Insights toggle, offered only in AI Lab runs. */
   onMode?: (mode: InspectorMode) => void;
   onPause: () => void;
+  pauseKey: string;
 }) {
   const open = mode !== "immersive";
   const progress = passageProgress(state);
@@ -269,7 +269,7 @@ function SongHUD({
             <Brain size={17} />
           </button>
         )}
-        <button className="hud2-btn" data-lg="crystal" data-tint="smoked" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)"><GlassLayers preset="crystal" tune={HUD_GLASS} />
+        <button className="hud2-btn" data-lg="crystal" data-tint="smoked" onClick={onPause} aria-label={"Pause (" + pauseKey + ")"} title={"Pause (" + pauseKey + ")"}><GlassLayers preset="crystal" tune={HUD_GLASS} />
           <Pause size={17} fill="currentColor" strokeWidth={1} />
         </button>
       </div>
@@ -306,6 +306,7 @@ function StraitHUD({
   mode,
   onMode,
   onPause,
+  pauseKey,
 }: {
   state: StraitState;
   practice: boolean;
@@ -313,6 +314,7 @@ function StraitHUD({
   /** The AI Insights toggle, offered only in AI Lab runs. */
   onMode?: (mode: InspectorMode) => void;
   onPause: () => void;
+  pauseKey: string;
 }) {
   const open = mode !== "immersive";
   const hull = 5 - state.hits;
@@ -366,7 +368,7 @@ function StraitHUD({
             <Brain size={17} />
           </button>
         )}
-        <button className="hud2-btn" data-lg="crystal" data-tint="smoked" onClick={onPause} aria-label="Pause (Esc)" title="Pause (Esc)"><GlassLayers preset="crystal" tune={HUD_GLASS} />
+        <button className="hud2-btn" data-lg="crystal" data-tint="smoked" onClick={onPause} aria-label={"Pause (" + pauseKey + ")"} title={"Pause (" + pauseKey + ")"}><GlassLayers preset="crystal" tune={HUD_GLASS} />
           <Pause size={17} fill="currentColor" strokeWidth={1} />
         </button>
       </div>

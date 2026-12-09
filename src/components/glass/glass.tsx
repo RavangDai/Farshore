@@ -33,7 +33,10 @@ export function useFocusTrap(root: RefObject<HTMLElement | null>, active: boolea
       (first ?? items()[0] ?? root.current)?.focus({ preventScroll: true });
     });
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); escape.current(); return; }
+      if (e.key === "Escape") {
+        if (e.target instanceof Element && e.target.closest("[data-key-capture='true']")) return;
+        e.preventDefault(); e.stopPropagation(); escape.current(); return;
+      }
       if (e.key !== "Tab") return;
       const list = items(), first = list[0], last = list[list.length - 1];
       if (!first) return;

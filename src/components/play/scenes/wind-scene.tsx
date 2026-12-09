@@ -1,6 +1,8 @@
 "use client";
 import { useRef } from "react";
-import { GOLD_HALF, GOLD_LANE, crosswindAt, goldenGustAt, type AdventureAction, type Crosswind, type WindGate, type WindState } from "../../../lib/encounters/odyssey-games";
+import { GOLD_HALF, GOLD_LANE, crosswindAt, goldenGustAt, type Crosswind, type WindGate, type WindState } from "../../../lib/encounters/odyssey-games";
+import type { InputManager } from "../../../systems/input/manager";
+import { pointerBinding } from "../../../systems/input/use-input";
 import { FIELD_H, FORESHORTEN, HULL, SHIP_X, SHORE_WIDTH, gateHeadlands, gateTips, headlandRect, type Headland } from "../../../lib/encounters/aeolus-course";
 import type { ShoreId } from "../../../lib/encounters/aeolus-shores";
 import { aeolusUrl, type AeolusArt } from "../../../lib/assets/manifest";
@@ -70,7 +72,7 @@ export function WindScene({
   effects,
   quality,
   shake,
-  act,
+  input,
   onReady,
 }: {
   state: WindState;
@@ -80,7 +82,7 @@ export function WindScene({
   effects: number;
   quality: SceneQuality;
   shake: number;
-  act: (a: AdventureAction) => void;
+  input: InputManager;
   onReady?: () => void;
 }) {
   useTrialAssets("aeolus");
@@ -96,14 +98,6 @@ export function WindScene({
   const gate = Math.min(s.gatesTotal, s.gatesPassed + (s.done ? 0 : 1));
   const knots = windKnots(s);
   const blowing = !!crosswindAt(s);
-  const steer = (dir: number) => (e: React.PointerEvent) => {
-    e.preventDefault();
-    act({ type: "steer", dir });
-  };
-  const sail = (held: boolean) => (e: React.PointerEvent) => {
-    e.preventDefault();
-    act({ type: "sail", held });
-  };
   return (
     <div className="sc-scene sc-wind aeo" data-mood={s.mood}>
       <canvas ref={canvas} className="sc-canvas" aria-hidden="true" />
@@ -122,24 +116,16 @@ export function WindScene({
           <WindIcon /> Wind {knots} kn
         </span>
       </div>
-      <div className="aeo-keys" aria-hidden="true">
-        <kbd data-on={s.steer < 0 || undefined}>↑</kbd>
-        <kbd data-on={s.steer > 0 || undefined}>↓</kbd>
-        <span>Steer</span>
-        <i />
-        <kbd className="aeo-space" data-on={s.sail || undefined}>Space</kbd>
-        <span>Sail</span>
-      </div>
       <div className="aeo-touch">
         <div className="aeo-helm">
-          <button aria-label="Steer north" disabled={!active} data-on={s.steer < 0 || undefined} onPointerDown={steer(-1)} onPointerUp={steer(0)} onPointerCancel={steer(0)} onPointerLeave={e => s.steer < 0 && steer(0)(e)}>
+          <button aria-label="Steer north" disabled={!active} data-on={s.steer < 0 || undefined} {...pointerBinding(input, "up")}>
             ▲
           </button>
-          <button aria-label="Steer south" disabled={!active} data-on={s.steer > 0 || undefined} onPointerDown={steer(1)} onPointerUp={steer(0)} onPointerCancel={steer(0)} onPointerLeave={e => s.steer > 0 && steer(0)(e)}>
+          <button aria-label="Steer south" disabled={!active} data-on={s.steer > 0 || undefined} {...pointerBinding(input, "down")}>
             ▼
           </button>
         </div>
-        <button className="aeo-sail" aria-label="Hold for full sail" disabled={!active} data-on={s.sail || undefined} onPointerDown={sail(true)} onPointerUp={sail(false)} onPointerCancel={sail(false)} onPointerLeave={e => s.sail && sail(false)(e)}>
+        <button className="aeo-sail" aria-label="Hold for full sail" disabled={!active} data-on={s.sail || undefined} {...pointerBinding(input, "sail")}>
           Sail
         </button>
       </div>

@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, BotOff, Captions, Clapperboard, Cpu, Info, KeyRound, Loader2, Mic2, Monitor, Moon, RefreshCw, RotateCcw, Sparkles, Sun, Volume1, Volume2, WifiOff, Vibrate, Contrast, Layers, Wind, MessageSquareQuote, Play } from "lucide-react";
+import { BookOpen, BotOff, Captions, Clapperboard, Cpu, Info, Keyboard, KeyRound, Loader2, Mic2, Monitor, Moon, RefreshCw, RotateCcw, Sparkles, Sun, Volume1, Volume2, WifiOff, Vibrate, Contrast, Layers, Wind, MessageSquareQuote, Play } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { defaultPreferences, type OnlinePreferences } from "../../lib/online/online";
 import { QUALITY_LABELS, type Quality, type QualityChoice } from "../../lib/cinema/quality";
@@ -12,8 +12,10 @@ import { LaurelBranch } from "./icons";
 import { applyGlassAppearance, GlassButton, GlassLink, LiquidGlassSurface } from "../glass/liquid";
 import { DEFAULT_GLASS_APPEARANCE, GLASS_APPEARANCES, GLASS_CONTROLS, readGlassAppearance, type GlassAppearance } from "../../lib/glass/appearance";
 import { envSrc } from "../../lib/cinema/art";
+import { HudSettings, KeybindingSettings } from "../hud/control-settings";
+import type { ProfileId } from "../../systems/input/profiles";
 
-export type SettingsTab = "sound" | "display" | "ai" | "about";
+export type SettingsTab = "sound" | "display" | "hud" | "controls" | "ai" | "about";
 type RivalInfo = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null; offline?: OfflineSwitch };
 
 const voiceLabels: Record<VoiceStatus, string> = { checking: "Checking…", loading: "Natural voices, getting ready", neural: "Natural voices", browser: "Browser voices", unavailable: "Browser voices" };
@@ -47,7 +49,7 @@ function GlassAppearanceSettings({ solid }: { solid: boolean }) {
   }
   return <section className="gs-appearance" aria-labelledby="gs-glass-title">
     <div className="gs-appearance-head">
-      <h3 id="gs-glass-title">Glass Appearance</h3>
+      <h3 id="gs-glass-title" tabIndex={-1}>Glass Appearance</h3>
       <button type="button" className="gl-link gs-reset" onClick={() => change(DEFAULT_GLASS_APPEARANCE)}><RotateCcw size={14} />Reset to Default</button>
     </div>
     <div className="gs-glass-preview" style={{ backgroundImage: `url("${daylight ? envSrc("aeolus") : "/art/cinematic/environments/00-home.webp"}")` }} aria-label="Live glass preview">
@@ -73,6 +75,7 @@ function GlassAppearanceSettings({ solid }: { solid: boolean }) {
 type Props = {
   open: boolean;
   initialTab: SettingsTab;
+  controlProfile: ProfileId;
   onClose: () => void;
   prefs: OnlinePreferences;
   setPrefs: (update: (p: OnlinePreferences) => OnlinePreferences) => void;
@@ -108,6 +111,8 @@ type Props = {
 const NAV = [
   { id: "sound", label: "Sound & voice", icon: <Volume2 size={21} strokeWidth={1.5} /> },
   { id: "display", label: "Display", icon: <Monitor size={21} strokeWidth={1.5} /> },
+  { id: "hud", label: "Gameplay HUD", icon: <Layers size={21} strokeWidth={1.5} /> },
+  { id: "controls", label: "Controls", icon: <Keyboard size={21} strokeWidth={1.5} /> },
   { id: "ai", label: "AI & Oracle", icon: <LaurelBranch size={22} /> },
   { id: "about", label: "About", icon: <Info size={21} strokeWidth={1.5} /> },
 ] as const;
@@ -147,6 +152,11 @@ export function SettingsPanel(p: Props) {
       <nav className="gs-side"><GlassNav value={tab} items={nav} onChange={setTab} label="Settings sections" idPrefix="gs" /></nav>
       <div className="gs-panel" id="gs-panel" role="tabpanel" aria-labelledby={`gs-tab-${tab}`} key={tab}>
         <h3 className="gs-title">{NAV.find(n => n.id === tab)?.label}</h3>
+        {tab === "hud" && <HudSettings still={p.prefs.still} onStill={() => p.setPrefs(o => ({ ...o, still: !o.still }))} onGlass={() => {
+          setTab("display");
+          requestAnimationFrame(() => document.getElementById("gs-glass-title")?.focus());
+        }} />}
+        {tab === "controls" && <KeybindingSettings initialProfile={p.controlProfile} />}
 
         {tab === "sound" && <>
           <ToggleRow icon={<Volume2 size={20} strokeWidth={1.5} />} title="Master sound" tip="Turns every sound off or on. Every cue is also shown on screen." on={p.prefs.sound} onChange={p.onToggleSound} />

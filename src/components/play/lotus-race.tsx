@@ -1,4 +1,8 @@
 "use client";
+import { lotusSignal } from "../hud/gameplay-signals";
+import { pointerBinding, useControlLabels, useGameInput } from "../../systems/input/use-input";
+import type { Action } from "../../systems/input/profiles";
+import { hudSound } from "../../systems/input/hud-preferences";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Heart, Keyboard, LogOut, Pause, Play, RefreshCw, RotateCcw, Shuffle } from "lucide-react";
 import { difficultyNames, planLabel, type Difficulty, type OpponentPlan } from "../../lib/arcade/arcade";
@@ -43,6 +47,7 @@ type Props = {
   plan: OpponentPlan;
   layout: LotusLayout;
   onLeave: () => void;
+  onSettings?: () => void;
   onAudio?: (frame: AudioFrame) => void;
   /** The finished race, measured on the player's own board, for the Oracle of Delphi. */
   onTrace?: (draft: AttemptDraft) => void;
@@ -59,7 +64,6 @@ type Hud = { tenths: number; left: number; human: SideHud; ai: SideHud; you: str
 const PAD = 6;
 const BOARD_W = 15 * LOTUS_UNIT + PAD * 2;
 const BOARD_H = 11 * LOTUS_UNIT + PAD * 2;
-const KEYS: Record<string, [number, number]> = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] };
 
 const sideHud = (s: LotusState): SideHud => ({ rescued: s.rescued, hits: s.hits, carrying: s.carrying, out: s.done && !s.won && s.hits >= 3, won: s.won });
 function hudOf(r: LotusRace): Hud {
@@ -99,7 +103,7 @@ export function Lives({ hits }: { hits: number }) {
   return <span className="fs-race-lives" aria-label={`${3 - hits} of 3 lives`}>{[0, 1, 2].map(i => <Heart key={i} size={13} fill="currentColor" className={i < 3 - hits ? "full" : "empty"} />)}</span>;
 }
 
-export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeave, onAudio, onTrace, tutor, subtitles = true, still = false, onTutorial }: Props) {
+export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeave, onSettings, onAudio, onTrace, tutor, subtitles = true, still = false, onTutorial }: Props) {
   const [layout, setLayout] = useState(initialLayout);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState("");
@@ -112,7 +116,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
   const policy = useRef<LotusPolicy | null>(null);
   const ready = useRef<{ race: LotusRace; tick: number; action: number } | null>(null);
   const inflight = useRef(false);
-  const held = useRef(new Set<string>());
+
   const humanCanvas = useRef<HTMLCanvasElement>(null), aiCanvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const sprites = useFarshoreSprites(), items = useFarshoreItems();
@@ -124,6 +128,20 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
   traced.current = onTrace;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const input = useGameInput("lotus-race", {
+    context: phase === "running" ? "play" : phase === "paused" ? "pause" : phase === "countdown" ? "film" : "inactive",
+    onPadConnection: () => hudSound("click"),
+    onInterrupt: () => pause(),
+    onTutorialKey: e => { if (e.key === "Escape" && !e.repeat) { e.preventDefault(); pause(); } },
+    onAction: (action, edge) => {
+      if (edge !== "pressed") return;
+      if (action === "pause") {
+        if (phaseRef.current === "paused") resume();
+        else pause();
+      }
+    },
+  });
+  const labels = useControlLabels(input.profile);
   const lastHud = useRef("");
   const heard = useRef<LotusState | null>(null);
   // The film's demonstration race, and where the film returns: a fresh race, or the paused one.
@@ -166,7 +184,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
     ready.current = null;
     heard.current = structuredClone(race.current.human);
     recorder.current = new TrialRecorder(heard.current, { mode: "race", tactic: "Trained PPO rescuer" });
-    held.current.clear();
+    input.clear();
     setResult(null);
     setCount(3);
     setPhase("countdown");
@@ -185,7 +203,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
   const beginFilm = (next: LotusLayout, pausing = false) => {
     fromPause.current = pausing;
     filmLayout.current = next;
-    held.current.clear();
+    input.clear();
     film.reset();
     newDemo(next);
     setPhase("howto");
@@ -214,7 +232,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
 
   const pause = useCallback(() => {
     if (phaseRef.current !== "running" && phaseRef.current !== "countdown") return;
-    held.current.clear();
+    input.clear();
     audio.current?.({ cues: [], loops: {}, scene: "garden" });
     setPhase("paused");
   }, []);
@@ -322,9 +340,8 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
           action = choice.action;
           ready.current = null;
         }
-        const has = (k: string) => held.current.has(k);
-        const dx = Number(has("arrowright") || has("d")) - Number(has("arrowleft") || has("a"));
-        const dy = Number(has("arrowdown") || has("s")) - Number(has("arrowup") || has("w"));
+        const dx = input.axis("left", "right");
+        const dy = input.axis("up", "down");
         const aiBefore = r.ai.rescued;
         raceTick(r, dx || dy ? { dx: dx ? dx : 0, dy: dx ? 0 : dy } : null, action);
         if (r.ai.rescued > aiBefore) audio.current?.({ cues: [{ sound: "ting", gain: 0.55, pan: 0.6 }], loops: {}, scene: "garden" });
@@ -344,35 +361,12 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
     return () => cancelAnimationFrame(handle);
   }, [phase, decide, paint, pause]);
 
-  // Keyboard, focus and visibility.
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (document.querySelector(".a-modal")) return;
-      const k = e.key.toLowerCase();
-      if (k === "escape") { e.preventDefault(); if (phaseRef.current === "paused") resume(); else pause(); return; }
-      if (KEYS[k] && phaseRef.current === "running") { e.preventDefault(); held.current.add(k); }
-    };
-    const up = (e: KeyboardEvent) => held.current.delete(e.key.toLowerCase());
-    const hidden = () => { if (document.hidden) pause(); };
-    window.addEventListener("keydown", key);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", pause);
-    document.addEventListener("visibilitychange", hidden);
-    return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", pause);
-      document.removeEventListener("visibilitychange", hidden);
-    };
-  }, [pause]);
-
   useEffect(() => { overlay.current?.querySelector<HTMLButtonElement>("button")?.focus(); }, [phase]);
   // Repaint when the art arrives.
   useEffect(() => { paint(); }, [sprites, items, paint]);
 
-  const press = (k: string, down: boolean) => { if (down && phaseRef.current === "running") held.current.add(k); else held.current.delete(k); };
-  const pad = (k: string, label: string, icon: ReactNode) => (
-    <button aria-label={label} onPointerDown={e => { e.preventDefault(); press(k, true); }} onPointerUp={() => press(k, false)} onPointerLeave={() => press(k, false)} onPointerCancel={() => press(k, false)}>{icon}</button>
+  const pad = (action: Action, label: string, icon: ReactNode) => (
+    <button aria-label={label} {...pointerBinding(input, action)}>{icon}</button>
   );
 
   const h = hud;
@@ -380,7 +374,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
   const words = result ? describeResult(result) : null;
   const checkpoint = meta ? `${meta.label} · ${meta.steps.toLocaleString()} steps` : "";
   const veil = phase === "running" || phase === "howto" ? null : (
-    <div ref={overlay} className="fs-stage-veil fs-race-veil" role={phase === "paused" || phase === "done" || phase === "error" ? "dialog" : "status"} aria-modal={phase === "paused" || phase === "done" ? true : undefined} data-phase={phase}>
+    <div ref={overlay} className="fs-stage-veil fs-race-veil" role={phase === "paused" || phase === "done" || phase === "error" ? "dialog" : "status"} aria-modal={phase === "paused" || phase === "done" ? true : undefined} data-input-pause={phase === "paused" ? "" : undefined} data-phase={phase}>
       <div className="fs-veil-panel fs-race-panel" data-lg="frosted">
         <GlassLayers preset="frosted" />
         {phase === "loading" && <>
@@ -402,10 +396,11 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
           <p className="fs-race-small">Rival: {checkpoint}</p>
         </>}
         {phase === "paused" && <>
+          {onSettings && <button type="button" className="a-btn" onClick={onSettings}>Settings</button>}
           <span className="a-eyebrow">RACE PAUSED</span>
           <h2>Both boards are stopped</h2>
           <p>The clock, both rescuers and every guardian wait for you.</p>
-          <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={resume}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Play size={17} /><span><b>Resume</b><small>A 3-second countdown first</small></span><kbd>Esc</kbd></button>
+          <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={resume}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Play size={17} /><span><b>Resume</b><small>A 3-second countdown first</small></span><kbd>{labels("pause")}</kbd></button>
           <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={again}><GlassLayers preset="crystal" tune={MENU_GLASS} /><RotateCcw size={17} /><span><b>Race again</b></span></button>
           <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={newMaze}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Shuffle size={17} /><span><b>New garden</b></span></button>
           <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={() => beginFilm(layout, true)}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Keyboard size={17} /><span><b>How to play</b><small>Watch a demonstration</small></span></button>
@@ -439,6 +434,10 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
 
   return (
     <GameStage
+      input={input}
+      controlsActive={phase === "running"}
+      controlsStill={still}
+      signal={phase === "running" && race.current ? lotusSignal(race.current.human, difficulty) : null}
       label="Lotus-Eaters rescue race"
       overlay={phase === "howto" ? (
         <TutorialFilm
@@ -493,10 +492,10 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
           </figure>
         </div>
         <div className="fs-race-pad" aria-label="Move Odysseus">
-          {pad("arrowup", "Move up", <ArrowUp size={20} />)}
-          {pad("arrowleft", "Move left", <ArrowLeft size={20} />)}
-          {pad("arrowdown", "Move down", <ArrowDown size={20} />)}
-          {pad("arrowright", "Move right", <ArrowRight size={20} />)}
+          {pad("up", "Move up", <ArrowUp size={20} />)}
+          {pad("left", "Move left", <ArrowLeft size={20} />)}
+          {pad("down", "Move down", <ArrowDown size={20} />)}
+          {pad("right", "Move right", <ArrowRight size={20} />)}
         </div>
         <p className="sr-only" aria-live="polite">{h ? `You ${h.human.rescued} of 3. Trained AI ${h.ai.rescued} of 3.` : ""}</p>
       </div>

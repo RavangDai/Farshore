@@ -64,7 +64,7 @@ export function encounterCue(s: GameState): { title: string; detail: string; val
     if (s.id === "aeolus") {
     const g = s.gates.find(g => g.x > 110), crosswind = s.winds.some(w => w.warn <= 0 && w.x < 300 && w.x + w.len > 100);
     const title = crosswind ? "CROSSWIND · REEF AND STEER AGAINST IT" : g ? s.y > g.center + 20 ? "STEER NORTH FOR THE GATE" : s.y < g.center - 20 ? "STEER SOUTH FOR THE GATE" : "HOLD THE GOLDEN LINE" : "MAKE FOR THE HARBOUR";
-    return { title, detail: "Up and Down steer; hold Space for full sail. Ride the golden gust between the buoys for a perfect passage.", value: `${s.perfectPasses} perfect gates`, fill: Math.min(1, s.perfectPasses / 3), danger: crosswind || s.y < 50 || s.y > 350 };
+    return { title, detail: "Ride the golden gust between the buoys for a perfect passage. Ease the sail under purple crosswinds.", value: `${s.perfectPasses} perfect gates`, fill: Math.min(1, s.perfectPasses / 3), danger: crosswind || s.y < 50 || s.y > 350 };
   }
     return { title: s.lightning ? "LIGHTNING · LEAVE THE RED TIMBER" : s.row === 0 ? "CHOOSE YOUR NEXT LANDING" : "RIDE THE CURRENT", detail: s.lightning ? "The strike is locked. Hop to an unmarked timber." : "Bright driftwood bundles reward a careful detour. Three pieces repair a life at shore.", value: `${s.wood} driftwood / 3`, fill: Math.min(1, s.wood / 3), danger: !!s.lightning };
   }
@@ -73,7 +73,7 @@ export function encounterCue(s: GameState): { title: string; detail: string; val
   if (s.id === "scylla") {
     const warned = s.attacks.filter(a => !a.result && s.clock >= a.warnAt).sort((a, b) => a.hitAt - b.hitAt)[0];
     const lanes = ["HIGH", "MIDDLE", "LOW"];
-    return { title: warned ? `${lanes[warned.lane]} STRIKE COMING` : s.rowing ? "OARS IN THE WATER" : "ROW · HOLD SPACE", detail: warned ? "Move the shield to the glowing lane and release Space before it lands." : "Row between strikes; the undertow drags you back while the oars rest.", value: `Escape ${Math.round(s.escape)}%`, fill: s.escape / 100, danger: s.escape < 12 || s.hits >= 4 };
+    return { title: warned ? `${lanes[warned.lane]} STRIKE COMING` : s.rowing ? "OARS IN THE WATER" : "ROW BETWEEN STRIKES", detail: warned ? "Move the shield to the glowing lane and stop rowing before it lands." : "Row between strikes; the undertow drags you back while the oars rest.", value: `Escape ${Math.round(s.escape)}%`, fill: s.escape / 100, danger: s.escape < 12 || s.hits >= 4 };
   }
   if (s.id === "bow") {
     const turns = s.practice ? 1 : BOW.turns, value = `You ${s.score} · Antinous ${s.rivalScore}`, fill = (s.shots.length + s.rivalShots.length) / (turns * 2);

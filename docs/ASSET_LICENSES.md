@@ -1,4 +1,4 @@
-# Farshore asset licences: 3D characters and motion
+# Farshore asset licences
 
 Every 3D character and animation file shipped in `public/assets/` is listed in
 `public/assets/asset-manifest.json`, with its source packs, licence, the
@@ -19,6 +19,16 @@ if the credit is added here and shown in the game's credits. Anything marked
 "non-commercial", "personal use", "editorial" or "no redistribution", and anything
 that ships only as part of an engine's marketplace (Unity, Unreal, Fab) under a
 licence that ties it to that engine, cannot be used.
+
+## Gameplay HUD
+
+| Source | Use | Licence |
+|---|---|---|
+| [Kenney Input Prompts](https://kenney.nl/assets/input-prompts) and [pack documentation](https://kenney.nl/knowledge-base/game-assets-2d/using-input-prompts) | Fifteen Xbox and generic-stick SVGs from the [OpenGameArt archive](https://opengameart.org/sites/default/files/kenney_input-prompts_1.zip). Farshore tints the original paths with a CSS mask. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), attribution optional |
+| [Lucide](https://lucide.dev/icons/) | Keyboard, controller, mouse, touch, pin, prompt and disclosure icons through the existing `lucide-react` dependency. | [ISC, with MIT notices for inherited Feather icons](https://lucide.dev/license) |
+| Farshore | CSS keyboard keycaps, the SVG ornament, PlayStation face symbols, generic face labels, and existing synthesized interface cues. The archived Kenney pack did not include PlayStation vectors. | Project original |
+
+The fifteen locally served glyphs have source, hash and licence entries in [the asset manifest](../public/assets/asset-manifest.json). The settings preview uses the already-shipped Farshore home artwork. The HUD's native buttons and existing touch interfaces cover the use cases for the reference [Kenney Game Icons](https://kenney.nl/assets/game-icons), [UI Pack](https://kenney.nl/assets/ui-pack) and [Mobile Controls](https://kenney.nl/assets/mobile-controls). Those packs are CC0 and contribute no new runtime files.
 
 ## What ships (built 2026-12-09)
 

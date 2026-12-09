@@ -34,6 +34,7 @@ let appearance = DEFAULT_GLASS_APPEARANCE;
 export function applyGlassAppearance(next: GlassAppearance, persist = false) {
   const root = document.documentElement;
   for (const [key, value] of Object.entries(next)) root.style.setProperty(`--glass-${key}`, String(value / 100));
+  root.toggleAttribute("data-glass-unfrosted", next.frost === 0);
   const refractionChanged = next.refraction !== appearance.refraction;
   const enableLens = !!next.refraction !== !!appearance.refraction;
   appearance = next;

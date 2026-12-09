@@ -1,0 +1,74 @@
+import type { TrialId } from "../../lib/arcade/arcade.ts";
+
+export type ProfileId = TrialId | "blind-cave" | "lotus-race" | "lotus-hunt";
+export type PadControl = `b${number}` | "up" | "down" | "left" | "right";
+export type Action = "up" | "down" | "left" | "right" | "jump" | "slide" | "sail" | "rotate" | "drop" | "row" | "draw" | "steady" | "hide" | "note1" | "note2" | "note3" | "note4" | "timingEarlier" | "timingLater" | "swap" | "third" | "hunter1" | "hunter2" | "hunter3" | "pause" | "fullscreen" | "toggleControls" | "inspector";
+
+export interface Control {
+  action: Action;
+  label: string;
+  keys: readonly string[];
+  pad?: PadControl;
+  essential?: boolean;
+  fixed?: boolean;
+}
+
+interface ControlProfile {
+  title: string;
+  controls: readonly Control[];
+  pointer?: { label: string; kind: "aim" | "click" };
+  tone?: "bronze" | "lotus";
+  side?: "left" | "right";
+}
+
+const control = (action: Action, label: string, keys: string[], pad?: PadControl, essential = false): Control =>
+  ({ action, label, keys, pad, essential });
+const left = (label = "Move left") => control("left", label, ["KeyA", "ArrowLeft"], "left", true);
+const right = (label = "Move right") => control("right", label, ["KeyD", "ArrowRight"], "right", true);
+const up = (label = "Move up", extra: string[] = []) => control("up", label, ["KeyW", "ArrowUp", ...extra], "up", true);
+const down = (label = "Move down") => control("down", label, ["KeyS", "ArrowDown"], "down", true);
+const move = () => [up(), left(), down(), right()];
+const pause = control("pause", "Pause / resume", ["Escape"], "b9");
+const fullscreen = { ...control("fullscreen", "Fullscreen", ["KeyF"]), fixed: true };
+const toggle = { ...control("toggleControls", "Show or collapse controls", ["KeyH"]), fixed: true };
+export const inspectorControl = { ...control("inspector", "Cycle AI Insights", ["F3"]), fixed: true };
+const profile = (title: string, controls: Control[], options: Omit<ControlProfile, "title" | "controls"> = {}, full = true): ControlProfile =>
+  ({ title, ...options, controls: [...controls, pause, ...(full ? [fullscreen] : []), toggle] });
+
+export const profiles: Record<ProfileId, ControlProfile> = {
+  cyclops: profile("Cyclops’ Cave", [left("Shift left"), right("Shift right"),
+    control("jump", "Leap", ["Space", "KeyW", "ArrowUp"], "b0", true),
+    control("slide", "Slide", ["KeyS", "ArrowDown"], "b1", true)], { tone: "bronze", side: "left" }),
+  lotus: profile("Lotus-Eaters", move(), { tone: "lotus", side: "right" }),
+  aeolus: profile("Island of Aeolus", [up("Helm north"), down("Helm south"), control("sail", "Hold for full sail", ["Space"], "b0", true)], { side: "left" }),
+  circe: profile("Circe’s Palace", [left("Column left"), right("Column right"),
+    control("rotate", "Rotate potions", ["KeyW", "ArrowUp"], "b1", true),
+    control("drop", "Drop potions", ["Space"], "b0", true)], { pointer: { label: "Select a column", kind: "click" }, side: "left" }),
+  sirens: profile("Sirens’ Passage", [
+    control("note1", "Red string", ["KeyA", "Digit1", "Numpad1"], "b2", true),
+    control("note2", "Blue string", ["KeyS", "Digit2", "Numpad2"], "b0", true),
+    control("note3", "Green string", ["KeyD", "Digit3", "Numpad3"], "b3", true),
+    control("note4", "Gold string", ["KeyF", "Digit4", "Numpad4"], "b1", true),
+    control("timingEarlier", "Timing −10 ms", ["BracketLeft"], "b4"),
+    control("timingLater", "Timing +10 ms", ["BracketRight"], "b5"),
+  ], { pointer: { label: "Tap a string on the beat", kind: "click" }, side: "right" }, false),
+  scylla: profile("Scylla & Charybdis", [up("Raise shield"), down("Lower shield"),
+    control("row", "Hold to row", ["Space"], "b0", true)], { side: "right" }),
+  calypso: profile("Calypso’s Raft Escape", [up("Hop forward", ["Space"]), left("Hop left"), down("Hop back"), right("Hop right")], { side: "left" }),
+  bow: profile("Palace of Ithaca", [up("Aim high"), left("Aim left"), down("Aim low"), right("Aim right"),
+    control("draw", "Hold to draw · release to shoot", ["Space"], "b0", true),
+    control("steady", "Hold for fine aim", ["ShiftLeft", "ShiftRight"], "b4")], { pointer: { label: "Aim · hold click to draw", kind: "aim" }, side: "left" }),
+  "blind-cave": profile("Blind Grid Tactics", [...move(), control("hide", "Hide beneath sheep", ["Space"], "b0", true)], { tone: "bronze", pointer: { label: "Select an adjacent tile", kind: "click" } }),
+  "lotus-race": profile("Lotus Rescue Race", move(), { tone: "lotus", side: "right" }),
+  "lotus-hunt": profile("Lotus Hunt", [...move(), control("swap", "Switch hunter", ["Tab", "KeyQ"], "b2", true),
+    control("third", "Summon / dismiss hunter", ["Space"], "b0", true),
+    control("hunter1", "Select first hunter", ["Digit1", "Numpad1"]), control("hunter2", "Select second hunter", ["Digit2", "Numpad2"]),
+    control("hunter3", "Select third hunter", ["Digit3", "Numpad3"])], { tone: "lotus", side: "right" }),
+};
+
+export const directions: Partial<Record<Action, readonly [number, number]>> = {
+  up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0],
+};
+
+export const systemAction = (action: Action) =>
+  action === "pause" || action === "fullscreen" || action === "toggleControls" || action === "inspector";

@@ -184,6 +184,14 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
   // Panes refract only over a still painting (liquid.tsx setGlassScene); a moving one would redraw their lens every frame.
   useLayoutEffect(() => setGlassScene(!sceneStill && QUALITY_BUDGET[quality].drift, screen === "play" || screen === "crossing"), [sceneStill, quality, screen]);
   useLayoutEffect(() => applyGlassAppearance(readGlassAppearance()), []);
+  // The open world sends travellers here: Leon to the trials, Kallista to Delphi (`/?screen=trials|oracle`).
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("screen");
+    if (wanted !== "oracle" && wanted !== "trials") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (wanted === "oracle") setOracleFrom("title");
+    setScreen(wanted);
+  }, []);
   /** The trained rival's own description, for the briefing's honest label. */
   const [trainedMeta, setTrainedMeta] = useState<LotusModelMeta | null>(null);
   const [labTab, setLabTab] = useState<LabTab>("live");
@@ -759,7 +767,7 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
 
   let view: ReactNode = null;
   if (screen === "title" || screen === "splash") view = <MainMenu started={save.started} next={nextTrial?.id ?? null} done={doneFlags} still={sceneStill} corner={corner} headingRef={heading}
-    onContinue={continueVoyage} onNewVoyage={save.started ? confirmRestart : newVoyage} onMap={() => navigate("map")} onOracle={oracleEntry} onHowTo={() => navigate("howto")} />;
+    onContinue={continueVoyage} onNewVoyage={save.started ? confirmRestart : newVoyage} onMap={() => navigate("map")} onOracle={oracleEntry} onHowTo={() => navigate("howto")} onOpenWorld={() => window.location.assign("/open-world")} />;
   else if (screen === "intro") view = <Prologue slide={intro} still={sceneStill} corner={corner} headingRef={heading} onNext={() => (intro === 0 ? setIntro(1) : openTrial("lotus", "title"))} onSkip={() => navigate("map")} onMenu={() => navigate("title")} />;
   else if (screen === "trials") view = <TrialCarousel save={save} selected={selected} difficulty={prefs.difficulty} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onDifficulty={setDifficulty} onMap={() => navigate("map")} onMenu={() => navigate("title")} />;
   else if (screen === "map") view = <VoyageMap save={save} selected={selected} quality={quality} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onTrials={() => navigate("trials")} onMenu={() => navigate("title")} onOracle={oracleEntry} awaiting={delphi.snapshot().prophecies.filter(x => verdictFor(x, delphi.snapshot().attempts, delphi.snapshot().verdicts).status === "awaiting").length} />;

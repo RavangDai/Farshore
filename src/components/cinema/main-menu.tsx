@@ -1,6 +1,6 @@
 "use client";
 import gsap from "gsap";
-import { BookOpen, Map as MapIcon, Play } from "lucide-react";
+import { BookOpen, Compass, Map as MapIcon, Play } from "lucide-react";
 import { useLayoutEffect, useRef, type MouseEventHandler, type ReactNode, type RefObject } from "react";
 import { TRIAL_COPY } from "../../lib/cinema/scenes";
 import type { TrialId } from "../../lib/arcade/arcade";
@@ -21,6 +21,8 @@ type Props = {
   /** Absent in the online edition, which has no Oracle of Delphi. */
   onOracle?: () => void;
   onHowTo: () => void;
+  /** The open world (The Forgotten Shore), on its own route. */
+  onOpenWorld?: () => void;
 };
 
 /** The large FARSHORE mark: a trident, the name in bronze, and its ceremonial line. */
@@ -32,7 +34,7 @@ export function FarshoreMark({ tagline = "The long way home" }: { tagline?: stri
   </div>;
 }
 
-export function MainMenu({ started, next, done, still, corner, headingRef, onContinue, onNewVoyage, onMap, onOracle, onHowTo }: Props) {
+export function MainMenu({ started, next, done, still, corner, headingRef, onContinue, onNewVoyage, onMap, onOracle, onHowTo, onOpenWorld }: Props) {
   const root = useRef<HTMLElement>(null);
   const cleared = done.filter(Boolean).length;
   useLayoutEffect(() => {
@@ -64,6 +66,7 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
           <MenuAction onClick={onNewVoyage} icon={<StarIcon />}>New Voyage</MenuAction>
           <MenuAction onClick={onMap} icon={<MapIcon size={21} strokeWidth={1.3} />}>Voyage Map</MenuAction>
           {onOracle && <MenuAction onClick={onOracle} icon={<SigilGlyph size={21} />}>Oracle of Delphi</MenuAction>}
+          {onOpenWorld && <MenuAction onClick={onOpenWorld} icon={<Compass size={21} strokeWidth={1.3} />}>Open World</MenuAction>}
           <MenuAction onClick={onHowTo} icon={<BookOpen size={21} strokeWidth={1.3} />}>How to Play</MenuAction>
         </div>
       </nav>

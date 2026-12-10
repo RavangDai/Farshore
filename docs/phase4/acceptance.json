@@ -1,0 +1,831 @@
+{
+  "when": "2026-12-10T19:40:46.875Z",
+  "origin": "http://localhost:3000",
+  "passed": 84,
+  "total": 84,
+  "results": [
+    {
+      "id": "A1 boots into Ithaca",
+      "ok": true,
+      "detail": "opening"
+    },
+    {
+      "id": "A2 townspeople present (6 named, 2 merchants, citizens)",
+      "ok": true,
+      "detail": {
+        "people": 26,
+        "visible": 23,
+        "recoveries": 0,
+        "working": 22,
+        "idle": 4,
+        "navPolys": 1212,
+        "navMs": 3049,
+        "spots": 81
+      }
+    },
+    {
+      "id": "A3 fresh purse is 250 drachmae",
+      "ok": true,
+      "detail": 250
+    },
+    {
+      "id": "A4 spawn stands on the mole (not the seabed)",
+      "ok": true,
+      "detail": [
+        -8,
+        1.8,
+        -112
+      ]
+    },
+    {
+      "id": "A5 arrival step done",
+      "ok": true
+    },
+    {
+      "id": "A6 every routine spot is reachable from the harbour",
+      "ok": true,
+      "detail": "all reached"
+    },
+    {
+      "id": "B1 E speaks with Doros",
+      "ok": true
+    },
+    {
+      "id": "B2 first-meeting line and four replies",
+      "ok": true,
+      "detail": [
+        "Where am I, exactly?",
+        "Where can I find work, or coin?",
+        "Show me the lay of the town.",
+        "I'll find my own way."
+      ]
+    },
+    {
+      "id": "B3 reply leads on (coin node)",
+      "ok": true,
+      "detail": [
+        "thalia",
+        "where",
+        "bye"
+      ]
+    },
+    {
+      "id": "B4 conversation closes; met:doros recorded",
+      "ok": true
+    },
+    {
+      "id": "B5 objective: Doros",
+      "ok": true
+    },
+    {
+      "id": "B6 after the conversation, the keyboard moves the hero again",
+      "ok": true,
+      "detail": {
+        "metres": 3.68
+      }
+    },
+    {
+      "id": "C1 the agora is discovered",
+      "ok": true
+    },
+    {
+      "id": "D1 E speaks with Thalia",
+      "ok": true
+    },
+    {
+      "id": "D2 welcome offered",
+      "ok": true,
+      "detail": [
+        "take",
+        "bye"
+      ]
+    },
+    {
+      "id": "D3 allowance paid once (+100)",
+      "ok": true,
+      "detail": 350
+    },
+    {
+      "id": "D4 objective: Thalia and allowance",
+      "ok": true
+    },
+    {
+      "id": "D5 stall opens",
+      "ok": true,
+      "detail": "shop"
+    },
+    {
+      "id": "D6 buy 2 rations for 30 dr",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "drachmae": 320
+      }
+    },
+    {
+      "id": "D7 replayed request refused, nothing charged",
+      "ok": true,
+      "detail": {
+        "reason": "duplicate",
+        "drachmae": 320
+      }
+    },
+    {
+      "id": "D8 objective: bought a supply",
+      "ok": true
+    },
+    {
+      "id": "D9 impossible purchase refused, purse unchanged",
+      "ok": true,
+      "detail": "The stall has run out."
+    },
+    {
+      "id": "D10 sell one ration back (+7)",
+      "ok": true,
+      "detail": 327
+    },
+    {
+      "id": "D11 E speaks with Thalia again",
+      "ok": true
+    },
+    {
+      "id": "D12 the welcome allowance cannot be taken twice",
+      "ok": true,
+      "detail": {
+        "offered": false,
+        "before": 327,
+        "after": 327
+      }
+    },
+    {
+      "id": "E1 I opens the pack",
+      "ok": true,
+      "detail": "inventory"
+    },
+    {
+      "id": "E2 at full stamina a ration is kept (Not hungry)",
+      "ok": true,
+      "detail": {
+        "inventory": {
+          "rations": 1
+        },
+        "toasts": [
+          "Buy a supply at the market",
+          "Not hungry"
+        ]
+      }
+    },
+    {
+      "id": "E3 ledger records every exchange",
+      "ok": true,
+      "detail": [
+        "sell:rations:7",
+        "buy:rations:-30",
+        "grant:welcome-allowance:100"
+      ]
+    },
+    {
+      "id": "E4 after a sprint, eating the ration uses it",
+      "ok": true,
+      "detail": {
+        "stamina": 0.42,
+        "inventory": {}
+      }
+    },
+    {
+      "id": "F1 E speaks with Nestor",
+      "ok": true
+    },
+    {
+      "id": "F2 Nestor's line from the brief",
+      "ok": true,
+      "detail": "The sea does not forgive an unprepared captain. Let me see your vessel."
+    },
+    {
+      "id": "F3 Nestor's four replies",
+      "ok": true,
+      "detail": [
+        "Inspect my ship.",
+        "What upgrades do you offer?",
+        "Tell me about Ithaca.",
+        "Farewell."
+      ]
+    },
+    {
+      "id": "F4 inspect opens the shipyard overview",
+      "ok": true,
+      "detail": {
+        "tab": "overview",
+        "preview": null,
+        "message": null,
+        "orbit": true
+      }
+    },
+    {
+      "id": "F5 objective: Nestor and the ship",
+      "ok": true
+    },
+    {
+      "id": "F6 a preview hangs the sail on the model; cancelling charges nothing and puts the old sail back",
+      "ok": true,
+      "detail": {
+        "model": [
+          "sail-linen",
+          "sail-athena",
+          "sail-linen"
+        ],
+        "drachmae": 327,
+        "sail": "linen"
+      }
+    },
+    {
+      "id": "F7 Athena's sails bought for 100 and hoisted on the model",
+      "ok": true,
+      "detail": {
+        "sail": "athena",
+        "model": "sail-athena",
+        "drachmae": 227
+      }
+    },
+    {
+      "id": "F8 choosing an owned sail again is free",
+      "ok": true,
+      "detail": 227
+    },
+    {
+      "id": "F9 hull reinforcement fitted for 150",
+      "ok": true,
+      "detail": {
+        "upgrades": [
+          "hull-reinforcement"
+        ],
+        "drachmae": 77
+      }
+    },
+    {
+      "id": "F10 a one-time upgrade is never charged twice",
+      "ok": true,
+      "detail": 77
+    },
+    {
+      "id": "F11 an upgrade the purse cannot cover is refused, nothing charged or fitted",
+      "ok": true,
+      "detail": {
+        "drachmae": 77,
+        "upgrades": [
+          "hull-reinforcement"
+        ],
+        "message": "Not enough drachmae."
+      }
+    },
+    {
+      "id": "G1 the deck holds the player above the water",
+      "ok": true,
+      "detail": 1.56
+    },
+    {
+      "id": "G2 cargo prompt on deck",
+      "ok": true,
+      "detail": "Inspect the cargo"
+    },
+    {
+      "id": "G3 the hold opens the pack",
+      "ok": true,
+      "detail": "inventory"
+    },
+    {
+      "id": "G4 walking down the gangway puts the hero on the Long Pier",
+      "ok": true,
+      "detail": [
+        25.13,
+        1.9,
+        -111.03
+      ]
+    },
+    {
+      "id": "G5 walking up the gangway puts the hero back on the deck",
+      "ok": true,
+      "detail": [
+        29.06,
+        1.67,
+        -111.33
+      ]
+    },
+    {
+      "id": "G6 a building wall stops the hero",
+      "ok": true,
+      "detail": [
+        -43.62,
+        2.1,
+        -71
+      ]
+    },
+    {
+      "id": "H1 the temple is discovered",
+      "ok": true
+    },
+    {
+      "id": "H2 Welcome to Ithaca complete",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "H3 E speaks with Kallista",
+      "ok": true
+    },
+    {
+      "id": "H4 Kallista introduces the Oracle (and offers the way)",
+      "ok": true,
+      "detail": [
+        "go",
+        "later"
+      ]
+    },
+    {
+      "id": "I1 E speaks with Leon",
+      "ok": true
+    },
+    {
+      "id": "I2 a drill starts",
+      "ok": true,
+      "detail": {
+        "id": "marker",
+        "title": "The platform",
+        "text": "Climb the ramp and stand on the raised platform.",
+        "seconds": null,
+        "best": null,
+        "done": false
+      }
+    },
+    {
+      "id": "I3 the platform drill completes",
+      "ok": true
+    },
+    {
+      "id": "I4 the hurdle is jumped with the keyboard",
+      "ok": true,
+      "detail": {
+        "feetZ": -40.44,
+        "challenge": {
+          "id": "hurdle",
+          "title": "The hurdle",
+          "text": "Clean over the bar.",
+          "seconds": null,
+          "best": null,
+          "done": true
+        }
+      }
+    },
+    {
+      "id": "I5 the gates drill records a time",
+      "ok": true,
+      "detail": {
+        "id": "sprint",
+        "title": "The gates",
+        "text": "Four gates in 3.8 s.",
+        "seconds": 3.8,
+        "best": 3.8,
+        "done": true
+      }
+    },
+    {
+      "id": "I6 all drills done",
+      "ok": true
+    },
+    {
+      "id": "J1 E speaks with Andros",
+      "ok": true
+    },
+    {
+      "id": "J2 rest sets the tavern checkpoint",
+      "ok": true,
+      "detail": "tavern"
+    },
+    {
+      "id": "J3 a rumour is told",
+      "ok": true
+    },
+    {
+      "id": "K1 audio runs",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "id": "K2 harbour: lapping water, no market",
+      "ok": true,
+      "detail": {
+        "surf": 0.495,
+        "wind": 0.067,
+        "leaves": 0,
+        "cicadas": 0,
+        "cave": 0,
+        "fire": 0,
+        "lap": 0.32,
+        "murmur": 0,
+        "room": 0
+      }
+    },
+    {
+      "id": "K3 agora: the market murmur takes over",
+      "ok": true,
+      "detail": {
+        "surf": 0.024,
+        "wind": 0.099,
+        "leaves": 0,
+        "cicadas": 0,
+        "cave": 0,
+        "fire": 0,
+        "lap": 0.156,
+        "murmur": 0.42,
+        "room": 0
+      }
+    },
+    {
+      "id": "K4 tavern: a room, the sea muffled",
+      "ok": true,
+      "detail": {
+        "surf": 0.076,
+        "wind": 0.01,
+        "leaves": 0,
+        "cicadas": 0,
+        "cave": 0,
+        "fire": 0.203,
+        "lap": 0,
+        "murmur": 0.5,
+        "room": 0.35
+      }
+    },
+    {
+      "id": "K5 positional emitters built (fountain, hammers, saw, blades)",
+      "ok": true,
+      "detail": {
+        "total": 5,
+        "live": 5
+      }
+    },
+    {
+      "id": "K6 the beds carry real signal",
+      "ok": true,
+      "detail": [
+        0.0327,
+        0.0192,
+        0.0387,
+        0.0139
+      ]
+    },
+    {
+      "id": "K7 a conversation ducks the beds",
+      "ok": true
+    },
+    {
+      "id": "L1 purse, pack and ship survive a reload",
+      "ok": true,
+      "detail": {
+        "drachmae": 77,
+        "sail": "athena"
+      }
+    },
+    {
+      "id": "L2 objective and flags survive",
+      "ok": true
+    },
+    {
+      "id": "L3 the navigation mesh comes from the cache on a reload",
+      "ok": true,
+      "detail": 6
+    },
+    {
+      "id": "M1 travel reaches the Forgotten Shore",
+      "ok": true
+    },
+    {
+      "id": "M2 the purse travels with you",
+      "ok": true,
+      "detail": 77
+    },
+    {
+      "id": "M3 with the shore complete, the boat offers 'Travel to Ithaca'",
+      "ok": true,
+      "detail": {
+        "id": "shore.passage",
+        "label": "Travel to Ithaca"
+      }
+    },
+    {
+      "id": "M4 the boat brings you back to Ithaca, progress kept",
+      "ok": true
+    },
+    {
+      "id": "M5 after Ithaca → shore → Ithaca, the scene holds what a fresh boot holds (one canvas)",
+      "ok": true,
+      "detail": {
+        "fresh": {
+          "meshes": 534,
+          "materials": 194,
+          "textures": 351,
+          "geometries": 352,
+          "skeletons": 27,
+          "lights": 8,
+          "canvases": 1,
+          "heapMB": 374
+        },
+        "afterTrip": {
+          "meshes": 534,
+          "materials": 194,
+          "textures": 351,
+          "geometries": 352,
+          "skeletons": 27,
+          "lights": 8,
+          "canvases": 1,
+          "heapMB": 383
+        }
+      }
+    },
+    {
+      "id": "N1 the frost slider changes the shared glass and is saved",
+      "ok": true,
+      "detail": {
+        "before": "0.55",
+        "after": {
+          "css": "0.9",
+          "saved": "{\"frost\":90,\"transparency\":64,\"refraction\":64,\"reflections\":62}"
+        }
+      }
+    },
+    {
+      "id": "O1 people move between routine stops",
+      "ok": true,
+      "detail": {
+        "moved": 13,
+        "states": [
+          "working",
+          "walking",
+          "idle"
+        ]
+      }
+    },
+    {
+      "id": "O2 nobody stuck (recoveries counted)",
+      "ok": true,
+      "detail": {
+        "people": 26,
+        "visible": 26,
+        "recoveries": 0,
+        "working": 16,
+        "walking": 7,
+        "idle": 3,
+        "navPolys": 1212,
+        "navMs": 11,
+        "spots": 81
+      }
+    },
+    {
+      "id": "P1 frame time sampled in the agora (1,200 frames)",
+      "ok": true,
+      "detail": {
+        "n": 1200,
+        "median_ms": 11.2,
+        "p95_ms": 32.3,
+        "p99_ms": 34.4,
+        "fps_median": 89.3,
+        "renderer": {
+          "backend": "webgpu",
+          "preset": "medium"
+        }
+      }
+    },
+    {
+      "id": "Q1 Ithaca boots on WebGL 2",
+      "ok": true,
+      "detail": {
+        "backend": "webgl2",
+        "renderer": "Google Inc. (Intel) ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "preset": "medium",
+        "fallback": "WebGL 2 was requested."
+      }
+    },
+    {
+      "id": "Q2 E speaks with Thalia on WebGL 2",
+      "ok": true
+    },
+    {
+      "id": "Q3 a purchase works on WebGL 2",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "figs": 1
+      }
+    },
+    {
+      "id": "Q4 Nestor's shipyard opens on WebGL 2",
+      "ok": true
+    },
+    {
+      "id": "Q5 a cancelled preview charges nothing on WebGL 2",
+      "ok": true,
+      "detail": {
+        "drachmae": 71,
+        "sail": "athena"
+      }
+    },
+    {
+      "id": "Q6 frame time sampled in the agora on WebGL 2 (600 frames)",
+      "ok": true,
+      "detail": {
+        "n": 600,
+        "median_ms": 11.1,
+        "p95_ms": 22.4,
+        "fps_mean": 70.9
+      }
+    }
+  ],
+  "facts": {
+    "boot_first_s": 16.9,
+    "nav": {
+      "people": 26,
+      "visible": 23,
+      "recoveries": 0,
+      "working": 22,
+      "idle": 4,
+      "navPolys": 1212,
+      "navMs": 3049,
+      "spots": 81
+    },
+    "start_drachmae": 250,
+    "stamina_after_sprint": 0.42,
+    "ship_meshes_after": 10,
+    "audio_harbor": {
+      "state": "running",
+      "rms": 0.0327,
+      "beds": {
+        "surf": 0.495,
+        "wind": 0.067,
+        "leaves": 0,
+        "cicadas": 0,
+        "cave": 0,
+        "fire": 0,
+        "lap": 0.32,
+        "murmur": 0,
+        "room": 0
+      },
+      "emitters": {
+        "total": 5,
+        "live": 5
+      },
+      "ducked": false
+    },
+    "audio_agora": {
+      "state": "running",
+      "rms": 0.0192,
+      "beds": {
+        "surf": 0.024,
+        "wind": 0.099,
+        "leaves": 0,
+        "cicadas": 0,
+        "cave": 0,
+        "fire": 0,
+        "lap": 0.156,
+        "murmur": 0.42,
+        "room": 0
+      },
+      "emitters": {
+        "total": 5,
+        "live": 5
+      },
+      "ducked": false
+    },
+    "audio_tavern": {
+      "state": "running",
+      "rms": 0.0387,
+      "beds": {
+        "surf": 0.076,
+        "wind": 0.01,
+        "leaves": 0,
+        "cicadas": 0,
+        "cave": 0,
+        "fire": 0.203,
+        "lap": 0,
+        "murmur": 0.5,
+        "room": 0.35
+      },
+      "emitters": {
+        "total": 5,
+        "live": 5
+      },
+      "ducked": false
+    },
+    "audio_shipyard": {
+      "state": "running",
+      "rms": 0.0139,
+      "beds": {
+        "surf": 0.412,
+        "wind": 0.065,
+        "leaves": 0,
+        "cicadas": 0,
+        "cave": 0,
+        "fire": 0,
+        "lap": 0.16,
+        "murmur": 0,
+        "room": 0
+      },
+      "emitters": {
+        "total": 5,
+        "live": 5
+      },
+      "ducked": false
+    },
+    "boot_reload_s": 20.9,
+    "nav_reload": {
+      "people": 26,
+      "visible": 20,
+      "recoveries": 0,
+      "working": 22,
+      "idle": 4,
+      "navPolys": 1212,
+      "navMs": 6,
+      "spots": 81
+    },
+    "resources_fresh_boot": {
+      "meshes": 534,
+      "materials": 194,
+      "textures": 351,
+      "geometries": 352,
+      "skeletons": 27,
+      "lights": 8,
+      "canvases": 1,
+      "heapMB": 374
+    },
+    "shore_boat_before": {
+      "id": "shore.passage",
+      "kind": "travel",
+      "destination": "ithaca",
+      "afterObjective": true,
+      "label": "Travel to Ithaca",
+      "at": [
+        -14.4,
+        1.4,
+        -84.2
+      ],
+      "radius": 3,
+      "landmark": "shipwreck",
+      "repeatable": true,
+      "title": "A boat for Ithaca",
+      "text": "A fishing boat drawn up on the sand, her sail brailed to the yard. Her owner, an old man called Kreon, says he sails to Ithaca with the morning wind and has room for one more."
+    },
+    "resources_after_round_trip": {
+      "meshes": 534,
+      "materials": 194,
+      "textures": 351,
+      "geometries": 352,
+      "skeletons": 27,
+      "lights": 8,
+      "canvases": 1,
+      "heapMB": 383
+    },
+    "people_45s": {
+      "moved": 13,
+      "states": [
+        "working",
+        "walking",
+        "idle"
+      ],
+      "census": {
+        "people": 26,
+        "visible": 26,
+        "recoveries": 0,
+        "working": 16,
+        "walking": 7,
+        "idle": 3,
+        "navPolys": 1212,
+        "navMs": 11,
+        "spots": 81
+      },
+      "recoveryLog": []
+    },
+    "frames_agora": {
+      "n": 1200,
+      "median_ms": 11.2,
+      "p95_ms": 32.3,
+      "p99_ms": 34.4,
+      "fps_median": 89.3,
+      "renderer": {
+        "backend": "webgpu",
+        "preset": "medium"
+      }
+    },
+    "boot_webgl2_s": 23.8,
+    "webgl2": {
+      "backend": "webgl2",
+      "renderer": "Google Inc. (Intel) ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "preset": "medium",
+      "fallback": "WebGL 2 was requested."
+    },
+    "frames_agora_webgl2": {
+      "n": 600,
+      "median_ms": 11.1,
+      "p95_ms": 22.4,
+      "fps_mean": 70.9
+    },
+    "console_errors": []
+  }
+}

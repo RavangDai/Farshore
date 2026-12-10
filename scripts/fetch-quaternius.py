@@ -11,7 +11,9 @@ plus a `sources.json` with each file's URL, size and sha256. Nothing here is
 shipped; `scripts/build-character-assets.mjs` turns these into the GLBs under
 public/assets/.
 
-Run with:  python -I scripts/fetch-quaternius.py [--force]
+Run with:  python -I scripts/fetch-quaternius.py [--force] [pack-slug ...]
+
+Naming packs fetches only those; sources.json keeps the records of the others.
 """
 
 from __future__ import annotations
@@ -35,6 +37,8 @@ PACKS = {
     "universal-animation-library-2": "https://quaternius.itch.io/universal-animation-library-2",
     "universal-base-characters": "https://quaternius.itch.io/universal-base-characters",
     "modular-character-outfits-fantasy": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+    # The open world's vegetation and rocks (scripts/build-world-assets.mjs).
+    "stylized-nature-megakit": "https://quaternius.itch.io/stylized-nature-megakit",
 }
 
 
@@ -101,9 +105,20 @@ def fetch_pack(slug: str, page: str, force: bool) -> list[dict]:
 
 def main() -> int:
     force = "--force" in sys.argv
+    only = [a for a in sys.argv[1:] if not a.startswith("--")]
+    unknown = [a for a in only if a not in PACKS]
+    if unknown:
+        print(f"unknown pack(s): {', '.join(unknown)}; known: {', '.join(PACKS)}")
+        return 2
     OUT.mkdir(parents=True, exist_ok=True)
-    records = []
+    previous = OUT / "sources.json"
+    kept = []
+    if only and previous.exists():
+        kept = [r for r in json.loads(previous.read_text()).get("files", []) if r.get("pack") not in only]
+    records = list(kept)
     for slug, page in PACKS.items():
+        if only and slug not in only:
+            continue
         print(slug)
         records += fetch_pack(slug, page, force)
     (OUT / "sources.json").write_text(json.dumps({"licence": "CC0-1.0", "author": "Quaternius", "files": records}, indent=2))

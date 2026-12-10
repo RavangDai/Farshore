@@ -1,12 +1,720 @@
 {
   "$schema": "Farshore asset manifest v1",
-  "note": "3D characters, animation and HUD glyphs. Licences are also summarised in docs/ASSET_LICENSES.md; the painted 2D art is credited in docs/ART-CREDITS.md. Rebuild with scripts/build-character-assets.mjs.",
-  "built": "2026-12-09",
+  "note": "3D characters, animation and HUD glyphs. Licences are also summarised in docs/ASSET_LICENSES.md; the painted 2D art is credited in docs/ART-CREDITS.md. Rebuild the 3D assets with scripts/build-character-assets.mjs.",
+  "built": "2026-12-10",
   "licencesAllowed": [
     "CC0-1.0",
     "project-original"
   ],
   "assets": [
+    {
+      "id": "character.nestor",
+      "kind": "character",
+      "label": "Nestor the shipwright",
+      "url": "/assets/characters/nestor.glb",
+      "bytes": 592380,
+      "sha256": "059fb3369494384815b6873ec0f2fca11f03f39b4bf2a71fe732cacdcd85cc89",
+      "triangles": 19354,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Buzzed.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Beard.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit; the linen dyed sandy ochre, the wool darkened to tar-brown",
+        "Base head, eyes and brows; Hair_Buzzed and Hair_Beard tinted grey",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.doros",
+      "kind": "character",
+      "label": "Doros the fisherman",
+      "url": "/assets/characters/doros.glb",
+      "bytes": 727900,
+      "sha256": "8ceef25e10f94f44bb7310a10b5f5ed8468b210f84be751ca8935ca09363cd5a",
+      "triangles": 21430,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Long.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Beard.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit (second colour variant); the linen dyed faded sea-blue, the wool weathered grey",
+        "Base head, eyes and brows; Hair_Long and Hair_Beard tinted salt-grey",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.andros",
+      "kind": "character",
+      "label": "Andros the innkeeper",
+      "url": "/assets/characters/andros.glb",
+      "bytes": 590224,
+      "sha256": "8b471f0ee6d4e5bd3db8f6a65d370f473a09a1a90e6ab463b90b3ebae12c9722",
+      "triangles": 19354,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Buzzed.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Beard.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit; the linen dyed wine-red, the wool darkened",
+        "Base head, eyes and brows; Hair_Buzzed and Hair_Beard tinted black",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.leon",
+      "kind": "character",
+      "label": "Leon the training master",
+      "url": "/assets/characters/leon.glb",
+      "bytes": 820760,
+      "sha256": "04164420041d0e3848a035015d8df0a553ee7c48c0ee594173cbbb6e54a83254",
+      "triangles": 30272,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Ranger.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Buzzed.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Ranger outfit without its hood; its greens hue-shifted to crimson",
+        "Base head, eyes and brows; Hair_Buzzed tinted dark brown",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.thalia",
+      "kind": "character",
+      "label": "Thalia the merchant",
+      "url": "/assets/characters/thalia.glb",
+      "bytes": 592700,
+      "sha256": "a6a9fce79143502a434838cb3ad2f551922cb5064549b9812722e8102682a41a",
+      "triangles": 22120,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Female_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Female_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Buns.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit (female); the linen dyed madder-red, the wool saffron-brown",
+        "Female base head, eyes and brows; Hair_Buns tinted auburn",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.kallista",
+      "kind": "character",
+      "label": "Kallista the priestess",
+      "url": "/assets/characters/kallista.glb",
+      "bytes": 883560,
+      "sha256": "f9517ba1936060f70261df067743b0676c86599b053506340f4d1c00544805c1",
+      "triangles": 33004,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Female_Ranger.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Female_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Long.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Ranger outfit (linen and gold variant) without its hood; its leather bleached to temple white, gold kept",
+        "Female base head, eyes and brows; Hair_Long tinted black",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.citizen-a-lod1",
+      "kind": "character",
+      "label": "Ithacan citizen (navy)",
+      "url": "/assets/characters/citizen-a-lod1.glb",
+      "bytes": 296240,
+      "sha256": "a291949f6fe20dbdb127c896f72bb029432b50026b9ce3cbb19642d879e24c34",
+      "triangles": 9038,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_SimpleParted.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit; the linen dyed navy",
+        "Base head, eyes and brows; Hair_SimpleParted",
+        "Textures resized to 512px (colour) / 256px (other) and stored as WebP",
+        "Simplified to about 35% of the vertices (meshoptimizer)",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.citizen-b-lod1",
+      "kind": "character",
+      "label": "Ithacan citizen (olive)",
+      "url": "/assets/characters/citizen-b-lod1.glb",
+      "bytes": 300652,
+      "sha256": "cfb3b95f7ac41648b7872b4e1dbcc5841a1a9cdc92011de1dd039fd408020dfa",
+      "triangles": 9369,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Buzzed.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Beard.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit (second colour variant); the linen dyed olive",
+        "Base head, eyes and brows; Hair_Buzzed and Hair_Beard",
+        "Textures resized to 512px (colour) / 256px (other) and stored as WebP",
+        "Simplified to about 35% of the vertices (meshoptimizer)",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.citizen-c-lod1",
+      "kind": "character",
+      "label": "Ithacan citizen (turquoise)",
+      "url": "/assets/characters/citizen-c-lod1.glb",
+      "bytes": 310612,
+      "sha256": "0bad0118fbb7ec9e9ed200e32a269ae980ff50788c13f40954269f50574a2219",
+      "triangles": 9971,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Female_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Female_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Long.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit (female); the linen dyed turquoise",
+        "Female base head, eyes and brows; Hair_Long",
+        "Textures resized to 512px (colour) / 256px (other) and stored as WebP",
+        "Simplified to about 35% of the vertices (meshoptimizer)",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.citizen-d-lod1",
+      "kind": "character",
+      "label": "Ithacan citizen (crimson)",
+      "url": "/assets/characters/citizen-d-lod1.glb",
+      "bytes": 310988,
+      "sha256": "fa9cf9eab22665606844614f2e88cf5914cb8a725c29059aa229a6494a15a432",
+      "triangles": 10241,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Female_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Female_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Buns.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit (female, second colour variant); the linen dyed crimson",
+        "Female base head, eyes and brows; Hair_Buns tinted black",
+        "Textures resized to 512px (colour) / 256px (other) and stored as WebP",
+        "Simplified to about 35% of the vertices (meshoptimizer)",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.guard-lod1",
+      "kind": "character",
+      "label": "Harbour guard",
+      "url": "/assets/characters/guard-lod1.glb",
+      "bytes": 467108,
+      "sha256": "aa7c8b2a7579c02e996a840224b7e201a96266a7b8cb34fed98ae4f3231a46fb",
+      "triangles": 15248,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Ranger.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Buzzed.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Beard.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Ranger outfit (linen and gold variant) without its hood; trims hue-shifted to bronze, the linen dyed crimson",
+        "Base head, eyes and brows; Hair_Buzzed and Hair_Beard",
+        "Textures resized to 512px (colour) / 256px (other) and stored as WebP",
+        "Simplified to about 35% of the vertices (meshoptimizer)",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "animations.ithaca-motion",
+      "kind": "animations",
+      "label": "Harbor of Ithaca townspeople's motion library",
+      "url": "/assets/animations/ithaca-motion.glb",
+      "bytes": 930488,
+      "sha256": "c14c9fabf933e3dd903f39acde915d5dd0bf96e0c9d84fafab9ff3e75149939a",
+      "clips": {
+        "idle": {
+          "source": "UAL1 Idle_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "walk": {
+          "source": "UAL1 Walk_Loop",
+          "duration": 1.333,
+          "metresPerCycle": 1.346
+        },
+        "walk_formal": {
+          "source": "UAL1 Walk_Formal_Loop",
+          "duration": 1.333,
+          "metresPerCycle": 1.346
+        },
+        "walk_carry": {
+          "source": "UAL2 Walk_Carry_Loop",
+          "duration": 2,
+          "metresPerCycle": 1.346
+        },
+        "talk": {
+          "source": "UAL1 Idle_Talking_Loop",
+          "duration": 2.933,
+          "metresPerCycle": 0
+        },
+        "sit_enter": {
+          "source": "UAL1 Sitting_Enter",
+          "duration": 1.3,
+          "metresPerCycle": 0
+        },
+        "sit": {
+          "source": "UAL1 Sitting_Idle_Loop",
+          "duration": 1.667,
+          "metresPerCycle": 0
+        },
+        "sit_talk": {
+          "source": "UAL1 Sitting_Talking_Loop",
+          "duration": 2.933,
+          "metresPerCycle": 0
+        },
+        "sit_exit": {
+          "source": "UAL1 Sitting_Exit",
+          "duration": 1.033,
+          "metresPerCycle": 0
+        },
+        "kneel_work": {
+          "source": "UAL1 Fixing_Kneeling",
+          "duration": 5.2,
+          "metresPerCycle": 0
+        },
+        "chop": {
+          "source": "UAL2 TreeChopping_Loop",
+          "duration": 0.967,
+          "metresPerCycle": 0
+        },
+        "harvest": {
+          "source": "UAL2 Farm_Harvest",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "water": {
+          "source": "UAL2 Farm_Watering",
+          "duration": 3.8,
+          "metresPerCycle": 0
+        },
+        "push": {
+          "source": "UAL1 Push_Loop",
+          "duration": 2.667,
+          "metresPerCycle": 0.828
+        },
+        "open_chest": {
+          "source": "UAL2 Chest_Open",
+          "duration": 1.367,
+          "metresPerCycle": 0
+        },
+        "drink": {
+          "source": "UAL2 Consume",
+          "duration": 1.333,
+          "metresPerCycle": 0
+        },
+        "rail": {
+          "source": "UAL2 Idle_Rail_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "call": {
+          "source": "UAL2 Idle_Rail_Call",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "fold_arms": {
+          "source": "UAL2 Idle_FoldArms_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "no": {
+          "source": "UAL2 Idle_No_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "yes": {
+          "source": "UAL2 Yes",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "lantern": {
+          "source": "UAL2 Idle_Lantern_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "shield": {
+          "source": "UAL2 Idle_Shield_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "torch": {
+          "source": "UAL1 Idle_Torch_Loop",
+          "duration": 1.267,
+          "metresPerCycle": 0
+        },
+        "sword_idle": {
+          "source": "UAL1 Sword_Idle",
+          "duration": 1.667,
+          "metresPerCycle": 0
+        },
+        "sword_slash": {
+          "source": "UAL2 Sword_Regular_A",
+          "duration": 0.433,
+          "metresPerCycle": 0.854
+        },
+        "jab": {
+          "source": "UAL1 Punch_Jab",
+          "duration": 0.867,
+          "metresPerCycle": 0
+        },
+        "dance": {
+          "source": "UAL1 Dance_Loop",
+          "duration": 1,
+          "metresPerCycle": 0
+        },
+        "throw": {
+          "source": "UAL2 OverhandThrow",
+          "duration": 1.333,
+          "metresPerCycle": 0
+        },
+        "interact": {
+          "source": "UAL1 Interact",
+          "duration": 2,
+          "metresPerCycle": 0
+        },
+        "pick_up": {
+          "source": "UAL1 PickUp_Table",
+          "duration": 0.833,
+          "metresPerCycle": 0
+        }
+      },
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Universal Animation Library (Standard)",
+          "page": "https://quaternius.com/packs/universalanimationlibrary.html",
+          "download": "https://quaternius.itch.io/universal-animation-library",
+          "file": "UAL1_Standard.glb",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Animation Library 2 (Standard)",
+          "page": "https://quaternius.com/packs/universalanimationlibrary2.html",
+          "download": "https://quaternius.itch.io/universal-animation-library-2",
+          "file": "UAL2_Standard.glb",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "In-place (no root motion) versions; clips renamed to Farshore's canonical names",
+        "Retargeted to the outfit skeleton: rotations kept, bone translation/scale tracks dropped, pelvis track re-based on the character rest pose and scaled by 1.035",
+        "Redundant keyframes resampled away; meshopt-compressed"
+      ]
+    },
     {
       "id": "character.odysseus",
       "kind": "character",

@@ -1,0 +1,2302 @@
+{
+  "$schema": "Farshore world asset manifest v1",
+  "note": "The open world's runtime assets (The Forgotten Shore, the Harbor of Ithaca). Rebuild with scripts/build-world-assets.mjs; licences are summarised in docs/ASSET_LICENSES.md.",
+  "built": "2026-12-10",
+  "licencesAllowed": [
+    "CC0-1.0",
+    "MIT",
+    "project-original"
+  ],
+  "assets": [
+    {
+      "id": "texture.hero.albedo",
+      "kind": "texture",
+      "label": "Hero outfit, bronze and linen (base colour)",
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (via public/assets/characters/odysseus.glb)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Ranger/T_Ranger_3_BaseColor.png and T_Ranger_ORM.png as embedded in odysseus.glb",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Brown leather re-dyed as polished bronze (metallic), buckles and studs as gold, grey cloth as navy wool, linen brightened",
+        "Resized to 1024 px, WebP"
+      ],
+      "use": "MI_Ranger base colour on the open world's hero",
+      "url": "/assets/world/characters/hero_outfit_albedo.webp",
+      "bytes": 114242,
+      "sha256": "5ca266d8f60d66af55ec61c69e262b2d7505354623fe89c9c5d5a0964a165388",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "id": "texture.hero.orm",
+      "kind": "texture",
+      "label": "Hero outfit, bronze and linen (occlusion, roughness, metallic)",
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (via public/assets/characters/odysseus.glb)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Ranger/T_Ranger_3_BaseColor.png and T_Ranger_ORM.png as embedded in odysseus.glb",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Brown leather re-dyed as polished bronze (metallic), buckles and studs as gold, grey cloth as navy wool, linen brightened",
+        "Resized to 1024 px, WebP"
+      ],
+      "use": "MI_Ranger occlusion/roughness/metallic on the open world's hero",
+      "url": "/assets/world/characters/hero_outfit_orm.webp",
+      "bytes": 107644,
+      "sha256": "5b503297914c8aa5fbfbc6f4c16f79b8ccebee7d96b870e58b888a22c6ced6ba",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "id": "sky.hdr",
+      "kind": "hdri",
+      "label": "Image-based light (1k Radiance HDR)",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "kloofendal_48d_partly_cloudy_puresky (HDRI)",
+          "page": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+          "download": "https://api.polyhaven.com/files/kloofendal_48d_partly_cloudy_puresky",
+          "file": "kloofendal_48d_partly_cloudy_puresky",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Environment light and reflections",
+      "modifications": [
+        "Unchanged 1k .hdr"
+      ],
+      "url": "/assets/world/hdri/sky_1k.hdr",
+      "bytes": 1435119,
+      "sha256": "fd94c84997b8a3c353b62c2125a9b44e19509956986a126e472684432a02d798",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "id": "sky.panorama",
+      "kind": "sky",
+      "label": "Visible sky dome",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "kloofendal_48d_partly_cloudy_puresky (HDRI)",
+          "page": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+          "download": "https://api.polyhaven.com/files/kloofendal_48d_partly_cloudy_puresky",
+          "file": "kloofendal_48d_partly_cloudy_puresky",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "The sky above the horizon",
+      "modifications": [
+        "Poly Haven's tonemapped 8k panorama: upper half only, resized to 4096 x 1024, WebP"
+      ],
+      "url": "/assets/world/hdri/sky_upper.webp",
+      "bytes": 135116,
+      "sha256": "ffe755c132319ee46b8c0a494061613636040117e2e067499f94d8b601782b31",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "id": "model.ithaca-props",
+      "kind": "model",
+      "label": "Harbor of Ithaca: cargo, pottery, food, furniture, lamps, boats",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "wooden_crate_01 (model)",
+          "page": "https://polyhaven.com/a/wooden_crate_01",
+          "download": "https://api.polyhaven.com/files/wooden_crate_01",
+          "file": "wooden_crate_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "wooden_crate_02 (model)",
+          "page": "https://polyhaven.com/a/wooden_crate_02",
+          "download": "https://api.polyhaven.com/files/wooden_crate_02",
+          "file": "wooden_crate_02",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "Barrel_01 (model)",
+          "page": "https://polyhaven.com/a/Barrel_01",
+          "download": "https://api.polyhaven.com/files/Barrel_01",
+          "file": "Barrel_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "wine_barrel_01 (model)",
+          "page": "https://polyhaven.com/a/wine_barrel_01",
+          "download": "https://api.polyhaven.com/files/wine_barrel_01",
+          "file": "wine_barrel_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "wicker_basket_01 (model)",
+          "page": "https://polyhaven.com/a/wicker_basket_01",
+          "download": "https://api.polyhaven.com/files/wicker_basket_01",
+          "file": "wicker_basket_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "ceramic_vase_01 (model)",
+          "page": "https://polyhaven.com/a/ceramic_vase_01",
+          "download": "https://api.polyhaven.com/files/ceramic_vase_01",
+          "file": "ceramic_vase_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "ceramic_vase_02 (model)",
+          "page": "https://polyhaven.com/a/ceramic_vase_02",
+          "download": "https://api.polyhaven.com/files/ceramic_vase_02",
+          "file": "ceramic_vase_02",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "ceramic_vase_03 (model)",
+          "page": "https://polyhaven.com/a/ceramic_vase_03",
+          "download": "https://api.polyhaven.com/files/ceramic_vase_03",
+          "file": "ceramic_vase_03",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "ceramic_vase_04 (model)",
+          "page": "https://polyhaven.com/a/ceramic_vase_04",
+          "download": "https://api.polyhaven.com/files/ceramic_vase_04",
+          "file": "ceramic_vase_04",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "antique_ceramic_vase_01 (model)",
+          "page": "https://polyhaven.com/a/antique_ceramic_vase_01",
+          "download": "https://api.polyhaven.com/files/antique_ceramic_vase_01",
+          "file": "antique_ceramic_vase_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "jug_01 (model)",
+          "page": "https://polyhaven.com/a/jug_01",
+          "download": "https://api.polyhaven.com/files/jug_01",
+          "file": "jug_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "planter_pot_clay (model)",
+          "page": "https://polyhaven.com/a/planter_pot_clay",
+          "download": "https://api.polyhaven.com/files/planter_pot_clay",
+          "file": "planter_pot_clay",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "brass_pot_01 (model)",
+          "page": "https://polyhaven.com/a/brass_pot_01",
+          "download": "https://api.polyhaven.com/files/brass_pot_01",
+          "file": "brass_pot_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "brass_goblets (model)",
+          "page": "https://polyhaven.com/a/brass_goblets",
+          "download": "https://api.polyhaven.com/files/brass_goblets",
+          "file": "brass_goblets",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "brass_diya_lantern (model)",
+          "page": "https://polyhaven.com/a/brass_diya_lantern",
+          "download": "https://api.polyhaven.com/files/brass_diya_lantern",
+          "file": "brass_diya_lantern",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "vintage_oil_lamp (model)",
+          "page": "https://polyhaven.com/a/vintage_oil_lamp",
+          "download": "https://api.polyhaven.com/files/vintage_oil_lamp",
+          "file": "vintage_oil_lamp",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "food_pomegranate_01 (model)",
+          "page": "https://polyhaven.com/a/food_pomegranate_01",
+          "download": "https://api.polyhaven.com/files/food_pomegranate_01",
+          "file": "food_pomegranate_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "lemon (model)",
+          "page": "https://polyhaven.com/a/lemon",
+          "download": "https://api.polyhaven.com/files/lemon",
+          "file": "lemon",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "food_apple_01 (model)",
+          "page": "https://polyhaven.com/a/food_apple_01",
+          "download": "https://api.polyhaven.com/files/food_apple_01",
+          "file": "food_apple_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "yellow_onion (model)",
+          "page": "https://polyhaven.com/a/yellow_onion",
+          "download": "https://api.polyhaven.com/files/yellow_onion",
+          "file": "yellow_onion",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "wooden_bowl_01 (model)",
+          "page": "https://polyhaven.com/a/wooden_bowl_01",
+          "download": "https://api.polyhaven.com/files/wooden_bowl_01",
+          "file": "wooden_bowl_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "carved_wooden_plate (model)",
+          "page": "https://polyhaven.com/a/carved_wooden_plate",
+          "download": "https://api.polyhaven.com/files/carved_wooden_plate",
+          "file": "carved_wooden_plate",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "WoodenTable_01 (model)",
+          "page": "https://polyhaven.com/a/WoodenTable_01",
+          "download": "https://api.polyhaven.com/files/WoodenTable_01",
+          "file": "WoodenTable_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "wooden_stool_01 (model)",
+          "page": "https://polyhaven.com/a/wooden_stool_01",
+          "download": "https://api.polyhaven.com/files/wooden_stool_01",
+          "file": "wooden_stool_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "wooden_bucket_01 (model)",
+          "page": "https://polyhaven.com/a/wooden_bucket_01",
+          "download": "https://api.polyhaven.com/files/wooden_bucket_01",
+          "file": "wooden_bucket_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "wooden_ladder (model)",
+          "page": "https://polyhaven.com/a/wooden_ladder",
+          "download": "https://api.polyhaven.com/files/wooden_ladder",
+          "file": "wooden_ladder",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "ship_pinnace (model)",
+          "page": "https://polyhaven.com/a/ship_pinnace",
+          "download": "https://api.polyhaven.com/files/ship_pinnace",
+          "file": "ship_pinnace",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "lambis_shell (model)",
+          "page": "https://polyhaven.com/a/lambis_shell",
+          "download": "https://api.polyhaven.com/files/lambis_shell",
+          "file": "lambis_shell",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "treasure_chest (model)",
+          "page": "https://polyhaven.com/a/treasure_chest",
+          "download": "https://api.polyhaven.com/files/treasure_chest",
+          "file": "treasure_chest",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "lion_head (model)",
+          "page": "https://polyhaven.com/a/lion_head",
+          "download": "https://api.polyhaven.com/files/lion_head",
+          "file": "lion_head",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "triangles": 89388,
+      "use": "The Harbor of Ithaca's props (Phase 4)",
+      "modifications": [
+        "crate_a: wooden_crate_01 simplified from 6576 to 1630 triangles (Cargo crates on the quays and in the shipyard)",
+        "crate_b: wooden_crate_02 simplified from 5176 to 1598 triangles (Cargo crates)",
+        "barrel: Barrel_01 simplified from 2682 to 1399 triangles (Water and pitch barrels)",
+        "wine_barrel: wine_barrel_01 simplified from 10820 to 2415 triangles (The tavern's wine barrels)",
+        "basket: wicker_basket_01 simplified from 22276 to 2228 triangles (Market baskets, fish baskets)",
+        "vase_a: ceramic_vase_01 simplified from 10296 to 1500 triangles (Amphorae and market pottery)",
+        "vase_b: ceramic_vase_02 simplified from 11128 to 1500 triangles (Market pottery)",
+        "vase_c: ceramic_vase_03 simplified from 11136 to 1500 triangles (Market pottery)",
+        "vase_d: ceramic_vase_04 simplified from 9000 to 1500 triangles (Market pottery)",
+        "urn: antique_ceramic_vase_01 simplified from 9408 to 2400 triangles (Painted urns (the temple, the potter's stall))",
+        "jug: jug_01 simplified from 5770 to 1500 triangles (Jugs on tables and stalls)",
+        "planter: planter_pot_clay simplified from 3080 to 1200 triangles (Planters for herbs and bougainvillea)",
+        "brass_pot: brass_pot_01 simplified from 3760 to 1500 triangles (Bronze pots (the equipment stall, the hearth))",
+        "goblets: brass_goblets simplified from 9600 to 1500 triangles (Cups on the tavern tables)",
+        "lantern: brass_diya_lantern simplified from 12742 to 2428 triangles (Bronze lanterns on the quays)",
+        "oil_lamp: vintage_oil_lamp simplified from 7208 to 1605 triangles (Oil lamps (tavern, temple))",
+        "pomegranate: food_pomegranate_01 simplified from 8142 to 600 triangles (Fruit on the stalls)",
+        "lemon: lemon simplified from 4012 to 500 triangles (Fruit on the stalls)",
+        "apple: food_apple_01 simplified from 7012 to 500 triangles (Fruit on the stalls)",
+        "onion: yellow_onion simplified from 5444 to 500 triangles (Vegetables on the stalls)",
+        "bowl: wooden_bowl_01 simplified from 14122 to 1000 triangles (Bowls (stalls, tavern))",
+        "plate: carved_wooden_plate simplified from 2112 to 600 triangles (Plates (tavern))",
+        "table: WoodenTable_01 simplified from 952 to 952 triangles (Tables (tavern, workshops))",
+        "stool: wooden_stool_01 simplified from 10946 to 1400 triangles (Stools (tavern, market))",
+        "bucket: wooden_bucket_01 simplified from 5116 to 1198 triangles (Buckets (docks, fountain))",
+        "ladder: wooden_ladder simplified from 8492 to 1596 triangles (Ladders against the scaffolding)",
+        "rowboat: ship_pinnace simplified from 168317 to 44850 triangles (Fishing boats moored in the harbour)",
+        "shell: lambis_shell simplified from 12498 to 1200 triangles (Shells on the fish stall and the memorial)",
+        "chest: treasure_chest simplified from 103330 to 3589 triangles (The captain's chest aboard the ship)",
+        "lion_head: lion_head simplified from 47214 to 3500 triangles (The agora fountain's spout)",
+        "Skins and animations removed; joined into one GLB, one root node per model; textures resized to 512px WebP; meshopt-compressed"
+      ],
+      "url": "/assets/world/props/ithaca-props.glb",
+      "bytes": 4739144,
+      "sha256": "970e1a9d2b261029e1f82e41a44a7ac71a6c6289027868bf51b4ccbf26f1f0fe",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "id": "model.props",
+      "kind": "model",
+      "label": "Rocks, driftwood, bust, hearth stones and plants",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rock_face_01 (model)",
+          "page": "https://polyhaven.com/a/rock_face_01",
+          "download": "https://api.polyhaven.com/files/rock_face_01",
+          "file": "rock_face_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "rock_face_02 (model)",
+          "page": "https://polyhaven.com/a/rock_face_02",
+          "download": "https://api.polyhaven.com/files/rock_face_02",
+          "file": "rock_face_02",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "rock_07 (model)",
+          "page": "https://polyhaven.com/a/rock_07",
+          "download": "https://api.polyhaven.com/files/rock_07",
+          "file": "rock_07",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "rock_09 (model)",
+          "page": "https://polyhaven.com/a/rock_09",
+          "download": "https://api.polyhaven.com/files/rock_09",
+          "file": "rock_09",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "dry_branches_medium_01 (model)",
+          "page": "https://polyhaven.com/a/dry_branches_medium_01",
+          "download": "https://api.polyhaven.com/files/dry_branches_medium_01",
+          "file": "dry_branches_medium_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "marble_bust_01 (model)",
+          "page": "https://polyhaven.com/a/marble_bust_01",
+          "download": "https://api.polyhaven.com/files/marble_bust_01",
+          "file": "marble_bust_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "stone_fire_pit (model)",
+          "page": "https://polyhaven.com/a/stone_fire_pit",
+          "download": "https://api.polyhaven.com/files/stone_fire_pit",
+          "file": "stone_fire_pit",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "shrub_sorrel_01 (model)",
+          "page": "https://polyhaven.com/a/shrub_sorrel_01",
+          "download": "https://api.polyhaven.com/files/shrub_sorrel_01",
+          "file": "shrub_sorrel_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "fern_02 (model)",
+          "page": "https://polyhaven.com/a/fern_02",
+          "download": "https://api.polyhaven.com/files/fern_02",
+          "file": "fern_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "triangles": 29502,
+      "use": "Scattered props",
+      "modifications": [
+        "rock_face_01: rock_face_01 simplified from 20174 to 3200 triangles (Cliff-foot boulders)",
+        "rock_face_02: rock_face_02 simplified from 29566 to 3597 triangles (Cliff-foot boulders)",
+        "rock_07: rock_07 simplified from 14844 to 2400 triangles (Beach and path boulders)",
+        "rock_09: rock_09 simplified from 12416 to 2400 triangles (Beach and path boulders)",
+        "driftwood: dry_branches_medium_01 simplified from 16803 to 2703 triangles (Driftwood on the beach)",
+        "bust: marble_bust_01 simplified from 17456 to 5000 triangles (The olive-grove shrine's marble bust)",
+        "fire_pit: stone_fire_pit simplified from 3887 to 3887 triangles (Hearth stones under the braziers)",
+        "sorrel: shrub_sorrel_01 simplified from 3319 to 3319 triangles (Coastal ground cover)",
+        "fern: fern_02 simplified from 6232 to 2996 triangles (Cave-mouth and grove ferns)",
+        "Joined into one GLB, one root node per model; textures resized to 512px WebP; meshopt-compressed"
+      ],
+      "url": "/assets/world/props/props.glb",
+      "bytes": 1340252,
+      "sha256": "f6acd13d4075bedd93e39c22e2ff16bf92199414e3ad288c396653d9939f7248",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "id": "runtime.havok",
+      "kind": "runtime",
+      "label": "Havok Physics WebAssembly (@babylonjs/havok 1.3.14)",
+      "licence": "MIT",
+      "sources": [
+        {
+          "author": "Babylon.js / Havok",
+          "pack": "@babylonjs/havok 1.3.14",
+          "page": "https://www.npmjs.com/package/@babylonjs/havok",
+          "download": "https://registry.npmjs.org/@babylonjs/havok",
+          "file": "lib/esm/HavokPhysics.wasm",
+          "licence": "MIT"
+        }
+      ],
+      "use": "Physics, served locally so nothing loads from a CDN",
+      "modifications": [
+        "Copied unchanged from the npm package"
+      ],
+      "url": "/assets/world/runtime/HavokPhysics.wasm",
+      "bytes": 2094563,
+      "sha256": "026917766f534c156286f07975850978dabf17c42e742bbfaaebbcb2215e4e11",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "white_sandstone_blocks_02 (texture)",
+          "page": "https://polyhaven.com/a/white_sandstone_blocks_02",
+          "download": "https://api.polyhaven.com/files/white_sandstone_blocks_02",
+          "file": "white_sandstone_blocks_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Temple walls, steps, watchtower masonry",
+      "id": "texture.ashlar.albedo",
+      "label": "Temple walls, steps, watchtower masonry: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/ashlar_albedo.webp",
+      "bytes": 244504,
+      "sha256": "7e7673bd921dfac5f4f5033c41791fdf5a103395cd4be1704a4175373463501b",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "white_sandstone_blocks_02 (texture)",
+          "page": "https://polyhaven.com/a/white_sandstone_blocks_02",
+          "download": "https://api.polyhaven.com/files/white_sandstone_blocks_02",
+          "file": "white_sandstone_blocks_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Temple walls, steps, watchtower masonry",
+      "id": "texture.ashlar.arm",
+      "label": "Temple walls, steps, watchtower masonry: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/ashlar_arm.webp",
+      "bytes": 17468,
+      "sha256": "4535b872d6362ad616a10312dd6cf7d234af0c41a62d326947153c7becf8f216",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "white_sandstone_blocks_02 (texture)",
+          "page": "https://polyhaven.com/a/white_sandstone_blocks_02",
+          "download": "https://api.polyhaven.com/files/white_sandstone_blocks_02",
+          "file": "white_sandstone_blocks_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Temple walls, steps, watchtower masonry",
+      "id": "texture.ashlar.normal",
+      "label": "Temple walls, steps, watchtower masonry: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/ashlar_normal.webp",
+      "bytes": 198704,
+      "sha256": "97e52e46a3a212a090f0bbf30762744e82ad560ecdde589143311fc15fe8f7ff",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rock_face (texture)",
+          "page": "https://polyhaven.com/a/rock_face",
+          "download": "https://api.polyhaven.com/files/rock_face",
+          "file": "rock_face",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Sea-cave walls",
+      "id": "texture.cave-rock.albedo",
+      "label": "Sea-cave walls: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/cave-rock_albedo.webp",
+      "bytes": 90366,
+      "sha256": "663f24a98540974ddb9a58b7396712fd54d41cfbc7c41afc297b3e8f8e0b556f",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rock_face (texture)",
+          "page": "https://polyhaven.com/a/rock_face",
+          "download": "https://api.polyhaven.com/files/rock_face",
+          "file": "rock_face",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Sea-cave walls",
+      "id": "texture.cave-rock.arm",
+      "label": "Sea-cave walls: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/cave-rock_arm.webp",
+      "bytes": 8114,
+      "sha256": "dab091a9e768d635187dded18a28833e1de4604bcd5dd5ffc03daf2f67ceeff7",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rock_face (texture)",
+          "page": "https://polyhaven.com/a/rock_face",
+          "download": "https://api.polyhaven.com/files/rock_face",
+          "file": "rock_face",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Sea-cave walls",
+      "id": "texture.cave-rock.normal",
+      "label": "Sea-cave walls: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/cave-rock_normal.webp",
+      "bytes": 390550,
+      "sha256": "02c7e507c29fdb37d2d2146f8563dcff312e827e39ec86b54584ccd563c87ba1",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "cobblestone_large_01 (texture)",
+          "page": "https://polyhaven.com/a/cobblestone_large_01",
+          "download": "https://api.polyhaven.com/files/cobblestone_large_01",
+          "file": "cobblestone_large_01",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Ithaca's streets and squares (terrain layer)",
+      "id": "texture.cobble.albedo",
+      "label": "Ithaca's streets and squares (terrain layer): albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/cobble_albedo.webp",
+      "bytes": 250248,
+      "sha256": "42f9c350a5c628ad55c8ce611fc68a269eb8b08382f2425cebc1ccfc640b9f42",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "cobblestone_large_01 (texture)",
+          "page": "https://polyhaven.com/a/cobblestone_large_01",
+          "download": "https://api.polyhaven.com/files/cobblestone_large_01",
+          "file": "cobblestone_large_01",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Ithaca's streets and squares (terrain layer)",
+      "id": "texture.cobble.normal",
+      "label": "Ithaca's streets and squares (terrain layer): OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/cobble_normal.webp",
+      "bytes": 371236,
+      "sha256": "ed182cef8a2f3a5ecb822340d3cfe4d0827f1682d4524f5b5460e2b6af728826",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "wood_floor_deck (texture)",
+          "page": "https://polyhaven.com/a/wood_floor_deck",
+          "download": "https://api.polyhaven.com/files/wood_floor_deck",
+          "file": "wood_floor_deck",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Piers, the shipyard platforms and ship decks",
+      "id": "texture.deck.albedo",
+      "label": "Piers, the shipyard platforms and ship decks: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/deck_albedo.webp",
+      "bytes": 187656,
+      "sha256": "e76f201ba0894543db8c842537e54cc2c60f5d055422e3d0eaecea2e4b2f1adf",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "wood_floor_deck (texture)",
+          "page": "https://polyhaven.com/a/wood_floor_deck",
+          "download": "https://api.polyhaven.com/files/wood_floor_deck",
+          "file": "wood_floor_deck",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Piers, the shipyard platforms and ship decks",
+      "id": "texture.deck.arm",
+      "label": "Piers, the shipyard platforms and ship decks: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/deck_arm.webp",
+      "bytes": 16630,
+      "sha256": "ba7101fd5647eea0f7dea8d1430adfe62175352e292567867fb40b3d09f35069",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "wood_floor_deck (texture)",
+          "page": "https://polyhaven.com/a/wood_floor_deck",
+          "download": "https://api.polyhaven.com/files/wood_floor_deck",
+          "file": "wood_floor_deck",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Piers, the shipyard platforms and ship decks",
+      "id": "texture.deck.normal",
+      "label": "Piers, the shipyard platforms and ship decks: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/deck_normal.webp",
+      "bytes": 105018,
+      "sha256": "39f7616954b4bc9e4af39e256acdbde6a1b2dbaa3dfd2668af0ca22a0c5f0b6b",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rock_pitted_mossy (texture)",
+          "page": "https://polyhaven.com/a/rock_pitted_mossy",
+          "download": "https://api.polyhaven.com/files/rock_pitted_mossy",
+          "file": "rock_pitted_mossy",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Limestone cliffs and boulders (terrain layer, rocks)",
+      "id": "texture.limestone.albedo",
+      "label": "Limestone cliffs and boulders (terrain layer, rocks): albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/limestone_albedo.webp",
+      "bytes": 272678,
+      "sha256": "bdd194648c0edaf2614432ee2a0244d6d0ef8e143d5169cf41cebf28d4b336f9",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rock_pitted_mossy (texture)",
+          "page": "https://polyhaven.com/a/rock_pitted_mossy",
+          "download": "https://api.polyhaven.com/files/rock_pitted_mossy",
+          "file": "rock_pitted_mossy",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Limestone cliffs and boulders (terrain layer, rocks)",
+      "id": "texture.limestone.normal",
+      "label": "Limestone cliffs and boulders (terrain layer, rocks): OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/limestone_normal.webp",
+      "bytes": 378778,
+      "sha256": "4b7a533f4517041157b99474b9e4fc19b9df4dc8930a17f1aff5d06bc6750a28",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rough_linen (texture)",
+          "page": "https://polyhaven.com/a/rough_linen",
+          "download": "https://api.polyhaven.com/files/rough_linen",
+          "file": "rough_linen",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Sail cloth and banners",
+      "id": "texture.linen.albedo",
+      "label": "Sail cloth and banners: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 512px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/linen_albedo.webp",
+      "bytes": 11662,
+      "sha256": "42f4e356411f63a927faa5165328480ddd75c4259fd414eaddd455e793926416",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rough_linen (texture)",
+          "page": "https://polyhaven.com/a/rough_linen",
+          "download": "https://api.polyhaven.com/files/rough_linen",
+          "file": "rough_linen",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Sail cloth and banners",
+      "id": "texture.linen.arm",
+      "label": "Sail cloth and banners: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 256px; WebP"
+      ],
+      "url": "/assets/world/textures/linen_arm.webp",
+      "bytes": 5026,
+      "sha256": "115ad9bb095923eaced964be3903cc8e83f39033db3adb83c44737e4e6127f55",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rough_linen (texture)",
+          "page": "https://polyhaven.com/a/rough_linen",
+          "download": "https://api.polyhaven.com/files/rough_linen",
+          "file": "rough_linen",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Sail cloth and banners",
+      "id": "texture.linen.normal",
+      "label": "Sail cloth and banners: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/linen_normal.webp",
+      "bytes": 38474,
+      "sha256": "a48fab4b57f4a92d893182b03484652958eba4fb40d9fe4c4feb293c1b9b495e",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "marble_01 (texture)",
+          "page": "https://polyhaven.com/a/marble_01",
+          "download": "https://api.polyhaven.com/files/marble_01",
+          "file": "marble_01",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Columns, altar, statue, relic plinth",
+      "id": "texture.marble.albedo",
+      "label": "Columns, altar, statue, relic plinth: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/marble_albedo.webp",
+      "bytes": 51716,
+      "sha256": "a18a7144cb9b3e18e9766d33d79f8c9c9fa4e0f4a83394aa4db54b881828a82c",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "marble_01 (texture)",
+          "page": "https://polyhaven.com/a/marble_01",
+          "download": "https://api.polyhaven.com/files/marble_01",
+          "file": "marble_01",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Columns, altar, statue, relic plinth",
+      "id": "texture.marble.arm",
+      "label": "Columns, altar, statue, relic plinth: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/marble_arm.webp",
+      "bytes": 4824,
+      "sha256": "617caa86c6b183f8f450ab60b772042e35f3d06189ad61a20eb992ebfba07ee0",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "marble_01 (texture)",
+          "page": "https://polyhaven.com/a/marble_01",
+          "download": "https://api.polyhaven.com/files/marble_01",
+          "file": "marble_01",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Columns, altar, statue, relic plinth",
+      "id": "texture.marble.normal",
+      "label": "Columns, altar, statue, relic plinth: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/marble_normal.webp",
+      "bytes": 7878,
+      "sha256": "c8ed4beabc5cb26239d34ed3374cd3aa0e04a4054222c2eb9a7364330353ea33",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "leafy_grass (texture)",
+          "page": "https://polyhaven.com/a/leafy_grass",
+          "download": "https://api.polyhaven.com/files/leafy_grass",
+          "file": "leafy_grass",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Meadow and grove ground (terrain layer)",
+      "id": "texture.meadow.albedo",
+      "label": "Meadow and grove ground (terrain layer): albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/meadow_albedo.webp",
+      "bytes": 329280,
+      "sha256": "21fb301d5ab02a697d43718c6a7fa7f6aaaee4b7c71634820fe43c3863f5e36e",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "leafy_grass (texture)",
+          "page": "https://polyhaven.com/a/leafy_grass",
+          "download": "https://api.polyhaven.com/files/leafy_grass",
+          "file": "leafy_grass",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Meadow and grove ground (terrain layer)",
+      "id": "texture.meadow.normal",
+      "label": "Meadow and grove ground (terrain layer): OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/meadow_normal.webp",
+      "bytes": 562246,
+      "sha256": "bb293affc4d919a4add203cd6ae75a75b7ed180dda27fc38cbad12543ffa2504",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "stone_pathway (texture)",
+          "page": "https://polyhaven.com/a/stone_pathway",
+          "download": "https://api.polyhaven.com/files/stone_pathway",
+          "file": "stone_pathway",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Temple approach and grove paving",
+      "id": "texture.paving.albedo",
+      "label": "Temple approach and grove paving: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/paving_albedo.webp",
+      "bytes": 87166,
+      "sha256": "1e4368553f094c5164cee403e21176b68a04268d9bd73fcbb3ff50e89a3c46d9",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "stone_pathway (texture)",
+          "page": "https://polyhaven.com/a/stone_pathway",
+          "download": "https://api.polyhaven.com/files/stone_pathway",
+          "file": "stone_pathway",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Temple approach and grove paving",
+      "id": "texture.paving.arm",
+      "label": "Temple approach and grove paving: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/paving_arm.webp",
+      "bytes": 16738,
+      "sha256": "bb1c3895c86851f2ac2bb3018d0e884e40f37327242fd3571ff66119d7819917",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "stone_pathway (texture)",
+          "page": "https://polyhaven.com/a/stone_pathway",
+          "download": "https://api.polyhaven.com/files/stone_pathway",
+          "file": "stone_pathway",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Temple approach and grove paving",
+      "id": "texture.paving.normal",
+      "label": "Temple approach and grove paving: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/paving_normal.webp",
+      "bytes": 236688,
+      "sha256": "afdb9fc788dc24ac76ee0c417a40cb1124d79d70dfa2441da871429ade16153e",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "weathered_planks (texture)",
+          "page": "https://polyhaven.com/a/weathered_planks",
+          "download": "https://api.polyhaven.com/files/weathered_planks",
+          "file": "weathered_planks",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "The wrecked boat, debris, torch shafts",
+      "id": "texture.planks.albedo",
+      "label": "The wrecked boat, debris, torch shafts: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/planks_albedo.webp",
+      "bytes": 60234,
+      "sha256": "3e8a3d709cb425b32dbaa5c7400138921b18773c91e0ae926b88dc3942fc4a08",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "weathered_planks (texture)",
+          "page": "https://polyhaven.com/a/weathered_planks",
+          "download": "https://api.polyhaven.com/files/weathered_planks",
+          "file": "weathered_planks",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "The wrecked boat, debris, torch shafts",
+      "id": "texture.planks.arm",
+      "label": "The wrecked boat, debris, torch shafts: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/planks_arm.webp",
+      "bytes": 8692,
+      "sha256": "e93e0b968392c7e3020a038cf86adabe77489ec76ce7f0856d02276d8991784a",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "weathered_planks (texture)",
+          "page": "https://polyhaven.com/a/weathered_planks",
+          "download": "https://api.polyhaven.com/files/weathered_planks",
+          "file": "weathered_planks",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "The wrecked boat, debris, torch shafts",
+      "id": "texture.planks.normal",
+      "label": "The wrecked boat, debris, torch shafts: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/planks_normal.webp",
+      "bytes": 120576,
+      "sha256": "64f192b2d97ac76c6fca1ead5a8df21f9bfe3ff85873964a4aa739f77a48490e",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "white_plaster_rough_02 (texture)",
+          "page": "https://polyhaven.com/a/white_plaster_rough_02",
+          "download": "https://api.polyhaven.com/files/white_plaster_rough_02",
+          "file": "white_plaster_rough_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Ithaca's limewashed house walls",
+      "id": "texture.plaster.albedo",
+      "label": "Ithaca's limewashed house walls: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/plaster_albedo.webp",
+      "bytes": 293602,
+      "sha256": "805abb7e956dc627ae04560247a97c1226478fa92b3b7b262752b0fa2c9e4377",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "white_plaster_rough_02 (texture)",
+          "page": "https://polyhaven.com/a/white_plaster_rough_02",
+          "download": "https://api.polyhaven.com/files/white_plaster_rough_02",
+          "file": "white_plaster_rough_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Ithaca's limewashed house walls",
+      "id": "texture.plaster.arm",
+      "label": "Ithaca's limewashed house walls: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/plaster_arm.webp",
+      "bytes": 64936,
+      "sha256": "2112e9df9c1182ffcb90e0fbb63bf983a48707f30511537382221d0247b0fb20",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "white_plaster_rough_02 (texture)",
+          "page": "https://polyhaven.com/a/white_plaster_rough_02",
+          "download": "https://api.polyhaven.com/files/white_plaster_rough_02",
+          "file": "white_plaster_rough_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Ithaca's limewashed house walls",
+      "id": "texture.plaster.normal",
+      "label": "Ithaca's limewashed house walls: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/plaster_normal.webp",
+      "bytes": 146014,
+      "sha256": "551295dc5c1458c791c3139143c56943a2237357bfff96441e87718ee8517b52",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "seaworn_sandstone_brick (texture)",
+          "page": "https://polyhaven.com/a/seaworn_sandstone_brick",
+          "download": "https://api.polyhaven.com/files/seaworn_sandstone_brick",
+          "file": "seaworn_sandstone_brick",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Harbour quays, sea walls and terraces",
+      "id": "texture.quay.albedo",
+      "label": "Harbour quays, sea walls and terraces: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/quay_albedo.webp",
+      "bytes": 40892,
+      "sha256": "fc1c2dd4af9d656e8d52530e93f2e9acac48daee8ee409ffb5399269aee3d020",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "seaworn_sandstone_brick (texture)",
+          "page": "https://polyhaven.com/a/seaworn_sandstone_brick",
+          "download": "https://api.polyhaven.com/files/seaworn_sandstone_brick",
+          "file": "seaworn_sandstone_brick",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Harbour quays, sea walls and terraces",
+      "id": "texture.quay.arm",
+      "label": "Harbour quays, sea walls and terraces: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/quay_arm.webp",
+      "bytes": 14754,
+      "sha256": "26d77e2319f05e70f37d3443cfae6e9d2aadd10cc6c786ad2eeed35a30fa5c75",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "seaworn_sandstone_brick (texture)",
+          "page": "https://polyhaven.com/a/seaworn_sandstone_brick",
+          "download": "https://api.polyhaven.com/files/seaworn_sandstone_brick",
+          "file": "seaworn_sandstone_brick",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Harbour quays, sea walls and terraces",
+      "id": "texture.quay.normal",
+      "label": "Harbour quays, sea walls and terraces: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/quay_normal.webp",
+      "bytes": 289520,
+      "sha256": "ac42116ab7fe3d317e555ce65bdbf917617f0047b11f32b91f7fa7ce9478149d",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "clay_roof_tiles_02 (texture)",
+          "page": "https://polyhaven.com/a/clay_roof_tiles_02",
+          "download": "https://api.polyhaven.com/files/clay_roof_tiles_02",
+          "file": "clay_roof_tiles_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Ithaca's terracotta roofs",
+      "id": "texture.roof-tiles.albedo",
+      "label": "Ithaca's terracotta roofs: albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/roof-tiles_albedo.webp",
+      "bytes": 167552,
+      "sha256": "447a942925cd8ca54d32608eded83fa26cdc86319d4df6b12d4fda341191dafa",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "clay_roof_tiles_02 (texture)",
+          "page": "https://polyhaven.com/a/clay_roof_tiles_02",
+          "download": "https://api.polyhaven.com/files/clay_roof_tiles_02",
+          "file": "clay_roof_tiles_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Ithaca's terracotta roofs",
+      "id": "texture.roof-tiles.arm",
+      "label": "Ithaca's terracotta roofs: AO, roughness, metal",
+      "modifications": [
+        "1k ARM map resized to 512px; WebP"
+      ],
+      "url": "/assets/world/textures/roof-tiles_arm.webp",
+      "bytes": 23504,
+      "sha256": "a1a5951433a3fe8ff025c71bd5dfb95dff030f67d0f9b2fd31ac5ab044534aa3",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "clay_roof_tiles_02 (texture)",
+          "page": "https://polyhaven.com/a/clay_roof_tiles_02",
+          "download": "https://api.polyhaven.com/files/clay_roof_tiles_02",
+          "file": "clay_roof_tiles_02",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Ithaca's terracotta roofs",
+      "id": "texture.roof-tiles.normal",
+      "label": "Ithaca's terracotta roofs: OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/roof-tiles_normal.webp",
+      "bytes": 279848,
+      "sha256": "7bd1dc6d37a7a7faafa02eb9f2ed7146d41ad7ba9d35d3b5e3bbd81376e87c3d",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "coast_sand_01 (texture)",
+          "page": "https://polyhaven.com/a/coast_sand_01",
+          "download": "https://api.polyhaven.com/files/coast_sand_01",
+          "file": "coast_sand_01",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Beach sand (terrain layer)",
+      "id": "texture.sand.albedo",
+      "label": "Beach sand (terrain layer): albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/sand_albedo.webp",
+      "bytes": 257814,
+      "sha256": "2e230c03c32fc77fb6d2605cc3f6b0a7163a17b897a78324c34ce72322f7c09f",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "coast_sand_01 (texture)",
+          "page": "https://polyhaven.com/a/coast_sand_01",
+          "download": "https://api.polyhaven.com/files/coast_sand_01",
+          "file": "coast_sand_01",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Beach sand (terrain layer)",
+      "id": "texture.sand.normal",
+      "label": "Beach sand (terrain layer): OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/sand_normal.webp",
+      "bytes": 402412,
+      "sha256": "07793644aea6762f05d1e33908f5fa613abbc2c8b21cd5cf9c5986944a4dc772",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rocky_trail (texture)",
+          "page": "https://polyhaven.com/a/rocky_trail",
+          "download": "https://api.polyhaven.com/files/rocky_trail",
+          "file": "rocky_trail",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Footpaths (terrain layer)",
+      "id": "texture.trail.albedo",
+      "label": "Footpaths (terrain layer): albedo (roughness in alpha)",
+      "modifications": [
+        "1k JPG albedo resized to 1024px; the AO/rough/metal map's roughness channel stored as alpha; WebP"
+      ],
+      "url": "/assets/world/textures/trail_albedo.webp",
+      "bytes": 289792,
+      "sha256": "0fc462993639f0eeb6713293502fd565968d76e3b879fadd1f6ac48b1492352b",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rocky_trail (texture)",
+          "page": "https://polyhaven.com/a/rocky_trail",
+          "download": "https://api.polyhaven.com/files/rocky_trail",
+          "file": "rocky_trail",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Footpaths (terrain layer)",
+      "id": "texture.trail.normal",
+      "label": "Footpaths (terrain layer): OpenGL normal map",
+      "modifications": [
+        "1k OpenGL normal map resized to 1024px; WebP"
+      ],
+      "url": "/assets/world/textures/trail_normal.webp",
+      "bytes": 517062,
+      "sha256": "a253a3be5c890bae28563c62196c4a0c69822fcce443e49c2cc1829934b97977",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "id": "model.nature",
+      "kind": "model",
+      "label": "Olive, cypress, shrubs, grass, flowers, rocks and path stones",
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/TwistedTree_1.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/TwistedTree_2.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/TwistedTree_3.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/TwistedTree_4.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/TwistedTree_5.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Pine_3.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Pine_5.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Bush_Common.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Bush_Common_Flowers.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Grass_Wispy_Short.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Grass_Wispy_Tall.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Grass_Common_Short.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Grass_Common_Tall.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Flower_3_Group.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Flower_4_Group.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Plant_1.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Plant_7.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Fern_1.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Clover_1.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Rock_Medium_1.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Rock_Medium_2.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Rock_Medium_3.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Pebble_Round_1.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Pebble_Round_2.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Pebble_Round_3.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Pebble_Round_4.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/Pebble_Round_5.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/RockPath_Round_Small_1.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/RockPath_Round_Small_2.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/RockPath_Round_Small_3.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/RockPath_Round_Wide.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Stylized Nature MegaKit (Standard)",
+          "page": "https://quaternius.com/packs/stylizednaturemegakit.html",
+          "download": "https://quaternius.itch.io/stylized-nature-megakit",
+          "file": "glTF/RockPath_Square_Wide.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "triangles": 72864,
+      "use": "Vegetation and small rocks, drawn as thin instances; tinted at runtime toward olive, cypress and Mediterranean scrub",
+      "modifications": [
+        "32 models joined into one GLB, one root node per model",
+        "Leaves_TwistedTree_C (autumn red) converted to a grey detail map (per-pixel value, alpha kept) so the leaves are tinted olive and scrub green at runtime",
+        "Textures resized to at most 1024px WebP",
+        "Meshopt-compressed"
+      ],
+      "url": "/assets/world/vegetation/nature.glb",
+      "bytes": 2516568,
+      "sha256": "2900ab5a11105f8b91f48493c3e2a7314a2c41035e038e58c666c9a0a250eab6",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    }
+  ],
+  "downloads": [
+    {
+      "id": "coast_sand_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "leafy_grass",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "rocky_trail",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_trail/rocky_trail_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_trail/rocky_trail_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_trail/rocky_trail_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "rock_pitted_mossy",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_pitted_mossy/rock_pitted_mossy_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_pitted_mossy/rock_pitted_mossy_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_pitted_mossy/rock_pitted_mossy_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "rock_face",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "stone_pathway",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stone_pathway/stone_pathway_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stone_pathway/stone_pathway_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stone_pathway/stone_pathway_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "marble_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_01/marble_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_01/marble_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_01/marble_01_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "white_sandstone_blocks_02",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_sandstone_blocks_02/white_sandstone_blocks_02_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_sandstone_blocks_02/white_sandstone_blocks_02_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_sandstone_blocks_02/white_sandstone_blocks_02_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "weathered_planks",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "rough_linen",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "cobblestone_large_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_large_01/cobblestone_large_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_large_01/cobblestone_large_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_large_01/cobblestone_large_01_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "white_plaster_rough_02",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_02/white_plaster_rough_02_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_02/white_plaster_rough_02_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_02/white_plaster_rough_02_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "clay_roof_tiles_02",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "seaworn_sandstone_brick",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaworn_sandstone_brick/seaworn_sandstone_brick_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaworn_sandstone_brick/seaworn_sandstone_brick_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaworn_sandstone_brick/seaworn_sandstone_brick_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "wood_floor_deck",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor_deck/wood_floor_deck_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor_deck/wood_floor_deck_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor_deck/wood_floor_deck_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "wooden_crate_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_crate_01/wooden_crate_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_01/wooden_crate_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_01/wooden_crate_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_crate_01/wooden_crate_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_01/wooden_crate_01_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "wooden_crate_02",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_crate_02/wooden_crate_02_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_02/wooden_crate_02_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_02/wooden_crate_02_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_crate_02/wooden_crate_02.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_02/wooden_crate_02_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "Barrel_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Barrel_01/Barrel_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/Barrel_01/Barrel_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Barrel_01/Barrel_01_explosive_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Barrel_01/Barrel_01_explosive_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Barrel_01/Barrel_01_explosive_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "wine_barrel_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wine_barrel_01/wine_barrel_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wine_barrel_01/wine_barrel_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wine_barrel_01/wine_barrel_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wine_barrel_01/wine_barrel_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wine_barrel_01/wine_barrel_01_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "wicker_basket_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wicker_basket_01/wicker_basket_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wicker_basket_01/wicker_basket_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wicker_basket_01/wicker_basket_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wicker_basket_01/wicker_basket_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wicker_basket_01/wicker_basket_01.bin"
+      ]
+    },
+    {
+      "id": "ceramic_vase_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ceramic_vase_01/ceramic_vase_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_01/ceramic_vase_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_01/ceramic_vase_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_01/ceramic_vase_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/ceramic_vase_01/ceramic_vase_01.bin"
+      ]
+    },
+    {
+      "id": "ceramic_vase_02",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ceramic_vase_02/ceramic_vase_02_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_02/ceramic_vase_02_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_02/ceramic_vase_02_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/ceramic_vase_02/ceramic_vase_02.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_02/ceramic_vase_02_rough_1k.jpg"
+      ]
+    },
+    {
+      "id": "ceramic_vase_03",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ceramic_vase_03/ceramic_vase_03_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_03/ceramic_vase_03_rough_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_03/ceramic_vase_03_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/ceramic_vase_03/ceramic_vase_03.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_03/ceramic_vase_03_diff_1k.jpg"
+      ]
+    },
+    {
+      "id": "ceramic_vase_04",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ceramic_vase_04/ceramic_vase_04_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/ceramic_vase_04/ceramic_vase_04.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_04/ceramic_vase_04_rough_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_04/ceramic_vase_04_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ceramic_vase_04/ceramic_vase_04_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "antique_ceramic_vase_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/antique_ceramic_vase_01/antique_ceramic_vase_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/antique_ceramic_vase_01/antique_ceramic_vase_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/antique_ceramic_vase_01/antique_ceramic_vase_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/antique_ceramic_vase_01/antique_ceramic_vase_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/antique_ceramic_vase_01/antique_ceramic_vase_01_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "jug_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/jug_01/jug_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/jug_01/jug_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jug_01/jug_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jug_01/jug_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jug_01/jug_01_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "planter_pot_clay",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/planter_pot_clay/planter_pot_clay_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/planter_pot_clay/planter_pot_clay_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/planter_pot_clay/planter_pot_clay.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/planter_pot_clay/planter_pot_clay_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/planter_pot_clay/planter_pot_clay_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "brass_pot_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/brass_pot_01/brass_pot_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_pot_01/brass_pot_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/brass_pot_01/brass_pot_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_pot_01/brass_pot_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_pot_01/brass_pot_01_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "brass_goblets",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/brass_goblets/brass_goblets_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_goblets/brass_goblet_03_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_goblets/brass_goblet_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_goblets/brass_goblet_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_goblets/brass_goblet_02_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/brass_goblets/brass_goblets.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_goblets/brass_goblet_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_goblets/brass_goblet_03_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_goblets/brass_goblet_02_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_goblets/brass_goblet_02_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_goblets/brass_goblet_03_diff_1k.jpg"
+      ]
+    },
+    {
+      "id": "brass_diya_lantern",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/brass_diya_lantern/brass_diya_lantern_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_diya_lantern/brass_diya_lantern_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_diya_lantern/brass_diya_lantern_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/brass_diya_lantern/brass_diya_lantern.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/brass_diya_lantern/brass_diya_lantern_diff_1k.jpg"
+      ]
+    },
+    {
+      "id": "vintage_oil_lamp",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_oil_lamp/vintage_oil_lamp_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_oil_lamp/vintage_oil_lamp_glass_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_oil_lamp/vintage_oil_lamp_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_oil_lamp/vintage_oil_lamp_flame_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_oil_lamp/vintage_oil_lamp_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/vintage_oil_lamp/vintage_oil_lamp.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_oil_lamp/vintage_oil_lamp_glass_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_oil_lamp/vintage_oil_lamp_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_oil_lamp/vintage_oil_lamp_glass_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "food_pomegranate_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_pomegranate_01/food_pomegranate_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_pomegranate_01/food_pomegranate_01_rough_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_pomegranate_01/food_pomegranate_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/food_pomegranate_01/food_pomegranate_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_pomegranate_01/food_pomegranate_01_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "lemon",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lemon/lemon_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lemon/lemon_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lemon/lemon_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lemon/lemon_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/lemon/lemon.bin"
+      ]
+    },
+    {
+      "id": "food_apple_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_apple_01/food_apple_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_apple_01/food_apple_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/food_apple_01/food_apple_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_apple_01/food_apple_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_apple_01/food_apple_01_rough_1k.jpg"
+      ]
+    },
+    {
+      "id": "yellow_onion",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/yellow_onion/yellow_onion_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/yellow_onion/yellow_onion_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/yellow_onion/yellow_onion_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/yellow_onion/yellow_onion_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/yellow_onion/yellow_onion.bin"
+      ]
+    },
+    {
+      "id": "wooden_bowl_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_bowl_01/wooden_bowl_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_bowl_01/wooden_bowl_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_bowl_01/wooden_bowl_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_bowl_01/wooden_bowl_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_bowl_01/wooden_bowl_01_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "carved_wooden_plate",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/carved_wooden_plate/carved_wooden_plate_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/carved_wooden_plate/carved_wooden_plate_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/carved_wooden_plate/carved_wooden_plate_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/carved_wooden_plate/carved_wooden_plate_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/carved_wooden_plate/carved_wooden_plate.bin"
+      ]
+    },
+    {
+      "id": "WoodenTable_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/WoodenTable_01/WoodenTable_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/WoodenTable_01/WoodenTable_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/WoodenTable_01/WoodenTable_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/WoodenTable_01/WoodenTable_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/WoodenTable_01/WoodenTable_01_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "wooden_stool_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_stool_01/wooden_stool_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_01/wooden_stool_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_01/wooden_stool_01_rough_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_stool_01/wooden_stool_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_01/wooden_stool_01_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "wooden_bucket_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_bucket_01/wooden_bucket_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_bucket_01/wooden_bucket_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_bucket_01/wooden_bucket_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_bucket_01/wooden_bucket_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_bucket_01/wooden_bucket_01_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "wooden_ladder",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_ladder/wooden_ladder_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_ladder/wooden_ladder_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_ladder/wooden_ladder_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_ladder/wooden_ladder_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/wooden_ladder/wooden_ladder.bin"
+      ]
+    },
+    {
+      "id": "ship_pinnace",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ship_pinnace/ship_pinnace_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_rigging_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_sails_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_deck_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_aft_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_rigging_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_details_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_deck_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_rigging_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_interior_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/ship_pinnace/ship_pinnace.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_hull_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_hull_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_sails_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_hull_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_interior_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_interior_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_aft_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_deck_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_sails_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_details_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_aft_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ship_pinnace/ship_pinnace_details_diff_1k.jpg"
+      ]
+    },
+    {
+      "id": "lambis_shell",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lambis_shell/lambis_shell_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/lambis_shell/lambis_shell.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lambis_shell/lambis_shell_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lambis_shell/lambis_shell_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lambis_shell/lambis_shell_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "treasure_chest",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/treasure_chest/treasure_chest_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/treasure_chest/treasure_chest_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/treasure_chest/treasure_chest_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/treasure_chest/treasure_chest_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/treasure_chest/treasure_chest.bin"
+      ]
+    },
+    {
+      "id": "lion_head",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lion_head/lion_head_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lion_head/lion_head_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lion_head/lion_head_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lion_head/lion_head_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/lion_head/lion_head.bin"
+      ]
+    },
+    {
+      "id": "kloofendal_48d_partly_cloudy_puresky",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr",
+        "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/kloofendal_48d_partly_cloudy_puresky.jpg"
+      ]
+    },
+    {
+      "id": "rock_face_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_face_01/rock_face_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_01/rock_face_01.bin"
+      ]
+    },
+    {
+      "id": "rock_face_02",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_face_02/rock_face_02_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_02/rock_face_02.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_diff_1k.jpg"
+      ]
+    },
+    {
+      "id": "rock_07",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_07/rock_07_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_07/rock_07.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_07/rock_07_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_07/rock_07_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_07/rock_07_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "rock_09",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_09/rock_09_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_09/rock_09_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_09/rock_09_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_09/rock_09_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_09/rock_09.bin"
+      ]
+    },
+    {
+      "id": "dry_branches_medium_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dry_branches_medium_01/dry_branches_medium_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dry_branches_medium_01/dry_branches_medium_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dry_branches_medium_01/dry_branches_medium_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dry_branches_medium_01/dry_branches_medium_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dry_branches_medium_01/dry_branches_medium_01.bin"
+      ]
+    },
+    {
+      "id": "marble_bust_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/marble_bust_01/marble_bust_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/marble_bust_01/marble_bust_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/marble_bust_01/marble_bust_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/marble_bust_01/marble_bust_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/marble_bust_01/marble_bust_01_rough_1k.jpg"
+      ]
+    },
+    {
+      "id": "stone_fire_pit",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/stone_fire_pit/stone_fire_pit_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/stone_fire_pit/stone_fire_pit.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stone_fire_pit/stone_fire_pit_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stone_fire_pit/stone_fire_pit_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stone_fire_pit/stone_fire_pit_arm_1k.jpg"
+      ]
+    },
+    {
+      "id": "shrub_sorrel_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_sorrel_01/shrub_sorrel_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_sorrel_01/shrub_sorrel_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/shrub_sorrel_01/shrub_sorrel_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_sorrel_01/shrub_sorrel_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_sorrel_01/shrub_sorrel_01_diff_1k.jpg"
+      ]
+    },
+    {
+      "id": "fern_02",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin"
+      ]
+    }
+  ]
+}

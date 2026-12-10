@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, BotOff, Captions, Clapperboard, Cpu, Info, Keyboard, KeyRound, Loader2, Mic2, Monitor, Moon, RefreshCw, RotateCcw, Sparkles, Sun, Volume1, Volume2, WifiOff, Vibrate, Contrast, Layers, Wind, MessageSquareQuote, Play } from "lucide-react";
+import { ArrowUpDown, Camera, Mouse, BookOpen, BotOff, Captions, Clapperboard, Cpu, Info, Keyboard, KeyRound, Loader2, Mic2, Monitor, Moon, RefreshCw, RotateCcw, Sparkles, Sun, Volume1, Volume2, WifiOff, Vibrate, Contrast, Layers, Wind, MessageSquareQuote, Play } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { defaultPreferences, type OnlinePreferences } from "../../lib/online/online";
 import { QUALITY_LABELS, type Quality, type QualityChoice } from "../../lib/cinema/quality";
@@ -14,6 +14,8 @@ import { DEFAULT_GLASS_APPEARANCE, GLASS_APPEARANCES, GLASS_CONTROLS, readGlassA
 import { envSrc } from "../../lib/cinema/art";
 import { HudSettings, KeybindingSettings } from "../hud/control-settings";
 import type { ProfileId } from "../../systems/input/profiles";
+import { useWorldPreferences } from "../open-world/pause-menu";
+import { PRESET_LABELS, writeWorldPreferences, type PresetChoice } from "../../engine/world/settings/world-preferences";
 
 export type SettingsTab = "sound" | "display" | "hud" | "controls" | "ai" | "about";
 type RivalInfo = { status: "checking" | "online" | "offline"; message: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null; offline?: OfflineSwitch };
@@ -36,6 +38,23 @@ function ToggleRow({ icon, title, tip, on, onChange, disabled, sub }: { icon: Re
 }
 function Level({ title, value, onChange, step, disabled }: { title: string; value: number; onChange: (v: number) => void; step?: number; disabled?: boolean }) {
   return <div className="gs-level" data-off={disabled || undefined}><span className="gs-row-icon" aria-hidden="true">{value > 0.5 ? <Volume2 size={18} strokeWidth={1.5} /> : <Volume1 size={18} strokeWidth={1.5} />}</span><span className="gs-level-name">{title}</span><Range value={value} onChange={onChange} label={`${title} volume`} step={step} /><output>{Math.round(value * 100)}%</output></div>;
+}
+
+/** The open world's own settings (shared with its pause menu; stored apart from the arcade's). */
+function OpenWorldSettings() {
+  const w = useWorldPreferences();
+  const presets: PresetChoice[] = ["auto", "low", "medium", "high", "cinematic"];
+  return <>
+    <div className="gs-stack">
+      <span className="gs-label">Open world: graphics<InfoTip text="For The Forgotten Shore. Low and Medium suit integrated graphics; High and Cinematic add ambient occlusion, more and sharper shadow cascades, higher resolution and denser grass. Grass, particle and sea detail change when the island next loads. Automatic picks one for this device." /></span>
+      <Segmented label="Open world graphics" value={w.preset} onChange={v => writeWorldPreferences({ preset: v })} options={presets.map(q => ({ id: q, label: PRESET_LABELS[q] }))} />
+    </div>
+    <div className="gs-mixer">
+      <div className="gs-level"><span className="gs-row-icon" aria-hidden="true"><Mouse size={18} strokeWidth={1.5} /></span><span className="gs-level-name">Look speed</span><Range value={(w.sensitivity - 0.3) / 2.7} step={1 / 27} label="Open world look sensitivity" onChange={v => writeWorldPreferences({ sensitivity: Math.round((0.3 + v * 2.7) * 10) / 10 })} /><output>{w.sensitivity.toFixed(1)}×</output></div>
+      <div className="gs-level"><span className="gs-row-icon" aria-hidden="true"><Camera size={18} strokeWidth={1.5} /></span><span className="gs-level-name">Camera distance</span><Range value={(w.distance - 2.5) / 3.5} step={1 / 35} label="Open world camera distance" onChange={v => writeWorldPreferences({ distance: Math.round((2.5 + v * 3.5) * 10) / 10 })} /><output>{w.distance.toFixed(1)} m</output></div>
+    </div>
+    <ToggleRow icon={<ArrowUpDown size={19} strokeWidth={1.5} />} title="Invert vertical look" tip="Open world only: moving the mouse up looks down." on={w.invertY} onChange={() => writeWorldPreferences({ invertY: !w.invertY })} />
+  </>;
 }
 
 const APPEARANCE_CONTROLS = Object.entries(GLASS_CONTROLS) as [keyof GlassAppearance, string][];
@@ -193,6 +212,7 @@ export function SettingsPanel(p: Props) {
           <ToggleRow icon={<Vibrate size={19} strokeWidth={1.5} />} title="Camera shake" tip="Screen movement on heavy impacts." on={p.prefs.shake} onChange={() => p.setPrefs(o => ({ ...o, shake: !o.shake }))} />
           <ToggleRow icon={<Layers size={19} strokeWidth={1.5} />} title="Reduce transparency" tip={`Solid panels instead of see-through glass.${p.systemSolid ? " Your device asks for reduced transparency (on Windows: Transparency effects is off); turn this off to see the glass anyway." : ""}`} on={p.solidGlass} onChange={() => p.onSolidGlass(!p.solidGlass)} />
           <ToggleRow icon={<Contrast size={19} strokeWidth={1.5} />} title="High contrast" tip="Brighter text and more solid panels." on={p.prefs.contrast} onChange={() => p.setPrefs(o => ({ ...o, contrast: !o.contrast }))} />
+          <OpenWorldSettings />
           {p.showcase && <Row icon={<Clapperboard size={19} strokeWidth={1.5} />} title="Showcase films" tip="Watch Odysseus sail on to the next trial, or the Oracle’s key open a gate. Your voyage is unchanged.">{p.showcase}</Row>}
         </>}
 

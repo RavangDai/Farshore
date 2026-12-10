@@ -1,0 +1,69 @@
+{
+  "at": "2026-12-10T18:57:07.482Z",
+  "results": [
+    {
+      "trial": "cyclops",
+      "ok": true,
+      "canvases": 3,
+      "live": true,
+      "preparedMs": 2,
+      "errors": []
+    },
+    {
+      "trial": "circe",
+      "ok": true,
+      "canvases": 1,
+      "live": true,
+      "preparedMs": 2,
+      "errors": []
+    },
+    {
+      "trial": "sirens",
+      "ok": true,
+      "canvases": 1,
+      "live": true,
+      "preparedMs": 6,
+      "errors": []
+    },
+    {
+      "trial": "scylla",
+      "ok": true,
+      "canvases": 2,
+      "live": true,
+      "preparedMs": 19,
+      "errors": []
+    },
+    {
+      "trial": "bow",
+      "ok": true,
+      "canvases": 2,
+      "live": true,
+      "preparedMs": 55,
+      "errors": []
+    },
+    {
+      "trial": "lotus",
+      "ok": true,
+      "canvases": 1,
+      "live": true,
+      "preparedMs": 1183,
+      "errors": []
+    },
+    {
+      "trial": "aeolus",
+      "ok": true,
+      "canvases": 1,
+      "live": true,
+      "preparedMs": 1,
+      "errors": []
+    },
+    {
+      "trial": "calypso",
+      "ok": true,
+      "canvases": 1,
+      "live": true,
+      "preparedMs": 2,
+      "errors": []
+    }
+  ]
+}

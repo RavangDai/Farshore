@@ -28,6 +28,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { compactPrimitive, copyToDocument, dedup, meshopt, prune, resample, simplify, textureCompress, unpartition, weld } from "@gltf-transform/functions";
@@ -74,6 +75,7 @@ const FILES = {
   ual1RM: packFile("ual1", "Unreal-Godot/UAL1_Standard_RM.glb"),
   ual2RM: packFile("ual2", "Unreal-Godot/UAL2_Standard_RM.glb"),
   baseMale: packFile("base", "Base Characters/Godot - UE/Superhero_Male_FullBody.gltf"),
+  baseFemale: packFile("base", "Base Characters/Godot - UE/Superhero_Female_FullBody.gltf"),
   hair: name => packFile("base", `Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/${name}.gltf`),
   outfit: name => packFile("outfits", `Exports/glTF (Godot-Unreal)/Outfits/${name}.gltf`),
   outfitTexture: rel => packFile("outfits", `Textures/${rel}`),
@@ -170,6 +172,133 @@ const LODS = [
   { suffix: "", baseColor: 1024, other: 512, ratio: 1 },
   { suffix: "-lod1", baseColor: 512, other: 256, ratio: 0.35 },
 ];
+
+/**
+ * The Harbor of Ithaca's townspeople (Phase 4): their own clip library, so the
+ * trials' farshore-motion.glb stays exactly as it is. Canonical name -> source.
+ */
+export const ITHACA_CLIPS = {
+  idle: ["ual1", "Idle_Loop"],
+  walk: ["ual1", "Walk_Loop"],
+  walk_formal: ["ual1", "Walk_Formal_Loop"],
+  walk_carry: ["ual2", "Walk_Carry_Loop"],
+  talk: ["ual1", "Idle_Talking_Loop"],
+  sit_enter: ["ual1", "Sitting_Enter"],
+  sit: ["ual1", "Sitting_Idle_Loop"],
+  sit_talk: ["ual1", "Sitting_Talking_Loop"],
+  sit_exit: ["ual1", "Sitting_Exit"],
+  kneel_work: ["ual1", "Fixing_Kneeling"],
+  chop: ["ual2", "TreeChopping_Loop"],
+  harvest: ["ual2", "Farm_Harvest"],
+  water: ["ual2", "Farm_Watering"],
+  push: ["ual1", "Push_Loop"],
+  open_chest: ["ual2", "Chest_Open"],
+  drink: ["ual2", "Consume"],
+  rail: ["ual2", "Idle_Rail_Loop"],
+  call: ["ual2", "Idle_Rail_Call"],
+  fold_arms: ["ual2", "Idle_FoldArms_Loop"],
+  no: ["ual2", "Idle_No_Loop"],
+  yes: ["ual2", "Yes"],
+  lantern: ["ual2", "Idle_Lantern_Loop"],
+  shield: ["ual2", "Idle_Shield_Loop"],
+  torch: ["ual1", "Idle_Torch_Loop"],
+  sword_idle: ["ual1", "Sword_Idle"],
+  sword_slash: ["ual2", "Sword_Regular_A"],
+  jab: ["ual1", "Punch_Jab"],
+  dance: ["ual1", "Dance_Loop"],
+  throw: ["ual2", "OverhandThrow"],
+  interact: ["ual1", "Interact"],
+  pick_up: ["ual1", "PickUp_Table"],
+};
+
+const PEASANT_2 = { material: "MI_Peasant", file: "Peasant/T_Peasant_2_BaseColor.png" };
+const RANGER_3 = { material: "MI_Ranger", file: "Ranger/T_Ranger_3_BaseColor.png" };
+/** Dye the pale linen (light, unsaturated) to a cloth colour, keeping its folds; leather stays. */
+const linen = (tint, amount = 0.92) => ({ s: [0, 0.42], v: [0.5, 1], tint, amount });
+/** Dye the mid-brown wool (trousers, cloaks) toward a colour. */
+const wool = (tint, amount = 0.7) => ({ h: [0, 50], s: [0.25, 1], v: [0.18, 0.5], tint, amount });
+const male = (hair) => [
+  { pack: "base", file: FILES.baseMale, nodes: ["SuperHero_Male"], headOnly: true },
+  { pack: "base", file: FILES.baseMale, nodes: ["Eyes", "Eyebrows"] },
+  ...hair.map(h => ({ pack: "base", file: FILES.hair(h), nodes: null })),
+];
+const female = (hair) => [
+  { pack: "base", file: FILES.baseFemale, nodes: ["Superhero_Female"], headOnly: true },
+  { pack: "base", file: FILES.baseFemale, nodes: ["Eyes", "Eyebrows"] },
+  ...hair.map(h => ({ pack: "base", file: FILES.hair(h), nodes: null })),
+];
+const FULL_ONLY = [LODS[0]];
+const LOD1_ONLY = [LODS[1]];
+
+export const ITHACA_CHARACTERS = {
+  nestor: {
+    label: "Nestor the shipwright", outfit: "Male_Peasant", drop: [], lods: FULL_ONLY,
+    dye: [linen([0.78, 0.66, 0.46]), wool([0.32, 0.22, 0.14], 0.5)], hair: [0.62, 0.6, 0.57],
+    parts: male(["Hair_Buzzed", "Hair_Beard"]),
+    modifications: ["Peasant outfit; the linen dyed sandy ochre, the wool darkened to tar-brown", "Base head, eyes and brows; Hair_Buzzed and Hair_Beard tinted grey"],
+  },
+  doros: {
+    label: "Doros the fisherman", outfit: "Male_Peasant", drop: [], lods: FULL_ONLY, baseColor: PEASANT_2,
+    dye: [linen([0.36, 0.5, 0.6]), wool([0.24, 0.27, 0.3], 0.55)], hair: [0.36, 0.34, 0.32],
+    parts: male(["Hair_Long", "Hair_Beard"]),
+    modifications: ["Peasant outfit (second colour variant); the linen dyed faded sea-blue, the wool weathered grey", "Base head, eyes and brows; Hair_Long and Hair_Beard tinted salt-grey"],
+  },
+  andros: {
+    label: "Andros the innkeeper", outfit: "Male_Peasant", drop: [], lods: FULL_ONLY,
+    dye: [linen([0.55, 0.16, 0.18]), wool([0.2, 0.13, 0.1], 0.45)], hair: [0.06, 0.05, 0.05],
+    parts: male(["Hair_Buzzed", "Hair_Beard"]),
+    modifications: ["Peasant outfit; the linen dyed wine-red, the wool darkened", "Base head, eyes and brows; Hair_Buzzed and Hair_Beard tinted black"],
+  },
+  leon: {
+    label: "Leon the training master", outfit: "Male_Ranger", drop: ["Male_Ranger_Head_Hood"], lods: FULL_ONLY,
+    recolor: { material: "MI_Ranger", hue: 356, from: [70, 170], sat: 0.9, val: 0.78 }, hair: [0.11, 0.08, 0.06],
+    parts: male(["Hair_Buzzed"]),
+    modifications: ["Ranger outfit without its hood; its greens hue-shifted to crimson", "Base head, eyes and brows; Hair_Buzzed tinted dark brown"],
+  },
+  thalia: {
+    label: "Thalia the merchant", outfit: "Female_Peasant", drop: [], lods: FULL_ONLY,
+    dye: [linen([0.74, 0.29, 0.22]), wool([0.55, 0.36, 0.12], 0.6)], hair: [0.36, 0.14, 0.07],
+    parts: female(["Hair_Buns"]),
+    modifications: ["Peasant outfit (female); the linen dyed madder-red, the wool saffron-brown", "Female base head, eyes and brows; Hair_Buns tinted auburn"],
+  },
+  kallista: {
+    label: "Kallista the priestess", outfit: "Female_Ranger", drop: ["Female_Ranger_Head_Hood"], lods: FULL_ONLY, baseColor: RANGER_3,
+    dye: [{ h: [0, 50], s: [0.25, 1], v: [0.12, 0.6], tint: [0.86, 0.84, 0.78], amount: 0.75 }, linen([0.95, 0.94, 0.9], 0.6)], hair: [0.05, 0.04, 0.04],
+    parts: female(["Hair_Long"]),
+    modifications: ["Ranger outfit (linen and gold variant) without its hood; its leather bleached to temple white, gold kept", "Female base head, eyes and brows; Hair_Long tinted black"],
+  },
+  "citizen-a": {
+    label: "Ithacan citizen (navy)", outfit: "Male_Peasant", drop: [], lods: LOD1_ONLY,
+    dye: [linen([0.2, 0.27, 0.42])], hair: [0.25, 0.16, 0.09],
+    parts: male(["Hair_SimpleParted"]),
+    modifications: ["Peasant outfit; the linen dyed navy", "Base head, eyes and brows; Hair_SimpleParted"],
+  },
+  "citizen-b": {
+    label: "Ithacan citizen (olive)", outfit: "Male_Peasant", drop: [], lods: LOD1_ONLY, baseColor: PEASANT_2,
+    dye: [linen([0.48, 0.47, 0.28])], hair: [0.3, 0.26, 0.22],
+    parts: male(["Hair_Buzzed", "Hair_Beard"]),
+    modifications: ["Peasant outfit (second colour variant); the linen dyed olive", "Base head, eyes and brows; Hair_Buzzed and Hair_Beard"],
+  },
+  "citizen-c": {
+    label: "Ithacan citizen (turquoise)", outfit: "Female_Peasant", drop: [], lods: LOD1_ONLY,
+    dye: [linen([0.24, 0.5, 0.48])], hair: [0.22, 0.13, 0.07],
+    parts: female(["Hair_Long"]),
+    modifications: ["Peasant outfit (female); the linen dyed turquoise", "Female base head, eyes and brows; Hair_Long"],
+  },
+  "citizen-d": {
+    label: "Ithacan citizen (crimson)", outfit: "Female_Peasant", drop: [], lods: LOD1_ONLY, baseColor: PEASANT_2,
+    dye: [linen([0.6, 0.2, 0.19])], hair: [0.06, 0.05, 0.05],
+    parts: female(["Hair_Buns"]),
+    modifications: ["Peasant outfit (female, second colour variant); the linen dyed crimson", "Female base head, eyes and brows; Hair_Buns tinted black"],
+  },
+  guard: {
+    label: "Harbour guard", outfit: "Male_Ranger", drop: ["Male_Ranger_Head_Hood"], lods: LOD1_ONLY, baseColor: RANGER_3,
+    recolor: { material: "MI_Ranger", hue: 34, from: [42, 170], sat: 0.85, val: 1.05 },
+    dye: [linen([0.52, 0.12, 0.12])], hair: [0.1, 0.07, 0.05],
+    parts: male(["Hair_Buzzed", "Hair_Beard"]),
+    modifications: ["Ranger outfit (linen and gold variant) without its hood; trims hue-shifted to bronze, the linen dyed crimson", "Base head, eyes and brows; Hair_Buzzed and Hair_Beard"],
+  },
+};
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder });
 
@@ -324,6 +453,35 @@ async function recolorTexture(texture, { hue, from, sat = 0.95, val = 0.82, othe
   texture.setMimeType("image/png");
 }
 
+/**
+ * Dye a texture: each pixel takes the first operation whose hue/saturation/value
+ * ranges it falls in, and moves toward the operation's colour scaled by its own
+ * brightness (so folds and seams keep their shading).
+ */
+async function dyeTexture(texture, ops, size) {
+  const { data, info } = await sharp(Buffer.from(texture.getImage())).resize(size, size, { fit: "inside" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const inside = (v, range) => !range || (v >= range[0] && v <= range[1]);
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d > 1e-5) h = max === r ? 60 * (((g - b) / d) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+    if (h < 0) h += 360;
+    const s = max === 0 ? 0 : d / max;
+    const op = ops.find(o => inside(h, o.h) && inside(s, o.s) && inside(max, o.v));
+    if (!op) continue;
+    const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+    const k = Math.min(1.25, lum / 0.62);
+    for (let c = 0; c < 3; c++) {
+      const from = [r, g, b][c];
+      const to = Math.min(1, op.tint[c] * k);
+      data[i + c] = Math.round((from + (to - from) * op.amount) * 255);
+    }
+  }
+  texture.setImage(new Uint8Array(await sharp(data, { raw: info }).png().toBuffer()));
+  texture.setMimeType("image/png");
+}
+
 function triangles(doc) {
   let n = 0;
   for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) n += (p.getIndices()?.getCount() ?? p.getAttribute("POSITION").getCount()) / 3;
@@ -342,6 +500,10 @@ async function buildCharacter(id, spec, lod) {
   if (spec.recolor) {
     const mat = materials.find(m => m.getName() === spec.recolor.material);
     await recolorTexture(mat.getBaseColorTexture(), spec.recolor, lod.baseColor);
+  }
+  if (spec.dye) {
+    const mat = materials.find(m => m.getName() === (spec.baseColor?.material ?? spec.recolor?.material ?? (spec.outfit.endsWith("Ranger") ? "MI_Ranger" : "MI_Peasant")));
+    await dyeTexture(mat.getBaseColorTexture(), spec.dye, lod.baseColor);
   }
   // The base kit's hair texture is near-white and tinted per character.
   if (spec.hair) for (const m of materials) if (/^MI_Hair/.test(m.getName())) m.setBaseColorFactor([...spec.hair, 1]);
@@ -367,14 +529,14 @@ async function buildCharacter(id, spec, lod) {
 // Motion library
 // ---------------------------------------------------------------------------
 
-async function buildMotion() {
+async function buildMotion(clips = CLIPS, name = "farshore-motion") {
   const doc = await readGltf(FILES.ual1);
   const ual2 = await readGltf(FILES.ual2);
   const outfit = await readGltf(FILES.outfit("Male_Ranger"));
   const nodeByName = new Map(doc.getRoot().listNodes().map(n => [n.getName(), n]));
 
   // Bring UAL2's clips over and point their channels at UAL1's (identical) skeleton.
-  const wantedUal2 = new Set(Object.values(CLIPS).filter(([lib]) => lib === "ual2").map(([, name]) => name));
+  const wantedUal2 = new Set(Object.values(clips).filter(([lib]) => lib === "ual2").map(([, name]) => name));
   const ual1Clips = new Set(doc.getRoot().listAnimations());
   const map = copyToDocument(doc, ual2, ual2.getRoot().listAnimations().filter(a => wantedUal2.has(a.getName())));
   for (const anim of map.values()) {
@@ -388,7 +550,7 @@ async function buildMotion() {
   const hipRatio = charPelvis[2] / ualPelvis[2];
 
   const keep = new Map(); // source animation -> canonical name
-  for (const [canonical, [lib, name]] of Object.entries(CLIPS)) {
+  for (const [canonical, [lib, name]] of Object.entries(clips)) {
     const anim = doc.getRoot().listAnimations().find(a => a.getName() === name && ual1Clips.has(a) === (lib === "ual1"));
     if (!anim) throw new Error(`clip ${lib}:${name} not found`);
     if (keep.has(anim)) throw new Error(`clip ${name} mapped twice`);
@@ -409,7 +571,7 @@ async function buildMotion() {
       travel[`${lib}:${anim.getName()}`] = Math.hypot(last[0] - first[0], last[1] - first[1], last[2] - first[2]) * hipRatio;
     }
   }
-  const sourceOf = Object.fromEntries(Object.entries(CLIPS).map(([canonical, [lib, name]]) => [canonical, `${lib}:${name}`]));
+  const sourceOf = Object.fromEntries(Object.entries(clips).map(([canonical, [lib, name]]) => [canonical, `${lib}:${name}`]));
 
   const durations = {};
   const metres = {};
@@ -444,16 +606,18 @@ async function buildMotion() {
     let duration = 0;
     for (const s of anim.listSamplers()) duration = Math.max(duration, s.getInput().getMax([])[0]);
     durations[canonical] = +duration.toFixed(3);
-    const loop = /_Loop$/.test(CLIPS[canonical][1]);
+    const loop = /_Loop$/.test(clips[canonical][1]);
     metres[canonical] = +(travel[sourceOf[canonical]] ?? 0).toFixed(3);
     // three's GLTFLoader copies these into AnimationClip.userData.
-    anim.setExtras({ loop, metresPerCycle: metres[canonical], source: CLIPS[canonical].join(" ") });
+    anim.setExtras({ loop, metresPerCycle: metres[canonical], source: clips[canonical].join(" ") });
   }
   // The clip file carries no mesh: only the named nodes its tracks target.
   for (const node of doc.getRoot().listNodes()) if (node.getMesh()) node.setMesh(null).setSkin(null);
-  doc.getRoot().listScenes()[0].setName("farshore-motion");
+  doc.getRoot().listScenes()[0].setName(name);
+  // The pelvis rest the clips were re-based on (a character with other hips offsets by the difference).
+  doc.getRoot().listScenes()[0].setExtras({ pelvisRest: charPelvis });
   await doc.transform(prune({ keepLeaves: true }), resample(), dedup(), unpartition(), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
-  const file = path.join(OUT, "animations", "farshore-motion.glb");
+  const file = path.join(OUT, "animations", `${name}.glb`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   await io.write(file, doc);
   return { file, durations, metres, hipRatio };
@@ -478,9 +642,12 @@ async function main() {
   await MeshoptEncoder.ready;
   await MeshoptSimplifier.ready;
   if (!fs.existsSync(SRC)) throw new Error(`No packs at ${SRC}. Run: python -I scripts/fetch-quaternius.py (then unzip each into its pack's x/ folder)`);
+  // `node scripts/build-character-assets.mjs ithaca` rebuilds only the Harbor of Ithaca's people and clips.
+  const onlyIthaca = process.argv.slice(2).includes("ithaca");
+  const characters = onlyIthaca ? ITHACA_CHARACTERS : { ...CHARACTERS, ...ITHACA_CHARACTERS };
   const assets = [];
-  for (const [id, spec] of Object.entries(CHARACTERS)) {
-    for (const lod of LODS) {
+  for (const [id, spec] of Object.entries(characters)) {
+    for (const lod of spec.lods ?? LODS) {
       const { file, triangles: tris } = await buildCharacter(id, spec, lod);
       const bytes = fs.statSync(file).size;
       console.log(`${publicUrl(file)}  ${(bytes / 1e6).toFixed(2)} MB  ${tris} triangles`);
@@ -499,29 +666,36 @@ async function main() {
       });
     }
   }
-  const motion = await buildMotion();
-  const bytes = fs.statSync(motion.file).size;
-  console.log(`${publicUrl(motion.file)}  ${(bytes / 1e6).toFixed(2)} MB  ${Object.keys(motion.durations).length} clips (hip ratio ${motion.hipRatio.toFixed(3)})`);
-  assets.push({
-    id: "animations.farshore-motion",
-    kind: "animations",
-    label: "Farshore motion library",
-    url: publicUrl(motion.file),
-    bytes,
-    sha256: sha256(motion.file),
-    clips: Object.fromEntries(Object.entries(CLIPS).map(([canonical, [lib, name]]) => [canonical, { source: `${lib === "ual1" ? "UAL1" : "UAL2"} ${name}`, duration: motion.durations[canonical], metresPerCycle: motion.metres[canonical] }])),
-    licence: "CC0-1.0",
-    attributionRequired: false,
-    sources: [source("ual1", FILES.ual1), source("ual2", FILES.ual2)],
-    modifications: [
-      "In-place (no root motion) versions; clips renamed to Farshore's canonical names",
-      `Retargeted to the outfit skeleton: rotations kept, bone translation/scale tracks dropped, pelvis track re-based on the character rest pose and scaled by ${motion.hipRatio.toFixed(3)}`,
-      "Redundant keyframes resampled away; meshopt-compressed",
-    ],
-  });
+  const libraries = onlyIthaca
+    ? [{ id: "ithaca-motion", clips: ITHACA_CLIPS, label: "Harbor of Ithaca townspeople's motion library" }]
+    : [{ id: "farshore-motion", clips: CLIPS, label: "Farshore motion library" }, { id: "ithaca-motion", clips: ITHACA_CLIPS, label: "Harbor of Ithaca townspeople's motion library" }];
+  for (const lib of libraries) {
+    const motion = await buildMotion(lib.clips, lib.id);
+    const bytes = fs.statSync(motion.file).size;
+    console.log(`${publicUrl(motion.file)}  ${(bytes / 1e6).toFixed(2)} MB  ${Object.keys(motion.durations).length} clips (hip ratio ${motion.hipRatio.toFixed(3)})`);
+    assets.push({
+      id: `animations.${lib.id}`,
+      kind: "animations",
+      label: lib.label,
+      url: publicUrl(motion.file),
+      bytes,
+      sha256: sha256(motion.file),
+      clips: Object.fromEntries(Object.entries(lib.clips).map(([canonical, [l, name]]) => [canonical, { source: `${l === "ual1" ? "UAL1" : "UAL2"} ${name}`, duration: motion.durations[canonical], metresPerCycle: motion.metres[canonical] }])),
+      licence: "CC0-1.0",
+      attributionRequired: false,
+      sources: [source("ual1", FILES.ual1), source("ual2", FILES.ual2)],
+      modifications: [
+        "In-place (no root motion) versions; clips renamed to Farshore's canonical names",
+        `Retargeted to the outfit skeleton: rotations kept, bone translation/scale tracks dropped, pelvis track re-based on the character rest pose and scaled by ${motion.hipRatio.toFixed(3)}`,
+        "Redundant keyframes resampled away; meshopt-compressed",
+      ],
+    });
+  }
   const manifestPath = path.join(OUT, "asset-manifest.json");
+  const rebuilt = new Set(assets.map(a => a.id));
+  // Keep the HUD glyphs, and on a partial build every asset it did not rebuild.
   const retained = fs.existsSync(manifestPath)
-    ? JSON.parse(fs.readFileSync(manifestPath, "utf8")).assets.filter(asset => asset.kind === "controller-glyph")
+    ? JSON.parse(fs.readFileSync(manifestPath, "utf8")).assets.filter(asset => !rebuilt.has(asset.id) && (asset.kind === "controller-glyph" || onlyIthaca))
     : [];
   const manifest = {
     $schema: "Farshore asset manifest v1",
@@ -534,4 +708,4 @@ async function main() {
   console.log(`wrote ${publicUrl(path.join(OUT, "asset-manifest.json"))}`);
 }
 
-await main();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();

@@ -1,8 +1,9 @@
 import type { TrialId } from "../../lib/arcade/arcade.ts";
 
-export type ProfileId = TrialId | "blind-cave" | "lotus-race" | "lotus-hunt";
+export type ProfileId = TrialId | "blind-cave" | "lotus-race" | "lotus-hunt" | "open-world";
 export type PadControl = `b${number}` | "up" | "down" | "left" | "right";
-export type Action = "up" | "down" | "left" | "right" | "jump" | "slide" | "sail" | "rotate" | "drop" | "row" | "draw" | "steady" | "hide" | "note1" | "note2" | "note3" | "note4" | "timingEarlier" | "timingLater" | "swap" | "third" | "hunter1" | "hunter2" | "hunter3" | "pause" | "fullscreen" | "toggleControls" | "inspector";
+export type Action = "up" | "down" | "left" | "right" | "jump" | "slide" | "sail" | "rotate" | "drop" | "row" | "draw" | "steady" | "hide" | "note1" | "note2" | "note3" | "note4" | "timingEarlier" | "timingLater" | "swap" | "third" | "hunter1" | "hunter2" | "hunter3" | "pause" | "fullscreen" | "toggleControls" | "inspector"
+  | "sprint" | "crouch" | "interact" | "torch" | "camera" | "map" | "inventory";
 
 export interface Control {
   action: Action;
@@ -64,6 +65,17 @@ export const profiles: Record<ProfileId, ControlProfile> = {
     control("third", "Summon / dismiss hunter", ["Space"], "b0", true),
     control("hunter1", "Select first hunter", ["Digit1", "Numpad1"]), control("hunter2", "Select second hunter", ["Digit2", "Numpad2"]),
     control("hunter3", "Select third hunter", ["Digit3", "Numpad3"])], { tone: "lotus", side: "right" }),
+  // The open world (Farshore 2.0 Phase 3). The mouse turns the camera (pointer lock); F is the oil
+  // lamp, so fullscreen is not bound here. Crouch toggles: holding Ctrl with W would close the tab.
+  "open-world": profile("The Living Odyssey", [up("Move forward"), left("Move left"), down("Move back"), right("Move right"),
+    control("sprint", "Sprint", ["ShiftLeft", "ShiftRight"], "b10", true),
+    control("jump", "Jump", ["Space"], "b0", true),
+    control("crouch", "Crouch (toggle)", ["KeyC", "ControlLeft"], "b1"),
+    control("interact", "Interact", ["KeyE"], "b2", true),
+    control("torch", "Lamp", ["KeyF"], "b3"),
+    control("camera", "Camera view", ["KeyV"], "b11"),
+    control("map", "Map", ["KeyM"], "b8"),
+    control("inventory", "Pack and drachmae", ["KeyI"], "b5")], { tone: "bronze", pointer: { label: "Look around", kind: "aim" }, side: "right" }, false),
 };
 
 export const directions: Partial<Record<Action, readonly [number, number]>> = {

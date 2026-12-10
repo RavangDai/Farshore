@@ -10,6 +10,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { EXTRA_IDLE_CLIPS, MOTION_ASSETS, MOTION_URL, RIG_BONES } from "../src/engine/animation/assets.ts";
 import { PROFILES, profileClips } from "../src/engine/animation/profiles.ts";
+import { PEOPLE_ASSETS } from "../src/world/regions/ithaca/people.ts";
 
 const root = join(import.meta.dirname, "..");
 const manifest = JSON.parse(readFileSync(join(root, "public/assets/asset-manifest.json"), "utf8"));
@@ -62,8 +63,18 @@ test("every file a trial loads is in the manifest, and the downloads fit the bud
     }
     assert.ok(bytes <= 2.5 * MiB, `${trial} downloads ${(bytes / MiB).toFixed(2)} MiB of characters and motion (budget 2.5)`);
   }
-  const total = manifest.assets.reduce((sum, a) => sum + a.bytes, 0);
-  assert.ok(total <= 4.5 * MiB, `all 3D assets total ${(total / MiB).toFixed(2)} MiB (budget 4.5)`);
+  // The arcade's own characters keep their budget; the Harbor of Ithaca's townspeople
+  // (loaded only by the open world, on the way into Ithaca) have theirs.
+  const town = new Set(PEOPLE_ASSETS);
+  const arcade = manifest.assets.filter(a => !town.has(a.id)).reduce((sum, a) => sum + a.bytes, 0);
+  assert.ok(arcade <= 4.5 * MiB, `the arcade's 3D assets total ${(arcade / MiB).toFixed(2)} MiB (budget 4.5)`);
+  const byId = new Map(manifest.assets.map(a => [a.id, a]));
+  let ithaca = 0;
+  for (const id of PEOPLE_ASSETS) {
+    assert.ok(byId.has(id), `Ithaca loads ${id}, which the manifest records`);
+    ithaca += byId.get(id).bytes;
+  }
+  assert.ok(ithaca <= 7 * MiB, `Ithaca's townspeople download ${(ithaca / MiB).toFixed(2)} MiB (budget 7)`);
 });
 
 test("character triangle counts match the manifest and stay in budget", () => {

@@ -131,7 +131,9 @@ export class InputManager {
   }
 
   private onKey = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.getModifierState?.("AltGraph")) return;
+    // A Ctrl key may itself be bound (the open world's crouch); any other key held with Ctrl is a browser shortcut.
+    const ctrlOnly = event.ctrlKey && (event.code === "ControlLeft" || event.code === "ControlRight");
+    if (event.defaultPrevented || event.isComposing || (event.ctrlKey && !ctrlOnly) || event.metaKey || event.altKey || event.getModifierState?.("AltGraph")) return;
     const target = event.target instanceof Element ? event.target : null;
     const code = keyboardCode(event);
     const action = this.codes.get(code);

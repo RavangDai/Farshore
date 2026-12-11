@@ -90,6 +90,7 @@ import type { AttemptDraft } from "./lib/delphi/telemetry";
 import type { SayOptions } from "./lib/speech/voice";
 import { GlassButton } from "./components/glass/liquid";
 import { GlassDialog } from "./components/glass/glass";
+import { browserEncounterAdapter, type EncounterTicket } from "./campaign/encounter-adapter";
 
 type Screen = "splash" | "howto" | "credits" | "title" | "intro" | "trials" | "map" | "crossing" | "brief" | "play" | "result" | "ending" | "lab" | "oracle";
 /** The voyage crossing between encounters. A preview returns to `back` instead of opening the briefing. */
@@ -160,6 +161,12 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
   const [briefMode, setBriefMode] = useState<BriefMode>("story");
   /** Where the briefing's back arrow returns to. */
   const [briefFrom, setBriefFrom] = useState<Screen>("trials");
+  /**
+   * The Odyssey sent this trial as a story encounter (`/?campaign=<token>`, CampaignEncounterAdapter).
+   * Its round reports won or lost against the ticket and goes back to the journey; the arcade's own
+   * save, medals, unlocks, online record and last-five history are not touched.
+   */
+  const [campaignTicket, setCampaignTicket] = useState<EncounterTicket | null>(null);
   // The Oracle's Key: a retrieval-augmented question that opens each encounter.
   const [oracleOn, setOracleOn] = useState(readOracleEnabled);
   const [oracle, setOracle] = useState<OracleState>({ status: "idle", trial: null });
@@ -184,6 +191,16 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
   // Panes refract only over a still painting (liquid.tsx setGlassScene); a moving one would redraw their lens every frame.
   useLayoutEffect(() => setGlassScene(!sceneStill && QUALITY_BUDGET[quality].drift, screen === "play" || screen === "crossing"), [sceneStill, quality, screen]);
   useLayoutEffect(() => applyGlassAppearance(readGlassAppearance()), []);
+  // The Odyssey: a story encounter opens its trial's briefing (in story mode, whatever the arcade's unlocks).
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("campaign");
+    if (!token) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const ticket = browserEncounterAdapter().ticket(token);
+    if (!ticket) return;
+    setCampaignTicket(ticket);
+    setSelected(ticket.trial); setBriefMode("story"); setResult(null); setBriefFrom("title"); setScreen("brief");
+  }, []);
   // The open world sends travellers here: Leon to the trials, Kallista to Delphi (`/?screen=trials|oracle`).
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("screen");
@@ -575,9 +592,21 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
       .then(text => { if (token !== recapToken.current) return; setRecap({ speaker, text }); speak(text, speaker === "bard" ? "bard" : round.id as TrialId); })
       .catch(error => { if (token !== recapToken.current) return; setRecap(null); setRecapError(error instanceof CommentaryError ? error.message : SERVER_DOWN); });
   }
+  /** Back to the journey from a story encounter: the outcome (or a quit) written against its ticket. */
+  function returnToJourney(outcome: "won" | "lost" | "quit", score: number | null) {
+    if (!campaignTicket) return;
+    browserEncounterAdapter().report(campaignTicket.token, outcome, score);
+    window.location.assign(`/odyssey?encounter=${encodeURIComponent(campaignTicket.token)}`);
+  }
   function finish(round: GameState, log: RoundLog = emptyLog()) {
     if (!round.done || round.id !== selected) return;
     setRoundLog(log);
+    // A story encounter's round belongs to the journey: report it and go back (a practice round reports nothing).
+    if (campaignTicket && !round.practice && round.id === campaignTicket.trial) {
+      audio.current?.setLoops({});
+      returnToJourney(round.won ? "won" : "lost", Math.round(round.score));
+      return;
+    }
     // How fast the model really answered during play, for the AI Lab. The test service's lines are not a model's.
     const timed = log.lines.filter(l => typeof l.latencyMs === "number");
     if (timed.length && !/mock-ai/.test(rival.commentary ?? "")) setLabStore(old => addLatency(old, "commentary", timed.map(l => ({ at: Date.now(), ms: l.latencyMs as number, ...(rival.commentary ? { model: rival.commentary } : {}) }))));
@@ -809,6 +838,10 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
     onClear={id => setLabStore(old => clearLabRuns(old, id))} onMeasure={measureModel} corner={corner} headingRef={heading} onBack={() => navigate("title")} />;
 
   return <div className={"a-app od-app fs-app cn-app" + (sceneStill ? " a-still" : "") + (prefs.contrast ? " od-contrast" : "")} data-screen={screen} data-skin="cinema" data-motion={sceneStill ? "reduced" : "full"} data-quality={quality} style={{ "--cn-accent": accent, "--cn-fx": String(prefs.visuals) } as CSSProperties} onPointerOver={director.onPointerOver} onClickCapture={director.onClickCapture}>
+    {campaignTicket && screen !== "play" && <div className="cn-campaign-banner" role="status">
+      <span>Story encounter · The Odyssey</span>
+      <GlassButton size="sm" variant="smoked" onClick={() => returnToJourney("quit", null)}>Return to the journey</GlassButton>
+    </div>}
     <MotionConfig reducedMotion={sceneStill ? "always" : "never"}>
       {world && <CinemaBackdrop world={world} quality={quality} still={sceneStill} paused={!!gate} />}
       {world && <div className="cn-grade" aria-hidden="true" />}

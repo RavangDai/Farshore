@@ -597,3 +597,6 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
 /* Keyboard focus is gold everywhere in the cinematic skin (beats the classic cyan ring). */
 .cn-app.fs-app button:focus-visible, .cn-app.fs-app summary:focus-visible, .cn-app.fs-app select:focus-visible, .cn-app.fs-app a:focus-visible, .cn-app.fs-app input:focus-visible { outline: 2px solid var(--cn-gold); outline-offset: 3px; }
 .cn-app.fs-app .cn-cta:focus-visible { outline: 2px solid var(--cn-ivory); outline-offset: 4px; }
+
+/* The Odyssey: a trial played as a story encounter shows where it belongs (ArcadeApp `?campaign=`). */
+.cn-app .cn-campaign-banner { position: absolute; top: 0; left: 50%; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 16px; border: 1px solid rgb(228 191 121 / 0.35); border-top: 0; border-radius: 0 0 14px 14px; transform: translateX(-50%); background: rgb(8 10 14 / 0.72); font: 600 11px/1 var(--cn-font-title); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cn-gold); }

@@ -17,6 +17,7 @@ import { PlayerCombat, COMBAT_STATES } from "../src/systems/combat/player-combat
 import { PLAYER_CHAIN, DODGE, GUARD, ENEMY_MOVES } from "../src/systems/combat/moves.ts";
 import { EnemyBrain, TUNING, ENEMY_STATES } from "../src/systems/combat/enemy-brain.ts";
 import { BossEncounter, WARDEN_OF_THE_SHORE } from "../src/systems/combat/boss.ts";
+import { PROLOGUE_EVENTS } from "../src/campaign/prologue/dev-run.ts";
 
 const memory = () => {
   const m = new Map();
@@ -140,6 +141,31 @@ test("defeat returns to the last checkpoint with full health, without replaying 
   assert.equal(d.state.health, MAX_HEALTH);
   assert.ok(!effects.some(e => e.kind === "cinematic"), "the intro is not replayed");
   assert.ok(effects.some(e => e.kind === "encounter" && e.id === "warden-of-the-shore"));
+});
+
+test("Restart Checkpoint after progress puts the story back as it was at the checkpoint (no won fight without foes)", () => {
+  const d = new CampaignDirector(freshCampaign());
+  // Through the crate (the arms taken, as the controller reports them), the ambush and Elpenor's
+  // rescue, on to the ruins (the checkpoint is still the grove).
+  for (const e of PROLOGUE_RUN.slice(0, 6)) d.dispatch(e);
+  d.dispatch({ type: "item.collected", item: "xiphos" });
+  for (const e of PROLOGUE_RUN.slice(6, 9)) d.dispatch(e);
+  assert.equal(d.state.stage, "ruins");
+  assert.equal(d.state.checkpoint.id, "grove");
+  assert.ok(d.state.encounters.includes("grove-ambush"));
+  d.restartFromCheckpoint();
+  assert.equal(d.state.stage, "defend");
+  assert.ok(!d.state.encounters.includes("grove-ambush"), "the ambush is to be fought again");
+  assert.equal(d.state.crew.find(c => c.id === "elpenor").status, "missing");
+  assert.equal(d.state.crew.find(c => c.id === "polites").status, "following", "facts from before the checkpoint stay");
+  assert.ok(d.state.items.includes("xiphos"), "the arms taken before the checkpoint stay taken");
+  assert.ok(d.state.cinematics.includes("awakening"), "films seen stay seen");
+  // And the fight can be won again from there.
+  assert.ok(d.dispatch({ type: "encounter.won", encounter: "grove-ambush" }).advanced);
+  // The snapshot survives the save.
+  const back = parseCampaignSave(JSON.parse(JSON.stringify(toSave(d.state, "main"))), "main");
+  assert.deepEqual(back.checkpoint.facts.encounters, []);
+  assert.equal(back.checkpoint.facts.crew.find(c => c.id === "polites").status, "following");
 });
 
 test("losing the man you protect fails the stage (back to its checkpoint)", () => {
@@ -341,6 +367,57 @@ test("an enemy notices, gives up past its leash and goes home; a hit staggers it
   assert.equal(b.update(senses({})).state, "defeated");
 });
 
+test("poise: no stun-lock (a light hit staggers only when footing breaks), armoured swings, refill after rest", () => {
+  // The player stands within striking reach (1.75 m), so a brain held in place can attack.
+  const senses = o => ({ dt: 1 / 60, x: 0, z: 0, facing: 0, px: 0, pz: 1.4, visible: true, playerDown: false, playerAttacking: false, noise: null, token: true, health: 1, alerted: true, ...o });
+  // A scout (poise 30): the first light blow (22) lands without a flinch, the second (24) breaks it.
+  const scout = new EnemyBrain({ tuning: TUNING.normal, home: { x: 0, z: 0 }, patrol: [], moves: { slash: 1 }, random: () => 0.5, poise: 30 });
+  for (let i = 0; i < 90; i++) scout.update(senses({}));
+  assert.notEqual(scout.state, "staggered");
+  assert.equal(scout.hurt(false, 0.7, 22), false);
+  assert.notEqual(scout.state, "staggered");
+  assert.equal(scout.hurt(false, 0.4, 24), true);
+  assert.equal(scout.state, "staggered");
+  assert.equal(scout.poiseLeft, 30, "footing restored after the stagger");
+  // Its footing refills after a rest without hits.
+  const rested = new EnemyBrain({ tuning: TUNING.normal, home: { x: 0, z: 0 }, patrol: [], moves: { slash: 1 }, random: () => 0.5, poise: 30 });
+  rested.hurt(false, 0.8, 22);
+  assert.equal(rested.poiseLeft, 8);
+  for (let i = 0; i < 60 * 4; i++) rested.update(senses({ px: 0, pz: 30 }));
+  assert.equal(rested.poiseLeft, 30);
+  // A light blow into a committed swing trades (no flinch) until footing breaks.
+  const swing = new EnemyBrain({ tuning: TUNING.normal, home: { x: 0, z: 0 }, patrol: [], moves: { slash: 1 }, random: () => 0.5, poise: 30 });
+  let guard = 0;
+  while (swing.state !== "attack" && guard++ < 600) swing.update(senses({}));
+  assert.equal(swing.state, "attack");
+  assert.equal(swing.hurt(false, 0.8, 10), false);
+  assert.equal(swing.state, "attack");
+  // The Warden (poise 75, armoured): a heavy finisher (36 x 1.5 = 54) during his wind-up does not break him; the next blow does.
+  const warden = new EnemyBrain({ tuning: TUNING.normal, home: { x: 0, z: 0 }, patrol: [], moves: { heavy: 1 }, random: () => 0.5, poise: 75, armoured: true });
+  guard = 0;
+  while (warden.state !== "prepare" && guard++ < 600) warden.update(senses({}));
+  assert.equal(warden.state, "prepare");
+  assert.equal(warden.hurt(true, 0.9, 36), false);
+  assert.equal(warden.state, "prepare");
+  assert.equal(warden.hurt(false, 0.85, 22), true);
+  // Steady after a stagger (3 s for the Warden): the next chain lands but cannot stun-lock him.
+  const steady = new EnemyBrain({ tuning: TUNING.normal, home: { x: 0, z: 0 }, patrol: [], moves: { heavy: 1 }, random: () => 0.5, poise: 75, armoured: true, steady: 3 });
+  steady.hurt(false, 0.9, 80);
+  assert.equal(steady.state, "staggered");
+  assert.ok(Math.abs(steady.steadyFor - (0.42 + 3)) < 1e-9);
+  for (let i = 0; i < 60; i++) steady.update(senses({}));
+  assert.equal(steady.hurt(true, 0.8, 80), false, "a heavy blow inside the steady window does not stagger");
+  for (let i = 0; i < 60 * 3; i++) steady.update(senses({}));
+  assert.equal(steady.steadyFor, 0);
+  assert.equal(steady.hurt(true, 0.7, 80), true, "after it, broken footing staggers again");
+  // A parry always opens him up, and restores his footing for the next exchange.
+  const parried = new EnemyBrain({ tuning: TUNING.normal, home: { x: 0, z: 0 }, patrol: [], moves: { heavy: 1 }, random: () => 0.5, poise: 75, armoured: true });
+  parried.hurt(false, 0.9, 40);
+  parried.parried();
+  assert.equal(parried.state, "staggered");
+  assert.equal(parried.poiseLeft, 75);
+});
+
 test("the boss framework: phases by health, winded windows, leash, survive victories, reset", () => {
   const boss = new BossEncounter(WARDEN_OF_THE_SHORE);
   boss.start(true);
@@ -351,7 +428,7 @@ test("the boss framework: phases by health, winded windows, leash, survive victo
   assert.equal(boss.take()[0].type, "vulnerable");
   assert.equal(boss.damage(20), 32, "winded: 1.6x");
   boss.update(2, { inArena: true });
-  assert.equal(boss.damage(130), 130);
+  assert.equal(boss.damage(250), 138, "outside a winded window his armour takes most of it (0.55x)");
   const ev = boss.take();
   assert.ok(ev.some(e => e.type === "phase" && e.phase.id === "unbound"));
   assert.equal(boss.phase.adds, 1);
@@ -370,4 +447,49 @@ test("the boss framework: phases by health, winded windows, leash, survive victo
   assert.equal(siege.state, "won");
   assert.throws(() => new BossEncounter({ ...WARDEN_OF_THE_SHORE, phases: [{ ...WARDEN_OF_THE_SHORE.phases[1] }] }));
   assert.ok(ENEMY_MOVES.sweep.unblockable);
+});
+
+test("the journey saves when Polites joins and when the arms are taken (not only at checkpoints); the checkpoint stays on the beach", () => {
+  const d = new CampaignDirector(freshCampaign());
+  const saves = e => e.effects.filter(x => x.kind === "save").length;
+  d.dispatch({ type: "cinematic.ended", cinematic: "against-the-tide", skipped: false });
+  d.dispatch({ type: "cinematic.ended", cinematic: "awakening", skipped: false });
+  d.dispatch({ type: "zone.entered", zone: "wreckage" });
+  assert.equal(d.state.stage, "voice");
+  const found = d.dispatch({ type: "crew.found", crew: "polites" });
+  assert.equal(d.state.stage, "beam");
+  assert.equal(saves(found), 1, "Polites joining is saved");
+  d.dispatch({ type: "zone.entered", zone: "past-the-mast" });
+  // The game's order: the arms come out of the crate, then the search counts.
+  d.dispatch({ type: "item.collected", item: "xiphos" });
+  d.dispatch({ type: "item.collected", item: "aspis" });
+  assert.equal(d.state.stage, "crate", "items alone do not finish the search");
+  const armed = d.dispatch({ type: "interacted", id: "prologue.crate" });
+  assert.equal(d.state.stage, "footprints");
+  assert.equal(saves(armed), 1, "taking the sword and shield is saved");
+  assert.deepEqual(toSave(d.state, "main").items, ["xiphos", "aspis"], "and the save holds them");
+  assert.equal(d.state.checkpoint.id, "beach");
+  assert.ok(!found.effects.some(x => x.kind === "checkpoint") && !armed.effects.some(x => x.kind === "checkpoint"));
+});
+
+test("every rescue and every won fight is saved the moment it happens, with the man it saved", () => {
+  const d = new CampaignDirector(freshCampaign());
+  const saves = e => e.effects.filter(x => x.kind === "save").length;
+  const crewOf = id => toSave(d.state, "main").crew.find(c => c.id === id)?.status;
+  const at = PROLOGUE_EVENTS.findIndex(e => e.type === "zone.entered" && e.zone === "grove-edge");
+  for (const e of PROLOGUE_EVENTS.slice(0, at + 1)) d.dispatch(e);
+  assert.equal(d.state.stage, "defend");
+  const won = d.dispatch({ type: "encounter.won", encounter: "grove-ambush" });
+  assert.equal(saves(won), 1, "the ambush won is saved");
+  const elpenor = d.dispatch({ type: "crew.rescued", crew: "elpenor" });
+  assert.equal(d.state.stage, "ruins");
+  assert.equal(saves(elpenor), 1, "Elpenor's rescue is saved");
+  assert.notEqual(crewOf("elpenor"), "missing", "and the save holds him");
+  d.dispatch({ type: "zone.entered", zone: "temple-steps" });
+  const warden = d.dispatch({ type: "encounter.won", encounter: "warden-of-the-shore" });
+  assert.equal(saves(warden), 1, "the Warden's fall is saved");
+  const eurylochus = d.dispatch({ type: "crew.rescued", crew: "eurylochus" });
+  assert.equal(d.state.stage, "regroup");
+  assert.equal(saves(eurylochus), 1, "Eurylochus's rescue is saved (with the regroup checkpoint)");
+  assert.notEqual(crewOf("eurylochus"), "missing");
 });

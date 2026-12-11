@@ -32,19 +32,19 @@ import { CampaignAudio } from "../audio.ts";
 import { CinematicDirector, type FilmDef } from "../cinematic.ts";
 import { CombatFx } from "../fx.ts";
 import { Encounter, Foe, HeroCombat, type Shared } from "../combat.ts";
-import { PROLOGUE } from "./layout.ts";
+import { PROLOGUE, PROLOGUE_ASSETS } from "./layout.ts";
 import { LINES, type LineId } from "./script.ts";
 import { clueFilm, departFilm, stormFilm, stormProgress, wakeFilm, wardenFilm } from "./films.ts";
 import { StormSet } from "./storm.ts";
 import { PrologueSet } from "./set.ts";
 
-export const PROLOGUE_ASSETS = ["animations.farshore-combat", "character.polites", "character.elpenor", "character.eurylochus", "character.warden", "character.warden-captain"] as const;
+export { PROLOGUE_ASSETS };
 
 export type CampaignContext = {
   director: CampaignDirector;
   store: CampaignStore;
-  /** Write the checkpoint save (the app knows the slot). */
-  save: () => Promise<void>;
+  /** Write the checkpoint save (the app knows the slot); false when nothing was written on purpose (a development jump). */
+  save: () => Promise<boolean | void>;
   /** The journey was resumed (Continue, Chapter Select): films already seen are not replayed. */
   resumed: boolean;
   difficulty: Difficulty;
@@ -113,6 +113,8 @@ export class PrologueController implements RegionController {
   private puppetFeet = new Vector3();
   private puppetYaw = 0;
   private departing = false;
+  /** E was pressed at the crate: the arms are coming out (no second search). */
+  private searching = false;
   private disposed = false;
   private undo: (() => void)[] = [];
   private eye = new Vector3();
@@ -127,7 +129,7 @@ export class PrologueController implements RegionController {
     this.lib = lib;
     const scene = rt.scene!;
     const still = () => readArcadeLook().still;
-    this.audio = new CampaignAudio(rt.audio!);
+    this.audio = new CampaignAudio(() => rt.audio);
     this.fx = new CombatFx(scene, still());
     this.armoury = new Armoury(scene);
     const shared: Shared = { rt, audio: this.audio, store: this.store, fx: this.fx, still };
@@ -163,7 +165,7 @@ export class PrologueController implements RegionController {
       const blade = this.armoury.make("kopis", id);
       actor.arm(blade, "r", "blade");
       for (const m of actor.meshes) rt.atmosphere?.addCaster(m);
-      const foe = new Foe({ actor, name: "Lotus scout", health: 70, moves: { slash: 3, cut: 2, lunge: 1 }, difficulty: ctx.difficulty, blade, home: { x: at[0], z: at[1] }, seed });
+      const foe = new Foe({ actor, name: "Lotus scout", health: 70, moves: { slash: 3, cut: 2, lunge: 1 }, difficulty: ctx.difficulty, blade, home: { x: at[0], z: at[1] }, seed, poise: 30, steady: 0.8 });
       this.spots.set(foe, { ...this.at(at), yaw });
       return foe;
     };
@@ -175,7 +177,7 @@ export class PrologueController implements RegionController {
       actor.arm(blade, "r", "blade");
       actor.arm(this.armoury.make("warden-shield", "warden"), "l", "shield");
       for (const m of actor.meshes) rt.atmosphere?.addCaster(m);
-      this.warden = new Foe({ actor, name: WARDEN_OF_THE_SHORE.name, health: WARDEN_OF_THE_SHORE.maxHealth, moves: WARDEN_OF_THE_SHORE.phases[0].moves, difficulty: ctx.difficulty, blade, home: { x: w.at[0], z: w.at[1] }, seed: 911, boss: WARDEN_OF_THE_SHORE });
+      this.warden = new Foe({ actor, name: WARDEN_OF_THE_SHORE.name, health: WARDEN_OF_THE_SHORE.maxHealth, moves: WARDEN_OF_THE_SHORE.phases[0].moves, difficulty: ctx.difficulty, blade, home: { x: w.at[0], z: w.at[1] }, seed: 911, boss: WARDEN_OF_THE_SHORE, poise: 75, armoured: true, steady: 3 });
       this.spots.set(this.warden, { ...this.at(w.at), yaw: w.yaw });
       const add = PROLOGUE.wardenAdd;
       this.wardenAdd = scout("warden-add", add.at, add.yaw, 333);
@@ -334,8 +336,11 @@ export class PrologueController implements RegionController {
     st.health = Math.max(1, this.hero.core.health);
     this.store.set({ save: "saving" });
     try {
-      await this.ctx.save();
+      // A development jump writes nothing, so it says nothing (no false "Journey saved").
+      if ((await this.ctx.save()) === false) return void this.store.set({ save: "idle" });
       this.store.set({ save: "saved" });
+      // The mark goes after a moment (with reduced motion too, where it does not fade).
+      setTimeout(() => !this.disposed && this.store.get().save === "saved" && this.store.set({ save: "idle" }), 2600);
     } catch (error) {
       console.warn("[odyssey] save failed", error);
       this.store.set({ save: "failed" });
@@ -486,7 +491,7 @@ export class PrologueController implements RegionController {
         rt.placeHero(w.at[0], w.at[1], w.yaw);
         rt.hero!.play("getUp", true);
         const feet = rt.feet;
-        film = wakeFilm({ head: [feet.x - Math.sin(w.yaw) * 0.9, feet.y + 0.2, feet.z - Math.cos(w.yaw) * 0.9], facing: w.yaw, release: () => rt.hero?.release(), music: s => this.audio.setMusic(s) });
+        film = wakeFilm({ feet: [feet.x, feet.y, feet.z], facing: w.yaw, release: () => rt.hero?.release(), music: s => this.audio.setMusic(s) });
         break;
       }
       case "warden-intro": {
@@ -769,6 +774,15 @@ export class PrologueController implements RegionController {
     if (wakes.length) setTimeout(() => !this.disposed && this.apply(wakes), 1600);
   }
 
+  /** The pause menu's Restart Checkpoint: the same path as a fall (the story's facts as they were there). */
+  restartCheckpoint() {
+    if (this.restarting || this.films.playing || this.departing || this.heroOnShip) return false;
+    this.defeatedAt = -1;
+    this.store.set({ defeated: false });
+    void this.restart();
+    return true;
+  }
+
   // ------------------------------------------------------------------ the departure
 
   private depart() {
@@ -822,6 +836,10 @@ export class PrologueController implements RegionController {
   begin() {
     const rt = this.rt;
     const resume = this.ctx.resumed;
+    // The player clicked to get here (the menu, the lobby): ask for sound now, so the storm is heard
+    // from its first second. If the browser still holds it, it starts on the first key, as before.
+    rt.audio?.unlock();
+    this.audio.wake();
     this.syncHud();
     this.store.set({ health: this.hero.core.health });
     const stage = this.stage;
@@ -918,7 +936,7 @@ export class PrologueController implements RegionController {
     if (stage === "voice") person("polites", "Help Polites up");
     if (stage === "elpenor") person("elpenor", "Speak with Elpenor");
     if (stage === "eurylochus") person("eurylochus", "Cut Eurylochus free");
-    if (stage === "crate") {
+    if (stage === "crate" && !this.searching) {
       const c = this.set.crateAt;
       out.push({ id: "prologue.crate", label: "Search the crate", x: c.x, y: c.y, z: c.z, radius: 2.4 });
     }
@@ -942,18 +960,22 @@ export class PrologueController implements RegionController {
   interact(id: string) {
     const rt = this.rt;
     if (id === "prologue.crate") {
+      if (this.searching) return;
+      this.searching = true;
       rt.hero?.play("pickUp");
       this.audio.play("pickup", { level: 0.8 });
+      // The arms come out of the crate first, then the search counts: the stage's save then holds them.
       setTimeout(() => {
-        if (this.disposed) return;
+        this.searching = false;
+        if (this.disposed || this.stage !== "crate") return;
         this.set.takeArms();
         this.emit({ type: "item.collected", item: "xiphos" });
         this.emit({ type: "item.collected", item: "aspis" });
         this.setArmed(true);
         this.say("armed");
         this.store.notice("Xiphos and aspis");
+        this.emit({ type: "interacted", id });
       }, 700);
-      this.emit({ type: "interacted", id });
       return;
     }
     if (id === "ships-boat") {
@@ -1002,16 +1024,17 @@ export class PrologueController implements RegionController {
     this.time += dt;
     if (!this.films.playing && !this.departing) this.director.state.playSeconds += dt;
     this.eye.copyFrom(rt.cam!.camera.position);
+    this.audio.wake();
     this.audio.setListener(this.eye.x, this.eye.y, this.eye.z, rt.cam!.yaw);
     // The storm and its ship.
     if (this.storm) {
       if (this.films.id === "against-the-tide" && !this.films.holding) this.storm.progress = stormProgress(this.films.time);
       this.storm.update(dt);
       if (this.storm.helmOn) {
-        this.store.set({ helm: this.storm.helmGauge });
-        if (this.storm.helmDone && this.films.holding) {
-          this.films.release();
-          this.store.set({ helm: null, tutorial: null });
+        if (!this.storm.helmDone) this.store.set({ helm: this.storm.helmGauge });
+        else {
+          if (this.films.holding) this.films.release();
+          if (this.store.get().helm) this.store.set({ helm: null, tutorial: null });
         }
       }
       const p = this.storm.deck(...StormSet.places.helm);
@@ -1042,8 +1065,9 @@ export class PrologueController implements RegionController {
       this.defeatedAt = -1;
       this.emit({ type: "player.defeated" });
     }
-    // The crew.
+    // The crew, then the crowd steps (everyone who walks: crew and foes; the player is an obstacle in it).
     this.updateCrew(dt);
+    this.nav.update(dt, rt.feet, rt.player!.velocity);
     for (const a of this.crew.values()) a.update(dt, this.eye);
     for (const f of [...this.scouts, this.warden, this.wardenAdd]) {
       // A foe waiting for its fight stands ready (the sword held), facing where it looks.
@@ -1107,13 +1131,16 @@ export class PrologueController implements RegionController {
       }
       const f = FORMATION[id];
       const yaw = rt.facing;
-      const tx = rt.feet.x + Math.cos(yaw) * f[0] + Math.sin(yaw) * f[1];
-      const tz = rt.feet.z - Math.sin(yaw) * f[0] + Math.cos(yaw) * f[1];
+      // His place behind the hero, on walkable ground (the hero may stand where no one can path: the wet sand by the boat).
+      const slot = { x: rt.feet.x + Math.cos(yaw) * f[0] + Math.sin(yaw) * f[1], y: rt.feet.y, z: rt.feet.z - Math.sin(yaw) * f[0] + Math.cos(yaw) * f[1] };
+      const on = this.nav.snap(slot, 6) ?? slot;
+      const tx = on.x;
+      const tz = on.z;
       const d = Math.hypot(tx - a.pos.x, tz - a.pos.z);
       const far = Math.hypot(rt.feet.x - a.pos.x, rt.feet.z - a.pos.z);
       if (d > 2.6 || (a.goal && d > 0.9)) {
         const speed = far > 22 ? 6.2 : sprinting ? 5.6 : far > 7 ? 4.4 : 2.4;
-        a.walkTo(tx, rt.feet.y, tz, speed);
+        a.walkTo(tx, on.y, tz, speed);
         a.faceYaw = null;
       } else if (a.goal) {
         a.stop();

@@ -13,7 +13,7 @@
 
 import { CHAPTERS, chapter as chapterById, isChapterId, stageOf, type ChapterId } from "./chapters.ts";
 import { parseCrew } from "./crew.ts";
-import { MAX_HEALTH, type CampaignState, type CheckpointRecord } from "./director.ts";
+import { MAX_HEALTH, type CampaignState, type CheckpointFacts, type CheckpointRecord } from "./director.ts";
 
 export const CAMPAIGN_SAVE_VERSION = 1;
 
@@ -30,6 +30,14 @@ export type CampaignSave = CampaignState & {
 const ID = /^[a-z0-9][a-z0-9:._-]{0,63}$/;
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const ids = (v: unknown, max = 200) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && ID.test(x)))].slice(0, max) : []);
+
+/** A checkpoint's facts, validated like the live ones (absent or malformed: no rollback, never a crash). */
+function checkpointFacts(raw: unknown): { facts?: CheckpointFacts } {
+  if (!raw || typeof raw !== "object") return {};
+  const f = raw as Record<string, unknown>;
+  if (!Array.isArray(f.crew) || !Array.isArray(f.items) || !Array.isArray(f.encounters)) return {};
+  return { facts: { crew: parseCrew(f.crew), items: ids(f.items), encounters: ids(f.encounters) } };
+}
 
 export function toSave(state: CampaignState, slot: SaveSlot, replayOf: ChapterId | null = null, now = Date.now()): CampaignSave {
   return {
@@ -68,7 +76,7 @@ export function parseCampaignSave(raw: unknown, slot: SaveSlot): CampaignSave | 
   if (slot === "main" && completedChapters.length !== c.order) return null;
   const cp = o.checkpoint as Record<string, unknown> | null | undefined;
   const checkpoint: CheckpointRecord | null =
-    cp && typeof cp === "object" && cp.chapter === c.id && typeof cp.id === "string" && ID.test(cp.id) && typeof cp.stage === "string" && stageOf(c, cp.stage) ? { id: cp.id, chapter: c.id, stage: cp.stage } : null;
+    cp && typeof cp === "object" && cp.chapter === c.id && typeof cp.id === "string" && ID.test(cp.id) && typeof cp.stage === "string" && stageOf(c, cp.stage) ? { id: cp.id, chapter: c.id, stage: cp.stage, ...checkpointFacts(cp.facts) } : null;
   const p = o.position;
   const position = Array.isArray(p) && p.length === 3 && p.every(finite) && Math.abs(p[0]) < 2000 && Math.abs(p[2]) < 2000 && p[1] > -50 && p[1] < 500 ? ([p[0], p[1], p[2]] as [number, number, number]) : null;
   const replayOf = slot === "replay" && isChapterId(o.replayOf) ? o.replayOf : null;

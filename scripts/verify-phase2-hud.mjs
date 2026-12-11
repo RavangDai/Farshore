@@ -336,7 +336,8 @@ try {
   // A saved voyage uses the same input session, the real pause dialog, and the real settings.
   await evaluate("localStorage.removeItem('farshore-hud-preferences-v1')");
   await command("Page.reload");
-  await click(".cn-cta-menu");
+  // The main menu leads with The Odyssey (Phase 5); the arcade voyage is its own entry.
+  await click('.cn-menu-item[data-menu="arcade"]');
   await wait(() => evaluate("document.querySelector('.cn-cta-begin')?.textContent.includes('Begin')"), "voyage briefing ready");
   await click(".cn-cta-begin");
   await until(".fs-tut-skip");

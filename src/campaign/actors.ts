@@ -271,7 +271,10 @@ export class Actor {
     if (!this.agent || this.fixed) return;
     if (this.lastGoal && Math.hypot(this.lastGoal.x - x, this.lastGoal.z - z) < 0.25) return;
     this.lastGoal = { x, z };
-    this.agent.requestMoveTarget({ x, y, z });
+    // Onto the mesh first: a goal off it (wet sand, a slot in the shallows) is dropped by the crowd
+    // without a word, and the walker would stand there forever. The nearest walkable point instead.
+    const on = this.nav.snap({ x, y, z }, 6);
+    if (on) this.agent.requestMoveTarget(on);
   }
 
   stop() {

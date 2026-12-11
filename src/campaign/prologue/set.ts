@@ -40,6 +40,9 @@ export class PrologueSet {
   readonly seats: Vector3[] = [];
   private boatDrift = 0;
   private boatHome: Vector3;
+  /** The hull's collider: there only while the boat lies on the beach (no invisible wall before, none left behind after). */
+  private boatBody: ReturnType<NonNullable<WorldRuntime["physics"]>["addCompound"]> = null;
+  private boatHull: ColliderPart;
 
   constructor(rt: WorldRuntime, armoury: Armoury) {
     this.rt = rt;
@@ -261,6 +264,10 @@ export class PrologueSet {
       this.boatHome = boat.root.position.clone();
       this.boatAt = boat.world(1.9, 1.1, -0.5);
       for (const [sx, sz] of [[0, -0.36], [-0.7, 0.1], [0.7, -0.05], [0, 0.28]] as const) this.seats.push(boat.world(sx, boat.deck, sz * 9));
+      // A box a little inside the hull (the prompt's plank at 1.9 m stays outside it), from the sand to the gunwale.
+      const centre = boat.world(0, 0, 0);
+      centre.y = Math.max(0, ground(bx, bz)) + 0.35;
+      this.boatHull = { kind: "box", centre, size: new Vector3(2.4, 1.5, 8.2), yaw: boat.root.rotation.y };
     }
 
     for (const [group, parts] of colliders) rt.physics!.addCompound(`prologue-${group}`, parts, group);
@@ -281,10 +288,22 @@ export class PrologueSet {
 
   showBoat(on: boolean) {
     this.boat.root.setEnabled(on);
+    this.hullSolid(on);
+  }
+
+  private hullSolid(on: boolean) {
+    const physics = this.rt.physics;
+    if (!physics) return;
+    if (on && !this.boatBody) this.boatBody = physics.addCompound("prologue-boat", [this.boatHull], GROUP.solid);
+    if (!on && this.boatBody) {
+      physics.removeCompound(this.boatBody);
+      this.boatBody = null;
+    }
   }
 
   /** The boat pushed off: `t` seconds after launch it rows out to sea. */
   sail(t: number) {
+    this.hullSolid(false);
     const yaw = this.boat.root.rotation.y;
     const out = Math.max(0, t - 1.2) * 1.6;
     this.boatDrift = out;

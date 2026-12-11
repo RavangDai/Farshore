@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { EXTRA_IDLE_CLIPS, MOTION_ASSETS, MOTION_URL, RIG_BONES } from "../src/engine/animation/assets.ts";
 import { PROFILES, profileClips } from "../src/engine/animation/profiles.ts";
 import { PEOPLE_ASSETS } from "../src/world/regions/ithaca/people.ts";
+import { PROLOGUE_ASSETS } from "../src/campaign/prologue/layout.ts";
 
 const root = join(import.meta.dirname, "..");
 const manifest = JSON.parse(readFileSync(join(root, "public/assets/asset-manifest.json"), "utf8"));
@@ -64,11 +65,20 @@ test("every file a trial loads is in the manifest, and the downloads fit the bud
     assert.ok(bytes <= 2.5 * MiB, `${trial} downloads ${(bytes / MiB).toFixed(2)} MiB of characters and motion (budget 2.5)`);
   }
   // The arcade's own characters keep their budget; the Harbor of Ithaca's townspeople
-  // (loaded only by the open world, on the way into Ithaca) have theirs.
-  const town = new Set(PEOPLE_ASSETS);
-  const arcade = manifest.assets.filter(a => !town.has(a.id)).reduce((sum, a) => sum + a.bytes, 0);
-  assert.ok(arcade <= 4.5 * MiB, `the arcade's 3D assets total ${(arcade / MiB).toFixed(2)} MiB (budget 4.5)`);
+  // (loaded only by the open world, on the way into Ithaca) and The Odyssey's Prologue cast
+  // (loaded only by /odyssey) have theirs. A file a trial also loads stays on the arcade's side.
   const byId = new Map(manifest.assets.map(a => [a.id, a]));
+  const trialUrls = new Set(Object.values(MOTION_ASSETS).flat());
+  const town = new Set(PEOPLE_ASSETS);
+  const campaignOnly = new Set(PROLOGUE_ASSETS.filter(id => !trialUrls.has(byId.get(id)?.url)));
+  const arcade = manifest.assets.filter(a => !town.has(a.id) && !campaignOnly.has(a.id)).reduce((sum, a) => sum + a.bytes, 0);
+  assert.ok(arcade <= 4.5 * MiB, `the arcade's 3D assets total ${(arcade / MiB).toFixed(2)} MiB (budget 4.5)`);
+  let prologue = 0;
+  for (const id of PROLOGUE_ASSETS) {
+    assert.ok(byId.has(id), `the Prologue loads ${id}, which the manifest records`);
+    prologue += byId.get(id).bytes;
+  }
+  assert.ok(prologue <= 4.5 * MiB, `the Prologue's cast and combat clips download ${(prologue / MiB).toFixed(2)} MiB (budget 4.5)`);
   let ithaca = 0;
   for (const id of PEOPLE_ASSETS) {
     assert.ok(byId.has(id), `Ithaca loads ${id}, which the manifest records`);

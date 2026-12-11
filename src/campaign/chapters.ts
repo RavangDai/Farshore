@@ -102,7 +102,8 @@ const PROLOGUE_STAGES: readonly StageDef[] = [
   {
     id: "beam",
     objective: { id: "beam", type: "reach", target: "past-the-mast", label: "Head inland", hint: "Climb over the fallen mast" },
-    enter: [{ kind: "tutorial", id: "jump" }],
+    // Polites is with the hero now: saved (a closed tab does not lose him), the checkpoint stays on the beach.
+    enter: [{ kind: "tutorial", id: "jump" }, { kind: "save" }],
     next: "crate",
   },
   {
@@ -114,7 +115,8 @@ const PROLOGUE_STAGES: readonly StageDef[] = [
   {
     id: "footprints",
     objective: { id: "footprints", type: "reach", target: "grove-edge", label: "Follow the footprints inland", hint: "Someone was dragged toward the olive grove" },
-    enter: [{ kind: "call", crew: "elpenor", line: "elpenor-call" }, { kind: "tutorial", id: "sprint" }, { kind: "music", state: "exploration" }],
+    // Armed: saved with the sword and shield.
+    enter: [{ kind: "call", crew: "elpenor", line: "elpenor-call" }, { kind: "tutorial", id: "sprint" }, { kind: "music", state: "exploration" }, { kind: "save" }],
     next: "defend",
   },
   {
@@ -134,7 +136,8 @@ const PROLOGUE_STAGES: readonly StageDef[] = [
   {
     id: "ruins",
     objective: { id: "ruins", type: "reach", target: "temple-steps", label: "Find Eurylochus", hint: "Follow the trail of crushed lotus petals to the ruins" },
-    enter: [{ kind: "music", state: "mystery" }],
+    // Elpenor's rescue is saved, as Polites's is (the next checkpoint is the temple).
+    enter: [{ kind: "music", state: "mystery" }, { kind: "save" }],
     next: "warden",
   },
   {

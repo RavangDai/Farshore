@@ -3,9 +3,11 @@
 //
 // The campaign issues a ticket (chapter, encounter, trial, a random token)
 // and hands the tab to the arcade with `/?campaign=<token>`. The arcade
-// starts that trial at once (no menus, no briefing), plays it as a campaign
-// round (the arcade's own save, medals, unlocks and Oracle memory are not
-// touched) and writes the outcome against the token: won, lost or quit. The
+// opens that trial's briefing in story mode (whatever its own unlocks; the
+// briefing is where the trials' model rules and how-to-play film live), plays
+// it as a campaign round (the arcade's own save, medals, unlocks, online
+// record and last-five history are not touched) and writes the outcome
+// against the token: won, lost, or quit from the briefing's banner. The
 // campaign then reads it back and turns it into a `trial.result` gameplay
 // event. A result is trusted only if its token, trial and encounter match the
 // ticket it answers and it is fresh, so a stale tab, a replayed URL or a

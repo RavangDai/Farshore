@@ -476,8 +476,11 @@ export class WorldRuntime {
     this.undo.push(() => window.removeEventListener("resize", resize));
     if (this.options.dev) (window as unknown as { __world?: WorldRuntime }).__world = this;
     console.info(`[world] ready in ${this.loadMs.toFixed(0)} ms on ${result.backend} (${result.renderer})${result.fallbackReason ? `; WebGPU skipped: ${result.fallbackReason}` : ""}; preset ${this.preset}${save ? "; save restored" : ""}`);
-    if (this.controller?.begin) this.controller.begin();
-    else if (!this.progress.openingSeen) this.playOpening();
+    if (this.controller?.begin) {
+      // The loading screen goes; the controller decides what is seen first (a film takes the input back).
+      this.play();
+      this.controller.begin();
+    } else if (!this.progress.openingSeen) this.playOpening();
     else this.play();
   }
 
@@ -1022,13 +1025,20 @@ export class WorldRuntime {
     const id = pickInteractable(candidates, { x: this.feet.x, y: chestY, z: this.feet.z, yaw: this.facing }, this.prompt, seen);
     const person = id ? people.find(c => c.id === id) : undefined;
     const label = person ? person.label : id ? this.anchors.find(x => x.id === id)!.def.label : null;
-    if (id === this.prompt && label === this.store.get().prompt?.label) return;
+    let blocked: string | undefined;
+    if (person) blocked = person.blocked;
+    else if (id) {
+      const can = this.progress.availability(id);
+      blocked = can.ok ? undefined : can.reason === "blocked" ? can.text : undefined;
+    }
+    // Same thing, same words, same block: nothing to tell the HUD. (The block is compared too: it lifts
+    // while the hero stands there, as when the crew catch up with him at the boat.)
+    const shown = this.store.get().prompt;
+    if (id === this.prompt && label === shown?.label && blocked === shown?.blocked) return;
     this.prompt = id;
     this.controllerPrompt = !!person;
     if (!id || !label) return this.store.set({ prompt: null });
-    if (person) return this.store.set({ prompt: { id, label, blocked: person.blocked } });
-    const can = this.progress.availability(id);
-    this.store.set({ prompt: { id, label, blocked: can.ok ? undefined : can.reason === "blocked" ? can.text : undefined } });
+    this.store.set({ prompt: { id, label, blocked } });
   }
   private controllerPrompt = false;
 

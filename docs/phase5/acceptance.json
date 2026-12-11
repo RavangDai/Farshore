@@ -1,0 +1,760 @@
+{
+  "when": "2026-12-11T05:28:41.485Z",
+  "origin": "http://localhost:3000",
+  "passed": 53,
+  "total": 53,
+  "results": [
+    {
+      "id": "A1 a fresh profile's main menu offers The Odyssey (no Continue, no New Journey)",
+      "ok": true,
+      "detail": {
+        "cta": "The OdysseyA storm, a wreck, a scattered crew",
+        "items": [
+          "Chapter Select",
+          "arcade",
+          "Voyage Map",
+          "Oracle of Delphi",
+          "Free Roam",
+          "How to Play"
+        ]
+      }
+    },
+    {
+      "id": "A2 Arcade Trials and Chapter Select stay on the menu",
+      "ok": true,
+      "detail": [
+        "Chapter Select",
+        "arcade",
+        "Voyage Map",
+        "Oracle of Delphi",
+        "Free Roam",
+        "How to Play"
+      ]
+    },
+    {
+      "id": "B1 the cta opens New Journey with three difficulties",
+      "ok": true,
+      "detail": [
+        "StorySlower, clearer attacks. For the tale more than the fight.",
+        "HeroThe fights as they are meant to be: read the wind-up, answer it.",
+        "LegendQuicker reads, tighter openings, foes that press together. Never unfair damage."
+      ]
+    },
+    {
+      "id": "B2 the journey boots into play (the storm)",
+      "ok": true,
+      "detail": {
+        "phase": "playing",
+        "seconds": 14.9
+      }
+    },
+    {
+      "id": "B3 the storm's title cards play (FARSHORE, then Prologue / Against the Tide)",
+      "ok": true,
+      "detail": [
+        "FARSHORE / The Journey Home",
+        "Prologue / Against the Tide"
+      ]
+    },
+    {
+      "id": "B4 the helm is held to its 7 s with the real A/D keys (before the 20 s limit)",
+      "ok": true,
+      "detail": {
+        "held": 7.02,
+        "after_s": 7.4,
+        "frames": 54
+      }
+    },
+    {
+      "id": "B5 storm and awakening films played through (not skipped)",
+      "ok": true,
+      "detail": [
+        {
+          "id": "against-the-tide",
+          "skipped": false
+        },
+        {
+          "id": "awakening",
+          "skipped": false
+        }
+      ]
+    },
+    {
+      "id": "B6 on the beach: Find the surviving crew",
+      "ok": true,
+      "detail": {
+        "stage": "wreckage",
+        "objective": "Find the surviving crew"
+      }
+    },
+    {
+      "id": "B7 the checkpoint is saved (IndexedDB, main slot)",
+      "ok": true,
+      "detail": {
+        "chapter": "prologue",
+        "stage": "wreckage",
+        "crew": [
+          "polites:missing",
+          "elpenor:missing",
+          "eurylochus:missing"
+        ],
+        "items": [],
+        "completed": [],
+        "checkpoint": "beach",
+        "position": null,
+        "savedAt": 1796966623900
+      }
+    },
+    {
+      "id": "B8 frame time sampled on the beach (1,200 frames)",
+      "ok": true,
+      "detail": {
+        "n": 1200,
+        "median_ms": 11.1,
+        "p95_ms": 21.8,
+        "p99_ms": 22.3,
+        "fps_median": 90.1,
+        "renderer": {
+          "backend": "webgpu",
+          "preset": "medium"
+        }
+      }
+    },
+    {
+      "id": "C1 reaching the wreckage: Polites calls (one objective at a time)",
+      "ok": true,
+      "detail": {
+        "stage": "voice",
+        "objective": "Find the surviving crew",
+        "hint": "Someone is calling behind you"
+      }
+    },
+    {
+      "id": "C2 the prompt names Polites",
+      "ok": true,
+      "detail": {
+        "id": "crew:polites",
+        "label": "Help Polites up"
+      }
+    },
+    {
+      "id": "C3 E helps Polites up: crew 1 / 3, next Head inland",
+      "ok": true,
+      "detail": {
+        "stage": "beam",
+        "crew": {
+          "rescued": 1,
+          "total": 3
+        },
+        "objective": "Head inland"
+      }
+    },
+    {
+      "id": "C4 past the fallen mast: Search the wreckage",
+      "ok": true,
+      "detail": {
+        "stage": "crate",
+        "objective": "Search the wreckage"
+      }
+    },
+    {
+      "id": "C5 the prompt names the crate",
+      "ok": true,
+      "detail": {
+        "id": "prologue.crate",
+        "label": "Search the crate"
+      }
+    },
+    {
+      "id": "C6 E takes the sword and shield; the footprints lead inland",
+      "ok": true,
+      "detail": {
+        "stage": "footprints",
+        "armed": true,
+        "objective": "Follow the footprints inland"
+      }
+    },
+    {
+      "id": "C7 the journey is saved with the sword and shield",
+      "ok": true,
+      "detail": {
+        "chapter": "prologue",
+        "stage": "footprints",
+        "crew": [
+          "polites:following",
+          "elpenor:missing",
+          "eurylochus:missing"
+        ],
+        "items": [
+          "xiphos",
+          "aspis"
+        ],
+        "completed": [],
+        "checkpoint": "beach",
+        "position": [
+          -21.6,
+          4.37,
+          -44
+        ],
+        "savedAt": 1796966641670
+      }
+    },
+    {
+      "id": "D1 after a reload the menu offers Continue Journey (and New Journey)",
+      "ok": true,
+      "detail": {
+        "cta": "Continue JourneyPrologue · Follow the footprints inland",
+        "items": [
+          "New Journey",
+          "Chapter Select",
+          "arcade",
+          "Voyage Map",
+          "Oracle of Delphi",
+          "Free Roam",
+          "How to Play"
+        ]
+      }
+    },
+    {
+      "id": "D2 Continue resumes at the same stage, crew and arms, no film replayed",
+      "ok": true,
+      "detail": {
+        "stage": "footprints",
+        "crew": {
+          "rescued": 1,
+          "total": 3
+        },
+        "armed": true,
+        "films": [],
+        "seconds": 11
+      }
+    },
+    {
+      "id": "D3 the hero stands where the save left him",
+      "ok": true,
+      "detail": {
+        "feet": [
+          -21.6,
+          -44
+        ],
+        "saved": [
+          -21.6,
+          4.37,
+          -44
+        ]
+      }
+    },
+    {
+      "id": "E1 the arcade opens the trial as a story encounter (banner)",
+      "ok": true,
+      "detail": "Story encounter · The OdysseyReturn to the journey"
+    },
+    {
+      "id": "E2 quitting returns to the journey unchanged (ticket consumed, nothing won)",
+      "ok": true,
+      "detail": {
+        "stage": "footprints",
+        "ticket": null,
+        "result": null,
+        "url": "/odyssey"
+      }
+    },
+    {
+      "id": "E3 the arcade's own progress is untouched by the story encounter",
+      "ok": true,
+      "detail": {
+        "keys": [
+          "farshore-arcade-preferences-v1",
+          "farshore-arcade-v1"
+        ]
+      }
+    },
+    {
+      "id": "E4 a forged token opens no story encounter",
+      "ok": true
+    },
+    {
+      "id": "F1 at the grove's edge: Defend Elpenor (the ambush wakes)",
+      "ok": true,
+      "detail": {
+        "stage": "defend",
+        "objective": "Defend Elpenor",
+        "ward": {
+          "name": "Elpenor",
+          "health": 100,
+          "max": 100
+        }
+      }
+    },
+    {
+      "id": "F2 Escape pauses: Resume Journey, Restart Checkpoint, Return to Main Menu",
+      "ok": true
+    },
+    {
+      "id": "F3 the pause menu's Journey tab shows the timeline",
+      "ok": true
+    },
+    {
+      "id": "F4 Restart Checkpoint mid-fight: the ambush starts over at full strength",
+      "ok": true,
+      "detail": {
+        "before": [
+          48,
+          70
+        ],
+        "after": {
+          "foes": [
+            {
+              "hp": 70,
+              "max": 70,
+              "dormant": false
+            },
+            {
+              "hp": 70,
+              "max": 70,
+              "dormant": false
+            }
+          ],
+          "active": true,
+          "hero": 100
+        },
+        "wakes_after_s": 1.7
+      }
+    },
+    {
+      "id": "F5 the ambush is won with the real keys (J strike, K shield, W move)",
+      "ok": true,
+      "detail": {
+        "seconds": 36.9,
+        "counts": {
+          "attacks": 8,
+          "hits": 8,
+          "blocks": 3,
+          "parries": 1,
+          "dodges": 0,
+          "dodged": 0,
+          "hurt": 1
+        },
+        "hero_health": 87
+      }
+    },
+    {
+      "id": "F6 frame time sampled during the fight (600 frames)",
+      "ok": true,
+      "detail": {
+        "n": 600,
+        "median_ms": 22.1,
+        "p95_ms": 22.4,
+        "p99_ms": 33.3,
+        "fps_median": 45.2,
+        "renderer": "during the ambush, the bot fighting"
+      }
+    },
+    {
+      "id": "G1 the prompt names Elpenor",
+      "ok": true,
+      "detail": {
+        "id": "crew:elpenor",
+        "label": "Speak with Elpenor"
+      }
+    },
+    {
+      "id": "G2 Elpenor rescued: crew 2 / 3, Find Eurylochus",
+      "ok": true,
+      "detail": {
+        "stage": "ruins",
+        "crew": {
+          "rescued": 2,
+          "total": 3
+        },
+        "objective": "Find Eurylochus"
+      }
+    },
+    {
+      "id": "G3 the Warden's film, then his fight (boss bar)",
+      "ok": true,
+      "detail": {
+        "name": "The Warden of the Shore",
+        "title": "Keeper of the Lotus Road",
+        "health": 320,
+        "max": 320,
+        "phase": 1,
+        "vulnerable": false
+      }
+    },
+    {
+      "id": "G4 a defeat returns to the checkpoint quickly, boss at full health, no film replayed",
+      "ok": true,
+      "detail": {
+        "boss": {
+          "name": "The Warden of the Shore",
+          "title": "Keeper of the Lotus Road",
+          "health": 320,
+          "max": 320,
+          "phase": 1,
+          "vulnerable": false
+        },
+        "health": 100,
+        "warden_films": 1
+      }
+    },
+    {
+      "id": "G5 the Warden of the Shore is defeated with the real keys",
+      "ok": true,
+      "detail": [
+        {
+          "won": true,
+          "seconds": 24.9,
+          "counts": {
+            "attacks": 34,
+            "hits": 33,
+            "blocks": 9,
+            "parries": 4,
+            "dodges": 0,
+            "dodged": 0,
+            "hurt": 5
+          },
+          "hero_health": 70
+        }
+      ]
+    },
+    {
+      "id": "H1 the prompt names Eurylochus",
+      "ok": true,
+      "detail": {
+        "id": "crew:eurylochus",
+        "label": "Cut Eurylochus free"
+      }
+    },
+    {
+      "id": "H2 the lotus clue film, then Return to the beach with your crew (3 / 3)",
+      "ok": true,
+      "detail": {
+        "stage": "regroup",
+        "crew": {
+          "rescued": 3,
+          "total": 3
+        },
+        "objective": "Return to the beach with your crew"
+      }
+    },
+    {
+      "id": "H3 at the boat alone, it waits for the crew",
+      "ok": true,
+      "detail": {
+        "id": "ships-boat",
+        "label": "Launch the ship's boat",
+        "blocked": "Your crew must be with you"
+      }
+    },
+    {
+      "id": "H4 the crew walk back on their own and the boat can launch",
+      "ok": true,
+      "detail": {
+        "seconds": 18.7
+      }
+    },
+    {
+      "id": "H5 the departure film, then the journey map",
+      "ok": true,
+      "detail": {
+        "map": 0.522642857141438
+      }
+    },
+    {
+      "id": "H6 the title: CHAPTER I / THE FLOWERS OF OBLIVION",
+      "ok": true,
+      "detail": "Chapter I / The Flowers of Oblivion"
+    },
+    {
+      "id": "H7 the chapter's end card (crew 3, Chapter I next)",
+      "ok": true,
+      "detail": {
+        "chapter": "prologue",
+        "title": "Against the Tide",
+        "next": {
+          "numeral": "Chapter I",
+          "title": "The Flowers of Oblivion",
+          "line": "An island of sweet forgetting, its gardens watched by the Lotus Wardens."
+        },
+        "crew": 3,
+        "seconds": 125
+      }
+    },
+    {
+      "id": "H8 the journey is saved at Chapter I with the Prologue complete",
+      "ok": true,
+      "detail": {
+        "chapter": "chapter-1",
+        "stage": null,
+        "crew": [
+          "polites:aboard",
+          "elpenor:aboard",
+          "eurylochus:aboard"
+        ],
+        "items": [
+          "xiphos",
+          "aspis"
+        ],
+        "completed": [
+          "prologue"
+        ],
+        "checkpoint": null,
+        "position": null,
+        "savedAt": 1796966830257
+      }
+    },
+    {
+      "id": "I1 the menu names the journey at Chapter I (no Continue while the chapter is unbuilt)",
+      "ok": true,
+      "detail": {
+        "cta": "The OdysseyChapter I: The Flowers of Oblivion"
+      }
+    },
+    {
+      "id": "I2 Continue at an unbuilt chapter waits there (saved, Chapter Select offered)",
+      "ok": true
+    },
+    {
+      "id": "I3 Chapter Select: the Prologue open for replay, Chapters I-VIII and the Epilogue charted later",
+      "ok": true,
+      "detail": [
+        "open",
+        "planned",
+        "planned",
+        "planned",
+        "planned",
+        "planned",
+        "planned",
+        "planned",
+        "planned",
+        "planned"
+      ]
+    },
+    {
+      "id": "I4 the storm skips on a second press (the first arms it) and lands on the beach",
+      "ok": true,
+      "detail": {
+        "armed": true,
+        "stage": "wreckage",
+        "films": [
+          {
+            "id": "against-the-tide",
+            "skipped": true
+          },
+          {
+            "id": "awakening",
+            "skipped": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "I5 the replay saves to its own slot; the main journey is untouched",
+      "ok": true,
+      "detail": {
+        "replay": {
+          "chapter": "prologue",
+          "stage": "wreckage",
+          "crew": [
+            "polites:missing",
+            "elpenor:missing",
+            "eurylochus:missing"
+          ],
+          "items": [],
+          "completed": [],
+          "checkpoint": "beach",
+          "position": null,
+          "savedAt": 1796966880966
+        },
+        "main": {
+          "chapter": "chapter-1",
+          "stage": null,
+          "crew": [
+            "polites:aboard",
+            "elpenor:aboard",
+            "eurylochus:aboard"
+          ],
+          "items": [
+            "xiphos",
+            "aspis"
+          ],
+          "completed": [
+            "prologue"
+          ],
+          "checkpoint": null,
+          "position": null,
+          "savedAt": 1796966830257
+        }
+      }
+    },
+    {
+      "id": "I6 New Journey over a journey asks first; keeping it changes nothing",
+      "ok": true,
+      "detail": {
+        "confirm": true,
+        "main": "chapter-1"
+      }
+    },
+    {
+      "id": "J1 the prologue boots on WebGL 2 (a development run, never saved)",
+      "ok": true,
+      "detail": {
+        "backend": "webgl2",
+        "preset": "medium"
+      }
+    },
+    {
+      "id": "J2 frame time sampled in the ambush on WebGL 2 (600 frames)",
+      "ok": true,
+      "detail": {
+        "n": 600,
+        "median_ms": 11.2,
+        "p95_ms": 22.3,
+        "p99_ms": 22.5,
+        "fps_median": 89.3,
+        "renderer": {
+          "backend": "webgl2",
+          "preset": "medium"
+        }
+      }
+    },
+    {
+      "id": "J3 the development run left the journey alone",
+      "ok": true,
+      "detail": "chapter-1"
+    },
+    {
+      "id": "Z1 no console errors",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "facts": {
+    "boot_new_journey_s": 14.9,
+    "opening": {
+      "titles": [
+        "FARSHORE / The Journey Home",
+        "Prologue / Against the Tide"
+      ],
+      "lines": 8,
+      "helm_frames": 54,
+      "helm_held_s": 7,
+      "helm_done_after_s": 7.4,
+      "films": [
+        {
+          "id": "against-the-tide",
+          "skipped": false
+        },
+        {
+          "id": "awakening",
+          "skipped": false
+        }
+      ],
+      "seconds": 69.4
+    },
+    "resources_beach": {
+      "meshes": 307,
+      "materials": 112,
+      "textures": 158,
+      "skeletons": 8,
+      "animationGroups": 0,
+      "particleSystems": 6,
+      "canvases": 1,
+      "heapMB": 494
+    },
+    "frames_beach": {
+      "n": 1200,
+      "median_ms": 11.1,
+      "p95_ms": 21.8,
+      "p99_ms": 22.3,
+      "fps_median": 90.1,
+      "renderer": {
+        "backend": "webgpu",
+        "preset": "medium"
+      }
+    },
+    "menu_reload_s": 2,
+    "boot_continue_s": 11,
+    "boot_back-from-arcade_s": 11,
+    "menu_forged-token_s": 1.9,
+    "boot_resume-after-arcade_s": 12.5,
+    "restart_fight_wakes_after_s": 1.7,
+    "resources_after_restart": {
+      "meshes": 315,
+      "materials": 112,
+      "textures": 158,
+      "skeletons": 8,
+      "animationGroups": 0,
+      "particleSystems": 6,
+      "canvases": 1,
+      "heapMB": 606
+    },
+    "frames_ambush": {
+      "n": 600,
+      "median_ms": 22.1,
+      "p95_ms": 22.4,
+      "p99_ms": 33.3,
+      "fps_median": 45.2,
+      "renderer": "during the ambush, the bot fighting"
+    },
+    "ambush": {
+      "seconds": 36.9,
+      "counts": {
+        "attacks": 8,
+        "hits": 8,
+        "blocks": 3,
+        "parries": 1,
+        "dodges": 0,
+        "dodged": 0,
+        "hurt": 1
+      },
+      "hero_health": 87
+    },
+    "warden_attempts": [
+      {
+        "won": true,
+        "seconds": 24.9,
+        "counts": {
+          "attacks": 34,
+          "hits": 33,
+          "blocks": 9,
+          "parries": 4,
+          "dodges": 0,
+          "dodged": 0,
+          "hurt": 5
+        },
+        "hero_health": 70
+      }
+    ],
+    "crew_walk_s": 18.7,
+    "resources_end": {
+      "meshes": 315,
+      "materials": 112,
+      "textures": 158,
+      "skeletons": 8,
+      "animationGroups": 0,
+      "particleSystems": 6,
+      "canvases": 1,
+      "heapMB": 431
+    },
+    "menu_end-card_s": 1,
+    "boot_replay_s": 11.4,
+    "boot_webgl2_s": 10.6,
+    "frames_ambush_webgl2": {
+      "n": 600,
+      "median_ms": 11.2,
+      "p95_ms": 22.3,
+      "p99_ms": 22.5,
+      "fps_median": 89.3,
+      "renderer": {
+        "backend": "webgl2",
+        "preset": "medium"
+      }
+    },
+    "console_errors": [],
+    "console_error_detail": [],
+    "depth_stacks": [],
+    "stalls": []
+  }
+}

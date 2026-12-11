@@ -116,6 +116,13 @@ export class PhysicsManager {
     return body;
   }
 
+  /** Take a compound out of the world (a thing that leaves: the boat pushing off). Its shapes go with the rest at dispose. */
+  removeCompound(body: PhysicsBody | null) {
+    if (!body || !this.bodies.includes(body)) return;
+    this.bodies = this.bodies.filter(b => b !== body);
+    body.dispose();
+  }
+
   /**
    * A kinematic upright capsule (a townsperson): moved by `place`, pushes the
    * player's controller like a wall but is never pushed. `remove` takes it out.

@@ -39,6 +39,8 @@ export type BossDef = {
   victory: { kind: "defeat" } | { kind: "survive"; seconds: number } | { kind: "escape"; zone: string };
   /** After these moves the boss is winded for `seconds`, taking `multiplier` times the damage. */
   vulnerable: { after: readonly EnemyMoveId[]; seconds: number; multiplier: number };
+  /** Damage taken outside a winded window (1: all of it). The openings are where a boss is really hurt. */
+  armour?: number;
   intro?: string;
   outro?: string;
 };
@@ -107,8 +109,9 @@ export class BossEncounter {
   /** Damage to the boss. Returns what was actually dealt. */
   damage(amount: number) {
     if (this.state !== "active" && this.state !== "transition") return 0;
-    if (this.def.victory.kind !== "defeat" && this.health - amount <= 0) amount = this.health - 1;
-    const dealt = Math.min(this.health, Math.round(amount * (this.vulnerableFor > 0 ? this.def.vulnerable.multiplier : 1)));
+    let dealt = Math.min(this.health, Math.round(amount * (this.vulnerableFor > 0 ? this.def.vulnerable.multiplier : this.def.armour ?? 1)));
+    // A survive or escape fight is never won by damage: it stops one short (after armour and openings).
+    if (this.def.victory.kind !== "defeat") dealt = Math.min(dealt, this.health - 1);
     this.health -= dealt;
     if (this.health <= 0 && this.def.victory.kind === "defeat") {
       this.state = "won";
@@ -187,5 +190,6 @@ export const WARDEN_OF_THE_SHORE: BossDef = {
   ],
   victory: { kind: "defeat" },
   vulnerable: { after: ["heavy", "sweep"], seconds: 1.4, multiplier: 1.6 },
+  armour: 0.55,
   intro: "warden-intro",
 };

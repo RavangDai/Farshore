@@ -70,3 +70,10 @@ export const PROLOGUE = {
 } as const;
 
 export type ZoneId = keyof typeof PROLOGUE.zones;
+
+/**
+ * What the Prologue loads beyond the open world's own files (asset-manifest.json ids): the combat
+ * clips, the three crewmen and the Warden's two looks. Only /odyssey downloads them; the test
+ * (tests/character-assets.test.mjs) budgets them apart from the arcade's characters.
+ */
+export const PROLOGUE_ASSETS = ["animations.farshore-combat", "character.polites", "character.elpenor", "character.eurylochus", "character.warden", "character.warden-captain"] as const;

@@ -40,7 +40,8 @@ type Saved = {
   sky: boolean;
 };
 
-export const HELM = { need: 7, limit: 20, band: 0.35 };
+/** Tuned by simulation (400 seeded runs, 2026-12-10): idle never holds 7 s in 20; steering with a 0.25 s reaction holds it in 9.0 s (median), 10.6 s (p90). */
+export const HELM = { need: 7, limit: 20, band: 0.3 };
 
 export class StormSet {
   readonly ship: PlayerShip;
@@ -181,7 +182,7 @@ export class StormSet {
       this.gust -= dt;
       if (this.gust <= 0) {
         // A wave shoves the bow: harder as the storm builds.
-        this.push = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.5);
+        this.push = (Math.random() < 0.5 ? -1 : 1) * (0.85 + Math.random() * 0.55);
         this.gust = 1.6 + Math.random() * 1.6;
         this.audio.play("wind-gust", { level: 0.5 });
       }
@@ -191,9 +192,9 @@ export class StormSet {
       } catch {
         /* No gamepads. */
       }
-      this.balance += (this.push * 0.9 + steer * 1.25) * dt;
-      this.push *= Math.pow(0.6, dt);
-      this.balance = Math.max(-1, Math.min(1, this.balance * Math.pow(0.85, dt)));
+      this.balance += (this.push * 1.0 + steer * 1.35) * dt;
+      this.push *= Math.pow(0.8, dt);
+      this.balance = Math.max(-1, Math.min(1, this.balance * Math.pow(0.96, dt)));
       if (Math.abs(this.balance) <= HELM.band) this.held += dt;
     }
     this.yawOffset += (this.balance * 0.35 - this.yawOffset) * Math.min(1, dt * 2);

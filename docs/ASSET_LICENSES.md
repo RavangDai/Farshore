@@ -219,3 +219,54 @@ That changes no file and nothing that is drawn: it is a rendering optimisation.
 - **Interface.** The pack, stalls, shipyard and dialogue panels use Farshore's
   liquid glass and [Lucide](https://lucide.dev) icons (ISC), already a dependency.
 
+
+## The Odyssey: the Prologue (Phase 5, built 2026-12-10)
+
+The story campaign (`/odyssey`) plays on the Forgotten Shore's files above and
+adds five files of its own, all recorded in `public/assets/asset-manifest.json`
+(source page, download link, source file, licence, modifications, size and
+sha256) and checked by `tests/character-assets.test.mjs`, which budgets them
+apart from the arcade (`PROLOGUE_ASSETS` in `src/campaign/prologue/layout.ts`:
+4.33 MiB with the shared Warden, budget 4.5 MiB). Nothing is fetched from
+another site at runtime. No asset was taken from a commercial game.
+
+### The cast and the combat clips (`public/assets/asset-manifest.json`)
+
+Built by `scripts/build-character-assets.mjs` from the **Quaternius** packs listed
+under [Sources](#sources) (**CC0 1.0**, no attribution required):
+
+| File | Who | Built from | Triangles | Size |
+|---|---|---|---|---|
+| `characters/polites.glb` | Polites | Modular Character Outfits – Fantasy `Male_Peasant`; Universal Base Characters head, `Hair_Buzzed`, `Hair_Beard` | 19,354 | 580 KiB |
+| `characters/elpenor.glb` | Elpenor | `Male_Peasant`; base head, `Hair_Buzzed` | 18,320 | 562 KiB |
+| `characters/eurylochus.glb` | Eurylochus | `Male_Ranger`; base head, `Hair_SimpleParted`, `Hair_Beard` | 31,777 | 813 KiB |
+| `characters/warden-captain.glb` | The Warden of the Shore (the boss) | `Male_Ranger` (hooded); base head and eyes | 30,594 | 694 KiB |
+| `animations/farshore-combat.glb` | Combat and crew clips: sword idle, three-hit chain and recoveries, shield block, dodge rolls, hits, falls, enemy slashes, cut, lunge, heavy, sweep, crew sitting and pushing off | Universal Animation Library 1 and 2 (Standard) | n/a | 1,076 KiB |
+
+The Lotus scouts reuse `characters/warden.glb` (Phase 4, above). Changes, per
+file in the manifest: outfits recoloured (Polites' linen sea-grey blue, the
+Warden's ranger cloth a dark lotus crimson with blackened leather), hair
+tinted, textures resized and stored as WebP, geometry meshopt-compressed; the
+clips are in-place versions retargeted to the outfit skeleton (rotations kept,
+pelvis track re-based), renamed to Farshore's clip names and resampled.
+
+### Made in code (project original)
+
+- **The shore's story set.** The fallen mast, debris, the arms crate, the
+  footprints, the lotus petals and the ship's boat (`src/campaign/prologue/set.ts`,
+  using the ship model from `src/world/regions/ithaca/ship-model.ts`). The storm
+  ship, sea and rain (`src/campaign/prologue/storm.ts`).
+- **Weapons.** The xiphos, aspis, the scouts' kopides and the Warden's blade and
+  shield are modelled in code (`src/campaign/actors.ts`, the Armoury).
+- **Films and interface.** The opening, awakening, Warden, lotus-clue and
+  departure films are camera keys over the live scene (`src/campaign/prologue/films.ts`);
+  the HUD, journey map, title cards, end card, lobby and pause menu are HTML/SVG
+  in Farshore's liquid glass with [Lucide](https://lucide.dev) icons (ISC).
+- **Writing.** Every line of dialogue and every objective is original. Dialogue
+  is shown as subtitles; no voice files ship for the campaign.
+- **Sound.** The music is Farshore's own score: the stems in
+  `public/audio/farshore/score` rendered for the arcade (MuseScore General
+  soundfont, see `LICENSE-MuseScore_General.md` there), recombined per story state
+  (`src/campaign/audio.ts`). The effects are the project's existing SFX plus a few
+  synthesised at runtime (blade swish, bronze on bronze, shield thud, rain). No new
+  audio files.

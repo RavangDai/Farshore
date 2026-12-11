@@ -41,7 +41,7 @@ type Point = { x: number; y: number; z: number };
 type Playing = { src: AudioBufferSourceNode; gain: GainNode };
 
 export class CampaignAudio {
-  private world: WorldAudio;
+  private world: () => WorldAudio | null;
   private ctx: AudioContext | null = null;
   private music: GainNode | null = null;
   private effects: GainNode | null = null;
@@ -57,15 +57,17 @@ export class CampaignAudio {
   /** For tests and the dev overlay: the music state and what is sounding. */
   readonly stats = { state: "silence" as MusicState, stems: [] as string[], oneShots: 0 };
 
-  constructor(world: WorldAudio) {
+  /** `world`: the runtime's audio, read when needed (the runtime creates it after the controller, and its context on the first gesture). */
+  constructor(world: () => WorldAudio | null) {
     this.world = world;
   }
 
   /** Attach to the world's context once it exists (after the first gesture). Cheap to call every frame. */
   private ready() {
     if (this.ctx || this.disposed) return !!this.ctx;
-    const ctx = this.world.context;
-    const master = this.world.masterBus;
+    const w = this.world();
+    const ctx = w?.context;
+    const master = w?.masterBus;
     if (!ctx || !master) return false;
     this.ctx = ctx;
     this.ext = new Audio().canPlayType("audio/ogg; codecs=vorbis") ? "ogg" : "mp3";
@@ -78,6 +80,11 @@ export class CampaignAudio {
     for (const id of SFX) void this.load(`sfx/${id}`);
     this.setMusic(this.state, true);
     return true;
+  }
+
+  /** Attach to the world's audio as soon as it has a context (cheap once attached). */
+  wake() {
+    return this.ready();
   }
 
   applyVolumes() {

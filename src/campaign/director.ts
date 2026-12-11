@@ -22,7 +22,14 @@ import { applyCrewEvent, freshCrew, type CrewRecord } from "./crew.ts";
 import { isGameplay, type CampaignEvent } from "./events.ts";
 import { objectiveFailed, objectiveMet, type ObjectiveDef } from "./objectives.ts";
 
-export type CheckpointRecord = { id: string; chapter: ChapterId; stage: string };
+/**
+ * Where a restart returns to. `facts` is the story as it stood when the checkpoint
+ * was reached (crew, items, fights won): a restart puts them back, so going back to
+ * "Defend Elpenor" after the fight means the fight again, never a fight already won
+ * with no foes left. Films seen and flags (tutorials taught) are not rolled back.
+ */
+export type CheckpointFacts = { crew: CrewRecord[]; items: string[]; encounters: string[] };
+export type CheckpointRecord = { id: string; chapter: ChapterId; stage: string; facts?: CheckpointFacts };
 
 export type CampaignState = {
   chapter: ChapterId;
@@ -177,7 +184,7 @@ export class CampaignDirector {
     const effects = this.enterEffects(false);
     const next = this.stage!;
     if (next.checkpoint) {
-      this.state.checkpoint = { id: next.checkpoint, chapter: this.chapter.id, stage: next.id };
+      this.state.checkpoint = { id: next.checkpoint, chapter: this.chapter.id, stage: next.id, facts: this.facts() };
       this.state.position = null;
       effects.push({ kind: "checkpoint", id: next.checkpoint }, { kind: "save" });
     }
@@ -202,11 +209,23 @@ export class CampaignDirector {
   }
 
   /** After a defeat: back to the last checkpoint's stage, full health, its encounter fresh. */
+  /** The story's facts now (copied: later events never change a checkpoint's record). */
+  private facts(): CheckpointFacts {
+    const st = this.state;
+    return { crew: st.crew.map(c => ({ ...c, involvement: [...c.involvement] })), items: [...st.items], encounters: [...st.encounters] };
+  }
+
   restartFromCheckpoint(): DirectorEffect[] {
     const cp = this.state.checkpoint;
     if (cp && cp.chapter === this.state.chapter && stageOf(this.chapter, cp.stage)) {
       if (cp.stage !== this.state.stage) this.log.push({ chapter: this.chapter.id, from: this.state.stage, to: cp.stage, by: "restart" });
       this.state.stage = cp.stage;
+      if (cp.facts) {
+        const f = cp.facts;
+        this.state.crew = f.crew.map(c => ({ ...c, involvement: [...c.involvement] }));
+        this.state.items = [...f.items];
+        this.state.encounters = [...f.encounters];
+      }
     }
     this.state.position = null;
     this.state.health = MAX_HEALTH;

@@ -89,16 +89,19 @@ export function stormProgress(t: number) {
 }
 
 export type WakeHooks = {
-  /** The hero's head on the sand (world), and the way he will face when up. */
-  head: Vec3;
+  /** Where the hero lies (feet, world), and the way he will face when up. */
+  feet: Vec3;
   facing: number;
   release: () => void;
   music: (state: "shipwreck") => void;
 };
 
-/** The awakening: the sand, the wreck, and up onto his feet (E). Blends into play. */
+/**
+ * The awakening: the sand, the wreck, and up onto his feet (E). Blends into play.
+ * Framed from where he lies, wide enough to hold him whichever way the fall left him.
+ */
 export function wakeFilm(h: WakeHooks): FilmDef {
-  const [x, y, z] = h.head;
+  const [x, y, z] = h.feet;
   const f = h.facing;
   const fx = Math.sin(f), fz = Math.cos(f);
   const rx = Math.cos(f), rz = -Math.sin(f);
@@ -110,8 +113,8 @@ export function wakeFilm(h: WakeHooks): FilmDef {
     skippableAfter: 0.8,
     blendOut: 2.2,
     shots: [
-      // Close on the sand by his face, the surf beyond.
-      { from: 0, to: 4.6, keys: [k(0, at(-0.9, 0.9, 0.25), [x, y + 0.05, z], 0.75), k(4.6, at(-1.0, 1.15, 0.45), [x, y + 0.2, z], 0.74)] },
+      // Low beside him on the sand, the surf beyond; a slow push in.
+      { from: 0, to: 4.6, keys: [k(0, at(-0.6, 2.7, 1.0), [x, y + 0.25, z], 0.78), k(4.6, at(-0.4, 2.1, 0.85), [x, y + 0.3, z], 0.74)] },
       // He rises; the camera rises behind him toward the wreck.
       { from: 4.6, to: 10.5, keys: [k(0, at(2.6, 1.3, 0.9), [x + fx * 4, y + 0.9, z + fz * 4], 0.82), k(5.9, at(3.6, 0.7, 1.9), [x + fx * 8, y + 1.3, z + fz * 8], 0.86)] },
     ],

@@ -23,7 +23,7 @@ import type { WorldRuntime } from "../engine/world/core/world-runtime.ts";
 import type { MoveIntent } from "../engine/world/player/player-controller.ts";
 import { PlayerCombat, type HitOutcome, type IncomingHit } from "../systems/combat/player-combat.ts";
 import { DODGE, ENEMY_MOVES, GUARD, HURT, type EnemyMoveId, type MoveDef } from "../systems/combat/moves.ts";
-import { EnemyBrain, TUNING, type BrainTuning, type Difficulty } from "../systems/combat/enemy-brain.ts";
+import { EnemyBrain, TUNING, type BrainTuning, type Difficulty, POISE_SCALE } from "../systems/combat/enemy-brain.ts";
 import { BossEncounter, type BossDef } from "../systems/combat/boss.ts";
 import type { Actor } from "./actors.ts";
 import type { CampaignAudio } from "./audio.ts";
@@ -57,6 +57,11 @@ export type FoeOptions = {
   patrol?: { x: number; z: number }[];
   seed: number;
   boss?: BossDef;
+  /** Its footing (EnemyBrain poise, before the difficulty's scale) and whether its swings are armoured. */
+  poise?: number;
+  armoured?: boolean;
+  /** Seconds it cannot be staggered again after a stagger. */
+  steady?: number;
 };
 
 export class Foe {
@@ -95,7 +100,7 @@ export class Foe {
     this.tuning = { ...this.baseTuning };
     let s = o.seed >>> 0 || 1;
     const random = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    this.brain = new EnemyBrain({ tuning: this.tuning, home: o.home, patrol: o.patrol ?? [], moves: o.moves, random });
+    this.brain = new EnemyBrain({ tuning: this.tuning, home: o.home, patrol: o.patrol ?? [], moves: o.moves, random, poise: (o.poise ?? 0) * POISE_SCALE[o.difficulty], armoured: o.armoured, steady: o.steady });
     this.boss = o.boss ? new BossEncounter(o.boss) : null;
     this.blade = o.blade;
     // The blade's own material, so its glow is its own.
@@ -138,8 +143,9 @@ export class Foe {
       this.health = this.boss.health;
     } else this.health = Math.max(0, this.health - damage);
     this.engagedAt = now;
-    this.brain.hurt(heavy, this.health / this.maxHealth);
-    this.hurtClip = heavy ? HURT.heavy.clip : HURT.light.clip;
+    // It flinches only when its footing breaks (or the blow is heavy enough): no endless stun-lock.
+    const staggered = this.brain.hurt(heavy, this.health / this.maxHealth, dealt);
+    if (staggered) this.hurtClip = heavy ? HURT.heavy.clip : HURT.light.clip;
     if (!this.alive) {
       this.actor.stop();
       this.deadT = 0;
@@ -580,20 +586,20 @@ export class Encounter {
     const rt = this.s.rt;
     const feet = rt.feet;
     const down = this.hero.core.state === "defeated";
-    // Tokens: the closest foes that want to swing get them.
+    // Attack turns (tokens). A boss keeps its own; the others share one (two on hard). A foe already
+    // winding up or swinging keeps its turn; the rest are handed out afresh each frame to the nearest
+    // who want one (a holder counts a metre nearer, so turns do not flicker between two foes), so a
+    // far foe can never sit on the turn while a near one waits.
     const live = this.foes.filter(f => !f.dormant);
     const wanting = live.filter(f => f.alive && (f.brain.state === "approach" || f.brain.state === "prepare" || f.brain.state === "attack"));
-    const holders = wanting.filter(f => f.token && (f.brain.state === "prepare" || f.brain.state === "attack"));
-    for (const f of this.foes) if (!wanting.includes(f) || (f.token && f.brain.state === "approach" && holders.length >= this.tokens && !holders.includes(f))) f.token = false;
-    const free = this.tokens - this.foes.filter(f => f.token).length;
-    if (free > 0) {
-      const tx = (f: Foe) => (f.target === "ward" && this.ward ? this.ward.actor.pos : feet);
-      wanting
-        .filter(f => !f.token)
-        .sort((a, b) => Math.hypot(a.pos.x - tx(a).x, a.pos.z - tx(a).z) - Math.hypot(b.pos.x - tx(b).x, b.pos.z - tx(b).z))
-        .slice(0, free)
-        .forEach(f => (f.token = true));
-    }
+    const committed = (f: Foe) => f.token && (f.brain.state === "prepare" || f.brain.state === "attack");
+    const tx = (f: Foe) => (f.target === "ward" && this.ward ? this.ward.actor.pos : feet);
+    const reach = (f: Foe) => Math.hypot(f.pos.x - tx(f).x, f.pos.z - tx(f).z) - (f.token ? 1 : 0);
+    for (const f of this.foes) if (f.boss) f.token = wanting.includes(f);
+    const pool = wanting.filter(f => !f.boss);
+    const kept = pool.filter(committed);
+    const next = pool.filter(f => !committed(f)).sort((a, b) => reach(a) - reach(b)).slice(0, Math.max(0, this.tokens - kept.length));
+    for (const f of this.foes) if (!f.boss) f.token = kept.includes(f) || next.includes(f);
     for (const f of live) {
       // A foe sent for the ward turns on the player once he comes close or strikes.
       if (f.target === "ward" && (Math.hypot(f.pos.x - feet.x, f.pos.z - feet.z) < this.aggroRange || f.health < f.maxHealth)) f.target = "player";

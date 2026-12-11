@@ -47,6 +47,9 @@ export const TUNING: Record<Difficulty, BrainTuning> = {
   hard: { sight: 18, fov: 135, reaction: 0.35, telegraph: 0.5, recover: 0.8, cadence: 1.15, spacing: 2.9, leash: 30, retreatChance: 0.45 },
 };
 
+/** Poise by difficulty: harder foes keep their footing longer (never more damage). */
+export const POISE_SCALE: Record<Difficulty, number> = { easy: 0.8, normal: 1, hard: 1.25 };
+
 export type BrainSenses = {
   dt: number;
   /** The enemy's own position and facing. */
@@ -93,7 +96,20 @@ export type BrainOptions = {
   /** The attacks this enemy knows, with their base weights. */
   moves: Partial<Record<EnemyMoveId, number>>;
   random: () => number;
+  /**
+   * Poise: the damage it takes to break this enemy's footing (heavy blows count 1.5 times).
+   * A light hit staggers only when poise breaks; it refills after a moment unhit. 0 (the
+   * default): every hit that is not mid-swing staggers, as before.
+   */
+  poise?: number;
+  /** Super armour through the wind-up and the swing (a boss): only broken poise staggers it there. */
+  armoured?: boolean;
+  /** Seconds after a stagger in which it cannot be staggered again (it gets its turn). */
+  steady?: number;
 };
+
+/** Poise refills this long after the last hit, at half its size a second. */
+const POISE_REST = 2.2;
 
 const dist = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -108,12 +124,18 @@ export class EnemyBrain {
   private lostFor = 0;
   private sinceAttack = 9;
   private staggerSeconds = 0;
+  /** What is left of its footing (see BrainOptions.poise). */
+  poiseLeft = 0;
+  private sinceHit = 99;
+  /** Steady after a stagger: hits land, none staggers. */
+  steadyFor = 0;
   private retreated = false;
   private circle = 1;
 
   constructor(o: BrainOptions) {
     this.o = o;
     this.circle = o.random() < 0.5 ? -1 : 1;
+    this.poiseLeft = o.poise ?? 0;
   }
 
   private go(state: EnemyState) {
@@ -127,25 +149,38 @@ export class EnemyBrain {
   }
 
   /** A blow landed on this enemy. `heavy` staggers longer; an attack in its wind-up is interrupted. */
-  hurt(heavy: boolean, health: number) {
-    if (this.state === "defeated") return;
+  /** A blow landed: `damage` wears its poise down. True when it staggered. */
+  hurt(heavy: boolean, health: number, damage = 0) {
+    if (this.state === "defeated") return false;
     if (health <= 0) {
       this.go("defeated");
       this.move = null;
-      return;
+      return false;
     }
-    // A heavy blow or one during the wind-up breaks the attack; a light one mid-swing does not.
-    if (heavy || this.state !== "attack") {
-      this.staggerSeconds = heavy ? 0.85 : 0.42;
-      this.move = null;
-      this.go("staggered");
-    }
+    const max = this.o.poise ?? 0;
+    this.sinceHit = 0;
+    if (max > 0 && this.steadyFor > 0) return false;
+    this.poiseLeft -= damage * (heavy ? 1.5 : 1);
+    const broken = max <= 0 || this.poiseLeft <= 0;
+    const committed = this.state === "attack" || (!!this.o.armoured && this.state === "prepare");
+    // Broken footing staggers, except a light blow into a committed swing (it trades); a heavy blow
+    // staggers anything not committed. Otherwise the hit lands and the attack goes on.
+    const stagger = committed ? broken && (heavy || max > 0) : broken || heavy;
+    if (!stagger) return false;
+    this.poiseLeft = max;
+    this.staggerSeconds = heavy ? 0.85 : 0.42;
+    this.steadyFor = this.staggerSeconds + (this.o.steady ?? 0);
+    this.move = null;
+    this.go("staggered");
+    return true;
   }
 
   /** A parried blow: a long stagger, the opening a good block earns. */
   parried() {
     if (this.state === "defeated") return;
+    this.poiseLeft = this.o.poise ?? 0;
     this.staggerSeconds = 1.1;
+    this.steadyFor = this.staggerSeconds + (this.o.steady ?? 0);
     this.move = null;
     this.go("staggered");
   }
@@ -180,6 +215,10 @@ export class EnemyBrain {
     const o = this.o;
     const tn = o.tuning;
     this.t += s.dt;
+    this.sinceHit += s.dt;
+    this.steadyFor = Math.max(0, this.steadyFor - s.dt);
+    const maxPoise = o.poise ?? 0;
+    if (this.sinceHit > POISE_REST && this.poiseLeft < maxPoise) this.poiseLeft = Math.min(maxPoise, this.poiseLeft + maxPoise * 0.5 * s.dt);
     this.sinceAttack += s.dt;
     const d = dist(s.x, s.z, s.px, s.pz);
     const toPlayer = Math.atan2(s.px - s.x, s.pz - s.z);

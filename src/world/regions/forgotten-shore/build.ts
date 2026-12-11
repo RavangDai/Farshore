@@ -34,7 +34,7 @@ import { rng, Noise2, smoothstep } from "../../../engine/world/environment/terra
 import type { TerrainField } from "../../../engine/world/environment/terrain-field.ts";
 import { setMaterial, plainMaterial, glowMaterial, paintedTexture, type TextureSet } from "../../../engine/world/environment/world-materials.ts";
 import { worldPlugin, shading } from "../../../engine/world/environment/world-material-plugin.ts";
-import { GROUP, type PhysicsManager } from "../../../engine/world/physics/physics-manager.ts";
+import { GROUP, type PhysicsManager, type ColliderPart } from "../../../engine/world/physics/physics-manager.ts";
 import type { FootSurface, RegionDefinition } from "../../types.ts";
 import { merchantShip } from "../ithaca/ship-model.ts";
 
@@ -97,6 +97,8 @@ export type RegionBuild = {
   indoorAt?: (x: number, z: number, y: number) => boolean;
   /** The region's objective was (or is) complete: show what that opens (the shore's passage boat). */
   onProgress?: (complete: boolean) => void;
+  /** Static collision parts (world space), for baking a navigation mesh. */
+  navParts?: ColliderPart[];
   dispose(): void;
 };
 
@@ -969,6 +971,7 @@ export function buildForgottenShore(input: BuildInputs): RegionBuild {
     casters,
     flames,
     pickups,
+    navParts: [...kit.colliders.values()].flat(),
     cave: cave!,
     ambient,
     surfaces: [{ x: 4.5, z: -77.5, r: 6.5, surface: "wood" }],

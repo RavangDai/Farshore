@@ -1,9 +1,9 @@
 import type { TrialId } from "../../lib/arcade/arcade.ts";
 
-export type ProfileId = TrialId | "blind-cave" | "lotus-race" | "lotus-hunt" | "open-world";
+export type ProfileId = TrialId | "blind-cave" | "lotus-race" | "lotus-hunt" | "open-world" | "odyssey";
 export type PadControl = `b${number}` | "up" | "down" | "left" | "right";
 export type Action = "up" | "down" | "left" | "right" | "jump" | "slide" | "sail" | "rotate" | "drop" | "row" | "draw" | "steady" | "hide" | "note1" | "note2" | "note3" | "note4" | "timingEarlier" | "timingLater" | "swap" | "third" | "hunter1" | "hunter2" | "hunter3" | "pause" | "fullscreen" | "toggleControls" | "inspector"
-  | "sprint" | "crouch" | "interact" | "torch" | "camera" | "map" | "inventory";
+  | "sprint" | "crouch" | "interact" | "torch" | "camera" | "map" | "inventory" | "attack" | "block" | "dodge";
 
 export interface Control {
   action: Action;
@@ -76,6 +76,17 @@ export const profiles: Record<ProfileId, ControlProfile> = {
     control("camera", "Camera view", ["KeyV"], "b11"),
     control("map", "Map", ["KeyM"], "b8"),
     control("inventory", "Pack and drachmae", ["KeyI"], "b5")], { tone: "bronze", pointer: { label: "Look around", kind: "aim" }, side: "right" }, false),
+  // The Odyssey campaign: the open world's movement plus the sword and shield. With the pointer
+  // locked the left button strikes and the right button holds the shield; J, K and Q do the same.
+  odyssey: profile("The Odyssey", [up("Move forward"), left("Move left"), down("Move back"), right("Move right"),
+    control("sprint", "Sprint", ["ShiftLeft", "ShiftRight"], "b10", true),
+    control("jump", "Jump", ["Space"], "b0", true),
+    control("interact", "Interact", ["KeyE"], "b2", true),
+    control("attack", "Strike (left mouse)", ["KeyJ"], "b7", true),
+    control("block", "Shield, hold (right mouse)", ["KeyK"], "b6", true),
+    control("dodge", "Dodge roll", ["KeyQ", "AltLeft"], "b1", true),
+    control("crouch", "Crouch (toggle)", ["KeyC"]),
+    control("camera", "Camera view", ["KeyV"], "b11")], { tone: "bronze", pointer: { label: "Look around", kind: "aim" }, side: "right" }, false),
 };
 
 export const directions: Partial<Record<Action, readonly [number, number]>> = {

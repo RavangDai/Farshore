@@ -9,6 +9,9 @@
 // build output. It reports loading progress through `report`.
 
 import type { InteractableDef } from "../../../world/types.ts";
+import type { Action } from "../../../systems/input/profiles.ts";
+import type { MoveIntent } from "../player/player-controller.ts";
+import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { RegionBuild } from "../../../world/regions/forgotten-shore/build.ts";
 import type { WorldRuntime } from "./world-runtime.ts";
 
@@ -30,6 +33,16 @@ export interface RegionController {
   closed(): void;
   /** The camera, while the controller holds it (a conversation's two-shot): true when it placed the camera this frame. */
   camera?(dt: number): boolean;
+  /** The runtime finished loading: the controller starts play (a campaign's film, a checkpoint). Without it the runtime plays the region's opening. */
+  begin?(): void;
+  /** An action pressed during play (not pause): true when the controller took it (strike, shield, dodge). */
+  action?(action: Action): boolean;
+  /** Each fixed step, the movement the player asked for: the controller may change it (an attack roots, a roll carries) and set the runtime's facing. */
+  steer?(intent: MoveIntent, dt: number): void;
+  /** While non-null the hero is placed here and the character controller does not move (a film aboard a ship). */
+  puppet?(): { feet: Vector3; yaw: number } | null;
+  /** A key during the controller's own film (skip): true when it handled the key. */
+  filmKey?(event: KeyboardEvent): boolean;
   /** Development counters for the overlay and the reports. */
   stats?(): Record<string, number | string>;
   dispose(): void;

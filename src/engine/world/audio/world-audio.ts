@@ -99,6 +99,23 @@ export class WorldAudio {
     void this.loadEffects(ctx);
   }
 
+  /** The campaign's score and combat sounds share this context, its master volume and the effects bus. */
+  get context() {
+    return this.ctx;
+  }
+
+  get masterBus() {
+    return this.master;
+  }
+
+  get effectsBus() {
+    return this.sfx;
+  }
+
+  get isDucked() {
+    return this.ducked;
+  }
+
   /** Re-read the game's volume settings (on start and when returning from pause). */
   applyVolumes() {
     if (!this.ctx || !this.master || !this.beds || !this.sfx) return;

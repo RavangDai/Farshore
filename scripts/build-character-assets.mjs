@@ -300,6 +300,81 @@ export const ITHACA_CHARACTERS = {
   },
 };
 
+/**
+ * The Odyssey campaign (Phase 5): the hero's sword-and-shield moves, and the
+ * crew's and the Lotus wardens' bodies. Its own library, so the trials'
+ * farshore-motion.glb and Ithaca's library stay exactly as they are.
+ */
+export const CAMPAIGN_CLIPS = {
+  idle: ["ual1", "Idle_Loop"],
+  walk: ["ual1", "Walk_Loop"],
+  jog: ["ual1", "Jog_Fwd_Loop"],
+  sprint: ["ual1", "Sprint_Loop"],
+  sword_idle: ["ual1", "Sword_Idle"],
+  sword_a: ["ual2", "Sword_Regular_A"],
+  sword_a_rec: ["ual2", "Sword_Regular_A_Rec"],
+  sword_b: ["ual2", "Sword_Regular_B"],
+  sword_b_rec: ["ual2", "Sword_Regular_B_Rec"],
+  sword_c: ["ual2", "Sword_Regular_C"],
+  sword_heavy: ["ual1", "Sword_Attack"],
+  sword_dash: ["ual2", "Sword_Dash"],
+  sword_block: ["ual2", "Sword_Block"],
+  shield: ["ual2", "Idle_Shield_Loop"],
+  shield_break: ["ual2", "Idle_Shield_Break"],
+  shield_bash: ["ual2", "Shield_OneShot"],
+  hook: ["ual2", "Melee_Hook"],
+  roll: ["ual1", "Roll"],
+  hit_chest: ["ual1", "Hit_Chest"],
+  hit_head: ["ual1", "Hit_Head"],
+  knockback: ["ual2", "Hit_Knockback"],
+  death: ["ual1", "Death01"],
+  get_up: ["ual2", "LayToIdle"],
+  dazed: ["ual2", "Zombie_Idle_Loop"],
+  sit: ["ual1", "Sitting_Idle_Loop"],
+  sit_exit: ["ual1", "Sitting_Exit"],
+  talk: ["ual1", "Idle_Talking_Loop"],
+  call: ["ual2", "Idle_Rail_Call"],
+  fold_arms: ["ual2", "Idle_FoldArms_Loop"],
+  kneel_work: ["ual1", "Fixing_Kneeling"],
+  push: ["ual1", "Push_Loop"],
+  yes: ["ual2", "Yes"],
+  no: ["ual2", "Idle_No_Loop"],
+  climb: ["ual2", "ClimbUp_1m"],
+  swim: ["ual1", "Swim_Idle_Loop"],
+};
+
+/** Odysseus's three surviving crewmen and the Lotus wardens' captain. */
+export const CAMPAIGN_CHARACTERS = {
+  polites: {
+    label: "Polites, Odysseus's friend", outfit: "Male_Peasant", drop: [], lods: FULL_ONLY,
+    dye: [linen([0.42, 0.52, 0.58]), wool([0.3, 0.2, 0.12], 0.55)], hair: [0.36, 0.3, 0.25],
+    parts: male(["Hair_Buzzed", "Hair_Beard"]),
+    modifications: ["Peasant outfit; the linen dyed sea-grey blue, the wool darkened", "Base head, eyes and brows; Hair_Buzzed and Hair_Beard tinted grey-brown"],
+  },
+  eurylochus: {
+    label: "Eurylochus, second in command", outfit: "Male_Ranger", drop: ["Male_Ranger_Head_Hood"], lods: FULL_ONLY, baseColor: RANGER_3,
+    recolor: { material: "MI_Ranger", hue: 34, from: [42, 170], sat: 0.85, val: 1.05 },
+    dye: [linen([0.2, 0.3, 0.44])], hair: [0.05, 0.045, 0.04],
+    parts: male(["Hair_SimpleParted", "Hair_Beard"]),
+    modifications: ["Ranger outfit (linen and gold variant) without its hood; trims hue-shifted to bronze, the linen dyed indigo", "Base head, eyes and brows; Hair_SimpleParted and Hair_Beard tinted black"],
+  },
+  elpenor: {
+    label: "Elpenor, the youngest of the crew", outfit: "Male_Peasant", drop: [], lods: FULL_ONLY, baseColor: PEASANT_2,
+    dye: [linen([0.8, 0.6, 0.3])], hair: [0.42, 0.27, 0.14],
+    parts: male(["Hair_Buzzed"]),
+    modifications: ["Peasant outfit (second colour variant); the linen dyed saffron", "Base head, eyes and brows; Hair_Buzzed tinted light brown, no beard"],
+  },
+  "warden-captain": {
+    label: "The Warden of the Shore", outfit: "Male_Ranger", drop: [], lods: FULL_ONLY,
+    recolor: { material: "MI_Ranger", hue: 318, from: [55, 175], sat: 0.7, val: 0.5, others: 0.48 },
+    parts: [
+      { pack: "base", file: FILES.baseMale, nodes: ["SuperHero_Male"], headOnly: true },
+      { pack: "base", file: FILES.baseMale, nodes: ["Eyes"] },
+    ],
+    modifications: ["Hooded Ranger outfit; its green cloth hue-shifted to a dark lotus crimson and its leather blackened", "Head and eyes from Superhero_Male_FullBody (body triangles removed)"],
+  },
+};
+
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder });
 
 // ---------------------------------------------------------------------------
@@ -643,8 +718,11 @@ async function main() {
   await MeshoptSimplifier.ready;
   if (!fs.existsSync(SRC)) throw new Error(`No packs at ${SRC}. Run: python -I scripts/fetch-quaternius.py (then unzip each into its pack's x/ folder)`);
   // `node scripts/build-character-assets.mjs ithaca` rebuilds only the Harbor of Ithaca's people and clips.
+  // `... campaign` rebuilds only the Odyssey campaign's crew, captain and combat clips.
+  const onlyCampaign = process.argv.slice(2).includes("campaign");
   const onlyIthaca = process.argv.slice(2).includes("ithaca");
-  const characters = onlyIthaca ? ITHACA_CHARACTERS : { ...CHARACTERS, ...ITHACA_CHARACTERS };
+  const partial = onlyIthaca || onlyCampaign;
+  const characters = onlyCampaign ? CAMPAIGN_CHARACTERS : onlyIthaca ? ITHACA_CHARACTERS : { ...CHARACTERS, ...ITHACA_CHARACTERS, ...CAMPAIGN_CHARACTERS };
   const assets = [];
   for (const [id, spec] of Object.entries(characters)) {
     for (const lod of spec.lods ?? LODS) {
@@ -666,9 +744,12 @@ async function main() {
       });
     }
   }
-  const libraries = onlyIthaca
-    ? [{ id: "ithaca-motion", clips: ITHACA_CLIPS, label: "Harbor of Ithaca townspeople's motion library" }]
-    : [{ id: "farshore-motion", clips: CLIPS, label: "Farshore motion library" }, { id: "ithaca-motion", clips: ITHACA_CLIPS, label: "Harbor of Ithaca townspeople's motion library" }];
+  const campaignLib = { id: "farshore-combat", clips: CAMPAIGN_CLIPS, label: "The Odyssey's combat and crew motion library" };
+  const libraries = onlyCampaign
+    ? [campaignLib]
+    : onlyIthaca
+      ? [{ id: "ithaca-motion", clips: ITHACA_CLIPS, label: "Harbor of Ithaca townspeople's motion library" }]
+      : [{ id: "farshore-motion", clips: CLIPS, label: "Farshore motion library" }, { id: "ithaca-motion", clips: ITHACA_CLIPS, label: "Harbor of Ithaca townspeople's motion library" }, campaignLib];
   for (const lib of libraries) {
     const motion = await buildMotion(lib.clips, lib.id);
     const bytes = fs.statSync(motion.file).size;
@@ -695,7 +776,7 @@ async function main() {
   const rebuilt = new Set(assets.map(a => a.id));
   // Keep the HUD glyphs, and on a partial build every asset it did not rebuild.
   const retained = fs.existsSync(manifestPath)
-    ? JSON.parse(fs.readFileSync(manifestPath, "utf8")).assets.filter(asset => !rebuilt.has(asset.id) && (asset.kind === "controller-glyph" || onlyIthaca))
+    ? JSON.parse(fs.readFileSync(manifestPath, "utf8")).assets.filter(asset => !rebuilt.has(asset.id) && (asset.kind === "controller-glyph" || partial))
     : [];
   const manifest = {
     $schema: "Farshore asset manifest v1",

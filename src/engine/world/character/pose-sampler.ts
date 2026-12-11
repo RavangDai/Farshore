@@ -232,6 +232,39 @@ export class PoseSampler {
     }
   }
 
+  /**
+   * Override the current pose with a clip on the bones `mask` weights (0-1 per
+   * bone): each rotation slerps toward the clip's by `weight * mask[bone]`.
+   * The sword held ready or the shield raised over a walking gait.
+   */
+  overlay(clip: ClipData, time: number, weight: number, mask: Float32Array) {
+    if (weight <= 1e-4) return;
+    const rot = this.local.rot;
+    for (const track of clip.tracks) {
+      if (!track.rotation) continue;
+      const k = weight * mask[track.bone];
+      if (k <= 1e-4) continue;
+      sampleTrack(track, time);
+      const o = track.bone * 4;
+      const dot = rot[o] * _q[0] + rot[o + 1] * _q[1] + rot[o + 2] * _q[2] + rot[o + 3] * _q[3];
+      const s = dot < 0 ? -1 : 1;
+      // Normalised lerp: close enough to slerp for the small arcs between two poses of one stance.
+      let x = rot[o] + (_q[0] * s - rot[o]) * k;
+      let y = rot[o + 1] + (_q[1] * s - rot[o + 1]) * k;
+      let z = rot[o + 2] + (_q[2] * s - rot[o + 2]) * k;
+      let w = rot[o + 3] + (_q[3] * s - rot[o + 3]) * k;
+      const len = Math.hypot(x, y, z, w) || 1;
+      x /= len;
+      y /= len;
+      z /= len;
+      w /= len;
+      rot[o] = x;
+      rot[o + 1] = y;
+      rot[o + 2] = z;
+      rot[o + 3] = w;
+    }
+  }
+
   /** Forward kinematics: local pose to model space. Parents always precede children. */
   solve() {
     const { parent } = this.skeleton;

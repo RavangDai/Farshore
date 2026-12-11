@@ -43,7 +43,7 @@ import { WorldInput } from "../input/world-input.ts";
 import { WorldAudio } from "../audio/world-audio.ts";
 import { WorldProgress, landmarkAt, pickInteractable, type WorldSave } from "../progress/progress.ts";
 import { clearWorldSave, loadWorldSave, storeWorldSave } from "../progress/world-save.ts";
-import type { Action } from "../../../systems/input/profiles.ts";
+import type { Action, ProfileId } from "../../../systems/input/profiles.ts";
 import type { Ambience, FootSurface, InteractableDef, RegionDefinition } from "../../../world/types.ts";
 import type { RegionModule, RegionBuild } from "../../../world/regions/index.ts";
 import type { TerrainLayers } from "../../../world/types.ts";
@@ -61,6 +61,17 @@ export type WorldOptions = {
   session: ProfileSession;
   /** Sail to another region: the page disposes this runtime and boots that one. */
   onTravel?: (region: string) => void;
+  /**
+   * The Odyssey campaign runs a region under its own rules: its own input
+   * profile (sword and shield), its own start (the checkpoint), and its own
+   * save (the open world's region save is neither read nor written). The
+   * region's controller drives the story through its `begin`, `action`,
+   * `steer`, `puppet` and `filmKey` hooks.
+   */
+  campaign?: {
+    inputProfile: ProfileId;
+    start: { at: readonly [number, number, number]; yaw: number } | null;
+  };
 };
 
 /** The Forgotten Shore's ground: pale sand, sun-dried meadow, worn earth, grey-gold limestone. */
@@ -162,6 +173,8 @@ export class WorldRuntime {
     this.region = module.definition;
     this.options = options;
     this.session = options.session;
+    // The campaign keeps its own checkpoint save: the open world's is never written from here.
+    this.noSave = !!options.campaign;
     this.progress = new WorldProgress(module.definition);
     this.progress.flags = flag => this.session.flags.has(flag);
   }
@@ -192,7 +205,7 @@ export class WorldRuntime {
     this.bootStarted = performance.now();
     const store = this.store;
     store.set({ phase: "loading", error: null, stages: [] });
-    const savePromise = loadWorldSave(this.region);
+    const savePromise = this.options.campaign ? Promise.resolve(null) : loadWorldSave(this.region);
 
     // 1. Engine.
     store.stage("engine", "Starting the renderer", 0, 1);
@@ -402,12 +415,13 @@ export class WorldRuntime {
       onLockLost: () => this.onLockLost(),
       onLockChange: locked => store.set({ pointerLocked: locked }),
       onFilmKey: e => {
+        if (this.controller?.filmKey?.(e)) return;
         if (e.code === "Escape" || e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") {
           e.preventDefault();
           this.skipOpening();
         }
       },
-    });
+    }, this.options.campaign?.inputProfile ?? "open-world");
     input.prefs = { sensitivity: this.prefs.sensitivity, invertY: this.prefs.invertY };
     input.attach();
     this.input = input;
@@ -462,7 +476,8 @@ export class WorldRuntime {
     this.undo.push(() => window.removeEventListener("resize", resize));
     if (this.options.dev) (window as unknown as { __world?: WorldRuntime }).__world = this;
     console.info(`[world] ready in ${this.loadMs.toFixed(0)} ms on ${result.backend} (${result.renderer})${result.fallbackReason ? `; WebGPU skipped: ${result.fallbackReason}` : ""}; preset ${this.preset}${save ? "; save restored" : ""}`);
-    if (!this.progress.openingSeen) this.playOpening();
+    if (this.controller?.begin) this.controller.begin();
+    else if (!this.progress.openingSeen) this.playOpening();
     else this.play();
   }
 
@@ -488,6 +503,8 @@ export class WorldRuntime {
   private startPoint(save: WorldSave | null) {
     const field = this.field!;
     const place = (c: { at: readonly [number, number, number]; yaw: number }) => new Vector3(c.at[0], (this.groundAt(c.at[0], c.at[2], c.at[1]) ?? field.heightAt(c.at[0], c.at[2])) + 0.05, c.at[2]);
+    const campaign = this.options.campaign?.start;
+    if (campaign) return { feet: place(campaign), yaw: campaign.yaw };
     if (save) {
       const [x, y, z] = save.position;
       const ground = Number.isFinite(y) ? this.groundAt(x, z, y) : null;
@@ -520,6 +537,18 @@ export class WorldRuntime {
       else f.particles?.stop();
     }
     build.onProgress?.(this.progress.completedAt !== null);
+  }
+
+  /** The ground under (x, z): terrain or anything solid built on it (null in the sea). */
+  groundHeight(x: number, z: number, hint = 30) {
+    return this.field ? this.groundAt(x, z, hint) : null;
+  }
+
+  /** Put the hero at (x, z) on the ground, facing `yaw` (a film's cut, a checkpoint restart). */
+  placeHero(x: number, z: number, yaw: number, hint = 30) {
+    if (!this.field || !this.player) return;
+    const y = this.groundAt(x, z, hint) ?? this.field.heightAt(x, z);
+    this.placeAt(new Vector3(x, y + 0.05, z), yaw);
   }
 
   private placeAt(feet: Vector3, yaw: number) {
@@ -742,6 +771,7 @@ export class WorldRuntime {
       else if (action === "map") this.toggleMap();
       return;
     }
+    if (action !== "pause" && this.controller?.action?.(action)) return;
     switch (action) {
       case "pause":
         this.pause();
@@ -1196,6 +1226,11 @@ export class WorldRuntime {
       const alpha = this.clock.advance(dt, () => this.tick());
       this.physicsMs = performance.now() - t0;
       player.interpolate(alpha, this.feet);
+      const puppet = this.controller?.puppet?.();
+      if (puppet) {
+        this.feet.copyFrom(puppet.feet);
+        this.facing = puppet.yaw;
+      }
       for (let i = this.later.length - 1; i >= 0; i--) {
         if (this.later[i].at > this.time) continue;
         const job = this.later.splice(i, 1)[0];
@@ -1227,7 +1262,7 @@ export class WorldRuntime {
       this.nature?.updateRanges(c.x, c.z, scale);
       this.props?.updateRanges(c.x, c.z, scale);
     }
-    if (running && !film && !this.leaving) {
+    if (running && !film && !this.leaving && !this.controller?.puppet?.()) {
       if (this.frameCount % 6 === 0) this.updatePlace();
       if (this.frameCount % 3 === 0 && !this.overlay) this.updatePrompt();
       for (const f of hero.footfalls) this.audio?.footstep(this.surfaceAt(f.position.x, f.position.z), f.intensity, f.side);
@@ -1267,7 +1302,9 @@ export class WorldRuntime {
     intent.sprint = this.scripted ? this.scripted.sprint : input.held("sprint") && !this.overlay;
     intent.strafe = strafe;
     intent.facingYaw = this.facing;
-    player.step(STEP, intent);
+    this.controller?.steer?.(intent, STEP);
+    intent.facingYaw = this.facing;
+    if (!this.controller?.puppet?.()) player.step(STEP, intent);
     this.physics!.step(STEP);
   }
 
@@ -1324,7 +1361,7 @@ export class WorldRuntime {
     const d = this.drive;
     d.dt = dt;
     d.facing = this.facing;
-    d.grounded = player.grounded;
+    d.grounded = player.grounded || !!this.controller?.puppet?.();
     d.airTime = player.airTime;
     d.jumpStamp = player.jumpStamp;
     d.landStamp = player.landStamp;

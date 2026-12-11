@@ -112,9 +112,18 @@ export class NpcRig {
   private idle: ClipData;
   private phase = 0;
   private walkW = 0;
+  /** The run (a library with a jog): blended in above a brisk walk, its own phase. */
+  private run: ClipData | null = null;
+  private runPhase = 0;
+  private runW = 0;
+  /** A full-body clip someone else drives (a swing, a hit, a fall): clip time and weight. */
+  private driven: { clip: ClipData; time: number; weight: number } | null = null;
+  /** The upper body held in a pose over the gait (a sword ready). */
+  private stance: { clip: ClipData; time: number; weight: number } | null = null;
+  private upperMask: Float32Array | null = null;
   private fades: Fade[] = [];
   private gesture: { clip: ClipData; time: number; weight: number } | null = null;
-  private layers: Layer[] = Array.from({ length: 8 }, () => ({ clip: null as unknown as ClipData, weight: 0, time: 0 }));
+  private layers: Layer[] = Array.from({ length: 10 }, () => ({ clip: null as unknown as ClipData, weight: 0, time: 0 }));
   private activity = "idle";
   private visible = true;
   /** Seconds since the pose was last written (distant people update less often). */
@@ -167,6 +176,46 @@ export class NpcRig {
     };
     this.walk = need("walk");
     this.idle = need("idle");
+    const jog = this.clips.get("jog");
+    if (jog && jog.metresPerCycle > 0) this.run = jog;
+  }
+
+  /** Drive a full-body clip at a time and weight (null: let go). */
+  drive(id: string | null, time = 0, weight = 0) {
+    const clip = id ? this.clips.get(id) : undefined;
+    this.driven = clip && weight > 1e-3 ? { clip, time: Math.max(0, Math.min(time, clip.duration)), weight: Math.min(1, weight) } : null;
+  }
+
+  /** Hold the upper body in a clip's pose (at `time`) over whatever the legs do. */
+  setStance(id: string | null, time = 0, weight = 0) {
+    const clip = id ? this.clips.get(id) : undefined;
+    this.stance = clip && weight > 1e-3 ? { clip, time: clip.loop ? time % clip.duration : Math.min(time, clip.duration), weight: Math.min(1, weight) } : null;
+  }
+
+  clipDuration(id: string) {
+    return this.clips.get(id)?.duration ?? 0;
+  }
+
+  /** A bone's node (a weapon parented to it follows the pose). */
+  boneNode(name: string): TransformNode | null {
+    const i = this.sampler.index.get(name);
+    return i === undefined ? null : this.nodes[i];
+  }
+
+  private maskUpper() {
+    if (this.upperMask) return this.upperMask;
+    const S = this.sampler;
+    const m = new Float32Array(S.n);
+    const parent = S.skeleton.parent;
+    const s1 = S.index.get("spine_01") ?? -1;
+    const s2 = S.index.get("spine_02") ?? -1;
+    for (let b = 0; b < S.n; b++) {
+      let p = b;
+      while (p >= 0 && p !== s1) p = parent[p];
+      if (p === s1) m[b] = b === s1 ? 0.35 : b === s2 ? 0.7 : 1;
+    }
+    this.upperMask = m;
+    return m;
   }
 
   /** The node called `name` among the model's nodes (instantiated copies keep the source names). */
@@ -245,6 +294,10 @@ export class NpcRig {
     const walking = Math.min(1, Math.max(0, (speed - 0.08) / 0.5));
     this.walkW = damp(this.walkW, walking, 8, dt);
     if (this.walk.metresPerCycle > 0) this.phase = (this.phase + (speed * dt) / this.walk.metresPerCycle) % 1;
+    if (this.run) {
+      this.runW = damp(this.runW, Math.min(1, Math.max(0, (speed - 1.9) / 1.1)), 8, dt);
+      this.runPhase = (this.runPhase + (speed * dt) / this.run.metresPerCycle) % 1;
+    }
     for (const f of this.fades) {
       f.weight = damp(f.weight, f.target, 5, dt);
       f.time += dt;
@@ -277,14 +330,23 @@ export class NpcRig {
     const idleW = Math.max(0, stand * (1 - gestureW) * Math.max(0, 1 - faded));
     if (idleW > 0.001) this.layer(count++, this.idle, idleW, (this.fades[0]?.time ?? 0) % this.idle.duration);
     for (const f of this.fades) {
-      if (count >= layers.length - 2) break;
+      if (count >= layers.length - 5) break;
       const w = f.weight * stand * (1 - gestureW);
       if (w > 0.001) this.layer(count++, f.clip, w, f.clip.loop ? f.time % Math.max(0.01, f.clip.duration) : Math.min(f.time, f.clip.duration));
     }
     if (g && gestureW > 0.001) this.layer(count++, g.clip, gestureW, Math.min(g.time, g.clip.duration));
-    if (this.walkW > 0.001) this.layer(count++, this.walk, this.walkW, this.phase * this.walk.duration);
+    const runW = this.run ? this.runW : 0;
+    if (this.walkW * (1 - runW) > 0.001) this.layer(count++, this.walk, this.walkW * (1 - runW), this.phase * this.walk.duration);
+    if (this.run && this.walkW * runW > 0.001) this.layer(count++, this.run, this.walkW * runW, this.runPhase * this.run.duration);
     if (!count) this.layer(count++, this.idle, 1, 0);
+    const dv = this.driven;
+    if (dv) {
+      for (let i = 0; i < count; i++) layers[i].weight *= 1 - dv.weight;
+      this.layer(count++, dv.clip, dv.weight, dv.time);
+    }
     this.sampler.blend(layers, count);
+    const st = this.stance;
+    if (st && (!dv || dv.weight < 0.999)) this.sampler.overlay(st.clip, st.time, st.weight * (1 - (dv?.weight ?? 0)), this.maskUpper());
     const { rot, pos } = this.sampler.local;
     const p = this.pelvis;
     pos[p * 3] += this.pelvisOffset[0];

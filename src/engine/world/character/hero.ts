@@ -200,6 +200,31 @@ export class Hero {
     })) as Hero["bone"];
 
     // Clips: the library's keys, re-pointed at the hero's bones by name.
+    this.readClips(motion, motionBytes, true);
+    motion.dispose();
+    const table: ClipTable = {};
+    for (const clip of this.clips.values()) {
+      if (clip.loop && clip.metresPerCycle > 0) Object.assign(clip, measurePlants(this.sampler, clip, this.bone.ball_l, this.bone.ball_r));
+      table[clip.name] = { duration: clip.duration, metresPerCycle: clip.metresPerCycle, leftPlant: clip.leftPlant, rightPlant: clip.rightPlant, loop: clip.loop };
+    }
+    for (const id of ["idle", "walk", "jog", "sprint", "jump_start", "jump_air", "jump_land", "crouch_idle", "crouch_walk", "interact", "pick_up", "get_up"]) {
+      if (!this.clips.has(id)) throw new Error(`The motion library has no ${id} clip`);
+    }
+    this.machine = new MotionMachine(OPEN_WORLD_HERO, table);
+
+    // The rest pose's head height, in world units (the model may be scaled).
+    this.sampler.rest();
+    this.sampler.solve();
+    this.updateMatrices();
+    Vector3.TransformCoordinatesFromFloatsToRef(...this.modelPos(this.bone.Head), this.armature.getWorldMatrix(), _p);
+    this.eyeHeight = _p.y - this.root.position.y;
+
+    this.cape = new Cape(scene, this);
+    this.lamp = new OilLamp(scene);
+  }
+
+  /** Read a motion library's clips onto the hero's bones (by name). `replace`: a name already loaded is overwritten. */
+  private readClips(motion: AssetContainer, motionBytes: Uint8Array, replace: boolean) {
     const extras = new Map((glbJson(motionBytes).animations ?? []).map(a => [a.name ?? "", a.extras ?? {}]));
     for (const group of motion.animationGroups) {
       group.stop();
@@ -228,28 +253,66 @@ export class Hero {
         tracks.push({ bone, rotation, times, values });
       }
       const x = extras.get(group.name) ?? {};
+      if (!replace && this.clips.has(group.name)) continue;
       this.clips.set(group.name, { name: group.name, duration, tracks, loop: !!x.loop, metresPerCycle: x.metresPerCycle ?? 0, leftPlant: 0, rightPlant: 0.5 });
     }
+  }
+
+  /**
+   * A second library (the campaign's sword, shield and reactions). Clips the
+   * hero already has (his own walk, idle, get-up) are kept.
+   */
+  addClips(motion: AssetContainer, motionBytes: Uint8Array) {
+    this.readClips(motion, motionBytes, false);
     motion.dispose();
-    const table: ClipTable = {};
-    for (const clip of this.clips.values()) {
-      if (clip.loop && clip.metresPerCycle > 0) Object.assign(clip, measurePlants(this.sampler, clip, this.bone.ball_l, this.bone.ball_r));
-      table[clip.name] = { duration: clip.duration, metresPerCycle: clip.metresPerCycle, leftPlant: clip.leftPlant, rightPlant: clip.rightPlant, loop: clip.loop };
-    }
-    for (const id of ["idle", "walk", "jog", "sprint", "jump_start", "jump_air", "jump_land", "crouch_idle", "crouch_walk", "interact", "pick_up", "get_up"]) {
-      if (!this.clips.has(id)) throw new Error(`The motion library has no ${id} clip`);
-    }
-    this.machine = new MotionMachine(OPEN_WORLD_HERO, table);
+  }
 
-    // The rest pose's head height, in world units (the model may be scaled).
-    this.sampler.rest();
-    this.sampler.solve();
-    this.updateMatrices();
-    Vector3.TransformCoordinatesFromFloatsToRef(...this.modelPos(this.bone.Head), this.armature.getWorldMatrix(), _p);
-    this.eyeHeight = _p.y - this.root.position.y;
+  hasClip(name: string) {
+    return this.clips.has(name);
+  }
 
-    this.cape = new Cape(scene, this);
-    this.lamp = new OilLamp(scene);
+  clipDuration(name: string) {
+    return this.clips.get(name)?.duration ?? 0;
+  }
+
+  /** The bone's node (to carry a weapon: parented meshes follow the pose). */
+  boneNode(name: string): TransformNode | null {
+    const i = this.sampler.index.get(name);
+    return i === undefined ? null : this.nodes[i];
+  }
+
+  private combatPose: { clip: Clip; time: number; weight: number } | null = null;
+  private stance: { clip: Clip; time: number; weight: number } | null = null;
+  private upperMask: Float32Array | null = null;
+
+  /** A full-body pose the combat system drives frame by frame (a swing, a roll, a hit): clip time and weight. */
+  setCombatPose(clip: string | null, time = 0, weight = 0) {
+    const c = clip ? this.clips.get(clip) : undefined;
+    this.combatPose = c && weight > 1e-3 ? { clip: c, time: Math.min(time, c.duration), weight: Math.min(1, weight) } : null;
+  }
+
+  /** An upper-body pose over the gait (the sword ready, the shield raised). */
+  setStance(clip: string | null, time = 0, weight = 0) {
+    const c = clip ? this.clips.get(clip) : undefined;
+    this.stance = c && weight > 1e-3 ? { clip: c, time: c.loop ? time % c.duration : Math.min(time, c.duration), weight: Math.min(1, weight) } : null;
+  }
+
+  /** Spine and everything above it: 0.35 at the lowest vertebra, full from the chest up. */
+  private maskUpper() {
+    if (this.upperMask) return this.upperMask;
+    const S = this.sampler;
+    const n = S.n;
+    const m = new Float32Array(n);
+    const parent = S.skeleton.parent;
+    const s1 = S.index.get("spine_01") ?? -1;
+    const s2 = S.index.get("spine_02") ?? -1;
+    for (let b = 0; b < n; b++) {
+      let p = b;
+      while (p >= 0 && p !== s1) p = parent[p];
+      if (p === s1) m[b] = b === s1 ? 0.35 : b === s2 ? 0.7 : 1;
+    }
+    this.upperMask = m;
+    return m;
   }
 
   /** Swap the outfit's textures (bronze armour, linen, navy wool) onto its material. */
@@ -438,8 +501,21 @@ export class Hero {
       L.time = actionTime;
       L.reverse = false;
     }
+    // Combat: a swing, roll or hit takes the whole body; the stance rides on the gait above the hips.
+    const cp = this.combatPose;
+    const combatW = cp ? cp.weight : 0;
+    if (cp) {
+      for (let i = 0; i < count; i++) this.layers[i].weight *= 1 - combatW;
+      const L = this.layers[count++];
+      L.clip = cp.clip;
+      L.weight = combatW;
+      L.time = cp.time;
+      L.reverse = false;
+    }
+    const busy = Math.max(this.actionW, combatW);
     const S = this.sampler;
     S.blend(this.layers, count);
+    if (this.stance && combatW < 0.999) S.overlay(this.stance.clip, this.stance.time, this.stance.weight * (1 - combatW) * (1 - this.actionW), this.maskUpper());
     S.solve();
 
     // --- Procedural layer (model space: +Y up, +Z forward, +X the hero's left) ---
@@ -457,8 +533,8 @@ export class Hero {
     const grade = d.grounded ? -(n.x * fx + n.z * fz) : 0;
     this.slope = damp(this.slope, Math.max(-0.5, Math.min(0.7, grade)) * Math.min(1, this.speed / 2), 0.15, dt);
     const pitch = pose.pitch + this.slope * 0.28;
-    if (Math.abs(pitch) > 1e-4 && this.actionW < 0.99) {
-      const k = 1 - this.actionW;
+    if (Math.abs(pitch) > 1e-4 && busy < 0.99) {
+      const k = 1 - busy;
       S.turn(b.spine_01, 1, 0, 0, pitch * 0.5 * k);
       S.turn(b.spine_02, 1, 0, 0, pitch * 0.3 * k);
       S.turn(b.spine_03, 1, 0, 0, pitch * 0.2 * k);
@@ -467,7 +543,7 @@ export class Hero {
     this.fatigue = damp(this.fatigue, 1 - d.stamina, d.stamina < 0.98 ? 0.4 : 2.5, dt);
     const rate = 0.28 + this.fatigue * 0.55;
     this.breath = (this.breath + rate * dt) % 1;
-    const depth = (0.018 + this.fatigue * 0.05) * (1 - Math.min(1, this.speed / 5)) * (1 - this.actionW);
+    const depth = (0.018 + this.fatigue * 0.05) * (1 - Math.min(1, this.speed / 5)) * (1 - busy);
     const swell = Math.sin(this.breath * Math.PI * 2);
     if (depth > 1e-4) {
       S.turn(b.spine_03, 1, 0, 0, -swell * depth);
@@ -477,7 +553,7 @@ export class Hero {
     // Head look: toward something interesting, within a comfortable range.
     let yaw = 0;
     let tilt = 0;
-    if (d.lookAt && this.actionW < 0.5) {
+    if (d.lookAt && busy < 0.5) {
       this.updateMatrices();
       this.boneWorld("Head", _p);
       const dx = d.lookAt.x - _p.x;
@@ -511,7 +587,7 @@ export class Hero {
 
     // --- Footfalls ------------------------------------------------------------
     const falls = pose.footfalls * (1 - this.crouchW > 0.5 ? 1 : 0) | this.crouchFalls;
-    if (falls && d.grounded && this.actionW < 0.5) {
+    if (falls && d.grounded && busy < 0.5) {
       const intensity = this.crouchFalls ? 0.25 : pose.footfallIntensity;
       if (falls & 1) this.pushFall("left", "ball_l", intensity);
       if (falls & 2) this.pushFall("right", "ball_r", intensity);

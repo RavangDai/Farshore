@@ -8,7 +8,7 @@
 // toggles pause through the InputManager. Either way one press = paused.
 
 import { InputManager, type InputEdge } from "../../../systems/input/manager.ts";
-import type { Action } from "../../../systems/input/profiles.ts";
+import type { Action, ProfileId } from "../../../systems/input/profiles.ts";
 
 export type WorldInputHandlers = {
   onAction: (action: Action) => void;
@@ -24,7 +24,11 @@ export type LookPreferences = { sensitivity: number; invertY: boolean };
 const STICK_DEAD = 0.18;
 
 export class WorldInput {
-  readonly manager = new InputManager("open-world");
+  readonly manager: InputManager;
+  readonly profile: ProfileId;
+  /** The campaign: with the pointer locked, the left button strikes and the right holds the shield. */
+  private mouseCombat: boolean;
+  private mouseBlock = false;
   private canvas: HTMLCanvasElement;
   private handlers: WorldInputHandlers;
   private detach: (() => void) | null = null;
@@ -41,9 +45,12 @@ export class WorldInput {
   readonly stick = { x: 0, y: 0, magnitude: 0 };
   private lockRequested = 0;
 
-  constructor(canvas: HTMLCanvasElement, handlers: WorldInputHandlers) {
+  constructor(canvas: HTMLCanvasElement, handlers: WorldInputHandlers, profile: ProfileId = "open-world") {
     this.canvas = canvas;
     this.handlers = handlers;
+    this.profile = profile;
+    this.manager = new InputManager(profile);
+    this.mouseCombat = profile === "odyssey";
   }
 
   attach() {
@@ -64,8 +71,18 @@ export class WorldInput {
         this.lastY = e.clientY;
       }
     };
+    // Mouse buttons fire one mousedown each, also while another is held (pointer events would not).
+    const onMouseDown = (e: MouseEvent) => {
+      if (!this.mouseCombat || !this.playing || !this.locked) return;
+      if (e.button === 0) this.handlers.onAction("attack");
+      else if (e.button === 2) this.mouseBlock = true;
+    };
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button === 2) this.mouseBlock = false;
+    };
     const onDown = (e: PointerEvent) => {
       if (!this.playing) return;
+      if (this.mouseCombat && this.locked && e.pointerType === "mouse") return;
       if (e.pointerType === "mouse" && e.button === 0 && !this.locked) {
         this.requestLock();
         return;
@@ -100,6 +117,8 @@ export class WorldInput {
     };
     c.addEventListener("pointermove", onMove);
     c.addEventListener("pointerdown", onDown);
+    c.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mouseup", onMouseUp);
     c.addEventListener("pointerup", onUp);
     c.addEventListener("pointercancel", onUp);
     c.addEventListener("wheel", onWheel, { passive: false });
@@ -110,6 +129,8 @@ export class WorldInput {
       stopManager();
       c.removeEventListener("pointermove", onMove);
       c.removeEventListener("pointerdown", onDown);
+      c.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mouseup", onMouseUp);
       c.removeEventListener("pointerup", onUp);
       c.removeEventListener("pointercancel", onUp);
       c.removeEventListener("wheel", onWheel);
@@ -134,6 +155,7 @@ export class WorldInput {
       },
     });
     if (!this.playing) {
+      this.mouseBlock = false;
       this.dragging = null;
       this.lookX = this.lookY = this.wheel = 0;
     }
@@ -180,6 +202,7 @@ export class WorldInput {
   }
 
   held(action: Action) {
+    if (action === "block" && this.mouseBlock && this.locked) return true;
     return this.manager.isHeld(action);
   }
 

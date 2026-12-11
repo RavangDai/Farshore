@@ -49,6 +49,8 @@ export type MoveIntent = {
   /** Shoulder camera: the hero faces the camera and strafes or backs up at walking pace. */
   strafe: boolean;
   facingYaw: number;
+  /** Set by a controller: this exact ground speed (m/s) instead of walk/run/sprint (a roll, a guarded step). */
+  speed?: number | null;
 };
 
 export type PlayerEvents = {
@@ -90,6 +92,14 @@ export class PlayerController {
   exhausted = false;
 
   /** Food or rest: stamina full again at once. */
+  /** Spend stamina on an action (a swing, a roll, a blocked blow): the bar refills after the usual pause. */
+  spendStamina(amount: number) {
+    if (amount <= 0) return;
+    this.stamina = Math.max(0, this.stamina - amount);
+    this.sinceSprint = 0;
+    if (this.stamina <= 0) this.exhausted = true;
+  }
+
   restoreStamina() {
     this.stamina = 1;
     this.exhausted = false;
@@ -225,6 +235,10 @@ export class PlayerController {
     if (wading) speed = Math.min(speed, PLAYER.wade);
     speed *= magnitude <= 0.05 ? 0 : magnitude < 0.55 ? Math.max(PLAYER.walk / PLAYER.run, magnitude) : 1;
     if (magnitude > 0.05 && magnitude < 0.55 && !this.sprinting && !this.crouched) speed = Math.min(speed, PLAYER.walk);
+    if (intent.speed !== undefined && intent.speed !== null) {
+      speed = intent.speed;
+      this.sprinting = false;
+    }
 
     // Stamina.
     if (this.sprinting) {

@@ -39,6 +39,8 @@ export type WorldShading = {
   haze: [number, number, number];
   sun: [number, number, number];
   sunGlow: [number, number, number];
+  /** 0 calm - 1 a full storm: the swell grows (the campaign's opening). */
+  storm: number;
 };
 
 export const shading: WorldShading = {
@@ -49,6 +51,7 @@ export const shading: WorldShading = {
   haze: [0.75, 0.8, 0.85],
   sun: [0, 1, 0],
   sunGlow: [1, 0.85, 0.6],
+  storm: 0,
 };
 
 export type TerrainTextures = {
@@ -105,7 +108,7 @@ vOwSplat = ow_splat;
 {
   vOwDepth = ow_depth;
   float owAmp = clamp(ow_depth / 3.0, 0.08, 1.0);
-  worldPos.y += owSwell(worldPos.xz, ow_time) * owAmp;
+  worldPos.y += owSwell(worldPos.xz, ow_time) * owAmp * (1.0 + ow_misc.z * 3.2);
   vPositionW = worldPos.xyz;
 }
 #endif
@@ -263,7 +266,7 @@ vertexOutputs.vOwSplat = vertexInputs.ow_splat;
 {
   vertexOutputs.vOwDepth = vertexInputs.ow_depth;
   let owAmp: f32 = clamp(vertexInputs.ow_depth / 3.0, 0.08, 1.0);
-  worldPos = vec4f(worldPos.x, worldPos.y + owSwell(worldPos.xz, uniforms.ow_time) * owAmp, worldPos.z, worldPos.w);
+  worldPos = vec4f(worldPos.x, worldPos.y + owSwell(worldPos.xz, uniforms.ow_time) * owAmp * (1.0 + uniforms.ow_misc.z * 3.2), worldPos.z, worldPos.w);
   vertexOutputs.vPositionW = worldPos.xyz;
 }
 #endif
@@ -473,7 +476,7 @@ export class WorldMaterialPlugin extends MaterialPluginBase {
     uniformBuffer.updateFloat4("ow_wind", s.wind[0], s.wind[1], s.wind[2], this.sway);
     const t = this.terrain?.tile ?? [4, 4, 4, 4];
     uniformBuffer.updateFloat4("ow_tile", t[0], t[1], t[2], t[3]);
-    uniformBuffer.updateFloat4("ow_misc", s.waterLevel, this.bump, 0, 0);
+    uniformBuffer.updateFloat4("ow_misc", s.waterLevel, this.bump, s.storm, 0);
     uniformBuffer.updateFloat4("ow_tint", this.tint[0], this.tint[1], this.tint[2], 1);
     for (let i = 0; i < 4; i++) {
       const g = this.terrain?.grade[i] ?? [1, 1, 1, 1];

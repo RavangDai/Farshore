@@ -8,6 +8,396 @@
   ],
   "assets": [
     {
+      "id": "character.polites",
+      "kind": "character",
+      "label": "Polites, Odysseus's friend",
+      "url": "/assets/characters/polites.glb",
+      "bytes": 593648,
+      "sha256": "7df36b69c193b39392a8c4cdd2715b988230fba0310b5be003327592529c36ef",
+      "triangles": 19354,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Buzzed.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Beard.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit; the linen dyed sea-grey blue, the wool darkened",
+        "Base head, eyes and brows; Hair_Buzzed and Hair_Beard tinted grey-brown",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.eurylochus",
+      "kind": "character",
+      "label": "Eurylochus, second in command",
+      "url": "/assets/characters/eurylochus.glb",
+      "bytes": 832672,
+      "sha256": "0a54b9b3fa0e5e051cc91aef30442f28177a38479464c1e645c1e051ef95433b",
+      "triangles": 31777,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Ranger.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_SimpleParted.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Beard.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Ranger outfit (linen and gold variant) without its hood; trims hue-shifted to bronze, the linen dyed indigo",
+        "Base head, eyes and brows; Hair_SimpleParted and Hair_Beard tinted black",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.elpenor",
+      "kind": "character",
+      "label": "Elpenor, the youngest of the crew",
+      "url": "/assets/characters/elpenor.glb",
+      "bytes": 575400,
+      "sha256": "3adf9c9b98956d4353a367658f26c7183dcd45dd9d6b8e7b84d155fba7c45f47",
+      "triangles": 18320,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Hair_Buzzed.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Peasant outfit (second colour variant); the linen dyed saffron",
+        "Base head, eyes and brows; Hair_Buzzed tinted light brown, no beard",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "character.warden-captain",
+      "kind": "character",
+      "label": "The Warden of the Shore",
+      "url": "/assets/characters/warden-captain.glb",
+      "bytes": 710144,
+      "sha256": "3d1aaed4a6042f01ca776954528cca3e41a0372bc92d47803a629e3177e29e16",
+      "triangles": 30594,
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Ranger.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Base Characters (Standard)",
+          "page": "https://quaternius.com/packs/universalbasecharacters.html",
+          "download": "https://quaternius.itch.io/universal-base-characters",
+          "file": "Superhero_Male_FullBody.gltf",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "Hooded Ranger outfit; its green cloth hue-shifted to a dark lotus crimson and its leather blackened",
+        "Head and eyes from Superhero_Male_FullBody (body triangles removed)",
+        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
+      ]
+    },
+    {
+      "id": "animations.farshore-combat",
+      "kind": "animations",
+      "label": "The Odyssey's combat and crew motion library",
+      "url": "/assets/animations/farshore-combat.glb",
+      "bytes": 1101940,
+      "sha256": "481398560b92000bb14c8f49059ac4d762be4abc91fef8418f5df7d7c763736f",
+      "clips": {
+        "idle": {
+          "source": "UAL1 Idle_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "walk": {
+          "source": "UAL1 Walk_Loop",
+          "duration": 1.333,
+          "metresPerCycle": 1.346
+        },
+        "jog": {
+          "source": "UAL1 Jog_Fwd_Loop",
+          "duration": 0.933,
+          "metresPerCycle": 5.177
+        },
+        "sprint": {
+          "source": "UAL1 Sprint_Loop",
+          "duration": 0.667,
+          "metresPerCycle": 5.694
+        },
+        "sword_idle": {
+          "source": "UAL1 Sword_Idle",
+          "duration": 1.667,
+          "metresPerCycle": 0
+        },
+        "sword_a": {
+          "source": "UAL2 Sword_Regular_A",
+          "duration": 0.433,
+          "metresPerCycle": 0.854
+        },
+        "sword_a_rec": {
+          "source": "UAL2 Sword_Regular_A_Rec",
+          "duration": 0.967,
+          "metresPerCycle": 0.32
+        },
+        "sword_b": {
+          "source": "UAL2 Sword_Regular_B",
+          "duration": 0.533,
+          "metresPerCycle": 0.054
+        },
+        "sword_b_rec": {
+          "source": "UAL2 Sword_Regular_B_Rec",
+          "duration": 1.033,
+          "metresPerCycle": 0.383
+        },
+        "sword_c": {
+          "source": "UAL2 Sword_Regular_C",
+          "duration": 2,
+          "metresPerCycle": 1.611
+        },
+        "sword_heavy": {
+          "source": "UAL1 Sword_Attack",
+          "duration": 1.533,
+          "metresPerCycle": 1.554
+        },
+        "sword_dash": {
+          "source": "UAL2 Sword_Dash",
+          "duration": 1.567,
+          "metresPerCycle": 3.823
+        },
+        "sword_block": {
+          "source": "UAL2 Sword_Block",
+          "duration": 1.233,
+          "metresPerCycle": 0
+        },
+        "shield": {
+          "source": "UAL2 Idle_Shield_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "shield_break": {
+          "source": "UAL2 Idle_Shield_Break",
+          "duration": 1.067,
+          "metresPerCycle": 0
+        },
+        "shield_bash": {
+          "source": "UAL2 Shield_OneShot",
+          "duration": 0.833,
+          "metresPerCycle": 0
+        },
+        "hook": {
+          "source": "UAL2 Melee_Hook",
+          "duration": 0.467,
+          "metresPerCycle": 0.367
+        },
+        "roll": {
+          "source": "UAL1 Roll",
+          "duration": 1.467,
+          "metresPerCycle": 5.168
+        },
+        "hit_chest": {
+          "source": "UAL1 Hit_Chest",
+          "duration": 0.333,
+          "metresPerCycle": 0
+        },
+        "hit_head": {
+          "source": "UAL1 Hit_Head",
+          "duration": 0.433,
+          "metresPerCycle": 0
+        },
+        "knockback": {
+          "source": "UAL2 Hit_Knockback",
+          "duration": 0.833,
+          "metresPerCycle": 3.106
+        },
+        "death": {
+          "source": "UAL1 Death01",
+          "duration": 2.4,
+          "metresPerCycle": 0.673
+        },
+        "get_up": {
+          "source": "UAL2 LayToIdle",
+          "duration": 1.533,
+          "metresPerCycle": 0
+        },
+        "dazed": {
+          "source": "UAL2 Zombie_Idle_Loop",
+          "duration": 1.333,
+          "metresPerCycle": 0
+        },
+        "sit": {
+          "source": "UAL1 Sitting_Idle_Loop",
+          "duration": 1.667,
+          "metresPerCycle": 0
+        },
+        "sit_exit": {
+          "source": "UAL1 Sitting_Exit",
+          "duration": 1.033,
+          "metresPerCycle": 0
+        },
+        "talk": {
+          "source": "UAL1 Idle_Talking_Loop",
+          "duration": 2.933,
+          "metresPerCycle": 0
+        },
+        "call": {
+          "source": "UAL2 Idle_Rail_Call",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "fold_arms": {
+          "source": "UAL2 Idle_FoldArms_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "kneel_work": {
+          "source": "UAL1 Fixing_Kneeling",
+          "duration": 5.2,
+          "metresPerCycle": 0
+        },
+        "push": {
+          "source": "UAL1 Push_Loop",
+          "duration": 2.667,
+          "metresPerCycle": 0.828
+        },
+        "yes": {
+          "source": "UAL2 Yes",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "no": {
+          "source": "UAL2 Idle_No_Loop",
+          "duration": 2.5,
+          "metresPerCycle": 0
+        },
+        "climb": {
+          "source": "UAL2 ClimbUp_1m",
+          "duration": 0.667,
+          "metresPerCycle": 2.021
+        },
+        "swim": {
+          "source": "UAL1 Swim_Idle_Loop",
+          "duration": 3.333,
+          "metresPerCycle": 0
+        }
+      },
+      "licence": "CC0-1.0",
+      "attributionRequired": false,
+      "sources": [
+        {
+          "author": "Quaternius",
+          "pack": "Universal Animation Library (Standard)",
+          "page": "https://quaternius.com/packs/universalanimationlibrary.html",
+          "download": "https://quaternius.itch.io/universal-animation-library",
+          "file": "UAL1_Standard.glb",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Universal Animation Library 2 (Standard)",
+          "page": "https://quaternius.com/packs/universalanimationlibrary2.html",
+          "download": "https://quaternius.itch.io/universal-animation-library-2",
+          "file": "UAL2_Standard.glb",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "modifications": [
+        "In-place (no root motion) versions; clips renamed to Farshore's canonical names",
+        "Retargeted to the outfit skeleton: rotations kept, bone translation/scale tracks dropped, pelvis track re-based on the character rest pose and scaled by 1.035",
+        "Redundant keyframes resampled away; meshopt-compressed"
+      ]
+    },
+    {
       "id": "character.nestor",
       "kind": "character",
       "label": "Nestor the shipwright",

@@ -40,7 +40,7 @@ const SRC = path.join(ROOT, ".tmp", "asset-sources", "quaternius");
 const OUT = path.join(ROOT, "public", "assets");
 const BUILT = new Date().toISOString().slice(0, 10);
 
-const PACKS = {
+export const PACKS = {
   ual1: {
     title: "Universal Animation Library (Standard)",
     dir: "universal-animation-library/x/Universal Animation Library[Standard]",
@@ -66,9 +66,9 @@ const PACKS = {
     download: "https://quaternius.itch.io/modular-character-outfits-fantasy",
   },
 };
-const packFile = (pack, rel) => path.join(SRC, PACKS[pack].dir, rel);
+export const packFile = (pack, rel) => path.join(SRC, PACKS[pack].dir, rel);
 
-const FILES = {
+export const FILES = {
   ual1: packFile("ual1", "Unreal-Godot/UAL1_Standard.glb"),
   ual2: packFile("ual2", "Unreal-Godot/UAL2_Standard.glb"),
   // The root-motion twins, read only to measure how far each clip travels.
@@ -116,7 +116,7 @@ export const CLIPS = {
 };
 
 /** Bones whose mesh stays when only the head of a base character is wanted. */
-const HEAD_BONES = ["Head", "neck_01"];
+export const HEAD_BONES = ["Head", "neck_01"];
 
 const CHARACTERS = {
   odysseus: {
@@ -375,7 +375,7 @@ export const CAMPAIGN_CHARACTERS = {
   },
 };
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder });
+export const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder });
 
 // ---------------------------------------------------------------------------
 // Reading the packs
@@ -421,7 +421,7 @@ function resolveImage(dir, uri) {
   return null;
 }
 
-async function readGltf(file) {
+export async function readGltf(file) {
   if (file.endsWith(".glb")) return io.read(file);
   indexImages();
   const dir = path.dirname(file);
@@ -444,7 +444,7 @@ async function readGltf(file) {
 const skinOf = doc => doc.getRoot().listSkins()[0];
 
 /** Keep only the triangles whose three vertices are mostly weighted to the given bones. */
-function keepBones(prim, skin, bones) {
+export function keepBones(prim, skin, bones) {
   const names = skin.listJoints().map(j => j.getName());
   const keep = new Set(bones.map(b => names.indexOf(b)));
   const joints = prim.getAttribute("JOINTS_0");
@@ -471,7 +471,7 @@ function keepBones(prim, skin, bones) {
 }
 
 /** Copy skinned mesh nodes from a part file and bind them to the outfit's skeleton. */
-async function addPart(doc, part) {
+export async function addPart(doc, part) {
   const src = await readGltf(part.file);
   const srcSkin = skinOf(src);
   const skin = skinOf(doc);
@@ -557,7 +557,7 @@ async function dyeTexture(texture, ops, size) {
   texture.setMimeType("image/png");
 }
 
-function triangles(doc) {
+export function triangles(doc) {
   let n = 0;
   for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) n += (p.getIndices()?.getCount() ?? p.getAttribute("POSITION").getCount()) / 3;
   return Math.round(n);
@@ -702,9 +702,9 @@ async function buildMotion(clips = CLIPS, name = "farshore-motion") {
 // Manifest
 // ---------------------------------------------------------------------------
 
-const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const publicUrl = file => "/" + path.relative(path.join(ROOT, "public"), file).split(path.sep).join("/");
-const source = (pack, file) => ({
+export const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+export const publicUrl = file => "/" + path.relative(path.join(ROOT, "public"), file).split(path.sep).join("/");
+export const source = (pack, file) => ({
   author: "Quaternius",
   pack: PACKS[pack].title,
   page: PACKS[pack].page,

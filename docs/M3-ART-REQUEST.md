@@ -4,7 +4,11 @@ This is the complete list of artwork the game still needs to drop its old Greek-
 
 Measured on 2026-12-18 against what the game actually loads. A headless browser walked every screen, all eight trials (Story and Practice), the Rescue Race and the Lotus Hunt, the voyage map, results, the ending and Settings, and logged every image request. Files the game never loads are listed in section 11 and need no new art.
 
-**Status (2026-12-18):** Priority 1 (sections 2 and 3: the ten environment plates and the chart) is delivered and in the game; see [Delivery log](#delivery-log). Sections 4–8 and 12 are still open.
+**Status (2026-12-18):** Delivered and in the game (see [Delivery log](#delivery-log)):
+- Priority 1, sections 2 and 3: the ten environment plates and the chart.
+- Section 4's atlas A: nine trial sprites.
+
+Still open: section 4's atlas B (11 sprites), sections 5–8, and 12.
 
 Names are working names (see [BRANDING-AUDIT.md](BRANDING-AUDIT.md)). **No artwork may contain the game's title, any character's name or any other text**, so the art stays usable if a name changes.
 
@@ -121,7 +125,7 @@ Place each island's landmark centred near these positions (percent of width, hei
 
 ## 4. Priority 2: trial sprites (20 transparent sprites)
 
-These replace the two 4 × 3 sprite atlases (`public/art/cinematic/GAMEPLAY/art.png` and `art 2.png`). Deliver **one PNG per sprite** to `art-src/m3/sprites/<file>`, transparent, **1024 × 1024 px** (1:1), subject centred and filling about 80 % of the height. Lighting from the upper left. I rebuild the atlases from them, and `scripts/build-gameplay-assets.py` cuts them to `public/assets/farshore/<folder>/<id>.webp`. All static artwork; none needs a 3D model.
+These replace the two 4 × 3 sprite atlases (`public/art/cinematic/GAMEPLAY/art.png` and `art 2.png`). Deliver **one PNG per sprite** to `art-src/m3/sprites/<file>`, transparent, **1024 × 1024 px** (1:1), subject centred and filling about 80 % of the height. Lighting from the upper left. `node scripts/build-sprite-atlas.mjs` assembles them into the atlas and cuts it to `public/assets/farshore/<folder>/<id>.webp`; it does this for atlas A now, and atlas B joins it when its files arrive (until then `scripts/build-gameplay-assets.py` cuts the 2026-11 `art 2.png`). All static artwork; none needs a 3D model.
 
 ### From atlas A (`art.png`)
 
@@ -378,3 +382,65 @@ Totals: 10 environment plates, 1 map, 20 trial sprites, 9 Hushbloom sprites, 10 
 - the owl sail in the Gullet;
 - Aeolus' face in the Gale Reaches;
 - the Doric hall with axe targets.
+
+### 2026-12-18: atlas A trial sprites (S-A1 to S-A9), 9 of 89 (20 of 89 in all)
+
+**What arrived.** All nine files at their exact paths in `art-src/m3/sprites/`:
+- each 1254 × 1254 (above the 1024 minimum), 8-bit RGBA, transparent;
+- each the generator's original file, unaltered, with its C2PA manifest (OpenAI, ChatGPT, `trainedAlgorithmicMedia`);
+- no sRGB or ICC chunk; the pipeline treats them as sRGB.
+
+The pack's note is kept beside them as `art-src/m3/M3-ATLAS-A-README.md`.
+
+**Checks.**
+- No text and nothing from the "never appear" list.
+- Kael is the same man in all three poses: salt-white streak, indigo coat with brass toggles, roped forearms, the Wayglass at his chest, the hook-bladed sword, the ship's-wheel buckler on his left arm.
+- Kael faces and moves right in all three poses.
+- The Farshore sails right: bow and white water at the right, oars trailing aft, the sail bellied from the left, Kael's mark centred on it.
+- Gorrath raises one hand (screen left) above his shoulder, shackled with a free-hanging chain; the other hand is splayed on the ground. He has glow-worm colonies along his shoulders.
+- The edges carry faint specks and a red or yellow halo, as the pack's note said.
+
+**Build.** `node scripts/build-sprite-atlas.mjs` (new) makes the atlas and the sprites:
+- reads the originals and never rewrites them;
+- clears specks and the faint halo, and recolours the anti-aliased edge from the subject;
+- scales each subject to fill a 640 px cell (588 px content box), and writes atlas A (`public/art/cinematic/GAMEPLAY/art.png`, 3 × 3, replacing the 2026-11 sheet);
+- cuts the nine WebPs, now up to 596 px on their longer side instead of about 360 px, so the full-height shots are sharper;
+- draws Kael's three poses at one scale. He was painted about 10 % larger running and leaping than standing (measured on his head and the Wayglass), so the renderers can swap poses without him changing size.
+
+`scripts/build-gameplay-assets.py` no longer cuts atlas A and now merges `sprites.json`. Atlas B (`art 2.png`) and its twelve sprites are unchanged. The 2026-11 sailor, maze wall and wind bag keep their old cuts; they have no M3 entry and are never shown in a trial.
+
+**Re-measured and re-anchored** (`SPRITE_POINTS` in `src/lib/assets/manifest.ts`, tested to lie on their sprites):
+- **Gorrath's raised palm.** The Hollow's rear-view inset draws the boulder in it, lifting it as he winds up. Close in, his hand is above the inset's top edge, so the boulder is kept just inside it to keep the throw readable.
+- **His glow-worms.** They replace the old eye glow in the inset (they flare as he winds up) and in the Hollow's opening film, where they wake one by one.
+- **The reach shot.** It now cuts out his raised hand and chain, tipped to reach in from the bottom-left corner.
+- **The lantern brazier's flame.** It sits inside the glass, about a third of the way down, not at the top; used for the film's glows and the Hushbloom board's.
+- **The Farshore's prow lantern.** The Choir Narrows drew the old ship mirrored. The new one is painted sailing the way she rows there, so the mirror is gone, the lantern glow is on her prow and the wake is behind her stern.
+- **The dreambloom's throat.** The Hushbloom film opens the bloom from it.
+- **The Wayglass needle's pivot.** The Gale Reaches film turns the compass about it; the ring on top would otherwise make it wobble.
+- **Kael's pose heights** in the Driftwreck (stand and leap) and the Hushbloom's no-WebGL board (stand and run) come from the shared scale instead of fixed numbers.
+
+**Browser check** on the dev server at 1366 × 633 (headless Edge), no page errors:
+- the Hollow's opening film and live round, with the inset at fixed states for the wind-up and the reach;
+- the Gale Reaches film;
+- the Conservatory's film and round;
+- the Choir Narrows with the ship rowing;
+- the Driftwreck standing and mid-hop;
+- the Hushbloom's no-WebGL board.
+
+Type-check clean; `npm test` 536/536.
+
+**Accepted with notes:**
+
+| ID | Differs from its entry |
+|---|---|
+| S-A6 | As in E02, Gorrath's eyes are closed, creased lids, not a smooth brow. It matches E02, which is the continuity anchor; the E02 fix prompt would apply to both. |
+| S-A8 | The brazier is about 3.2 times as tall as wide, not 2.3. It reads well at its sizes. |
+| S-A9 | The Wayglass has a pocket-watch ring on top. The renderers turn it about the needle instead. |
+| S-A5 | The prow lantern is a hanging lantern, not the caged Wayglass housing; too small to matter at sprite size (as in E00). |
+
+**Still showing the old look in play:**
+- atlas B: the cauldron, the potion flask, the golden lyre, the winged siren, the head in the Gullet's film, the axe targets and the rest (§4 B);
+- the Hushbloom cast (§5) and the Gullet layers (§6);
+- the HUD portraits;
+- the 3D runner in the Hollow (§9);
+- the 2026-11 sailor on the Hushbloom's no-WebGL board.

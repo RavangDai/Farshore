@@ -1,19 +1,22 @@
 "use client";
 import { useRef } from "react";
 import { START_GAP, type CaveState } from "../../../lib/encounters/cave-runner";
+import { SPRITE_POINTS } from "../../../lib/assets/manifest";
 import { sprite, useTrialAssets } from "../../../lib/assets/preload";
 import { Particles, clamp01, glowDot, lerp, useSceneLoop, type SceneFrame, type SceneQuality } from "../../../lib/render/scene-kit";
 
 /**
- * Polyphemus, felt from behind. The 3D cave looks ahead down the causeway,
+ * Gorrath, felt from behind. The 3D cave looks ahead down the causeway,
  * so the giant at your back is shown the way a chase film would: a rear view
  * inset that fills with him as the gap closes and shows the boulder he raises,
  * his hand reaching in at the frame's edge when he is nearly on you, a
  * heartbeat at the edges of the screen, and embers rising off the lava.
+ * He has no eyes: the glow-worms along his shoulders are his light, and they
+ * flare as he winds up a throw.
  *
  * Read-only: everything is drawn from the engine's `cyclops` state.
  */
-const EYE = { x: 0.655, y: 0.09 };
+const GIANT = SPRITE_POINTS.cyclops;
 
 export function CyclopsLoom({ state, paused, still, effects, quality }: { state: CaveState; paused: boolean; still: boolean; effects: number; quality: SceneQuality }) {
   useTrialAssets("cyclops");
@@ -61,15 +64,16 @@ function drawLoom(f: SceneFrame, s: CaveState, fx: { particles: Particles; roar:
   // --- The reaching hand, when he is nearly on you --------------------------
   const reach = clamp01((near - 0.62) / 0.38) + (throwing ? 0.25 : 0);
   if (giant && reach > 0.01) {
-    const handW = giant.width * 0.5, handH = giant.height * 0.52;
+    const handW = giant.width * GIANT.reach.w, handH = giant.height * GIANT.reach.h;
     const size = h * lerp(0.5, 0.95, reach);
     const sway = f.still ? 0 : Math.sin(t / 260) * 0.04 * reach;
     c.save();
     c.globalAlpha = clamp01(reach * 1.3) * 0.92;
-    c.translate(lerp(-size * 0.5, size * 0.12, reach), h + lerp(size * 0.35, -size * 0.04, reach));
-    c.rotate(-0.55 + sway);
+    // From the bottom-left corner, the claw tipped so its fingers reach toward the middle of the screen.
+    c.translate(lerp(-size * 0.5, size * 0.28, reach), h + lerp(size * 0.35, -size * 0.04, reach));
+    c.rotate(0.3 + sway);
     c.filter = `blur(${lerp(6, 1.5, reach)}px) brightness(${lerp(0.5, 0.85, reach)})`;
-    c.drawImage(giant, 0, giant.height * 0.1, handW, handH, -size * 0.5, -size * 0.55, size * (handW / handH), size);
+    c.drawImage(giant, giant.width * GIANT.reach.x, giant.height * GIANT.reach.y, handW, handH, -size * 0.5, -size * 0.55, size * (handW / handH), size);
     c.filter = "none";
     c.restore();
   }
@@ -117,16 +121,23 @@ function drawLoom(f: SceneFrame, s: CaveState, fx: { particles: Particles; roar:
     c.translate(gx, gy);
     const gw = (giant.width / giant.height) * gh;
     c.drawImage(giant, -gw / 2, -gh, gw, gh);
-    // His eye, burning brighter as he winds up a throw.
-    const eye = { x: -gw / 2 + EYE.x * gw, y: -gh + EYE.y * gh };
+    // The glow-worms along his shoulders, flaring as he winds up a throw.
     c.globalCompositeOperation = "lighter";
-    glowDot(c, eye.x, eye.y, 10 + gh * 0.05 + (winding ? 10 : 0), "#ffb040", 0.7 + (winding ? 0.3 : 0) + fx.roar * 0.3);
+    for (const [i, p] of GIANT.glow.entries()) {
+      const flicker = f.still ? 1 : 0.85 + 0.15 * Math.sin(t / 330 + i * 1.7);
+      glowDot(c, -gw / 2 + p.x * gw, -gh + p.y * gh, (4 + gh * 0.035) * (winding ? 1.6 : 1), "#5cf2b0", Math.min(1, (0.55 + (winding ? 0.35 : 0) + fx.roar * 0.3) * flicker));
+    }
     c.globalCompositeOperation = "source-over";
     if ((winding || throwing) && boulder) {
       const wind = winding ? 1 - cy.timer / Math.max(1, cy.windTotal) : 1;
-      const bs = gh * 0.42;
-      const bx = eye.x + gw * 0.18, by = eye.y - bs * lerp(0.2, 0.75, wind) - (throwing ? 30 : 0);
-      c.drawImage(boulder, bx - bs / 2, by - bs / 2, bs, bs);
+      const bs = gh * 0.34, bw = bs * (boulder.width / boulder.height);
+      // In his raised palm, lifted higher as the throw winds up. Close in, his hand is above the
+      // inset's top edge: the wind-up keeps the boulder just inside it, so the throw is still told.
+      const bx = -gw / 2 + GIANT.hand.x * gw;
+      let by = -gh + GIANT.hand.y * gh - bs * lerp(0.05, 0.4, wind);
+      if (winding) by = Math.max(by, box.y - gy + bs * 0.45);
+      if (throwing) by -= 30;
+      c.drawImage(boulder, bx - bw / 2, by - bs / 2, bw, bs);
       c.globalCompositeOperation = "lighter";
       glowDot(c, bx, by, bs * 0.7, "#ff6a1e", 0.45);
       c.globalCompositeOperation = "source-over";

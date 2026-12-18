@@ -3,9 +3,10 @@
 // Every sprite, plate and cinematic the trials draw is listed here once, with
 // its pixel size, so renderers can lay a sprite out before its pixels arrive
 // and the preloader knows what each trial needs. The files are produced by
-// `scripts/build-gameplay-assets.py` from the supplied atlases and paintings
-// (sizes below are the script's output; `tests/asset-manifest.test.mjs` checks
-// they match `public/assets/farshore/sprites.json`).
+// `scripts/build-sprite-atlas.mjs` (atlas A, from the M3 sprite paintings in
+// art-src/m3/sprites) and `scripts/build-gameplay-assets.py` (atlas B and the
+// paintings); sizes below are their output, and `tests/asset-manifest.test.mjs`
+// checks they match `public/assets/farshore/sprites.json`.
 
 import type { TrialId } from "../arcade/arcade";
 
@@ -14,19 +15,19 @@ export const ASSET_ROOT = "/assets/farshore";
 export type SpriteFolder = "characters" | "enemies" | "objects" | "effects";
 
 export const SPRITES = {
-  "odysseus-stand": { folder: "characters", w: 222, h: 357 },
-  "odysseus-run": { folder: "characters", w: 297, h: 316 },
-  "odysseus-leap": { folder: "characters", w: 324, h: 312 },
+  "odysseus-stand": { folder: "characters", w: 338, h: 596 },
+  "odysseus-run": { folder: "characters", w: 490, h: 520 },
+  "odysseus-leap": { folder: "characters", w: 563, h: 456 },
   sailor: { folder: "characters", w: 213, h: 315 },
   siren: { folder: "characters", w: 315, h: 342 },
-  cyclops: { folder: "enemies", w: 354, h: 340 },
+  cyclops: { folder: "enemies", w: 560, h: 596 },
   "scylla-head": { folder: "enemies", w: 349, h: 340 },
-  lotus: { folder: "objects", w: 341, h: 274 },
+  lotus: { folder: "objects", w: 596, h: 596 },
   "maze-wall": { folder: "objects", w: 290, h: 352 },
-  ship: { folder: "objects", w: 361, h: 321 },
-  boulder: { folder: "objects", w: 316, h: 309 },
-  brazier: { folder: "objects", w: 153, h: 353 },
-  "wind-compass": { folder: "objects", w: 356, h: 347 },
+  ship: { folder: "objects", w: 596, h: 408 },
+  boulder: { folder: "objects", w: 596, h: 583 },
+  brazier: { folder: "objects", w: 194, h: 596 },
+  "wind-compass": { folder: "objects", w: 478, h: 596 },
   "wind-bag": { folder: "objects", w: 330, h: 288 },
   cauldron: { folder: "objects", w: 308, h: 337 },
   potion: { folder: "objects", w: 194, h: 345 },
@@ -63,6 +64,36 @@ export const SPRITES = {
 } as const satisfies Record<string, { folder: SpriteFolder; w: number; h: number }>;
 
 export type SpriteId = keyof typeof SPRITES;
+
+type Point = { readonly x: number; readonly y: number };
+
+/**
+ * Points on the painted sprites that the renderers hang light and props on,
+ * as fractions of the built sprite (x from its left edge, y from its top).
+ * Measured on the M3 atlas A build of 2026-12-18
+ * (`scripts/build-sprite-atlas.mjs`); re-measure them when the art changes.
+ */
+export const SPRITE_POINTS = {
+  cyclops: {
+    /** Gorrath's raised palm, where the boulder he throws is drawn. */
+    hand: { x: 0.23, y: 0.12 },
+    /** The glow-worm colonies along his shoulders: his only light, for he has no eyes. */
+    glow: [{ x: 0.52, y: 0.23 }, { x: 0.6, y: 0.29 }, { x: 0.68, y: 0.33 }, { x: 0.78, y: 0.4 }, { x: 0.82, y: 0.46 }, { x: 0.27, y: 0.3 }] as readonly Point[],
+    /** The raised hand, its shackle and chain: cut out for the shot of him reaching in. */
+    reach: { x: 0, y: 0, w: 0.4, h: 0.42 },
+  },
+  /** The flame inside the lantern brazier's glass. */
+  brazier: { flame: { x: 0.5, y: 0.32 } },
+  /** The Farshore's prow lantern. She faces right, as painted. */
+  ship: { lantern: { x: 0.97, y: 0.66 } },
+  /** The dreambloom's glowing throat. */
+  lotus: { throat: { x: 0.7, y: 0.5 } },
+  /** The pivot of the Wayglass needle, which the compass turns about. */
+  "wind-compass": { pivot: { x: 0.5, y: 0.52 } },
+} as const satisfies Partial<Record<SpriteId, Record<string, Point | readonly Point[] | { x: number; y: number; w: number; h: number }>>>;
+
+/** Kael's three poses share one scale in the atlas: a pose's height relative to his standing height. */
+export const kaelPoseScale = (id: "odysseus-stand" | "odysseus-run" | "odysseus-leap") => SPRITES[id].h / SPRITES["odysseus-stand"].h;
 
 export const spriteUrl = (id: SpriteId) => `${ASSET_ROOT}/${SPRITES[id].folder}/${id}.webp`;
 

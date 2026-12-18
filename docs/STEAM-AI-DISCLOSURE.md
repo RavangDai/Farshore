@@ -6,7 +6,11 @@ Prepared 2026-12-18 from the production build: what ships in `public/`, what `np
 - **Pre-Generated AI content: yes.** It covers the painted artwork, every recorded voice, and the writing. The music and much of the sound were made by code written with an AI assistant, and are disclosed too.
 - **Live-Generated AI content: none.** The game runs no AI model and calls no AI service while it is played (§4).
 
-Re-check this document whenever art, audio or text changes. M3's first batch arrived on 2026-12-18: the ten environment paintings and the voyage chart ([M3-ART-REQUEST.md](M3-ART-REQUEST.md) §2–3). It was generated the same way: each source PNG's C2PA manifest names OpenAI and `trainedAlgorithmicMedia` (checked 2026-12-18). If the rest of M3 is made the same way, the draft stays true. A human voice cast, for example, would change it.
+Re-check this document whenever art, audio or text changes. M3's first two batches arrived on 2026-12-18:
+- the ten environment paintings and the voyage chart ([M3-ART-REQUEST.md](M3-ART-REQUEST.md) §2–3);
+- the nine atlas A trial sprites (§4).
+
+Both were generated the same way: each source PNG's C2PA manifest names OpenAI and `trainedAlgorithmicMedia` (checked 2026-12-18). If the rest of M3 is made the same way, the draft stays true. A human voice cast, for example, would change it.
 
 ---
 
@@ -32,7 +36,7 @@ File counts are for the online build (`npm run build`). The arcade Docker image 
 |---|---|---|---|
 | Painted environments (title, eight trials, Hushbloom close-up) | 10 plates: 20 WebP in `public/art/cinematic/environments` (full and card), 16 in `public/assets/farshore/environments` | OpenAI image generation (ChatGPT), M3 set of 2026-12-18. Every source PNG carries C2PA metadata naming OpenAI and gpt-image; the WebP copies are re-encoded and lose it. | **Yes** |
 | Voyage chart | 1 WebP | OpenAI image generation (ChatGPT), M3 set of 2026-12-18, C2PA in the source PNG | **Yes** |
-| Trial sprites and cut-outs (characters, enemies, objects, effects, film frames) | 51 WebP in `public/assets/farshore/{characters,enemies,objects,effects,cinematics}` | Cut by script from AI-generated atlases and reference paintings | **Yes** |
+| Trial sprites and cut-outs (characters, enemies, objects, effects, film frames) | 51 WebP in `public/assets/farshore/{characters,enemies,objects,effects,cinematics}` | Cut by script from AI-generated atlases and reference paintings. Nine come from atlas A, assembled from the M3 sprite paintings of 2026-12-18 (OpenAI image generation (ChatGPT), with C2PA in each source PNG in `art-src/m3/sprites`). | **Yes** |
 | Gale Reaches pieces | 8 files in `public/assets/aeolus` | Cut from AI-generated sheets | **Yes** |
 | Painted sheets (trial vignettes and portraits, hero and ship, item sheet) | 4 PNG in `public/art/farshore` (+ 4 unused in `px/`) | OpenAI image generation | **Yes** |
 | Source paintings that are still served | 10 PNG in `public/art/cinematic/GAMEPLAY`, 2 reference PNG in `public/`, 3 unused PNG in `public/art` | OpenAI image generation | **Yes** (not shown in game) |

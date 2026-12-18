@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import type { TrialId } from "../../lib/arcade/arcade";
-import { environmentUrl, type SpriteId } from "../../lib/assets/manifest";
+import { SPRITE_POINTS, SPRITES, environmentUrl, type SpriteId } from "../../lib/assets/manifest";
 import { imageFor, sprite } from "../../lib/assets/preload";
 import {
   boltPath,
@@ -210,37 +210,43 @@ const BEATS: Record<TrialId, Beat> = {
     }
     const bloom = easeOut(seg(k, 0.3, 0.62));
     glowDot(c, cx, cy, h * 0.45 * bloom, "#c27bff", 0.55 * bloom);
-    spriteAt(f, "lotus", cx, cy, h * lerp(0.05, 0.42, bloom), { alpha: bloom * (1 - seg(k, 0.78, 0.95)), ay: 0.55 });
+    // The bloom opens from its glowing throat, where the petals gathered.
+    spriteAt(f, "lotus", cx, cy, h * lerp(0.05, 0.42, bloom), { alpha: bloom * (1 - seg(k, 0.78, 0.95)), ax: SPRITE_POINTS.lotus.throat.x, ay: SPRITE_POINTS.lotus.throat.y });
     const r = easeInOut(seg(k, 0.55, 0.97)) * Math.hypot(w, h);
     irisReveal(f, "lotus", cx, cy, r, lerp(1.45, 1.02, seg(k, 0.55, 1)), "#e2a8ff");
   },
 
-  // Darkness and a heartbeat; the eye opens; the torches catch; into the run.
+  // Darkness and a heartbeat; the glow-worms on the giant wake; the braziers catch; into the run.
   cyclops(f, k) {
     const { c, w, h } = f;
     const beat = (t: number) => Math.pow(Math.max(0, Math.sin(t * Math.PI)), 12);
     const pulse = Math.max(beat(seg(k, 0.02, 0.14)), beat(seg(k, 0.16, 0.28)));
     const ignite = seg(k, 0.4, 0.75);
     plate(f, "cyclops", 0.15 + ignite * 0.55 + seg(k, 0.8, 1) * 0.3, lerp(1.25, 1.05, seg(k, 0.3, 1)), 0.55, 0.45);
-    // His face, lit only by his own eye.
-    const eye = easeOut(seg(k, 0.26, 0.5));
-    const gh = h * 0.95;
-    spriteAt(f, "cyclops", w * 0.55, h * 0.62, gh, { alpha: eye * 0.85 * (1 - seg(k, 0.82, 1)), filter: `brightness(${0.35 + eye * 0.35})` });
-    const ex = w * 0.55 + (0.655 - 0.5) * (gh * 354 / 340), ey = h * 0.62 + (0.09 - 0.5) * gh;
+    // Gorrath, eyeless, lit only by the glow-worms waking along his shoulders.
+    const wake = easeOut(seg(k, 0.26, 0.5)), fade = 1 - seg(k, 0.82, 1);
+    const gh = h * 0.95, gw = gh * (SPRITES.cyclops.w / SPRITES.cyclops.h), gx = w * 0.55, gy = h * 0.62;
+    spriteAt(f, "cyclops", gx, gy, gh, { alpha: wake * 0.85 * fade, filter: `brightness(${0.35 + wake * 0.35})` });
     c.globalCompositeOperation = "lighter";
-    glowDot(c, ex, ey, 30 + eye * 120, "#ff9a2a", eye);
-    glowDot(c, ex, ey, 12 + eye * 22, "#fff0c0", eye);
+    SPRITE_POINTS.cyclops.glow.forEach((p, i) => {
+      const on = easeOut(seg(k, 0.26 + i * 0.03, 0.4 + i * 0.03)) * fade;
+      const x = gx + (p.x - 0.5) * gw, y = gy + (p.y - 0.5) * gh;
+      glowDot(c, x, y, 18 + on * 46, "#3fe0a0", on * 0.8);
+      glowDot(c, x, y, 5 + on * 9, "#d8fff0", on);
+    });
     c.globalCompositeOperation = "source-over";
     // Torches ignite outward from the centre.
     for (let i = 0; i < 6; i++) {
       const side = i % 2 ? 1 : -1, row = Math.floor(i / 2);
       const on = easeOut(seg(k, 0.42 + row * 0.08, 0.52 + row * 0.08));
-      const x = w / 2 + side * w * (0.18 + row * 0.13), y = h * (0.58 + row * 0.1);
-      spriteAt(f, "brazier", x, y, h * (0.22 + row * 0.07), { alpha: Math.max(0.15, on), ay: 1, filter: `brightness(${0.4 + on * 0.8})` });
+      const x = w / 2 + side * w * (0.18 + row * 0.13), y = h * (0.58 + row * 0.1), bh = h * (0.22 + row * 0.07);
+      spriteAt(f, "brazier", x, y, bh, { alpha: Math.max(0.15, on), ay: 1, filter: `brightness(${0.4 + on * 0.8})` });
       if (on > 0) {
+        // The flame burns inside the lantern's glass, a third of the way down.
+        const fy = y - bh * (1 - SPRITE_POINTS.brazier.flame.y);
         c.globalCompositeOperation = "lighter";
-        glowDot(c, x, y - h * (0.2 + row * 0.065), (90 + row * 35) * on, "#ffa040", on * (0.85 + Math.sin(k * 90 + i) * 0.1));
-        glowDot(c, x, y - h * (0.2 + row * 0.065), (26 + row * 8) * on, "#fff0c0", on);
+        glowDot(c, x, fy, (90 + row * 35) * on, "#ffa040", on * (0.85 + Math.sin(k * 90 + i) * 0.1));
+        glowDot(c, x, fy, (26 + row * 8) * on, "#fff0c0", on);
         c.globalCompositeOperation = "source-over";
       }
     }
@@ -266,7 +272,8 @@ const BEATS: Record<TrialId, Beat> = {
       c.stroke();
     }
     const compass = easeOut(seg(k, 0.25, 0.5)) * (1 - seg(k, 0.6, 0.75));
-    spriteAt(f, "wind-compass", cx, cy, h * 0.5, { alpha: compass, rot: (1 - form) * 2 });
+    // The Wayglass turns about its needle's pivot, not the middle of the picture (its ring sits on top).
+    spriteAt(f, "wind-compass", cx, cy, h * 0.5, { alpha: compass, rot: (1 - form) * 2, ax: SPRITE_POINTS["wind-compass"].pivot.x, ay: SPRITE_POINTS["wind-compass"].pivot.y });
     // Two banks of cloud parting.
     const part = easeInOut(seg(k, 0.5, 0.9));
     for (const side of [-1, 1]) {

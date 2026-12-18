@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { SPRITES, TRIAL_ASSETS, cinematicUrl, environmentPreviewUrl, environmentUrl, spriteUrl, trialUrls } from "../src/lib/assets/manifest.ts";
+import { SPRITES, SPRITE_POINTS, TRIAL_ASSETS, cinematicUrl, environmentPreviewUrl, environmentUrl, kaelPoseScale, spriteUrl, trialUrls } from "../src/lib/assets/manifest.ts";
 
 const publicFile = path => new URL(`../public${path}`, import.meta.url);
 const built = JSON.parse(readFileSync(new URL("../public/assets/farshore/sprites.json", import.meta.url), "utf8"));
@@ -35,3 +35,34 @@ test("every trial has its plate, its preview and its cinematic, and only known s
   }
 });
 
+// M3 atlas A: nine sprites assembled from one painting each (scripts/build-sprite-atlas.mjs).
+const M3_ATLAS_A = ["odysseus-stand", "odysseus-run", "odysseus-leap", "lotus", "ship", "cyclops", "boulder", "brazier", "wind-compass"];
+
+test("atlas A is built from the M3 originals, which keep their C2PA provenance", () => {
+  for (const id of M3_ATLAS_A) {
+    const meta = built[id];
+    assert.equal(meta.atlas, "art.png", `${id} is cut from the assembled atlas`);
+    assert.match(meta.original ?? "", /^art-src\/m3\/sprites\/[a-z-]+\.png$/, `${id} names its painting`);
+    const png = readFileSync(new URL(`../${meta.original}`, import.meta.url));
+    assert.equal(png.subarray(1, 4).toString("latin1"), "PNG", `${meta.original} is a PNG`);
+    // The original as delivered: its C2PA manifest chunk is still there (a re-encode would drop it).
+    assert.ok(png.includes(Buffer.from("caBX", "latin1")), `${meta.original} keeps its C2PA chunk`);
+  }
+  for (const id of ["sailor", "maze-wall", "wind-bag"]) assert.equal(built[id].atlas, "art.png (2026-11)", `${id} keeps its 2026-11 cut`);
+});
+
+test("the measured sprite points lie on their sprites, and Kael's poses share one scale", () => {
+  const inside = (p, id) => assert.ok(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1, `${id} point ${JSON.stringify(p)}`);
+  for (const [id, points] of Object.entries(SPRITE_POINTS)) {
+    assert.ok(SPRITES[id], `${id} is a sprite`);
+    for (const value of Object.values(points)) {
+      if (Array.isArray(value)) value.forEach(p => inside(p, id));
+      else if ("w" in value) assert.ok(value.x >= 0 && value.y >= 0 && value.x + value.w <= 1 && value.y + value.h <= 1, `${id} box`);
+      else inside(value, id);
+    }
+  }
+  assert.equal(kaelPoseScale("odysseus-stand"), 1);
+  // A crouched leap and a running stride stand lower than Kael upright, never taller.
+  assert.ok(kaelPoseScale("odysseus-run") < 1 && kaelPoseScale("odysseus-run") > 0.75);
+  assert.ok(kaelPoseScale("odysseus-leap") < kaelPoseScale("odysseus-run") && kaelPoseScale("odysseus-leap") > 0.6);
+});

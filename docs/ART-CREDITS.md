@@ -18,6 +18,22 @@ The game loads only WebP copies:
 
 Re-encoding drops the C2PA data, so the PNGs are the provenance record. The glows, particles and glints drawn over each painting are code, anchored to it in `src/lib/cinema/art.ts`.
 
+## Trial sprites, atlas A (M3, 2026-12-18)
+
+Nine trial sprites are original images the project owner generated with OpenAI image generation (ChatGPT) from the briefs in [M3-ART-REQUEST.md](M3-ART-REQUEST.md) §4, one painting per sprite:
+- Kael standing, running and leaping;
+- the dreambloom and the Farshore under sail;
+- Gorrath, his boulder, the Veilkeeper lantern brazier and the Wayglass.
+
+The paintings are in `art-src/m3/sprites/`, each the generator's file byte for byte, 1254 × 1254 RGBA, with its C2PA Content Credentials manifest (OpenAI, `gpt-image`, `trainedAlgorithmicMedia`). The delivery note is beside them.
+
+`scripts/build-sprite-atlas.mjs` assembles them into atlas A (`public/art/cinematic/GAMEPLAY/art.png`) and cuts it into the WebPs the game loads (`public/assets/farshore/`):
+- it clears faint specks and the generator's red and yellow halo;
+- it scales every subject to the same cell;
+- it draws Kael's three poses at one scale.
+
+The originals are never rewritten. The points the renderers hang light and props on (Gorrath's raised palm and glow-worms, the brazier flame, the prow lantern, the bloom's throat, the compass pivot) are measured on the built sprites in `SPRITE_POINTS` (`src/lib/assets/manifest.ts`).
+
 ## 3D characters and motion (2026-12-09)
 
 The rigged Odysseus, Ithacan sailor and Lotus Warden in the Cyclops' Cave and the Lotus garden, and their animation, are built from Quaternius' CC0 packs (Universal Animation Library 1 and 2, Universal Base Characters, Modular Character Outfits – Fantasy). Sources, changes, sizes and checksums are listed in [ASSET_LICENSES.md](ASSET_LICENSES.md) and `public/assets/asset-manifest.json`. Odysseus' cape and the Warden's lotus staff are drawn in code.
@@ -71,7 +87,12 @@ Several of the painted images listed on this page were made with image generatio
 
 ## Gameplay sprites and the Lotus-Eaters ruin
 
-The 24 trial sprites in `public/assets/farshore/` (characters, enemies, objects, effects) were cut by `scripts/build-gameplay-assets.py` from the two sprite atlases supplied by the project owner (`public/art/cinematic/GAMEPLAY/art.png`, `art 2.png`). The loading-film plates are the owner's eight gameplay paintings in the same folder.
+There are 24 trial sprites in `public/assets/farshore/` (characters, enemies, objects, effects):
+- Nine come from the M3 atlas A above.
+- Twelve were cut by `scripts/build-gameplay-assets.py` from atlas B (`public/art/cinematic/GAMEPLAY/art 2.png`), the second of the two sprite atlases the project owner supplied in 2026-11.
+- Three (sailor, maze wall, wind bag) were cut from the first, the 2026-11 atlas A, which is in git history before the M3 art. They were not repainted and are not shown in a trial; only the Hushbloom's no-WebGL board still draws the sailor.
+
+The loading-film plates are the owner's eight gameplay paintings in the same folder.
 
 The Lotus-Eaters' illustrated cast and props (the Lotus Warden, Odysseus with his shield, the two bound sailors, the olive tree, the rowboat, the laurel relic, the lotus bloom and the torch stand) were cut by the same script, with OpenCV GrabCut, from the target reference image supplied by the project owner (`public/e6a230f9-31d4-4649-9d7f-e02557ea7030.png`); `public/assets/farshore/sprites.json` records each one's crop box.
 

@@ -22,6 +22,7 @@
 //      characters a wall is hiding.
 
 import type { Point } from "../encounters/odyssey-games";
+import { SPRITE_POINTS, kaelPoseScale } from "../assets/manifest";
 import { glowSprite, hash, lerp } from "./scene-kit";
 
 export type IsoActor = {
@@ -804,7 +805,9 @@ export class LotusIsoRenderer {
     const flick = still ? 1 : 0.85 + 0.15 * Math.sin(t / 70 + x * 3) * Math.sin(t / 190 + y);
     c.globalCompositeOperation = "lighter";
     c.globalAlpha = 0.9 * flick;
-    c.drawImage(glowSprite("#ffb050"), base.x - v.tw * 0.35, base.y - h - v.tw * 0.25, v.tw * 0.7, v.tw * 0.7);
+    // Centred on the flame inside the lantern's glass.
+    const flame = base.y - h * (1 - SPRITE_POINTS.brazier.flame.y);
+    c.drawImage(glowSprite("#ffb050"), base.x - v.tw * 0.35, flame - v.tw * 0.35, v.tw * 0.7, v.tw * 0.7);
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
   }
@@ -939,7 +942,8 @@ export class LotusIsoRenderer {
     const bob = step * v.tw * 0.07;
     const lean = walk ? 0.07 * a.facing + Math.sin(a.phase * 2) * 0.025 : 0;
     const squash = walk ? 1 - (1 - step) * 0.05 : 1 + (still ? 0 : Math.sin(t / 900) * 0.008);
-    const h = v.tw * (a.moving ? 1.42 : 1.6);
+    // Running and standing share one scale, so the figure keeps its size between them.
+    const h = v.tw * 1.6 * kaelPoseScale(a.moving ? "odysseus-run" : "odysseus-stand");
     const w = (img.width / img.height) * h;
     if (a.kind === "guard") {
       // The garden's guardians: spectral, cyan, a little translucent.
@@ -992,7 +996,7 @@ export class LotusIsoRenderer {
     const img = a.moving ? sprites.run : sprites.stand;
     if (!img || a.blink) return;
     const q = v.p(a.x, a.y);
-    const h = v.tw * (a.moving ? 1.42 : 1.6), w = (img.width / img.height) * h;
+    const h = v.tw * 1.6 * kaelPoseScale(a.moving ? "odysseus-run" : "odysseus-stand"), w = (img.width / img.height) * h;
     c.save();
     c.globalAlpha = 0.22;
     c.translate(q.x, q.y + v.tw * 0.04);

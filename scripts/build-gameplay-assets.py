@@ -1,9 +1,14 @@
 """Build the FARSHORE gameplay asset set from the supplied art.
 
 Inputs (public/art/cinematic/GAMEPLAY/):
-  art.png, art 2.png   two 4x3 transparent sprite atlases (24 sprites)
+  art 2.png            atlas B, a 4x3 transparent sprite atlas (12 sprites)
   <trial>.png          eight 1672x941 gameplay design references, also used as
                        the cinematic loading artwork for each trial
+Atlas A (art.png) is no longer cut here: since the M3 art (2026-12-18) it is
+assembled from one painting per sprite in art-src/m3/sprites by
+scripts/build-sprite-atlas.mjs, which cuts it too. Atlas B moves there when its
+M3 paintings arrive. The 2026-11 atlas A's sailor, maze-wall and wind-bag were
+not repainted and keep the WebPs that sheet gave them.
 Inputs (public/art/cinematic/environments/):
   the painted environment plates from the 2026-11-19 cinematic pack
 
@@ -12,8 +17,10 @@ Outputs (public/assets/farshore/):
   cinematics/                              reference paintings as WebP plates
   environments/                            gameplay backdrop plates (WebP)
   sprites.json                             size and trim box of every sprite
+                                           (merged: entries this script does
+                                           not build are kept)
 
-The atlases were matted badly: the sprite bodies sit at alpha 250-253 inside a
+The 2026-11 atlases were matted badly: the sprite bodies sit at alpha 250-253 inside a
 haze of alpha 1-200 pixels whose colours are pure red, yellow, cyan and
 magenta. Each sprite is cut at the gutters between cells, then
   1. its body is the alpha >= 200 region, minus specks under 0.4% of the cell;
@@ -47,11 +54,6 @@ OUT = os.path.join(ROOT, "public", "assets", "farshore")
 
 # Row-major cell order in each atlas, and the folder each sprite belongs in.
 ATLASES = {
-    "art.png": [
-        ("characters", "odysseus-stand"), ("characters", "odysseus-run"), ("characters", "odysseus-leap"), ("characters", "sailor"),
-        ("objects", "lotus"), ("objects", "maze-wall"), ("objects", "ship"), ("enemies", "cyclops"),
-        ("objects", "boulder"), ("objects", "brazier"), ("objects", "wind-compass"), ("objects", "wind-bag"),
-    ],
     "art 2.png": [
         ("objects", "cauldron"), ("objects", "potion"), ("objects", "lyre"), ("characters", "siren"),
         ("enemies", "scylla-head"), ("objects", "shield"), ("effects", "whirlpool"), ("objects", "driftwood"),
@@ -62,7 +64,6 @@ ATLASES = {
 # Gutters measured from the alpha >= 200 occupancy of each atlas (column and
 # row runs with no body pixels). Cells are cut at the middle of each gutter.
 GUTTERS = {
-    "art.png": {"x": [0, 362, 695, 1086, 1448], "y": [0, 362, 719, 1086]},
     "art 2.png": {"x": [0, 400, 690, 1083, 1448], "y": [0, 355, 707, 1086]},
 }
 
@@ -210,7 +211,11 @@ def save_webp(img: Image.Image, path: str, quality: int = 86) -> None:
 
 
 def main() -> int:
+    meta_path = os.path.join(OUT, "sprites.json")
     meta: dict[str, dict] = {}
+    if os.path.exists(meta_path):
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
     for atlas, cells in ATLASES.items():
         sheet = np.array(Image.open(os.path.join(SRC, atlas)).convert("RGBA"))
         g = GUTTERS[atlas]
@@ -259,7 +264,7 @@ def main() -> int:
 
     meta.update(scylla_cutouts.build(ROOT, OUT, save_layer))
 
-    with open(os.path.join(OUT, "sprites.json"), "w", newline="\n") as f:
+    with open(meta_path, "w", newline="\n") as f:
         json.dump(meta, f, indent=1)
         f.write("\n")
     return 0

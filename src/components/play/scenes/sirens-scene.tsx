@@ -6,7 +6,7 @@ import { pointerBinding, useControlLabels } from "../../../systems/input/use-inp
 import { useEffect, useRef, useState } from "react";
 import type { Action, SongState } from "../../../lib/encounters/mythic";
 import { passageProgress, sectionStart } from "../../../lib/encounters/sirens-rhythm";
-import { environmentUrl } from "../../../lib/assets/manifest";
+import { SPRITE_POINTS, environmentUrl } from "../../../lib/assets/manifest";
 import { imageFor, sprite, useTrialAssets } from "../../../lib/assets/preload";
 import {
   Particles,
@@ -409,16 +409,18 @@ function drawPassage(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, tempta
     const sx = lerp(w * 0.06, reach, progress);
     const bob = f.still ? 0 : Math.sin(t / 1300) * 3;
     const sy = h * lerp(0.74, 0.66, progress) + bob;
-    const sh = h * lerp(0.15, 0.12, progress);
+    const sh = h * lerp(0.15, 0.12, progress), sw = (ship.width / ship.height) * sh;
     // Wake behind the hull.
     c.globalAlpha = 0.22;
     c.fillStyle = "#d8e6ff";
     c.beginPath();
-    c.ellipse(sx - sh * 0.55, sy - 3, sh * 0.75, 4, 0, 0, Math.PI * 2);
+    c.ellipse(sx - sw * 0.5, sy - 3, sw * 0.65, 4, 0, 0, Math.PI * 2);
     c.fill();
     c.globalAlpha = 1;
-    drawSprite(c, ship, sx, sy, sh, { flip: true, rot: f.still ? 0 : Math.sin(t / 1700) * 0.025 + temptation * 0.05 });
-    glowDot(c, sx - sh * 0.35, sy - sh * 0.45, 14, "#ffb763", 0.55);
+    // The Farshore is painted sailing right, the way she rows here.
+    drawSprite(c, ship, sx, sy, sh, { rot: f.still ? 0 : Math.sin(t / 1700) * 0.025 + temptation * 0.05 });
+    const lamp = SPRITE_POINTS.ship.lantern;
+    glowDot(c, sx + (lamp.x - 0.5) * sw, sy - (1 - lamp.y) * sh, 14, "#ffb763", 0.55);
   }
 
   // One Siren on the rocks to the right, mirrored so she sings toward the lyre.

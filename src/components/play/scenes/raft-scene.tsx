@@ -1,7 +1,7 @@
 "use client";
 import { useRef } from "react";
 import { onTimber, type AdventureAction, type RaftState } from "../../../lib/encounters/odyssey-games";
-import { environmentUrl } from "../../../lib/assets/manifest";
+import { environmentUrl, kaelPoseScale } from "../../../lib/assets/manifest";
 import { imageFor, sprite, useTrialAssets } from "../../../lib/assets/preload";
 import {
   EdgeWatch,
@@ -316,8 +316,10 @@ function drawRaft(f: SceneFrame, s: RaftState, fx: RaftFx, shakeStrength: number
     c.beginPath();
     c.ellipse(px, py + 6 * sc, 30 * sc, 8 * sc, 0, 0, Math.PI * 2);
     c.fill();
-    const img = sprite(hopK > 0.05 ? "odysseus-leap" : "odysseus-stand");
-    if (img) drawSprite(c, img, hx, hy + 6 * sc, (hopK > 0.05 ? 120 : 140) * sc, { flip: hopK > 0.05 && px < fromX });
+    // Both poses are drawn at one scale, so Kael keeps his size through the hop.
+    const pose = hopK > 0.05 ? "odysseus-leap" : "odysseus-stand";
+    const img = sprite(pose);
+    if (img) drawSprite(c, img, hx, hy + 6 * sc, 140 * sc * kaelPoseScale(pose), { flip: hopK > 0.05 && px < fromX });
   }
   // Landing target preview: where the next forward hop would land, and whether there is wood there.
   if (s.row < ROWS && !s.done) {

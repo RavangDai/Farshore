@@ -26,7 +26,7 @@ FARSHORE is a browser game built with Next.js, React and TypeScript.
 - **The Journey** (`/journey`). The story campaign in a Babylon.js 3D world with Havok physics: the Prologue is playable, and the chapters ahead are in progress.
 - **Open world** (`/open-world`). The 3D exploration build the campaign runs on.
 
-**No AI models.** FARSHORE uses no language model, no trained neural network, no model server and no API key. Every rival is game code: pathfinding, forecasts from your recent play, and menus of fair options scored by the game. The voice lines are recorded audio files.
+**No AI models at runtime.** The game runs no language model, no trained neural network, no model server and no API key. Every rival is game code: pathfinding, forecasts from your recent play, and menus of fair options scored by the game. The voice lines are pre-rendered audio files, synthesized offline with a text-to-speech model; the game ships the files, not the model. Content made with AI tools during development (the painted art, the voices, and more) is listed in [docs/STEAM-AI-DISCLOSURE.md](docs/STEAM-AI-DISCLOSURE.md).
 
 ## Run it
 

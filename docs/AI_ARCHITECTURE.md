@@ -1,6 +1,6 @@
 # FARSHORE: how the game AI works
 
-FARSHORE uses no AI model of any kind: no language model, no trained neural network, no model server or API key, no synthesized speech, no speech recognition. Every rival is game code that runs in the browser, deterministic from the round's seed. The voices the game plays are recorded audio files.
+FARSHORE runs no AI model of any kind: no language model, no trained neural network, no model server or API key, no live speech synthesis, no speech recognition. Every rival is game code that runs in the browser, deterministic from the round's seed. The voices the game plays are audio files that were synthesized once, offline, with the Kokoro-82M text-to-speech model; the game ships only the files. [STEAM-AI-DISCLOSURE.md](STEAM-AI-DISCLOSURE.md) lists all content made with AI tools during development.
 
 What "AI" means here is classic game AI: search, forecasting from statistics, rule-based planning, and difficulty that responds to how you play. The AI Lab on the main menu shows every decision with its reasons.
 

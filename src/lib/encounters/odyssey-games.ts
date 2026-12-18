@@ -1,7 +1,7 @@
 import { validPlan, type AttemptSummary, type Difficulty, type OpponentPlan } from "../arcade/arcade.ts";
 import { AEOLUS, CALYPSO, LOTUS, LOTUS_TRAINED, PROGRESSION, stageOfCount, stageOfShare, tuned, type Stage } from "./progression.ts";
 import { FIELD_H, HULL, LOOK_COUNT, PASS_X, REACH, SHIP_X, SPAWN_X, channelAtShip, struck } from "./aeolus-course.ts";
-import { HERO } from "../lore/names.ts";
+import { HERO, ITEMS, cap } from "../lore/names.ts";
 
 export type AdventureId = "lotus" | "cyclops" | "aeolus" | "calypso";
 export type Point = { x: number; y: number };
@@ -156,7 +156,7 @@ export function lotusCheckInPlace(s: LotusState) {
     if (lotusCatch(s)) return;
   }
   const relic = s.relics.findIndex(p => same(p, s.player));
-  if (relic >= 0) { s.relics.splice(relic, 1); s.relicsFound++; reward(s, 125); s.feedback = `Laurel relic ${s.relicsFound}/3 recovered. +125 points. The crew still needs you.`; }
+  if (relic >= 0) { s.relics.splice(relic, 1); s.relicsFound++; reward(s, 125); s.feedback = `${cap(ITEMS.relic)} ${s.relicsFound}/3 recovered. +125 points. The crew still needs you.`; }
   const sailor = s.sailors.findIndex(p => same(p, s.player));
   if (!s.carrying && sailor >= 0) { s.sailors.splice(sailor, 1); s.carrying = true; s.feedback = "A sailor follows you. Bring them to the ship at the bottom left."; }
   if (!s.ramp) collectMoly(s);
@@ -492,7 +492,7 @@ export function tickAdventure(state: AdventureState, delta: number): AdventureSt
     for (const obstacle of s.obstacles) {
       obstacle.remaining -= dt;
       if (obstacle.remaining > 0) continue;
-      if (obstacle.kind === "coin") { if (s.lane === obstacle.lane) { s.coins++; reward(s, 50); s.feedback = "Laurel coin collected. +50 points. Watch the next warning."; } }
+      if (obstacle.kind === "coin") { if (s.lane === obstacle.lane) { s.coins++; reward(s, 50); s.feedback = "Coin collected. +50 points. Watch the next warning."; } }
       else if (obstacle.kind === "sheep") { if (s.lane === obstacle.lane) { s.hits = Math.max(0, s.hits - 1); s.gap = Math.min(100, s.gap + 12); reward(s, 75); s.feedback = "The mossgoat finds a safe path. One life restored."; } }
       else {
         const safe = s.lane !== obstacle.lane || (obstacle.kind === "crate" || obstacle.kind === "gap") && s.jump > 0 || obstacle.kind === "beam" && s.slide > 0;

@@ -6,7 +6,7 @@ import { DURATION, captionAt, cinemaCaptions, cinemaCues, cuesBetween, flashAt, 
 import { crossingLines } from "../../lib/story/crossing";
 import type { SoundName } from "../../lib/audio/sounds";
 import type { PaintedFilm } from "../../lib/render/painted-film";
-import { HERO } from "../../lib/lore/names";
+import { HERO, cap } from "../../lib/lore/names";
 
 /**
  * The painted cinematics: a trial's gate opening (the settings' preview), and
@@ -136,7 +136,7 @@ export function MythicCinema(props: Props) {
           <h1 id="fs-mythic-title" key={caption.title}>{caption.title}</h1>
           {caption.line && <p>{caption.line}</p>}
         </>}
-        {!caption && <h1 id="fs-mythic-title" className="sr-only">{kind === "unlock" ? `The gate of ${trial.title} opens` : `${HERO.first} walks on to ${trial.title}`}</h1>}
+        {!caption && <h1 id="fs-mythic-title" className="sr-only">{kind === "unlock" ? `The gate of ${trial.title} opens` : `${cap(HERO.ship)} sails on to ${trial.title}`}</h1>}
       </section>
       <div ref={flash} className="fs-mythic-flash" data-kind={kind} aria-hidden="true" />
       <button className="fs-crossing-skip fs-mythic-skip" onClick={() => finish(true)} aria-label={skipLabel}>

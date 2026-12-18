@@ -6,6 +6,18 @@ Some entries below name the characters and places of the game's earlier Odyssey-
 
 The 2026 illustrated FARSHORE assets are original images generated with the built-in Image Generation tool using the user-provided FARSHORE UI concept as a style reference. `public/art/farshore/` contains the moonlit sea backdrop, eight-trial/four-character atlas, and transparent Odysseus/ship sprites. Saved paths and the production prompt set are documented in [FARSHORE-VISUAL-DESIGN.md](FARSHORE-VISUAL-DESIGN.md). The reference screenshot is not used as the interface.
 
+## Painted environments and the sea chart (M3 Priority 1, 2026-12-18)
+
+The ten environment paintings in `docs/Farshore-Cinematic-Assets/environments/` (the title sea, the eight trial places and the Hushbloom close-up) and the Chart of the Sundered Sea (`docs/Farshore-Cinematic-Assets/map/voyage-map.png`) are original images. The project owner generated them with OpenAI image generation (ChatGPT) from the briefs in [M3-ART-REQUEST.md](M3-ART-REQUEST.md) §1–3. On 2026-12-18 they replaced the earlier Greek-themed paintings at the same paths.
+
+Each source PNG is the generator's file, byte for byte, with its C2PA Content Credentials manifest: OpenAI, `gpt-image`, digital source type `trainedAlgorithmicMedia`.
+
+The game loads only WebP copies:
+- `scripts/build-cinematic-assets.mjs` makes the menu plates, the cards and the chart;
+- the environment step of `scripts/build-gameplay-assets.py` makes the trial backdrops.
+
+Re-encoding drops the C2PA data, so the PNGs are the provenance record. The glows, particles and glints drawn over each painting are code, anchored to it in `src/lib/cinema/art.ts`.
+
 ## 3D characters and motion (2026-12-09)
 
 The rigged Odysseus, Ithacan sailor and Lotus Warden in the Cyclops' Cave and the Lotus garden, and their animation, are built from Quaternius' CC0 packs (Universal Animation Library 1 and 2, Universal Base Characters, Modular Character Outfits – Fantasy). Sources, changes, sizes and checksums are listed in [ASSET_LICENSES.md](ASSET_LICENSES.md) and `public/assets/asset-manifest.json`. Odysseus' cape and the Warden's lotus staff are drawn in code.

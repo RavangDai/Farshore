@@ -32,7 +32,7 @@ function statusOf(state: MarkerState, record: ArcadeSave["records"][TrialId]): s
   if (state === "completed") {
     if (record.cleared === "assisted") return "Assisted by the Wayglass";
     const medal = MEDAL_ORDER.map(d => record.bests[d]?.medal).find(Boolean);
-    return medal ? `Cleared · ${medal} laurel` : "Cleared";
+    return medal ? `Cleared · ${medal} medal` : "Cleared";
   }
   if (state === "current") return "Next on your voyage";
   return state === "locked" ? "Locked" : null;

@@ -48,6 +48,11 @@
   radial-gradient(ellipse 130% 100% at 60% 45%, transparent 58%, rgba(3, 5, 9, 0.5) 100%),
   linear-gradient(90deg, rgba(5, 8, 13, 0.6) 0%, rgba(5, 8, 13, 0.28) 30%, transparent 52%),
   linear-gradient(0deg, rgba(5, 8, 13, 0.42) 0%, transparent 24%); }
+/* The prologue's paragraph runs past half the screen, over the Farshore's prow: a deeper reading shade. */
+.cn-app[data-screen="intro"] .cn-grade { background:
+  radial-gradient(ellipse 130% 100% at 60% 45%, transparent 58%, rgba(3, 5, 9, 0.5) 100%),
+  linear-gradient(90deg, rgba(5, 8, 13, 0.7) 0%, rgba(5, 8, 13, 0.52) 36%, rgba(5, 8, 13, 0.24) 52%, transparent 64%),
+  linear-gradient(0deg, rgba(5, 8, 13, 0.42) 0%, transparent 24%); }
 .cn-app[data-screen="map"] .cn-grade { display: none; }
 .cn-app[data-screen="result"] .cn-grade { background: radial-gradient(ellipse 85% 85% at 50% 50%, rgba(5, 8, 13, 0.32), rgba(5, 8, 13, 0.2) 55%, rgba(3, 5, 9, 0.62) 100%); }
 .cn-app:is([data-screen="ending"], [data-screen="howto"], [data-screen="credits"]) .cn-grade { background: radial-gradient(ellipse 70% 75% at 50% 52%, rgba(5, 8, 13, 0.58), rgba(5, 8, 13, 0.4) 55%, rgba(3, 5, 9, 0.78) 100%); }

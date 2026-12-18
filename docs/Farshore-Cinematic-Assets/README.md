@@ -1,10 +1,12 @@
 # FARSHORE cinematic asset pack
 
-Production artwork and UI references for the eight-trial Greek mythological browser game. All full-screen artwork is 1672 × 941 PNG; it contains no baked-in interface or text.
+Production artwork and UI references for FARSHORE's eight trials. All full-screen artwork is 1672 × 941 PNG; it contains no baked-in interface or text.
+
+The ten environments and the voyage map were replaced on 2026-12-18 by the M3 paintings of the original world (the Sundered Sea, the Veilkeepers, Kael's Farshore). They are the generator's original files with their C2PA provenance; see [M3-ART-REQUEST.md](../M3-ART-REQUEST.md#delivery-log) and [ART-CREDITS.md](../ART-CREDITS.md). The implementation prompt below dates from the first, Greek-themed pack and is kept as a record. The file names (`02-cyclops-cave.png` and so on) are internal and stay.
 
 ## Contents
 
-- `environments/`: main menu, eight trial landscapes, and alternate golden sunrise Lotus-Eaters briefing.
+- `environments/`: main menu, eight trial landscapes, and a closer Hushbloom garden view for its briefing.
 - `map/voyage-map.png`: full cinematic atlas with all eight island landmarks.
 - `map/map-layout.json`: normalized interactive checkpoint anchor coordinates and metadata.
 - `map/route.svg`: optional sample glowing sea route, aligned to the map's artwork.

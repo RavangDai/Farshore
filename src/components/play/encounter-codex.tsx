@@ -3,6 +3,7 @@ import { Anchor, BrainCircuit, Feather, Flame, Heart, Music, Shield, Ship, Spark
 import type { ReactNode } from "react";
 import { isAdventure, isCave, type GameState } from "../../lib/arcade/arcade-runtime";
 import { CharacterPortrait } from "../farshore-art";
+import { ITEMS, cap } from "../../lib/lore/names";
 import { FieldNotes } from "../ai/encounter-intel";
 
 type Track = { icon: ReactNode; label: string; value: string; fill?: number; pips?: [number, number]; warn?: boolean };
@@ -22,7 +23,7 @@ export function trackersFor(s: GameState): Track[] {
   if (isAdventure(s)) {
     if (s.id === "lotus") return [
       { icon: <Ship size={13} />, label: "Crew aboard", value: `${s.rescued} / 3`, pips: [s.rescued, 3] },
-      { icon: <Sparkles size={13} />, label: "Laurel relics", value: `${s.relicsFound} / 3`, pips: [s.relicsFound, 3] },
+      { icon: <Sparkles size={13} />, label: cap(ITEMS.relics), value: `${s.relicsFound} / 3`, pips: [s.relicsFound, 3] },
       { icon: <Shield size={13} />, label: "Wakeroot ward", value: s.protection > 0 ? `${Math.ceil(s.protection / 1000)}s` : "None", fill: s.protection > 0 ? Math.min(1, s.protection / 14000) : 0 },
       { icon: <Anchor size={13} />, label: "Leading", value: s.carrying ? "A sailor" : "No one" },
       lives(s.hits),

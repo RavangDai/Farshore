@@ -36,7 +36,7 @@ The local inbox only reaches this PC. For other people's addresses, add a mail p
 1. Create a MongoDB Atlas cluster or use another MongoDB replica set. A standalone MongoDB process does not support the transactions this app requires. Atlas provides replica sets.
 2. Create a dedicated database user with `readWrite` access to the Farshore database. Limit network access to the app host or development machine.
 3. Copy [.env.example](../.env.example) to an ignored `.env.local`. Add `MONGODB_URI`, `MONGODB_DATABASE`, and `BETTER_AUTH_URL`. For a hosted app, the URL must use HTTPS.
-4. Add a random `BETTER_AUTH_SECRET` and a separate `FARSHORE_ENCRYPTION_KEY` containing 32 random bytes encoded as base64. Generate them locally; never send them in a chat or commit them.
+4. Add a random `BETTER_AUTH_SECRET` of at least 32 characters. Generate it locally; never send it in a chat or commit it. (`FARSHORE_ENCRYPTION_KEY` is no longer used: it only protected the removed AI-settings keys. Delete it from old environments, as [SECURITY-DB-CLEANUP.md](SECURITY-DB-CLEANUP.md) explains.)
 5. Add your email provider's SMTP host, port, credentials, and sender address, Google sign-in (below), or both. Email accounts need real email delivery for verification and password recovery. Use port 465 with `SMTP_SECURE=true`, or your provider's STARTTLS settings on port 587.
 6. Restart Farshore. The first account request creates the required unique and expiry indexes. Better Auth uses the same MongoDB database as the game.
 

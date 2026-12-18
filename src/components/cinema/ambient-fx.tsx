@@ -165,7 +165,7 @@ export function AmbientFx({ spec, density, dpr, paused }: { spec: FxSpec; densit
           const a = f < 0.07 ? f / 0.07 : f < 0.15 ? 1 - ((f - 0.07) / 0.08) * 0.7 : f < 0.22 ? 0.3 + ((f - 0.15) / 0.07) * 0.5 : Math.max(0, 0.8 - (f - 0.22) / 0.43 * 0.8);
           const r = W * 0.55;
           ctx!.globalAlpha = a * 0.3;
-          ctx!.drawImage(glowSprite("#c8d2ff"), spec.lightning.x * sx - r, spec.lightning.y * sy - r, r * 2, r * 2);
+          ctx!.drawImage(glowSprite(spec.lightning.color ?? "#c8d2ff"), spec.lightning.x * sx - r, spec.lightning.y * sy - r, r * 2, r * 2);
         }
       }
 

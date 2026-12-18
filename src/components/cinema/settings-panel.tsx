@@ -125,6 +125,8 @@ type Props = {
   onCredits: () => void;
   /** The online edition (server/lib/deployment.ts): no AI tab, no commentary and no AI voice, only the recorded voices. */
   hosted?: boolean;
+  /** The open world's graphics and camera settings; false in FARSHORE ARCADE, which has no open world. */
+  openWorld?: boolean;
 };
 
 const NAV = [
@@ -212,7 +214,7 @@ export function SettingsPanel(p: Props) {
           <ToggleRow icon={<Vibrate size={19} strokeWidth={1.5} />} title="Camera shake" tip="Screen movement on heavy impacts." on={p.prefs.shake} onChange={() => p.setPrefs(o => ({ ...o, shake: !o.shake }))} />
           <ToggleRow icon={<Layers size={19} strokeWidth={1.5} />} title="Reduce transparency" tip={`Solid panels instead of see-through glass.${p.systemSolid ? " Your device asks for reduced transparency (on Windows: Transparency effects is off); turn this off to see the glass anyway." : ""}`} on={p.solidGlass} onChange={() => p.onSolidGlass(!p.solidGlass)} />
           <ToggleRow icon={<Contrast size={19} strokeWidth={1.5} />} title="High contrast" tip="Brighter text and more solid panels." on={p.prefs.contrast} onChange={() => p.setPrefs(o => ({ ...o, contrast: !o.contrast }))} />
-          <OpenWorldSettings />
+          {p.openWorld !== false && <OpenWorldSettings />}
           {p.showcase && <Row icon={<Clapperboard size={19} strokeWidth={1.5} />} title="Showcase films" tip="Watch Odysseus sail on to the next trial, or the Oracle’s key open a gate. Your voyage is unchanged.">{p.showcase}</Row>}
         </>}
 

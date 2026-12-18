@@ -5,25 +5,27 @@ export function runtimeConfig() {
   const env = process.env;
   // The online edition (lib/deployment.ts) is a hosted server with no AI, even when previewed with `npm run dev`:
   // no model connection is read from the environment, whatever it holds.
-  const deployment = deploymentMode(env), hosted = deployment === "online";
+  const deployment = deploymentMode(env), hosted = deployment !== "local";
   // No-internet mode is a server on the player's own computer, whatever its build (lib/offline.ts).
   const offline = isOffline(env), local = !hosted && (env.NODE_ENV !== "production" || offline);
+  // FARSHORE ARCADE is for guests: no database, sign-in or mail is read, whatever the environment holds.
+  const acc: Record<string, string | undefined> = deployment === "arcade" ? {} : env;
   return {
     // The player's own database, in every mode: the no-internet modes keep AI services off this
     // computer, but accounts and the last five rounds still use it (an unreachable one just waits).
-    mongoUri: env.MONGODB_URI,
-    mongoDatabase: env.MONGODB_DATABASE || "farshore",
-    authSecret: env.BETTER_AUTH_SECRET,
-    appUrl: env.BETTER_AUTH_URL,
-    encryptionKey: env.FARSHORE_ENCRYPTION_KEY,
-    smtpHost: env.SMTP_HOST,
-    smtpPort: Number(env.SMTP_PORT || 587),
-    smtpSecure: env.SMTP_SECURE === "true",
-    smtpUser: env.SMTP_USER,
-    smtpPassword: env.SMTP_PASSWORD,
-    mailFrom: env.MAIL_FROM,
-    googleClientId: env.GOOGLE_CLIENT_ID,
-    googleClientSecret: env.GOOGLE_CLIENT_SECRET,
+    mongoUri: acc.MONGODB_URI,
+    mongoDatabase: acc.MONGODB_DATABASE || "farshore",
+    authSecret: acc.BETTER_AUTH_SECRET,
+    appUrl: acc.BETTER_AUTH_URL,
+    encryptionKey: acc.FARSHORE_ENCRYPTION_KEY,
+    smtpHost: acc.SMTP_HOST,
+    smtpPort: Number(acc.SMTP_PORT || 587),
+    smtpSecure: acc.SMTP_SECURE === "true",
+    smtpUser: acc.SMTP_USER,
+    smtpPassword: acc.SMTP_PASSWORD,
+    mailFrom: acc.MAIL_FROM,
+    googleClientId: acc.GOOGLE_CLIENT_ID,
+    googleClientSecret: acc.GOOGLE_CLIENT_SECRET,
     // `npm run dev` sends account email to Mailpit on this PC when no mail provider is set (scripts/local-inbox.mjs).
     localInbox: local || (hosted && env.NODE_ENV !== "production") ? env.FARSHORE_LOCAL_INBOX?.match(/^http:\/\/(127\.0\.0\.1|localhost):\d+$/)?.[0] : undefined,
     localModelUrl: offline ? offlineConnection(env).url : local ? env.FARSHORE_MODEL_URL : undefined,

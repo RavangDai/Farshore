@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { isArcadeEdition } from "../../server/lib/deployment";
 import { OpenWorldShell } from "./open-world-shell";
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "The Forgotten Shore | FARSHORE Open World",
   description: "Explore The Forgotten Shore: an island of olive groves, a ruined Temple of Athena, a watchtower and a hidden sea cave.",
@@ -8,5 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default function OpenWorldPage() {
+  // FARSHORE ARCADE has the trials alone: the open world is not part of it.
+  if (isArcadeEdition()) redirect("/");
   return <OpenWorldShell />;
 }

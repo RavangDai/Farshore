@@ -1,10 +1,11 @@
-// Copies the FARSHORE cinematic asset pack (docs/Farshore-Cinematic-Assets)
-// into public/art/cinematic and writes the WebP derivatives the menus load.
-// The original PNGs are copied unchanged next to their derivatives.
+// Writes the WebP derivatives the menus load from the FARSHORE cinematic asset
+// pack (docs/Farshore-Cinematic-Assets) into public/art/cinematic. The original
+// PNGs stay in the pack only: the game never loads them, and the other asset
+// scripts read them there.
 //
 //   node scripts/build-cinematic-assets.mjs
 //
-// Per environment: <name>.png (original), <name>.webp (full 1672x941) and
+// Per environment: <name>.webp (full 1672x941) and
 // <name>-card.webp (720 px wide, for cards and panel thumbnails).
 
 import { copyFile, mkdir, readdir } from "node:fs/promises";
@@ -17,7 +18,6 @@ const pack = join(root, "docs", "Farshore-Cinematic-Assets");
 const out = join(root, "public", "art", "cinematic");
 
 async function derive(src, destBase, { quality, card }) {
-  await copyFile(src, `${destBase}.png`);
   await sharp(src).webp({ quality, effort: 5, smartSubsample: true }).toFile(`${destBase}.webp`);
   if (card) await sharp(src).resize({ width: 720 }).webp({ quality: 80, effort: 5 }).toFile(`${destBase}-card.webp`);
 }
@@ -36,7 +36,7 @@ for (const file of environments) {
 await derive(join(pack, "map", "voyage-map.png"), join(out, "map", "voyage-map"), { quality: 90, card: false });
 await copyFile(join(pack, "map", "route.svg"), join(out, "map", "route.svg"));
 await copyFile(join(pack, "map", "map-layout.json"), join(out, "map", "map-layout.json"));
-console.log("map/voyage-map.png, route.svg, map-layout.json");
+console.log("map/voyage-map.webp, route.svg, map-layout.json");
 
 for (const file of await readdir(join(pack, "ui", "markers"))) {
   await copyFile(join(pack, "ui", "markers", file), join(out, "markers", file));

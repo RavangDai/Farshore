@@ -163,8 +163,7 @@ bone in `RIG_BONES`.
 - Browser verification used headless Edge on the real GPU with `playwright-core`.
   It sampled `__motion` over time to check that feet alternate, cadence rises with
   speed, Warden activity matches the engine's errands, and footstep sounds are
-  played (`__farshoreAudioLog`). The before and after screenshots are in
-  `docs/screenshots/phase1-motion/`.
+  played (`__farshoreAudioLog`).
 
 ## Pitfalls met
 

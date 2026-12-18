@@ -5,7 +5,7 @@
 Needs numpy, opencv-python and Pillow. Reads the supplied artwork in public/:
   * "Pythia beneath the celestial astrolabe-3.png"  the clean temple painting
   * "FARSHORE Oracle of Delphi UI board-2.png"      the prophecy card and journal board
-and the eight trial paintings in public/art/cinematic/environments.
+and the eight trial paintings in docs/Farshore-Cinematic-Assets/environments.
 
 Writes:
   temple-back.webp    the painting with Pythia filled in behind her own edge, so she can move over it
@@ -197,7 +197,8 @@ for flip in (False, True):
 giant = cv2.inpaint(giant, corners, 9, cv2.INPAINT_TELEA)
 giant = Image.fromarray(giant[..., ::-1])
 plate("cyclops", giant.resize((760, 677), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.6, 70, 2)), (190, 10, 590, 410))
-ENV = os.path.join(PUB, "art", "cinematic", "environments")
+# The pack's original paintings (public/ keeps only their WebP derivatives).
+ENV = os.path.join(ROOT, "docs", "Farshore-Cinematic-Assets", "environments")
 # Each crop is the x-centre and width in the painting, chosen on the subject of the trial.
 CROPS = {
     "lotus": ("01-lotus-eaters.png", 0.71, 0.56, 1.0), "aeolus": ("03-aeolus.png", 0.64, 0.5, 1.0), "circe": ("04-circes-palace.png", 0.74, 0.5, 1.12),

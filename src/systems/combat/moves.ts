@@ -1,6 +1,6 @@
 // Combat moves as data. Times are in clip seconds (the farshore-combat.glb
 // library); `rate` speeds a clip up. Strike windows come from measuring the
-// sword hand's speed through each clip (.tmp/campaign/strikes.mjs): the window
+// sword hand's speed through each clip (a one-off measuring script): the window
 // brackets the fast part of the swing, so damage lands when the blade does.
 //
 //   sword_a  0.43 s, hand peaks at 0.25 s     sword_b  0.53 s, peak 0.27 s

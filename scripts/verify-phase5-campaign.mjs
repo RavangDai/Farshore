@@ -6,7 +6,7 @@
 // playwright-core is not a project dependency: install it anywhere
 // (`npm i playwright-core` in a scratch folder) and point the variable at it.
 // Options: FARSHORE_WORLD_URL (default http://localhost:3000), FARSHORE_EDGE
-// (the browser), FARSHORE_PHASE5_OUT (default docs/phase5).
+// (the browser), FARSHORE_PHASE5_OUT (default .tmp/phase5).
 //
 // One journey with a fresh profile, from the main menu to the Chapter I title:
 // New Journey; the storm film watched through, the helm held with the real
@@ -30,7 +30,7 @@ import path from "node:path";
 
 const { chromium } = await import(process.env.FARSHORE_PLAYWRIGHT ?? "playwright-core");
 const origin = process.env.FARSHORE_WORLD_URL ?? "http://localhost:3000";
-const out = path.resolve(process.env.FARSHORE_PHASE5_OUT ?? "docs/phase5");
+const out = path.resolve(process.env.FARSHORE_PHASE5_OUT ?? ".tmp/phase5");
 // Nothing is written inside the project while the browser runs: Tailwind watches the project's
 // files, so a screenshot saved under docs/ makes the dev server rebuild mid-play (measured: one file
 // write, three rebuilds), and a page that loads during a rebuild can sit unhydrated. The run writes

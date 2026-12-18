@@ -26,6 +26,8 @@ type Props = {
   onHowTo: () => void;
   /** The open world (The Forgotten Shore), on its own route. */
   onOpenWorld?: () => void;
+  /** The Odyssey campaign's entries (Continue Journey, New Journey, Chapter Select). False in FARSHORE ARCADE, whose menu is the trials alone. */
+  journeys?: boolean;
 };
 
 /** The large FARSHORE mark: a trident, the name in bronze, and its ceremonial line. */
@@ -39,10 +41,11 @@ export function FarshoreMark({ tagline = "The long way home" }: { tagline?: stri
 
 type Journey = { resumable: boolean; label: string } | null;
 
-/** The Odyssey's journey, read from its own save (never the arcade's): null while there is none. */
-function useJourney() {
-  const [journey, setJourney] = useState<Journey | undefined>(undefined);
+/** The Odyssey's journey, read from its own save (never the arcade's): null while there is none, or when the menu has no journeys. */
+function useJourney(enabled: boolean) {
+  const [journey, setJourney] = useState<Journey | undefined>(enabled ? undefined : null);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     void loadCampaign("main").then(save => {
       if (!live) return;
@@ -54,14 +57,14 @@ function useJourney() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled]);
   return journey;
 }
 
-export function MainMenu({ started, next, done, still, corner, headingRef, onContinue, onNewVoyage, onMap, onOracle, onHowTo, onOpenWorld }: Props) {
+export function MainMenu({ started, next, done, still, corner, headingRef, onContinue, onNewVoyage, onMap, onOracle, onHowTo, onOpenWorld, journeys = true }: Props) {
   const root = useRef<HTMLElement>(null);
   const cleared = done.filter(Boolean).length;
-  const journey = useJourney();
+  const journey = useJourney(journeys);
   const go = (url: string) => () => window.location.assign(url);
   useLayoutEffect(() => {
     if (still || !root.current) return;
@@ -84,7 +87,18 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
     <header className="cn-topbar"><span />{corner}</header>
     <section className="cn-menu-left">
       <h1 id="cn-menu-title" ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-menu-heading"><FarshoreMark /></h1>
-      <nav className="cn-menu-nav" aria-label="Main menu">
+      {!journeys ? <nav className="cn-menu-nav" aria-label="Main menu">
+        {/* FARSHORE ARCADE: the eight trials are the whole game. */}
+        {started
+          ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={next ? TRIAL_COPY[next].short : "Return to Ithaca"} onClick={onContinue} className="cn-cta-menu" laurels>Continue</Cta>
+          : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub="Set sail from Troy" onClick={onNewVoyage} className="cn-cta-menu" laurels>Begin</Cta>}
+        <div className="cn-menu-links">
+          <MenuAction onClick={onMap} icon={<MapIcon size={21} strokeWidth={1.3} />}>Voyage Map</MenuAction>
+          {started && <MenuAction onClick={onNewVoyage} icon={<RotateCcw size={20} strokeWidth={1.3} />}>Restart Trials</MenuAction>}
+          {onOracle && <MenuAction onClick={onOracle} icon={<SigilGlyph size={21} />}>Oracle of Delphi</MenuAction>}
+          <MenuAction onClick={onHowTo} icon={<BookOpen size={21} strokeWidth={1.3} />}>How to Play</MenuAction>
+        </div>
+      </nav> : <nav className="cn-menu-nav" aria-label="Main menu">
         {/* The Odyssey first: Continue Journey only when a journey is saved. */}
         {journey?.resumable
           ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={journey.label} onClick={go("/odyssey")} className="cn-cta-menu" laurels>Continue Journey</Cta>
@@ -99,7 +113,7 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
           {onOpenWorld && <MenuAction onClick={onOpenWorld} icon={<Compass size={21} strokeWidth={1.3} />}>Free Roam</MenuAction>}
           <MenuAction onClick={onHowTo} icon={<BookOpen size={21} strokeWidth={1.3} />}>How to Play</MenuAction>
         </div>
-      </nav>
+      </nav>}
     </section>
     <footer className="cn-menu-foot" aria-label={`${cleared} of 8 trials cleared`}>
       <div className="cn-progress"><StarIcon big /><Constellation done={done} className="cn-constellation" /></div>

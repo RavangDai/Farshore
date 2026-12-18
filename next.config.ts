@@ -1,10 +1,11 @@
 import type { NextConfig } from "next";
 
-// FARSHORE_DEPLOYMENT_MODE=online builds the online edition (server/lib/deployment.ts): no generative AI,
-// so the voice and Oracle runtimes (Kokoro, transformers.js and the ONNX Runtime and sharp under it) are
-// left out of every server function. That keeps each Vercel function far below its 250 MB limit; on Linux,
-// ONNX Runtime alone installs hundreds of MB of CUDA libraries. The same code builds the full local game.
-const hosted = process.env.FARSHORE_DEPLOYMENT_MODE?.trim().toLowerCase() === "online";
+// FARSHORE_DEPLOYMENT_MODE=online builds the online edition, and =arcade FARSHORE ARCADE (the trials alone;
+// server/lib/deployment.ts). Neither has generative AI, so the voice and Oracle runtimes (Kokoro,
+// transformers.js and the ONNX Runtime and sharp under it) are left out of every server function. That keeps
+// each Vercel function far below its 250 MB limit, and the Docker image small; on Linux, ONNX Runtime alone
+// installs hundreds of MB of CUDA libraries. The same code builds the full local game.
+const hosted = /^(online|arcade)$/.test(process.env.FARSHORE_DEPLOYMENT_MODE?.trim().toLowerCase() ?? "");
 // Only server/lib/kokoro.ts and server/oracle/retrieval.ts load them, lazily, and the online edition never
 // calls either. Ignored, an import of one becomes a rejected promise, so nothing references the packages
 // and no trace can include them (Next's own excludes, below, miss on Windows: it matches backslash paths).

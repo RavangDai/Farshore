@@ -15,6 +15,8 @@ FARSHORE has two editions built from the same code. One environment variable cho
 
 Nothing is deleted from the local game: leave `FARSHORE_DEPLOYMENT_MODE` unset and every AI feature works as before.
 
+A third value, `arcade`, builds FARSHORE ARCADE: everything below, plus no story campaign, open world or accounts. It is what the `Dockerfile` builds; see [`DEPLOY-DOCKER.md`](DEPLOY-DOCKER.md).
+
 ## What the switch does
 
 `server/lib/deployment.ts` reads `FARSHORE_DEPLOYMENT_MODE`. With `online`:

@@ -11,23 +11,33 @@ import { json } from "./http.ts";
  *   their trained PPO rival (it runs in the player's browser), and the AI Lab
  *   keeps its charts. Narration, voices and music are the recorded ones.
  *   Accounts and saved progress still use MongoDB.
+ * - "arcade": FARSHORE ARCADE, the eight trials alone (the Docker image's
+ *   default). Everything "online" leaves out, and also the story campaign
+ *   (/odyssey) and the open world (/open-world): both routes send players to
+ *   the trials, and the menu offers neither. Guests only: no accounts, and no
+ *   database is read even if one is set. Progress and the last five rounds stay
+ *   in the player's browser.
  * - unset (or "local"): the full game on the player's own computer, with every
  *   AI feature, the no-internet switches and the built-in voice.
  *
- * The same code runs both: only the environment differs, read when a request
- * is served. The page hands the mode to the interface (app/page.tsx), and
- * app/layout.tsx marks <html data-deployment>.
+ * The same code runs all three: only the environment differs, read when a
+ * request is served. The page hands the mode to the interface (app/page.tsx),
+ * and app/layout.tsx marks <html data-deployment>.
  */
-export type DeploymentMode = "online" | "local";
+export type DeploymentMode = "arcade" | "online" | "local";
 
 type Env = Record<string, string | undefined>;
 
 export function deploymentMode(env: Env = process.env): DeploymentMode {
-  return env.FARSHORE_DEPLOYMENT_MODE?.trim().toLowerCase() === "online" ? "online" : "local";
+  const mode = env.FARSHORE_DEPLOYMENT_MODE?.trim().toLowerCase();
+  return mode === "online" || mode === "arcade" ? mode : "local";
 }
 
-/** The hosted build: no generative AI anywhere. */
-export const isOnlineDeployment = (env: Env = process.env) => deploymentMode(env) === "online";
+/** A hosted build ("online" or "arcade"): no generative AI anywhere. */
+export const isOnlineDeployment = (env: Env = process.env) => deploymentMode(env) !== "local";
+
+/** FARSHORE ARCADE: the hosted trials alone, for guests, with no campaign, open world or accounts. */
+export const isArcadeEdition = (env: Env = process.env) => deploymentMode(env) === "arcade";
 
 export const DEPLOYMENT_MESSAGE = "This is the online edition of FARSHORE: every trial starts straight away. The rivals play by the game's rules, and the Lotus race and hunt keep their trained rival, which runs in your browser.";
 

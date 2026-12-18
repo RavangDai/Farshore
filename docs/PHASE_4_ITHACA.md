@@ -12,8 +12,6 @@ Cyclops expansion, sailing, combat, daily NPC schedules, Fates director,
 multiplayer, Steam or real-money purchase. Drachmae are earned and spent only
 in the game.
 
-![Arriving at the Grand Harbor](phase4/01-arrival.webp)
-
 ## Playing it
 
 The boat for Ithaca waits on Shipwreck Beach once **Echoes of the Shore** is
@@ -54,16 +52,16 @@ Settings › Controls.
 ## Execution checkpoints
 
 Each checkpoint was checked in a real browser before the next. The evidence
-names a check in `docs/phase4/acceptance.json` (from
+names a check in `.tmp/phase4/acceptance.json` (from
 `scripts/verify-phase4-ithaca.mjs`) or a unit test in `tests/ithaca.test.mjs`.
 
 | Checkpoint | Contents | Status | Evidence |
 |---|---|---|---|
 | A. City foundation | Region registered, travel from the shore, terrain and coast, districts, collisions, routes | Done | M1–M4 travel both ways. A6: every one of the town's routine spots is reachable on the navigation mesh from the harbour. G6: a wall stops a 3-second run. G4 and G5: the gangway carries you off the ship and back on. |
-| B. Architecture and atmosphere | Harbor, agora, shipyard, temple, tavern, detail, lighting, spatial audio | Done | Screenshots 01–13. K1–K7: per-district sound beds measured from the mix, five positional emitters, ducking during conversation. |
+| B. Architecture and atmosphere | Harbor, agora, shipyard, temple, tavern, detail, lighting, spatial audio | Done | K1–K7: per-district sound beds measured from the mix, five positional emitters, ducking during conversation. |
 | C. Living NPCs | Navigation mesh, six named characters, two more merchants and 18 citizens, locomotion, activities, dialogue | Done | A2 (26 people), O1 and O2 (13 moved in 45 s, 0 recoveries), B1–B5 and D1–D4, F1–F3, H3–H4, I1, J1–J3. The brain's state machine has unit tests. |
 | D. Functional economy | Inventory, merchants, buy and sell, persistent currency, reload | Done | D3–D12, E1–E4, L1. Seven economy unit tests. |
-| E. Shipyard | Original ship, boarding, previews, purchases, persistence | Done | F4–F11, G1–G5, L1, Q5. Screenshots 06–09. |
+| E. Shipyard | Original ship, boarding, previews, purchases, persistence | Done | F4–F11, G1–G5, L1, Q5. |
 | F. Integration and polish | Objective, glass HUD, discoveries, optimisation, regression, documentation | Done, with the limits under "Performance" | H2 (objective complete), N1 (frost slider), the eight trials (8/8), the shore regression, P1 and Q6, and this document. |
 
 ## Architecture
@@ -209,7 +207,7 @@ integrated graphics, headless Microsoft Edge at 1366×633, the Medium preset
 the engine picks for this GPU, and the development server.
 `scripts/measure-phase4-performance.mjs` stands the hero at each place,
 waits 3.5 s, then times 600 consecutive frames. Results are in
-`docs/phase4/performance.json`. Headless Edge delivers frames on an 11.1 ms
+`.tmp/phase4/performance.json`. Headless Edge delivers frames on an 11.1 ms
 grid, so a median reads 11.1 or 22.2 ms and says little. The mean frame rate
 is the figure to read. "Render CPU" is the scene's own render time per frame
 (CPU side), and draws are the draw calls the engine counted. Two earlier
@@ -295,7 +293,7 @@ Everything below was run in this phase. Nothing is estimated or simulated.
 
 **Browser acceptance:** `scripts/verify-phase4-ithaca.mjs` drives the game in
 headless Microsoft Edge at 1366×633 against the development server. Result:
-84 of 84 checks pass, with 0 console errors. It writes `docs/phase4/acceptance.json` (every check with its
+84 of 84 checks pass, with 0 console errors. It writes `.tmp/phase4/acceptance.json` (every check with its
 evidence) and the screenshots. Each item of the brief's acceptance list
 maps to these checks:
 
@@ -306,7 +304,7 @@ maps to these checks:
 | Existing regions remain accessible | M1, M2 (to the shore and back, purse kept) |
 | All eight original games still work | `scripts/verify-phase4-arcade.mjs`, below |
 | Character movement is smooth | B6, G4–G6, I4 move the hero with the real keyboard. Frame times are under "Performance". Smoothness was not separately measured. |
-| Every district is reachable | A6 (every spot in a townsperson's routine, in every district, has a path on the navigation mesh from the harbour). C1 and H1 discover the agora and temple on foot. Screenshots 01–13. |
+| Every district is reachable | A6 (every spot in a townsperson's routine, in every district, has a path on the navigation mesh from the harbour). C1 and H1 discover the agora and temple on foot. |
 | Buildings have correct collisions | G6 (a 3 s run into the tavern wall stops at the wall), G1 (the deck holds you), G4 and G5 (gangway), A4 |
 | NPCs move naturally and avoid obstacles | O1 (13 of 26 changed place in 45 s), O2 (0 recoveries). A unit test bakes around a wall. "Naturally" was judged only from screenshots. |
 | Dialogue options perform real actions | B3 (a reply leads on), D3 (pays the allowance), D5 (opens the stall), F4 (opens the shipyard), I2 (starts a drill), J2 (rest sets the checkpoint), J3 (a rumour). The lint test rejects a reply that does nothing. |
@@ -314,11 +312,11 @@ maps to these checks:
 | Insufficient currency prevents a purchase | F11 (the 120 dr mast with 77 dr). D9 (more than the stall holds). Unit tests. |
 | Selling works | D10 |
 | Duplicate transactions are prevented | D7 (a replayed request id) |
-| Ship customisation changes the actual ship | F6 and F7 (the sail material on the 3D model changes), screenshots 07–08 and 20 |
+| Ship customisation changes the actual ship | F6 and F7 (the sail material on the 3D model changes) |
 | Previews do not deduct currency | F6, Q5 |
 | Purchased upgrades persist | L1 (after a reload), F10 (never charged twice) |
 | The player can board and exit the ship | G1, G4, G5 (on foot, by the gangway), G2 and G3 (the hold) |
-| The glass UI matches Farshore's styling | N1 (the frost slider drives the shared glass), screenshots 03–05, 07, 11, 13, 17 |
+| The glass UI matches Farshore's styling | N1 (the frost slider drives the shared glass) |
 | Input is restored after dialogue closes | B6 |
 | Save and reload preserve progress | L1–L3 |
 | Objective progress does not grant repeated rewards | D3, D12 (the allowance once only, even when asked for through the action directly). A unit test (the objective stamps once). |
@@ -331,8 +329,8 @@ trial as a practice round through the development hook. It skips the how-to
 film, sends 24 key presses, and photographs the round twice a second apart.
 A live round draws different frames, and page errors fail the trial.
 - *Result.* 8 of 8 run: Cyclops, Circe, Sirens, Scylla, Bow, Lotus, Aeolus and
-  Calypso. Results are in `docs/phase4/arcade.json`, and the contact sheet is
-  screenshot 19.
+  Calypso. Results go to `.tmp/phase4/arcade.json`, with a contact sheet of
+  the eight rounds.
 - *Limits.* It is a smoke test: it does not play rounds to the end. Their
   rules are covered by the existing unit tests, which pass.
 
@@ -341,23 +339,6 @@ succeeds. In `next start`, a traveller with Ithaca unlocked boots straight into
 the harbour. The navigation mesh baked in the module worker in 2.9 s, and the
 console showed no errors. The production check is not automated: the
 development hooks the acceptance script uses do not exist in production.
-
-| Screenshot | Shows |
-|---|---|
-| 01 | Arrival at the Grand Harbor (HUD, objective, purse, discoveries) |
-| 02 | Doros, first meeting, two-shot camera |
-| 03, 04 | Thalia's stall, buying and selling |
-| 05 | The pack: categories, rarity, item uses, purse |
-| 06–08 | The shipyard: overview, the Athena's Wisdom sail previewed on the ship, after the upgrades |
-| 09 | On deck, at the hold |
-| 10, 11 | The Temple of Athena. Kallista and the Oracle. |
-| 12 | The training grounds |
-| 13 | Inside The Wandering Sailor with Andros |
-| 14–16 | The crossing to the shore, the boat back, the crossing to Ithaca |
-| 17 | The pause menu's Glass tab |
-| 18 | The Central Agora from its south steps: stoa, stalls, fountain and townspeople |
-| 19 | The eight arcade trials |
-| 20, 21 | WebGL 2: the shipyard preview (Poseidon's Tide) and the agora |
 
 ## Developer tools
 

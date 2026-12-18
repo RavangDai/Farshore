@@ -51,13 +51,6 @@ The controls are positioned within the existing gameplay canvas. Automatic place
 
 The Chrome pass exercised all eight trials at 1440 × 900 and inspected the controls at 390 × 844 with touch emulation. It checked sampled blur, physical press depth, native touch-button clearance, fullscreen containment, and that switching control modes preserves the gameplay frame size. The settings check verified that opacity, transparency, frost, brightness, and scale each affect the rendered material. All 683 repository tests passed.
 
-| View | Previous HUD | Revised HUD |
-|---|---|---|
-| Cyclops’ Cave, 1440 × 900 | [External dock](screenshots/phase2-controls/after-cyclops-desktop.png) | [Held keys in the scene](screenshots/phase2-visual/after-cyclops-desktop.png) · [Fullscreen](screenshots/phase2-visual/after-cyclops-fullscreen.png) |
-| Lotus-Eaters, 390 × 844 | [External dock](screenshots/phase2-controls/after-lotus-mobile.png) | [In-scene controls beside the touch compass](screenshots/phase2-visual/after-lotus-mobile.png) · [Desktop](screenshots/phase2-visual/after-lotus-desktop.png) |
-| Other placements | | [Circe](screenshots/phase2-visual/after-circe-desktop.png) · [Sirens](screenshots/phase2-visual/after-sirens-desktop.png) · [Ithaca phone](screenshots/phase2-visual/after-bow-mobile.png) |
-| Gameplay HUD settings | [Previous preview](screenshots/phase2-controls/after-hud-settings-desktop.png) | [Shared glass preview](screenshots/phase2-visual/after-hud-settings-desktop.png) |
-
 ### Phase 2 baseline
 
 | Check | Result |
@@ -65,12 +58,6 @@ The Chrome pass exercised all eight trials at 1440 × 900 and inspected the cont
 | Unit and integration suite | 683 passed with the model cache directed inside the workspace. |
 | Next.js production build | Passed. |
 | Gameplay browser checks | All eight trials accepted actual game actions. Saved-voyage pause, resume and automatic minimization passed. Chrome entered and exited fullscreen. Tests also covered simultaneous input, repeat suppression, frost endpoints and persistence, scale, remap conflicts and cancellation, hidden-mode restoration, reduced motion, a focused modal text field and simulated standard-gamepad connection and disconnection. |
-| Cave headless Chrome sample | [120 animation-frame intervals](screenshots/phase2-controls/phase2-browser-report.json). Median 11.1 ms, 95th percentile 11.3 ms, average 85.7 fps at 1440 × 900 on Balanced with zero frost and reduced motion emulated. Hardware and system load affect the result. |
-
-| View | Before | After |
-|---|---|---|
-| Cyclops’ Cave, 1440 × 900 | [Phase 1](screenshots/phase2-controls/before-cyclops-desktop.png) | [Lane and jump input](screenshots/phase2-controls/after-cyclops-desktop.png) |
-| Lotus-Eaters, 390 × 844 | [Phase 1](screenshots/phase2-controls/before-lotus-mobile.png) | [Controls dock and touch compass](screenshots/phase2-controls/after-lotus-mobile.png) |
-| Gameplay HUD settings, 1440 × 900 | | [Live glass and scale preview](screenshots/phase2-controls/after-hud-settings-desktop.png) |
+| Cave headless Chrome sample | 120 animation-frame intervals. Median 11.1 ms, 95th percentile 11.3 ms, average 85.7 fps at 1440 × 900 on Balanced with zero frost and reduced motion emulated. Hardware and system load affect the result. |
 
 Physical Xbox, PlayStation and generic controller testing remains open. The browser test injects a standard controller. Non-standard controller mappings are outside the supported profile. The test checks editor isolation with an Oracle-style modal text field. Physical phone gestures, a live Oracle conversation, narration mixing and longer frame-time samples remain manual checks. Authored tutorial films retain their recorded narration and default teaching cues. Live gameplay, HUD prompts and settings use current bindings.

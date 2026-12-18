@@ -11,7 +11,7 @@ import { AccountDialog, type Tone } from "../src/components/account/account-dial
 type Pending = z.infer<typeof mutationSchema>;
 type Status = "device" | "loading" | "saved" | "saving" | "pending" | "conflict" | "expired";
 type AuthView = "login" | "signup" | "recover";
-type Game = ComponentType<{ online?: OnlineGame; account?: AccountChip; hosted?: boolean }>;
+type Game = ComponentType<{ online?: OnlineGame; account?: AccountChip; hosted?: boolean; arcadeOnly?: boolean }>;
 function FarshoreLoading() {
   return <main className="o-loading"><h1><FarshoreLogo/></h1><span className="fs-loading-tagline">Eight Trials. One Journey Home.</span><span className="fs-loading-track" aria-hidden="true"><i/></span><p>Preparing your journey...</p></main>;
 }
@@ -27,8 +27,11 @@ function storedQueue(key: string): Pending[] {
   try { const value = JSON.parse(localStorage.getItem(key) || "[]"); return z.array(mutationSchema).max(64).parse(value); } catch { return []; }
 }
 
-/** `hosted`: the online edition (FARSHORE_DEPLOYMENT_MODE=online), which has no AI features: only the arcade, and no AI connection. */
-export function OnlineShell({ hosted = false }: { hosted?: boolean }) {
+/**
+ * `hosted`: the online edition (FARSHORE_DEPLOYMENT_MODE=online), which has no AI features: only the arcade, and no AI connection.
+ * `arcadeOnly`: FARSHORE ARCADE (=arcade), hosted as well, and for guests: no sign-in, so the voyage stays on this device.
+ */
+export function OnlineShell({ hosted = false, arcadeOnly = false }: { hosted?: boolean; arcadeOnly?: boolean }) {
   const [player, setPlayer] = useState<OnlinePlayer | null>(null), [sessionReady, setSessionReady] = useState(false), [configured, setConfigured] = useState(false), [local, setLocal] = useState(false), [inbox, setInbox] = useState<string | undefined>(), [methods, setMethods] = useState({ email: true, google: false });
   const [GameComponent, setGameComponent] = useState<Game | null>(null), [mode, setMode] = useState("arcade");
   const [initial, setInitial] = useState<OnlineRecord | null>(null), [gameReady, setGameReady] = useState(false), [gameKey, setGameKey] = useState(0);
@@ -77,6 +80,8 @@ export function OnlineShell({ hosted = false }: { hosted?: boolean }) {
     const params = new URLSearchParams(window.location.search), selected = hosted ? "arcade" : params.has("voyage") ? "voyage" : params.has("mystery") ? "mystery" : "arcade";
     setMode(selected);
     setGameComponent(() => (selected === "voyage" ? AdviceGame : selected === "mystery" ? MysteryGame : ArcadeGame) as Game);
+    // FARSHORE ARCADE has no accounts: nothing to ask the server, and the guest's voyage is on this device.
+    if (arcadeOnly) { setSessionReady(true); return () => { generation.current++; active.current?.abort(); }; }
     const note = params.get("auth"), linkError = params.get("error");
     const googleNotes: Record<string, string> = { access_denied: "Google sign-in was cancelled.", account_not_linked: "This email has a Farshore account that isn't confirmed yet. Confirm it from your email, then continue with Google." };
     if (note || linkError) { setAccountOpen(true); setAuthTone(note === "confirmed" && !linkError ? "ok" : "err"); setAuthMessage(note === "google" ? googleNotes[linkError || ""] || "Google sign-in didn't finish. Try again." : note === "confirmed" && !linkError ? "Email confirmed. You can sign in." : "That link is unavailable or expired. Sign in or request a new reset link."); }
@@ -197,19 +202,19 @@ export function OnlineShell({ hosted = false }: { hosted?: boolean }) {
   // The arcade shows the account as a chip in its own chrome, so it fills the
   // window like a game. Earlier modes keep the bar. Wrapped, so the click event
   // is never passed as openAccount's tab.
-  const account: AccountChip | undefined = mode === "arcade" ? { name: player?.displayName ?? null, status, label, open: () => openAccount() } : undefined;
+  const account: AccountChip | undefined = mode === "arcade" && !arcadeOnly ? { name: player?.displayName ?? null, status, label, open: () => openAccount() } : undefined;
   const showBar = mode !== "arcade" || !gameReady;
 
   return <div className={"o-shell" + (mode === "arcade" ? " o-shell-fixed" : "")} data-skin={mode === "arcade" ? "cinema" : undefined}>
-    {showBar && <header className="o-account-bar"><span className="o-wordmark">FARSHORE <small>ONLINE</small></span><span className={`o-save-status o-${status}`} role="status"><i/>{label}</span><button className="o-account-button" onClick={() => openAccount()}>{player ? player.displayName : "Sign in"}<span aria-hidden="true">↗</span></button></header>}
-    <div className="o-game" inert={accountOpen}>{gameReady && GameComponent ? <GameComponent key={`${player?.id || "guest"}:${gameKey}:${mode}`} online={gameOnline} account={account} hosted={hosted}/> :<main className="o-loading"><h1><FarshoreLogo/></h1><span className="fs-loading-tagline">Eight Trials. One Journey Home.</span><span className="fs-loading-track" aria-hidden="true"><i/></span><p>{saveError || "Loading your voyage..."}</p>{saveError && <button className="a-btn" onClick={() => setGameKey(k => k + 1)}>Try again</button>}</main>}</div>
+    {showBar && <header className="o-account-bar"><span className="o-wordmark">FARSHORE <small>{arcadeOnly ? "ARCADE" : "ONLINE"}</small></span><span className={`o-save-status o-${status}`} role="status"><i/>{label}</span>{!arcadeOnly && <button className="o-account-button" onClick={() => openAccount()}>{player ? player.displayName : "Sign in"}<span aria-hidden="true">↗</span></button>}</header>}
+    <div className="o-game" inert={accountOpen}>{gameReady && GameComponent ? <GameComponent key={`${player?.id || "guest"}:${gameKey}:${mode}`} online={gameOnline} account={account} hosted={hosted} arcadeOnly={arcadeOnly}/> :<main className="o-loading"><h1><FarshoreLogo/></h1><span className="fs-loading-tagline">Eight Trials. One Journey Home.</span><span className="fs-loading-track" aria-hidden="true"><i/></span><p>{saveError || "Loading your voyage..."}</p>{saveError && <button className="a-btn" onClick={() => setGameKey(k => k + 1)}>Try again</button>}</main>}</div>
     {(saveError || cacheError) && <aside className="o-save-notice" role="status"><p>{saveError || cacheError}</p>{status === "conflict" ? <button onClick={() => void reloadVoyage()}>Load latest online voyage</button> : status === "expired" ? <button onClick={() => openAccount()}>Sign in again</button> : player ? <button onClick={() => void retrySaving()}>Retry save</button> : null}</aside>}
-    <AccountDialog open={accountOpen} onClose={closeAccount} player={player} configured={configured || !sessionReady} local={local} inbox={inbox} methods={methods}
+    {!arcadeOnly && <AccountDialog open={accountOpen} onClose={closeAccount} player={player} configured={configured || !sessionReady} local={local} inbox={inbox} methods={methods}
       view={authView} onView={v => { setAuthView(v); setPassword(""); setAuthMessage(""); }} email={email} setEmail={setEmail} password={password} setPassword={setPassword} displayName={displayName} setDisplayName={setDisplayName}
       busy={authBusy} message={authMessage} tone={authTone} onSubmit={e => void authenticate(e)} onGoogle={() => void signInWithGoogle()}
       tab={accountTab} onTab={setAccountTab} saveLabel={label} saveTone={status === "saved" ? "ok" : status === "pending" || status === "conflict" || status === "expired" ? "warn" : "ok"} status={status}
       canImport={!!initial && !initial.save.started} onImport={() => void importDeviceVoyage()} onRetry={() => void retrySaving()} onReload={() => void reloadVoyage()} onSignOut={() => void signOut()}
       aiConnection={!hosted} settings={settings} provider={provider} setProvider={setProvider} model={model} setModel={setModel} apiKey={apiKey} setApiKey={setApiKey} enabled={enabled} setEnabled={setEnabled}
-      aiBusy={aiBusy} aiMessage={aiMessage} onSaveAi={e => void saveAi(e)} onCheckAi={() => void checkAi()} onRemoveAi={() => void removeAi()} />
+      aiBusy={aiBusy} aiMessage={aiMessage} onSaveAi={e => void saveAi(e)} onCheckAi={() => void checkAi()} onRemoveAi={() => void removeAi()} />}
   </div>;
 }

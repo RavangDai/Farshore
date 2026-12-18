@@ -4,7 +4,7 @@
 // (window.__farshore.play), its how-to film skipped, given a few seconds of
 // keyboard input, and photographed twice a second apart: a live round draws
 // different frames. Page errors fail the trial. Writes
-// docs/phase4/19-eight-games.png (a contact sheet) and arcade.json.
+// .tmp/phase4/19-eight-games.png (a contact sheet) and arcade.json.
 //
 //   FARSHORE_PLAYWRIGHT=<path to playwright-core index.mjs>  (default: playwright-core)
 //   FARSHORE_ARCADE_URL=http://localhost:3000/  FARSHORE_EDGE=<msedge.exe>
@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 const { chromium } = await import(process.env.FARSHORE_PLAYWRIGHT ?? "playwright-core");
 const sharp = (await import("sharp")).default;
 const URL0 = process.env.FARSHORE_ARCADE_URL ?? "http://localhost:3000/";
-const OUT = path.resolve(process.env.FARSHORE_PHASE4_OUT ?? "docs/phase4");
+const OUT = path.resolve(process.env.FARSHORE_PHASE4_OUT ?? ".tmp/phase4");
 fs.mkdirSync(OUT, { recursive: true });
 const TRIALS = ["cyclops", "circe", "sirens", "scylla", "bow", "lotus", "aeolus", "calypso"];
 const KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW", "Enter"];

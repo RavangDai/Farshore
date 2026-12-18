@@ -6,7 +6,7 @@
 // playwright-core is not a project dependency: install it anywhere
 // (`npm i playwright-core` in a scratch folder) and point the variable at it.
 // Options: FARSHORE_WORLD_URL (default http://localhost:3000), FARSHORE_EDGE
-// (the browser), FARSHORE_PHASE4_OUT (default docs/phase4).
+// (the browser), FARSHORE_PHASE4_OUT (default .tmp/phase4).
 //
 // It walks the "Welcome to Ithaca" objective with a fresh profile: real
 // conversations (replies chosen by id, as a click does), the allowance, a
@@ -24,7 +24,7 @@ import path from "node:path";
 
 const { chromium } = await import(process.env.FARSHORE_PLAYWRIGHT ?? "playwright-core");
 const origin = process.env.FARSHORE_WORLD_URL ?? "http://localhost:3000";
-const out = path.resolve(process.env.FARSHORE_PHASE4_OUT ?? "docs/phase4");
+const out = path.resolve(process.env.FARSHORE_PHASE4_OUT ?? ".tmp/phase4");
 await mkdir(out, { recursive: true });
 
 const results = [];

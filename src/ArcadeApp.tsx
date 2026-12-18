@@ -116,8 +116,10 @@ const MENU_SCREENS: Screen[] = ["title", "splash", "intro", "trials", "map", "br
  * `hosted`: the online edition (FARSHORE_DEPLOYMENT_MODE=online, server/lib/deployment.ts). No model is
  * asked for or waited on: every trial starts straight away, the game's recorded voices speak, and the AI
  * features (the Oracle's question, commentary, Pythia's temple, the built-in voice) are not shown.
+ * `arcadeOnly`: FARSHORE ARCADE (FARSHORE_DEPLOYMENT_MODE=arcade), hosted as well: the trials alone, with no
+ * way into the Odyssey or the open world, and the last five rounds kept on this device only.
  */
-export default function ArcadeApp({ online, account, hosted = false }: { online?: OnlineGame; account?: AccountChip; hosted?: boolean } = {}) {
+export default function ArcadeApp({ online, account, hosted = false, arcadeOnly = false }: { online?: OnlineGame; account?: AccountChip; hosted?: boolean; arcadeOnly?: boolean } = {}) {
   const saveKey = online ? `${online.storageKey}:voyage` : ARCADE_SAVE;
   const preferencesKey = online ? `${online.storageKey}:preferences` : ARCADE_PREFS;
   const [save, setSave] = useState<ArcadeSave>(() => { if (online) return online.initialSave; try { return readArcade(localStorage.getItem(saveKey)) || newArcade(); } catch { return newArcade(); } });
@@ -196,6 +198,8 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
     const token = new URLSearchParams(window.location.search).get("campaign");
     if (!token) return;
     window.history.replaceState(null, "", window.location.pathname);
+    // FARSHORE ARCADE has no journey to report back to.
+    if (arcadeOnly) return;
     const ticket = browserEncounterAdapter().ticket(token);
     if (!ticket) return;
     setCampaignTicket(ticket);
@@ -214,8 +218,8 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
   const [labTab, setLabTab] = useState<LabTab>("live");
   /** What the Oracle of Delphi remembers: this player's rounds, conversations and prophecies, and no one else's. */
   const [delphi] = useState(() => new OracleMemory({ key: memoryKeyFor(online?.storageKey), remote: !!online }));
-  /** The player's last five rounds of every trial: kept here, saved to MongoDB, read by the adaptive pressure and the AI Lab. */
-  const [attempts] = useState(() => new AttemptStore(historyKeyFor(online?.storageKey), online?.playerId));
+  /** The player's last five rounds of every trial: kept here, saved to MongoDB, read by the adaptive pressure and the AI Lab. FARSHORE ARCADE has no database, so it asks none. */
+  const [attempts] = useState(() => new AttemptStore(historyKeyFor(online?.storageKey), online?.playerId, undefined, arcadeOnly ? null : undefined));
   const lastFive = useSyncExternalStore(attempts.subscribe, attempts.snapshot, attempts.snapshot);
   useEffect(() => {
     const sync = () => { void attempts.connect(); };
@@ -796,7 +800,7 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
 
   let view: ReactNode = null;
   if (screen === "title" || screen === "splash") view = <MainMenu started={save.started} next={nextTrial?.id ?? null} done={doneFlags} still={sceneStill} corner={corner} headingRef={heading}
-    onContinue={continueVoyage} onNewVoyage={save.started ? confirmRestart : newVoyage} onMap={() => navigate("map")} onOracle={oracleEntry} onHowTo={() => navigate("howto")} onOpenWorld={() => window.location.assign("/open-world")} />;
+    onContinue={continueVoyage} onNewVoyage={save.started ? confirmRestart : newVoyage} onMap={() => navigate("map")} onOracle={oracleEntry} onHowTo={() => navigate("howto")} journeys={!arcadeOnly} onOpenWorld={arcadeOnly ? undefined : () => window.location.assign("/open-world")} />;
   else if (screen === "intro") view = <Prologue slide={intro} still={sceneStill} corner={corner} headingRef={heading} onNext={() => (intro === 0 ? setIntro(1) : openTrial("lotus", "title"))} onSkip={() => navigate("map")} onMenu={() => navigate("title")} />;
   else if (screen === "trials") view = <TrialCarousel save={save} selected={selected} difficulty={prefs.difficulty} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onDifficulty={setDifficulty} onMap={() => navigate("map")} onMenu={() => navigate("title")} />;
   else if (screen === "map") view = <VoyageMap save={save} selected={selected} quality={quality} still={sceneStill} corner={corner} headingRef={heading} onSelect={setSelected} onEnter={enterTrial} onTrials={() => navigate("trials")} onMenu={() => navigate("title")} onOracle={oracleEntry} awaiting={delphi.snapshot().prophecies.filter(x => verdictFor(x, delphi.snapshot().attempts, delphi.snapshot().verdicts).status === "awaiting").length} />;
@@ -876,7 +880,7 @@ export default function ArcadeApp({ online, account, hosted = false }: { online?
       {passage && <div className="dl-passage" aria-hidden="true" />}
       {mixer.subtitles && screen !== "result" && <NarrationCaption caption={director.caption} />}
       {(storageError || audioError) && <div className="a-notice cn-notice" role="status">{storageError || audioError}</div>}
-      <SettingsPanel hosted={hosted} open={settings} initialTab={settingsTab} controlProfile={run?.hunt ? "lotus-hunt" : run?.race ? "lotus-race" : run?.originalCave ? "blind-cave" : demo?.id ?? selected} onClose={() => setSettings(false)} prefs={prefs} setPrefs={setPrefs} onToggleSound={() => void toggleSound()}
+      <SettingsPanel hosted={hosted} openWorld={!arcadeOnly} open={settings} initialTab={settingsTab} controlProfile={run?.hunt ? "lotus-hunt" : run?.race ? "lotus-race" : run?.originalCave ? "blind-cave" : demo?.id ?? selected} onClose={() => setSettings(false)} prefs={prefs} setPrefs={setPrefs} onToggleSound={() => void toggleSound()}
         mixer={mixer} setMixer={setMixer}
         voicePrefs={voicePrefs} setVoicePrefs={setVoicePrefs} voiceStatus={voiceStatus} voiceLoad={voiceLoad} onTestVoice={() => speak(TEST_LINE, "bard")}
         rival={rival} onCheck={() => void checkModel()} onOffline={on => void switchOffline({ on })} onAi={ai => void switchOffline({ ai })} oracleOn={oracleOn} onOracle={() => setOracleOn(v => { writeOracleEnabled(!v); return !v; })}

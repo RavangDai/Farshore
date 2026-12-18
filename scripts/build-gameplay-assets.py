@@ -41,7 +41,8 @@ from scipy import ndimage
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "public", "art", "cinematic", "GAMEPLAY")
-ENV_SRC = os.path.join(ROOT, "public", "art", "cinematic", "environments")
+# The pack's original paintings (public/ keeps only their WebP derivatives).
+ENV_SRC = os.path.join(ROOT, "docs", "Farshore-Cinematic-Assets", "environments")
 OUT = os.path.join(ROOT, "public", "assets", "farshore")
 
 # Row-major cell order in each atlas, and the folder each sprite belongs in.

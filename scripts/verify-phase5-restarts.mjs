@@ -7,12 +7,12 @@
 //   FARSHORE_PLAYWRIGHT=<path to playwright-core's index.mjs> node scripts/verify-phase5-restarts.mjs
 //
 // Options: FARSHORE_WORLD_URL (default http://localhost:3000), FARSHORE_EDGE, CYCLES (default 10),
-// FARSHORE_PHASE5_OUT (default docs/phase5): restarts.json is written there after the browser closes.
+// FARSHORE_PHASE5_OUT (default .tmp/phase5): restarts.json is written there after the browser closes.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 const { chromium } = await import(process.env.FARSHORE_PLAYWRIGHT ?? "playwright-core");
 const origin = process.env.FARSHORE_WORLD_URL ?? "http://localhost:3000";
-const out = path.resolve(process.env.FARSHORE_PHASE5_OUT ?? "docs/phase5");
+const out = path.resolve(process.env.FARSHORE_PHASE5_OUT ?? ".tmp/phase5");
 const cycles = +(process.env.CYCLES ?? 10);
 const browser = await chromium.launch({
   executablePath: process.env.FARSHORE_EDGE ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true,

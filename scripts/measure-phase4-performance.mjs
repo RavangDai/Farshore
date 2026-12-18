@@ -5,7 +5,7 @@
 // settles for 3.5 s, then 600 consecutive frames are timed with requestAnimationFrame.
 // The scene's own render time (onBeforeRender to onAfterRender, CPU side) and the
 // draw calls the engine counts are recorded with them. Writes
-// docs/phase4/performance.json. Needs the dev server (the hooks exist only in development).
+// .tmp/phase4/performance.json. Needs the dev server (the hooks exist only in development).
 //
 //   FARSHORE_PLAYWRIGHT=<path to playwright-core index.mjs>  (default: playwright-core)
 //   FARSHORE_WORLD_URL=http://localhost:3000/open-world  FARSHORE_EDGE=<msedge.exe>
@@ -17,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 const { chromium } = await import(process.env.FARSHORE_PLAYWRIGHT ?? "playwright-core");
 const URL0 = process.env.FARSHORE_WORLD_URL ?? "http://localhost:3000/open-world";
-const out = path.resolve(process.argv[2] ?? path.join(process.env.FARSHORE_PHASE4_OUT ?? "docs/phase4", "performance.json"));
+const out = path.resolve(process.argv[2] ?? path.join(process.env.FARSHORE_PHASE4_OUT ?? ".tmp/phase4", "performance.json"));
 fs.mkdirSync(path.dirname(out), { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.FARSHORE_EDGE ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true });
 // A fresh browser profile for each backend: the world saves where the hero stands, so a

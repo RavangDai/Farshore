@@ -23,9 +23,9 @@ test("the chart's checkpoints match the asset pack's map-layout.json, in voyage 
 });
 
 test("every painting, card, marker and the map the menus load is in public/", () => {
-  for (const path of [MAP_ART.src, MAP_ART.original, MAP_ART.route, ...Object.values(MARKER_ART)]) assert.ok(existsSync(publicFile(path)), path);
+  for (const path of [MAP_ART.src, MAP_ART.route, ...Object.values(MARKER_ART)]) assert.ok(existsSync(publicFile(path)), path);
   for (const env of Object.values(ENVIRONMENTS)) {
-    for (const suffix of [".png", ".webp", "-card.webp"]) assert.ok(existsSync(publicFile(`/art/cinematic/environments/${env.file}${suffix}`)), env.file + suffix);
+    for (const suffix of [".webp", "-card.webp"]) assert.ok(existsSync(publicFile(`/art/cinematic/environments/${env.file}${suffix}`)), env.file + suffix);
   }
 });
 

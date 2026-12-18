@@ -1,6 +1,6 @@
 # FARSHORE cinematic asset pack
 
-Production artwork and UI references for the eight-trial Greek mythological browser game. All full-screen artwork is 1672 × 941 PNG; it contains no baked-in interface or text. The two reference screenshots are examples, not backgrounds.
+Production artwork and UI references for the eight-trial Greek mythological browser game. All full-screen artwork is 1672 × 941 PNG; it contains no baked-in interface or text.
 
 ## Contents
 
@@ -10,7 +10,6 @@ Production artwork and UI references for the eight-trial Greek mythological brow
 - `map/route.svg`: optional sample glowing sea route, aligned to the map's artwork.
 - `ui/markers/`: scalable bronze-glass available, current, completed and locked checkpoint badges.
 - `ui/glass.css`: reusable glass panels, bronze-glass buttons, map stage and checkpoint styles.
-- `references/`: rendered glass voyage map and trial-entry visual references.
 
 ## Implementation prompt for Claude
 
@@ -22,7 +21,7 @@ Copy the environments, map and marker artwork into the app's public asset direct
 
 Place the new voyage-map.png into an exact 1672:941 aspect-ratio stage. Use map-layout.json for the marker coordinates relative to the image. Keep the SVG route, marker buttons and any camera zoom/pan applied inside that same stage; do not stretch its width and height independently or use a cover crop that breaks marker alignment.
 
-Render checkpoint buttons as actual interactive elements, not baked-in text. Use the available, current, completed and locked SVG assets based on the user's actual progress. Add the trial number as a real HTML layer only for available/current markers; the completed version contains a checkmark and the locked version contains a lock. Use a small accessible number label for all states. Follow current app rules for whether locked trials may be previewed or entered. Do not invent completion data. Keep the route behind the markers. Use the reference screenshot as the design target for a compact floating glass trial panel, progress indicator, navigation, and controls.
+Render checkpoint buttons as actual interactive elements, not baked-in text. Use the available, current, completed and locked SVG assets based on the user's actual progress. Add the trial number as a real HTML layer only for available/current markers; the completed version contains a checkmark and the locked version contains a lock. Use a small accessible number label for all states. Follow current app rules for whether locked trials may be previewed or entered. Do not invent completion data. Keep the route behind the markers. Add a compact floating glass trial panel, progress indicator, navigation, and controls.
 
 ### Glass interface
 

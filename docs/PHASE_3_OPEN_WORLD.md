@@ -8,8 +8,6 @@ the git tag `phase3-checkpoint` (`74dd670`).
 Nothing from later phases was started: no Ithaca harbour, NPC schedules, combat,
 mission engine, sailing, multiplayer, Fates director or Steam work.
 
-![The opening title over the island](phase3/01-opening-title.webp)
-
 ## Playing it
 
 Open the Main Menu, choose **Open World**, and wait for the loading screen. It
@@ -58,7 +56,7 @@ with the right stick for the camera; no physical pad was tested in this phase.
 ## Execution checkpoints
 
 Each checkpoint was checked in a real browser before the next one started. The
-evidence column names what was run; the scripts and screenshots are described
+evidence column names what was run; the scripts are described
 under "Test results".
 
 | Checkpoint | Contents | Status | Evidence |
@@ -304,24 +302,24 @@ WebGPU unless stated):
 | Acceptance test | Result |
 |---|---|
 | Open World launches | Yes, from the menu entry and the URL, on WebGPU and on WebGL 2 (`?backend=webgl2`). The automatic fallback when WebGPU is missing is in `engine-manager.ts`, but in this phase it was exercised only by forcing WebGL 2. |
-| All eight original games still launch | Yes. Each trial was entered from the Voyage Map, given input and screenshotted, with no page errors and a live canvas (`phase3/10-eight-games-still-run.webp`). |
+| All eight original games still launch | Yes. Each trial was entered from the Voyage Map, given input and screenshotted, with no page errors and a live canvas. |
 | WebGPU works / WebGL 2 works | Yes / yes. The full objective was completed on WebGL 2. |
 | Feet animate naturally | Inspected by eye while walking, running and turning (shared motion machine with foot-phase sync); not measured automatically. |
 | Walking and sprinting; diagonal normalised | 4.49 m/s with W, 4.49 m/s with W+D, 6.46 m/s with Shift+W (targets 4.5 and 6.5). |
 | Jumping and landing | Rise 1.14 m, airborne then grounded. A second press 0.25 s into a jump raised him only 0.21 m more, the rest of the first jump's arc: no double jump. |
-| Cannot pass through walls | Walking into the watchtower for 3 s ends 4.0 m from its axis (its collider plus the capsule: 3.95 m). Collision shapes can be shown (`phase3/09-dev-collision-view.webp`). |
+| Cannot pass through walls | Walking into the watchtower for 3 s ends 4.0 m from its axis (its collider plus the capsule: 3.95 m). Collision shapes can be shown. |
 | Cannot fall through terrain | Feet 0.13 m above the terrain at the tower's foot after the wall test. Dropped into 4.1 m of water off the beach, he sank past 2.05 m and was back on the beach 0.7 s later, once, with one toast. |
-| Camera does not pass through solid obstacles | In the narrow cella the camera is pulled in by its collision ray; when it ends up inside the hero, his body is hidden. Foliage within 1.9 m of the camera dissolves (`phase3/07-grove-webgpu-vs-webgl2.webp`). |
+| Camera does not pass through solid obstacles | In the narrow cella the camera is pulled in by its collision ray; when it ends up inside the hero, his body is hidden. Foliage within 1.9 m of the camera dissolves. |
 | Inputs clear when focus is lost | Holding W, then a window blur: 0 m moved in the next second, and the game paused. |
 | HUD reflects actual input | The controls panel shows the open-world profile's keys from the player's bindings; keycaps light while held (shared Phase 2 component). |
-| Glass HUD matches Farshore | Frosted dark glass, antique-gold Cinzel and Cormorant type, the shared keycaps (`phase3/02`–`05`). |
+| Glass HUD matches Farshore | Frosted dark glass, antique-gold Cinzel and Cormorant type, the shared keycaps. |
 | Prompts match objects | Each prompt appeared only facing its object: wreck, shrine, inscription, owl (blocked until the inscription is read, with the reason shown), beacon, lamp, carvings, token. |
 | All five landmarks reachable | Each was entered and named on arrival. The map marks found places by name and unfound ones with "?". |
-| The objective can be completed | Yes: 7/7 with the completion toast (`phase3/06-objective-complete-webgl2.webp`). |
+| The objective can be completed | Yes: 7/7 with the completion toast. |
 | Save and reload | After reading the inscription and taking the owl, a reload restored the position at the temple, the steps done and the owl gone, and skipped the opening. |
 | Pause and exit | Esc pauses and resumes. "Save and leave to the menu" saves, then returns to the main menu. |
 | Repeated entry does not leak | See "Resource disposal". |
-| Graphics settings function | All four presets load and render on both backends with different draw calls, frame times and pictures (`phase3/08-low-vs-cinematic.webp`, taken before the foliage fix). Changing the preset live changes shadows, post-processing and resolution. |
+| Graphics settings function | All four presets load and render on both backends with different draw calls, frame times and pictures. Changing the preset live changes shadows, post-processing and resolution. |
 | Production build succeeds | Yes. |
 
 **Resource disposal:**
@@ -352,22 +350,6 @@ WebGPU unless stated):
   at once and undoes itself if the module fails.
 - **Four terrain AO/roughness maps shipped unused.** The terrain reads roughness
   from the albedo's alpha. The build no longer writes them (37 files became 33).
-
-**Screenshots** (`docs/phase3/`):
-1. The opening title.
-2. The HUD with a prompt at the wreck.
-3. Reading the inscription.
-4. The island map.
-5. The pause menu with settings.
-6. The objective complete (WebGL 2).
-7. The grove on WebGPU and on WebGL 2.
-8. Low against Cinematic.
-9. The collision view.
-10. The eight games.
-11. The main menu with the new entry.
-
-There are no "before" screenshots: before this phase there was no open world to
-show.
 
 ## Developer tools
 

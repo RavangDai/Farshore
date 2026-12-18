@@ -8,7 +8,6 @@ const ROOT = "/art/cinematic";
 
 export const MAP_ART = {
   src: `${ROOT}/map/voyage-map.webp`,
-  original: `${ROOT}/map/voyage-map.png`,
   route: `${ROOT}/map/route.svg`,
   width: 1672,
   height: 941,

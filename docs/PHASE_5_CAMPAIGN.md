@@ -214,7 +214,7 @@ All figures were measured on this laptop only:
 - Intel Xe-LPG integrated graphics, on mains power.
 - Headless Edge at 1366 × 633, Medium preset.
 
-They come from the acceptance run in `docs/phase5/acceptance.json` unless marked
+They come from the acceptance run in `.tmp/phase5/acceptance.json` unless marked
 otherwise.
 
 **Loading.**
@@ -278,7 +278,7 @@ tenth these counts did not change:
 |---|---|---|---|---|---|---|---|---|
 | 315 | 112 | 158 | 8 | 0 | 6 | 706 | 1 + 1 | 5 |
 
-The heap moved by −0.3 MB. The record is `docs/phase5/restarts.json`.
+The heap moved by −0.3 MB. The record is `.tmp/phase5/restarts.json`.
 
 **Downloads.** The Prologue's own cast and combat clips come to 4.33 MiB: Polites,
 Elpenor, Eurylochus, the Warden and his captain, and the combat motion library. A
@@ -308,7 +308,7 @@ the last change, a one-line save in the campaign's data that none of them reach.
 | `npm run build` | Succeeds; `/odyssey` is among the routes |
 
 **The acceptance run** starts from a fresh profile and plays to the Chapter I
-title. It writes 30 screenshots and `acceptance.json` to `docs/phase5/`.
+title. It writes 30 screenshots and `acceptance.json` to `.tmp/phase5/`.
 - **A. The main menu.** A fresh profile is offered The Odyssey, without Continue
   or New Journey.
 - **B. The opening.** New Journey is started. The storm film is watched through and
@@ -403,7 +403,7 @@ All of these exist only when `NODE_ENV` is not `production`.
   against `http://localhost:3000`. They need Edge, and `FARSHORE_PLAYWRIGHT`
   pointing at a playwright-core install.
   - `FARSHORE_PHASE5_UNTIL=D` stops the acceptance run after a section.
-  - `FARSHORE_PHASE5_OUT` changes where results go (default `docs/phase5`).
+  - `FARSHORE_PHASE5_OUT` changes where results go (default `.tmp/phase5`).
   - Both write into `.tmp/` while the browser runs and copy afterwards (see below).
 
 ## Known limitations

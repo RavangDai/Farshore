@@ -11,9 +11,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cache = mkdtempSync(path.join(os.tmpdir(), "farshore-deploy-"));
 process.env.FARSHORE_MODEL_CACHE = cache;
 for (const k of ["FARSHORE_DEPLOYMENT_MODE", "FARSHORE_OFFLINE", "FARSHORE_NO_AI"]) delete process.env[k];
-const { deploymentMode, deploymentReply, isOnlineDeployment } = await import("../server/lib/deployment.ts");
+const { deploymentMode, deploymentReply, isArcadeEdition, isOnlineDeployment } = await import("../server/lib/deployment.ts");
 const { isNoAi, isOffline, offlineSwitch, resetOfflineForTests, setAi, setOffline } = await import("../server/lib/offline.ts");
-const { accountsConfigured, runtimeConfig } = await import("../server/lib/runtime-config.ts");
+const { accountsConfigured, authMethods, runtimeConfig } = await import("../server/lib/runtime-config.ts");
 const { offlineApi } = await import("../server/offline-api.ts");
 const { playsWithoutModel, readOfflineSwitch } = await import("../src/lib/ai/offline.ts");
 
@@ -43,6 +43,74 @@ test("FARSHORE_DEPLOYMENT_MODE=online picks the online edition; anything else is
   assert.equal(deploymentMode({ FARSHORE_DEPLOYMENT_MODE: "local" }), "local");
   assert.equal(deploymentMode({ FARSHORE_DEPLOYMENT_MODE: "" }), "local");
   assert.equal(isOnlineDeployment({ FARSHORE_DEPLOYMENT_MODE: "online" }), true);
+});
+
+test("FARSHORE_DEPLOYMENT_MODE=arcade picks FARSHORE ARCADE: hosted, with no AI, and the trials alone", () => {
+  assert.equal(deploymentMode({ FARSHORE_DEPLOYMENT_MODE: "arcade" }), "arcade");
+  assert.equal(deploymentMode({ FARSHORE_DEPLOYMENT_MODE: " Arcade " }), "arcade");
+  assert.equal(isOnlineDeployment({ FARSHORE_DEPLOYMENT_MODE: "arcade" }), true, "everything the online edition leaves out, the arcade does too");
+  assert.equal(isArcadeEdition({ FARSHORE_DEPLOYMENT_MODE: "arcade" }), true);
+  assert.equal(isArcadeEdition({ FARSHORE_DEPLOYMENT_MODE: "online" }), false, "the online edition keeps the Odyssey, the open world and accounts");
+  assert.equal(isArcadeEdition({}), false);
+  assert.equal(isOnlineDeployment({}), false);
+});
+
+test("arcade, guests only: no model, database, sign-in or mail is read, whatever the environment holds", async () => {
+  resetOfflineForTests(undefined);
+  await withEnv({ ...AI_ENV, ...ACCOUNTS, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret", FARSHORE_OFFLINE: "on", FARSHORE_NO_AI: "on", NODE_ENV: "production", FARSHORE_DEPLOYMENT_MODE: "arcade" }, async () => {
+    const c = runtimeConfig();
+    assert.equal(c.deployment, "arcade");
+    assert.equal(c.local, false);
+    assert.equal(c.offline, false);
+    assert.equal(c.localModelUrl, undefined);
+    assert.equal(c.localModelKey, undefined, "the API key is never handed on");
+    assert.equal(c.mongoUri, undefined, "no database: the last five rounds stay on the device");
+    assert.equal(c.authSecret, undefined);
+    assert.equal(c.appUrl, undefined);
+    assert.deepEqual(authMethods(), { email: false, google: false });
+    assert.equal(accountsConfigured(), false);
+    assert.deepEqual(offlineSwitch(), { on: false, forced: true, available: false, ai: false });
+    const status = deploymentReply("GET");
+    assert.equal(status.status, 200);
+    assert.equal((await status.json()).noAi, true);
+    assert.equal(deploymentReply("POST").status, 404);
+    assert.equal((await offlineApi(new Request("http://localhost:3000/api/offline"))).status, 404);
+  });
+});
+
+test("arcade, the last five rounds stay on the device: nothing is sent and nothing waits to be", async () => {
+  const { AttemptStore } = await import("../src/lib/arcade/attempt-store.ts");
+  const { recentAttempt } = await import("../src/lib/arcade/attempt-history.ts");
+  const kept = new Map();
+  const storage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const store = new AttemptStore("arcade-test", undefined, storage, null);
+  await store.connect();
+  store.record(recentAttempt({ id: "arcade-1", trial: "cyclops", at: 1_700_000_000_000, mode: "voyage", difficulty: "normal", won: true, seconds: 42, score: 900, stage: 1, adapt: 0,
+    summary: { won: true, source: "ai", hits: 0, successes: 3, early: 0, late: 0, misses: 0, laneMs: [0, 0, 0], score: 900, timeMs: 42_000, difficulty: "normal" } }));
+  const snap = store.snapshot();
+  assert.equal(snap.history.cyclops.length, 1, "the round is kept");
+  assert.equal(snap.pending, 0, "no database, so no round waits to reach one");
+  assert.equal(snap.storage, "device");
+  assert.equal(snap.note, "Kept on this device.");
+  assert.ok(kept.get("arcade-test"), "written to the browser's storage");
+});
+
+test("arcade, the campaign and the open world send players to the trials, and the menu offers neither", () => {
+  const read = file => readFileSync(path.join(root, file), "utf8");
+  for (const page of ["app/odyssey/page.tsx", "app/open-world/page.tsx"]) {
+    const source = read(page);
+    assert.match(source, /if \(isArcadeEdition\(\)\) redirect\("\/"\);/, `${page} redirects in the arcade`);
+    assert.match(source, /export const dynamic = "force-dynamic";/, `${page} reads the mode when a request is served`);
+  }
+  assert.match(read("app/page.tsx"), /arcadeOnly=\{isArcadeEdition\(\)\}/);
+  const app = read("src/ArcadeApp.tsx");
+  assert.match(app, /journeys=\{!arcadeOnly\}/, "no Odyssey, New Journey or Chapter Select");
+  assert.match(app, /onOpenWorld=\{arcadeOnly \? undefined :/, "no Free Roam");
+  assert.match(app, /openWorld=\{!arcadeOnly\}/, "no open-world settings");
+  assert.match(app, /new AttemptStore\([^\n]*arcadeOnly \? null : undefined\)/, "no /api/attempts requests");
+  const shell = read("app/online-shell.tsx");
+  assert.match(shell, /if \(arcadeOnly\) \{ setSessionReady\(true\);/, "no session request");
+  assert.match(shell, /mode === "arcade" && !arcadeOnly \?/, "no account chip");
 });
 
 test("online, no model connection is read from the environment, even on a development server, and accounts stay on", async () => {
@@ -174,4 +242,32 @@ test("the online build leaves the voice and Oracle runtimes out of every server 
   const vercel = await withEnv({ FARSHORE_DEPLOYMENT_MODE: "online", VERCEL: "1" }, async () => (await import(`${pathToFileURL(path.join(root, "next.config.ts")).href}?vercel`)).default);
   assert.equal(vercel.output, undefined);
   assert.equal(typeof vercel.webpack, "function");
+  // FARSHORE ARCADE builds exactly as the online edition does.
+  const arcade = await load("arcade", "arcade");
+  assert.deepEqual(arcade.outputFileTracingExcludes, hosted.outputFileTracingExcludes);
+  assert.deepEqual(Object.keys(arcade.outputFileTracingIncludes), ["/ort/[file]"]);
+  assert.equal(typeof arcade.webpack, "function");
+  assert.equal(arcade.output, "standalone");
+});
+
+test("the Docker image is FARSHORE ARCADE unless told otherwise, and keeps every 3D file the trials load", async () => {
+  const docker = readFileSync(path.join(root, "Dockerfile"), "utf8");
+  const stages = docker.split(/^FROM /m).slice(1);
+  assert.equal(stages.length, 2, "a build stage and a runner");
+  for (const stage of stages) {
+    assert.match(stage, /^ARG FARSHORE_DEPLOYMENT_MODE=arcade$/m, "the build and the server agree on the edition");
+    assert.match(stage, /FARSHORE_DEPLOYMENT_MODE=\$FARSHORE_DEPLOYMENT_MODE/);
+  }
+  assert.match(stages[0], /ONNXRUNTIME_NODE_INSTALL_CUDA=skip/, "no CUDA download while installing");
+  assert.match(stages[1], /^HEALTHCHECK [^]*?\/api\/health/m, "the host can tell when the server is up");
+  // The arcade image drops the open world's 3D files but must keep the rigged characters of the cave and Lotus trials.
+  const { MOTION_ASSETS } = await import("../src/engine/animation/assets.ts");
+  const kept = [...docker.matchAll(/! -name (\S+)/g)].map(m => m[1]);
+  for (const url of new Set(Object.values(MOTION_ASSETS).flat())) {
+    assert.ok(kept.includes(path.basename(url)), `${url} stays in the arcade image`);
+    assert.ok(statSync(path.join(root, "public", url)).isFile(), `${url} exists`);
+  }
+  const ignore = readFileSync(path.join(root, ".dockerignore"), "utf8").split(/\r?\n/);
+  for (const secret of [".env", ".env.*", ".dev.vars*"]) assert.ok(ignore.includes(secret), `${secret} never enters the image`);
+  for (const kept of ["public", "public/assets", "public/audio", "public/favicon.svg", "public/story-sources.md", "scripts", "src", "server", "app"]) assert.ok(!ignore.includes(kept), `${kept} is part of the build`);
 });

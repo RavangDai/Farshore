@@ -128,8 +128,6 @@ export const MAP_FX: FxSpec = {
 
 export const envSrc = (id: EnvId) => `${ROOT}/environments/${ENVIRONMENTS[id].file}.webp`;
 export const envCard = (id: EnvId) => `${ROOT}/environments/${ENVIRONMENTS[id].file}-card.webp`;
-/** The untouched production PNG (kept for download and re-derivation). */
-export const envOriginal = (id: EnvId) => `${ROOT}/environments/${ENVIRONMENTS[id].file}.png`;
 
 /** Which painting a menu world shows. The voyage chart draws its own stage. */
 export function envFor(world: WorldSpec): EnvId | null {

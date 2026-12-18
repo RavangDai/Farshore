@@ -10,3 +10,22 @@ node_modules
 dist
 docs
 *.log
+
+# Not part of any image: training, tests, notebooks, coursework and tooling.
+training
+tests
+colab
+kaggle
+Farshore-Phase-5
+.claude
+.superpowers
+.playwright-mcp
+.vscode
+*.tsbuildinfo
+next-env.d.ts
+**/__pycache__
+
+# Source art under public/ that the game never loads: scripts/build-gameplay-assets.py,
+# scylla_cutouts.py and oracle/build_assets.py rebuild the served sprites and plates from it.
+public/*.png
+public/art/cinematic/GAMEPLAY

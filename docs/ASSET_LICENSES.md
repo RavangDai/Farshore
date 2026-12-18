@@ -150,10 +150,11 @@ original.
 
 ### Reference images
 
-The four concept images in `docs/` (`The Forgotten Shore_ Four Ancient Journeys-1.png`,
+Four concept images (`The Forgotten Shore_ Four Ancient Journeys-1.png`,
 `Farshore_ The Forgotten Shore-2.png`, `FARSHORE_ The Forgotten Shore-3.png`,
 `FARSHORE_ The Living Odyssey-4.png`) were used only as art direction. None of them
-ships in `public/` or appears in the game.
+ever shipped in `public/` or appeared in the game, and they were removed from the
+repository on 2026-12-13.
 
 ## Harbor of Ithaca (Phase 4, built 2026-12-10)
 

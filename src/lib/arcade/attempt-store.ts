@@ -2,7 +2,8 @@
 // sync with MongoDB through /api/attempts. The device copy is written first,
 // so play never waits on the database; rounds not yet saved are retried on the
 // next round or visit. With no database (or in no-internet mode) the device
-// copy is all there is, and `storage` says so.
+// copy is all there is, and `storage` says so. With no fetcher at all
+// (FARSHORE ARCADE, which has no database) nothing is sent or waits to be.
 
 import { ATTEMPT_PLAYER_HEADER, addAttempts, emptyHistory, readHistory, readUnsynced, recentAttemptSchema, writeHistory, type AttemptHistory, type RecentAttempt } from "./attempt-history.ts";
 import type { TrialId } from "./arcade.ts";
@@ -39,8 +40,8 @@ export class AttemptStore {
     try { raw = storage?.getItem(key) ?? null; } catch { raw = null; }
     this.player = playerId ? `user:${playerId}` : "guest";
     const history = readHistory(raw);
-    this.unsynced = readUnsynced(raw);
-    this.snap = { history, storage: "device", player: null, note: "Kept on this device until MongoDB answers.", pending: this.unsynced.length };
+    this.unsynced = fetcher ? readUnsynced(raw) : [];
+    this.snap = { history, storage: "device", player: null, note: fetcher ? "Kept on this device until MongoDB answers." : "Kept on this device.", pending: this.unsynced.length };
   }
 
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
@@ -97,7 +98,7 @@ export class AttemptStore {
 
   /** Keeps a finished round here at once, then saves it to the database. */
   record(attempt: RecentAttempt) {
-    this.unsynced = [...this.unsynced.filter(id => id !== attempt.id), attempt.id];
+    if (this.fetcher) this.unsynced = [...this.unsynced.filter(id => id !== attempt.id), attempt.id];
     this.set({ history: addAttempts(this.snap.history, [attempt]) });
     void this.enqueue(() => this.sendPending());
   }

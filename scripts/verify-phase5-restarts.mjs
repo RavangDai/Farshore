@@ -1,5 +1,5 @@
 // Phase 5 restart check: is anything left behind when a fight starts over? The Warden fight
-// (/odyssey?stage=warden, a development run that never saves) is restarted from its checkpoint again
+// (/journey?stage=warden, a development run that never saves) is restarted from its checkpoint again
 // and again, alternately by a fall and by the pause menu's Restart Checkpoint from the boss's second
 // phase with its scout awake. After each restart: a forced garbage collection, then the scene's
 // resource counts and the JS heap. A leak shows as counts that climb from one restart to the next.
@@ -38,7 +38,7 @@ const sample = () => page.evaluate(async () => {
   };
 });
 
-await page.goto(`${origin}/odyssey?stage=warden`, { waitUntil: "domcontentloaded", timeout: 180000 });
+await page.goto(`${origin}/journey?stage=warden`, { waitUntil: "domcontentloaded", timeout: 180000 });
 await waitFor(x => x.phase === "playing", 240);
 await sleep(1500);
 for (let i = 0; i < 40 && (await state()).cin; i++) { await page.evaluate(() => window.__odyssey.skipFilm()); await sleep(250); }

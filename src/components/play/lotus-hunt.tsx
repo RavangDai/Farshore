@@ -3,17 +3,17 @@ import { pointerBinding, useControlLabels, useGameInput } from "../../systems/in
 import type { Action } from "../../systems/input/profiles";
 import { hudSound } from "../../systems/input/hud-preferences";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Keyboard, LogOut, Pause, Play, RefreshCw, Repeat, RotateCcw, Shuffle, Sparkles, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Keyboard, LogOut, Pause, Play, Repeat, RotateCcw, Shuffle, Sparkles, UserPlus } from "lucide-react";
 import { difficultyNames, planLabel, type Difficulty, type OpponentPlan } from "../../lib/arcade/arcade";
 import type { LotusLayout, LotusState, Point } from "../../lib/encounters/odyssey-games";
 import { freshLayout } from "../../lib/encounters/lotus-layouts";
-import { HUNT, cycleHunter, describeHunt, huntAwaitingDecision, huntTick, leapLive, newHunt, pickAction, possess, toggleThird, type HuntEvent, type HuntResult, type LotusHunt, type ThirdPhase } from "../../lib/encounters/lotus-hunt";
-import { TICK_MS, observe } from "../../lib/ai/lotus-agent";
-import { loadLotusPolicy, type LotusModelMeta, type LotusPolicy } from "../../lib/ai/lotus-onnx";
+import { HUNT, cycleHunter, describeHunt, huntAwaitingDecision, huntTick, leapLive, newHunt, possess, toggleThird, type HuntEvent, type HuntResult, type LotusHunt, type ThirdPhase } from "../../lib/encounters/lotus-hunt";
+import { TICK_MS, rivalAction } from "../../lib/ai/lotus-agent";
+import { RIVAL } from "../../lib/lore/names";
 import { audioFrame, type AudioFrame, type Cue } from "../../lib/audio/cues";
 import { useFarshoreItems, useFarshoreSprites } from "../../lib/render/farshore-rendering";
 import { LOTUS_UNIT, drawLotusGarden } from "./adventure-game";
-import { huntDraft, type AttemptDraft } from "../../lib/delphi/telemetry";
+import { huntDraft, type AttemptDraft } from "../../lib/telemetry/telemetry";
 import { GameStage } from "./game-stage";
 import { LaurelWreath } from "../cinema/icons";
 import { Lives } from "./lotus-race";
@@ -25,28 +25,27 @@ import { huntDemoDone, huntDemoStep } from "../../lib/arcade/exhibition-demo";
 import { GlassLayers, MENU_GLASS } from "../glass/liquid";
 
 /**
- * The Lotus Hunt: the trained Odysseus plays the garden, you play the
- * guardians.
+ * The Warden Hunt: the rival captain plays the garden, you play the
+ * Thornwardens.
  *
  * One garden, large. The hunt runs in fixed 10 ms ticks
- * (lib/encounters/lotus-hunt.ts). When Odysseus's move is due, his PPO policy
- * (ONNX, in the browser) is asked once and the clock waits for the answer, so
- * he never loses a movement opportunity to a slow frame. You possess one
- * hunter at a time (Tab swaps), step it with the arrows, and summon or dismiss
- * the third hunter with Space. He has two powers, both game rules applied at
- * his decision time: Hermes' sandals (a sprint when a hunter closes in) and
- * the leap, live only while your third hunter is out. The
- * board is painted straight onto the canvas from the animation loop; React
- * only re-renders when a number on screen changes. There is no commentary and
- * no language model in the hunt.
+ * (lib/encounters/lotus-hunt.ts). When the rival's move is due, the game's own
+ * guardian-aware rescuer (rivalAction in lib/ai/lotus-agent.ts) picks it on
+ * the spot. No model of any kind is involved. You possess one hunter at a time
+ * (Tab swaps), step it with the arrows, and summon or dismiss the third hunter
+ * with Space. He has two powers, both game rules applied at his decision time:
+ * the Tidestep (a sprint when a hunter closes in) and the Vault, live only
+ * while your third hunter is out. The board is painted straight onto the
+ * canvas from the animation loop; React only re-renders when a number on
+ * screen changes.
  *
- * Every hunt opens with the bard's narrated "How to play" (skippable): the
- * same film as a trial's, over a demonstration hunt in the same garden, a
- * steady hunter (exhibition-demo.ts) against the trained Odysseus himself. The
- * demonstration is heard but never recorded.
+ * Every hunt opens with the narrated "How to play" (skippable): the same film
+ * as a trial's, over a demonstration hunt in the same garden, a steady hunter
+ * (exhibition-demo.ts) against the rival himself. The demonstration is heard
+ * but never recorded.
  */
 
-type Phase = "loading" | "error" | "howto" | "countdown" | "running" | "paused" | "done";
+type Phase = "howto" | "countdown" | "running" | "paused" | "done";
 type Props = {
   difficulty: Difficulty;
   plan: OpponentPlan;
@@ -54,7 +53,7 @@ type Props = {
   onLeave: () => void;
   onSettings?: () => void;
   onAudio?: (frame: AudioFrame) => void;
-  /** The finished hunt, for the Oracle of Delphi. */
+  /** The finished hunt, for the round history. */
   onTrace?: (draft: AttemptDraft) => void;
   /** The bard's voice for the "How to play" film, and the player's subtitle and motion settings. */
   tutor?: Tutor;
@@ -167,7 +166,7 @@ function drawBoard(canvas: HTMLCanvasElement | null, h: LotusHunt, sprites: HTML
     disc(c, a.x, a.y + 2, 24, `rgba(13,42,36,${0.3 + 0.55 * gone})`);
     ring(c, a.x, a.y + 2, 24, "#d8b3ff88", 1.5, [2, 6]);
   }
-  // Odysseus's magic: an aura while his leap is live and ready; the arc for half a second after a leap.
+  // The rival's Vault: an aura while it is live and ready; the arc for half a second after a vault.
   const o = centre(b.player);
   if (leapLive(h) && h.leapCooldown <= 0 && !b.done) ring(c, o.x, o.y + 6, 23, `rgba(111,224,245,${0.45 + 0.4 * pulse})`, 1.5, [4, 4]);
   if (h.lastLeap && (h.tick - h.lastLeap.tick) * TICK_MS < LEAP_FLASH_MS) {
@@ -179,7 +178,7 @@ function drawBoard(canvas: HTMLCanvasElement | null, h: LotusHunt, sprites: HTML
     c.stroke(); c.restore();
     tag(c, to.x, to.y - 40, "LEAP", "#6fe0f5");
   }
-  // Hermes' sandals: wind streaks trailing him while he sprints, and the word for its first moments.
+  // The Tidestep: wind streaks trailing him while he sprints, and the word for its first moments.
   if (h.sprint > 0 && !b.done) {
     const dx = Math.sign(b.player.x - b.previous.x), dy = Math.sign(b.player.y - b.previous.y);
     c.save(); c.strokeStyle = `rgba(255,236,170,${0.35 + 0.45 * pulse})`; c.lineWidth = 2; c.lineCap = "round";
@@ -214,16 +213,12 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
   const traced = useRef(onTrace);
   traced.current = onTrace;
   const [layout, setLayout] = useState(initialLayout);
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [error, setError] = useState("");
-  const [meta, setMeta] = useState<LotusModelMeta | null>(null);
+  const [phase, setPhase] = useState<Phase>("howto");
   const [count, setCount] = useState(3);
   const [hud, setHud] = useState<Hud | null>(null);
   const [result, setResult] = useState<HuntResult | null>(null);
   const hunt = useRef<LotusHunt | null>(null);
-  const policy = useRef<LotusPolicy | null>(null);
   const ready = useRef<{ hunt: LotusHunt; tick: number; action: number } | null>(null);
-  const inflight = useRef(false);
 
   /** Sounds queued by key presses between frames. */
   const extra = useRef<Cue[]>([]);
@@ -274,21 +269,11 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
     if (key !== lastHud.current) { lastHud.current = key; setHud(next); }
   }, []);
 
-  /** Asks the trained policy for Odysseus's move at the current tick. The clock waits for the answer. */
+  /** The rival's move at the current tick, chosen by the game's own rescuer. */
   const decide = useCallback(() => {
-    const h = hunt.current, p = policy.current;
-    if (!h || !p || inflight.current || !huntAwaitingDecision(h) || ready.current?.hunt === h) return;
-    inflight.current = true;
-    const tick = h.tick;
-    p.act(observe(h.board, p.meta.obsVersion)).then(({ logits }) => {
-      inflight.current = false;
-      if (hunt.current !== h || h.tick !== tick) return;
-      ready.current = { hunt: h, tick, action: pickAction(logits) };
-    }).catch(e => {
-      inflight.current = false;
-      setError(`The trained Odysseus stopped responding: ${e instanceof Error ? e.message : String(e)}`);
-      setPhase("error");
-    });
+    const h = hunt.current;
+    if (!h || !huntAwaitingDecision(h) || ready.current?.hunt === h) return;
+    ready.current = { hunt: h, tick: h.tick, action: rivalAction(h.board) };
   }, []);
 
   const start = useCallback((next: LotusLayout) => {
@@ -306,7 +291,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
     requestAnimationFrame(() => { paint(); decide(); });
   }, [difficulty, plan, paint, decide]);
 
-  /** A demonstration hunt in the film's garden; Odysseus is the trained policy, asked as in the hunt. */
+  /** A demonstration hunt in the film's garden; the rival plays as in the hunt. */
   const newDemo = (next: LotusLayout) => {
     demo.current = newHunt(next, difficulty, plan, Math.floor(Math.random() * 2 ** 31));
     demoReady.current = null;
@@ -334,19 +319,11 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
     start(filmLayout.current);
   }
 
-  const loadModel = useCallback(() => {
-    setPhase("loading");
-    setError("");
-    loadLotusPolicy().then(p => { policy.current = p; setMeta(p.meta); beginFilm(layout); }).catch(e => {
-      setError(e instanceof Error ? e.message : String(e));
-      setPhase("error");
-    });
-  }, [layout, start]);
+  // The hunt opens on its film at once: the rival needs nothing loaded.
+  useEffect(() => { beginFilm(layout); }, []);
 
-  useEffect(() => { loadModel(); }, []);
-
-  // Development builds expose the live hunt, as lotus-onnx.ts exposes the
-  // policy, so a browser check can corner Odysseus on purpose and watch the leap.
+  // Development builds expose the live hunt, so a browser check can corner
+  // the rival on purpose and watch the Vault.
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
     (window as unknown as { farshoreLotusHunt?: () => LotusHunt | null }).farshoreLotusHunt = () => hunt.current;
@@ -365,20 +342,13 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
   useEffect(() => { onTutorial?.(phase === "howto"); }, [phase, onTutorial]);
   useEffect(() => () => onTutorial?.(false), [onTutorial]);
 
-  /** Asks the trained policy for the demonstration Odysseus's move (one question at a time, shared with the hunt). */
+  /** The demonstration rival's move, chosen as in the hunt. */
   const demoDecide = (d: LotusHunt) => {
-    const p = policy.current;
-    if (!p || inflight.current || !huntAwaitingDecision(d) || demoReady.current?.hunt === d) return;
-    inflight.current = true;
-    const tick = d.tick;
-    p.act(observe(d.board, p.meta.obsVersion)).then(({ logits }) => {
-      inflight.current = false;
-      if (demo.current !== d || d.tick !== tick) return;
-      demoReady.current = { hunt: d, tick, action: pickAction(logits) };
-    }).catch(() => { inflight.current = false; });
+    if (!huntAwaitingDecision(d) || demoReady.current?.hunt === d) return;
+    demoReady.current = { hunt: d, tick: d.tick, action: rivalAction(d.board) };
   };
 
-  // The film's demonstration hunt: a steady hunter against the trained Odysseus, slowed while a move is shown.
+  // The film's demonstration hunt: a steady hunter against the rival, slowed while a move is shown.
   useEffect(() => {
     if (phase !== "howto") return;
     let handle = 0, last = 0, pending = 0, rest = 0;
@@ -486,7 +456,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
       const me = h.board.guardians[h.possessed], at = me ? `${me.x},${me.y}` : "";
       if (mine.current && at !== mine.current) cues.push({ sound: "step-stone", gain: 0.5, pan: me ? (me.x - 7) / 10 : 0 });
       mine.current = at;
-      // The board's own sounds speak for Odysseus; his victory and defeat are rephrased below from your side,
+      // The board's own sounds speak for the rival; his victory and defeat are rephrased below from your side,
       // and rescues come from the hunt's events (the board's own count only follows the last three sailors).
       const sounded = structuredClone(h.board);
       const soundtrack = audioFrame(heard.current, sounded);
@@ -516,7 +486,6 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
 
   const h = hud;
   const words = result ? describeHunt(result) : null;
-  const checkpoint = meta ? `${meta.label} · ${meta.steps.toLocaleString()} steps` : "";
   const chipLabel = (i: number) => {
     if (!h) return "";
     if (i < 2) return h.possessed === i ? "yours" : "patrol";
@@ -525,36 +494,23 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
     if (h.third === "leaving") return "fading";
     return h.possessed === 2 ? "yours" : "out";
   };
-  const leapText = !h || h.leap === "sealed" ? "Leap sealed" : h.leap === "ready" ? "Leap ready" : `Leap ${h.cooldownS}s`;
+  const leapText = !h || h.leap === "sealed" ? `${RIVAL.leap} sealed` : h.leap === "ready" ? `${RIVAL.leap} ready` : `${RIVAL.leap} ${h.cooldownS}s`;
   const sprintText = !h || h.sprint === "ready" ? "Sprint ready" : h.sprint === "active" ? "Sprinting" : `Sprint ${h.sprintS}s`;
   const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
   const veil = phase === "running" || phase === "howto" ? null : (
-    <div ref={overlay} className="fs-stage-veil fs-race-veil" role={phase === "paused" || phase === "done" || phase === "error" ? "dialog" : "status"} aria-modal={phase === "paused" || phase === "done" ? true : undefined} data-input-pause={phase === "paused" ? "" : undefined} data-phase={phase}>
+    <div ref={overlay} className="fs-stage-veil fs-race-veil" role={phase === "paused" || phase === "done" ? "dialog" : "status"} aria-modal={phase === "paused" || phase === "done" ? true : undefined} data-input-pause={phase === "paused" ? "" : undefined} data-phase={phase}>
       <div className="fs-veil-panel fs-race-panel" data-lg="frosted">
         <GlassLayers preset="frosted" />
-        {phase === "loading" && <>
-          <span className="a-eyebrow">THE LOTUS HUNT</span>
-          <h2>Loading the trained Odysseus…</h2>
-          <p>The trained rival is loading in your browser.</p>
-        </>}
-        {phase === "error" && <>
-          <span className="a-eyebrow">THE LOTUS HUNT</span>
-          <h2>The trained Odysseus could not be loaded</h2>
-          <p role="alert">{error}</p>
-          <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={loadModel}><GlassLayers preset="crystal" tune={MENU_GLASS} /><RefreshCw size={17} /><span><b>Try again</b></span></button>
-          <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={onLeave}><GlassLayers preset="crystal" tune={MENU_GLASS} /><LogOut size={17} /><span><b>Briefing</b></span></button>
-        </>}
         {phase === "countdown" && <>
-          <span className="a-eyebrow">YOU VS TRAINED AI · {layout.name.toUpperCase()}</span>
+          <span className="a-eyebrow">YOU VS {RIVAL.name.toUpperCase()} · {layout.name.toUpperCase()}</span>
           <strong className="fs-veil-count" key={count}>{count}</strong>
-          <p>Catch him three times before all {HUNT.crew} sailors are aboard. He sprints when you close in, and your third hunter unseals his leap.</p>
-          <p className="fs-race-small">Odysseus: {checkpoint}</p>
+          <p>Catch him three times before all {HUNT.crew} sailors are aboard. He sprints when you close in, and your third hunter unseals his Vault.</p>
         </>}
         {phase === "paused" && <>
           {onSettings && <button type="button" className="a-btn" onClick={onSettings}>Settings</button>}
           <span className="a-eyebrow">HUNT PAUSED</span>
           <h2>The garden holds its breath</h2>
-          <p>The clock, Odysseus and every hunter wait for you.</p>
+          <p>The clock, {RIVAL.first} and every hunter wait for you.</p>
           <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={resume}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Play size={17} /><span><b>Resume</b><small>A 3-second countdown first</small></span><kbd>{labels("pause")}</kbd></button>
           <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={again}><GlassLayers preset="crystal" tune={MENU_GLASS} /><RotateCcw size={17} /><span><b>Hunt again</b></span></button>
           <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={newGarden}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Shuffle size={17} /><span><b>New garden</b></span></button>
@@ -563,21 +519,20 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
         </>}
         {phase === "done" && result && words && <div className="fs-race-result fs-hunt-result" data-winner={result.winner}>
           {result.winner === "hunters" && <div className="cn-beat-ai" aria-hidden="true"><LaurelWreath size={112} /></div>}
-          <span className="a-eyebrow">THE LOTUS HUNT · {layout.name.toUpperCase()} · {difficultyNames[difficulty].toUpperCase()}</span>
+          <span className="a-eyebrow">THE WARDEN HUNT · {layout.name.toUpperCase()} · {difficultyNames[difficulty].toUpperCase()}</span>
           <h2>{words.headline}</h2>
-          {result.winner === "hunters" && <p className="cn-beat-ai-line">You outwitted a policy trained for {meta ? `${(meta.steps / 1e6).toFixed(1)} million` : "two million"} steps.</p>}
+          {result.winner === "hunters" && <p className="cn-beat-ai-line">You ran {RIVAL.first} down before his crew was home.</p>}
           <p>{words.why}</p>
           <table className="fs-race-table fs-hunt-table">
             <tbody>
               <tr><th scope="row">Sailors aboard</th><td>{result.rescued}/{HUNT.crew}</td></tr>
               <tr><th scope="row">Catches</th><td>{result.catches}/{HUNT.catches}</td></tr>
-              <tr><th scope="row">Sprints (Hermes&apos; sandals)</th><td>{result.sprints}</td></tr>
-              <tr><th scope="row">Leaps</th><td>{result.leaps}</td></tr>
+              <tr><th scope="row">Sprints ({RIVAL.sprint})</th><td>{result.sprints}</td></tr>
+              <tr><th scope="row">Vaults</th><td>{result.leaps}</td></tr>
               <tr><th scope="row">Third hunter out</th><td>{seconds(result.thirdMs)}</td></tr>
               <tr><th scope="row">Hunt time</th><td>{seconds(result.ms)}</td></tr>
             </tbody>
           </table>
-          <p className="fs-race-small">Odysseus: {checkpoint}</p>
           <div className="fs-race-actions">
             <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={again}><GlassLayers preset="crystal" tune={MENU_GLASS} /><RotateCcw size={17} /><span><b>Hunt again</b></span></button>
             <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={newGarden}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Shuffle size={17} /><span><b>New garden</b></span></button>
@@ -593,10 +548,10 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
       input={input}
       controlsActive={phase === "running"}
       controlsStill={still}
-      label="Lotus-Eaters hunt"
+      label="Hushbloom hunt"
       overlay={phase === "howto" ? (
         <TutorialFilm
-          title="The Lotus Hunt"
+          title="The Warden Hunt"
           beats={EXHIBITION_TUTORIAL.hunt}
           controls={EXHIBITION_CONTROLS.hunt}
           press={film.press}
@@ -631,19 +586,19 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
           </div>
           <div className="fs-race-side" data-side="ai">
             {h && <><Lives hits={h.hits} /><HuntCrew rescued={h.rescued} carrying={h.carrying} /></>}
-            <b>ODYSSEUS · TRAINED AI</b>
+            <b>{RIVAL.name.toUpperCase()}</b>
           </div>
           <button className="fs-race-pause" onClick={pause} aria-label="Pause the hunt" disabled={phase !== "running"}><Pause size={16} /></button>
         </header>
         <div className="fs-hunt-field" {...(phase === "howto" ? film.camera(still) : {})}>
           <figure className="fs-race-board fs-hunt-board" data-side="human">
-            <canvas ref={canvas} width={BOARD_W} height={BOARD_H} role="img" aria-label={`The lotus garden. ${h?.rescued ?? 0} of ${HUNT.crew} sailors aboard, ${h?.hits ?? 0} catches.`} />
+            <canvas ref={canvas} width={BOARD_W} height={BOARD_H} role="img" aria-label={`The Hushbloom garden. ${h?.rescued ?? 0} of ${HUNT.crew} sailors aboard, ${h?.hits ?? 0} catches.`} />
           </figure>
         </div>
         <footer className="fs-hunt-foot">
-          <div className="fs-hunt-powers" aria-label="Odysseus's powers">
-            <span className="fs-hunt-leap fs-hunt-sprint" data-state={h?.sprint ?? "ready"} title="Hermes' sandals: he sprints for a moment when a hunter comes within two steps"><Footprints size={13} /> {sprintText}</span>
-            <span className="fs-hunt-leap" data-state={h?.leap ?? "sealed"} title="His leap is live while your third hunter is in the garden"><Sparkles size={13} /> {leapText}</span>
+          <div className="fs-hunt-powers" aria-label={`${RIVAL.first}'s powers`}>
+            <span className="fs-hunt-leap fs-hunt-sprint" data-state={h?.sprint ?? "ready"} title={`${RIVAL.sprint}: he sprints for a moment when a hunter comes within two steps`}><Footprints size={13} /> {sprintText}</span>
+            <span className="fs-hunt-leap" data-state={h?.leap ?? "sealed"} title={`His ${RIVAL.leap} is live while your third hunter is in the garden`}><Sparkles size={13} /> {leapText}</span>
           </div>
           <p className="fs-hunt-hint"><kbd>←↑↓→</kbd> move <kbd>Tab</kbd> swap <kbd>Space</kbd> third <kbd>{labels("pause")}</kbd> pause</p>
         </footer>
@@ -655,7 +610,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
           <button aria-label="Swap hunter" onClick={swap}><Repeat size={18} /></button>
           <button aria-label="Summon or dismiss the third hunter" onClick={third}><UserPlus size={18} /></button>
         </div>
-        <p className="sr-only" aria-live="polite">{h ? `You ${h.hits} of ${HUNT.catches} catches. Odysseus ${h.rescued} of ${HUNT.crew} sailors.` : ""}</p>
+        <p className="sr-only" aria-live="polite">{h ? `You ${h.hits} of ${HUNT.catches} catches. ${RIVAL.first} ${h.rescued} of ${HUNT.crew} sailors.` : ""}</p>
       </div>
     </GameStage>
   );

@@ -1,5 +1,7 @@
 # Farshore Phase 5: The Odyssey, the Prologue
 
+> **Development record.** Written before 2026-12-17, when the game became *FARSHORE: Beyond the Veil* and every AI model was removed. Old names (Ithaca, Odysseus, the Oracle) and model features below are historical; the code now uses the names in `src/lib/lore/names.ts`.
+
 Phase 5 turns Farshore into a story campaign, **The Odyssey: The Journey Home**,
 played at `/odyssey`. The first playable part is the **Prologue, "Against the
 Tide"**: a storm, a wreck on the Forgotten Shore, three crewmen to find, a first

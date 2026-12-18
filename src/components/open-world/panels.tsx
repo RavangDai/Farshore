@@ -11,7 +11,7 @@
 // line; Tab moves through every control.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Amphora, Anchor, Backpack, Cable, Check, Coins, Cog, Droplet, Fish, Gem, Grape, Hammer, Lamp, Leaf, Minus, Network, Package, PenLine, Plus, Sailboat, Scroll, Shell, Shield, Ship, Volume2, VolumeX, Wheat, Wine, Wrench, X } from "lucide-react";
+import { Amphora, Anchor, Backpack, Cable, Check, Coins, Cog, Droplet, Fish, Gem, Grape, Hammer, Lamp, Leaf, Minus, Network, Package, PenLine, Plus, Sailboat, Scroll, Shell, Shield, Ship, Wheat, Wine, Wrench, X } from "lucide-react";
 import type { WorldSnapshot } from "../../engine/world/core/world-store";
 import type { WorldRuntime } from "../../engine/world/core/world-runtime";
 import { GlassButton, GlassTabs, LiquidGlassSurface } from "../glass/liquid";
@@ -155,31 +155,8 @@ function Ledger({ list }: { list: readonly Transaction[] }) {
 
 // ------------------------------------------------------------------ a conversation
 
-const VOICE_KEY = "farshore-world-voice";
-
-function speak(text: string, on: boolean, voice?: { pitch: number; rate: number; female: boolean }) {
-  const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-  if (!synth) return;
-  synth.cancel();
-  if (!on) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.pitch = voice?.pitch ?? 1;
-  u.rate = voice?.rate ?? 1;
-  const voices = synth.getVoices().filter(v => v.lang.startsWith("en"));
-  const pick = voices.find(v => (voice?.female ? /female|zira|hazel|susan|libby|sonia/i : /male|david|george|ryan|guy/i).test(v.name)) ?? voices[0];
-  if (pick) u.voice = pick;
-  synth.speak(u);
-}
-
 function DialoguePanel({ snap, runtime }: { snap: WorldSnapshot; runtime: WorldRuntime }) {
   const view = snap.dialogue;
-  const [voiceOn, setVoiceOn] = useState(() => {
-    try {
-      return localStorage.getItem(VOICE_KEY) === "on";
-    } catch {
-      return false;
-    }
-  });
   const still = runtime.reducedMotion;
   const [shown, setShown] = useState(0);
   const line = view?.line ?? "";
@@ -191,11 +168,6 @@ function DialoguePanel({ snap, runtime }: { snap: WorldSnapshot; runtime: WorldR
     const t = window.setInterval(() => setShown(n => (n >= line.length ? n : n + 2)), 16);
     return () => window.clearInterval(t);
   }, [line, still]);
-  const voice = view ? town(runtime)?.voiceOf(view.npc) : undefined;
-  useEffect(() => {
-    speak(line, voiceOn, voice);
-  }, [line, voiceOn, voice]);
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!view) return;
@@ -203,7 +175,6 @@ function DialoguePanel({ snap, runtime }: { snap: WorldSnapshot; runtime: WorldR
         if (!done) {
           e.preventDefault();
           setShown(line.length);
-          window.speechSynthesis?.cancel();
         }
         return;
       }
@@ -219,15 +190,6 @@ function DialoguePanel({ snap, runtime }: { snap: WorldSnapshot; runtime: WorldR
     return () => window.removeEventListener("keydown", key);
   }, [view, done, line, runtime]);
   if (!view) return null;
-  const toggleVoice = () => {
-    const next = !voiceOn;
-    setVoiceOn(next);
-    try {
-      localStorage.setItem(VOICE_KEY, next ? "on" : "off");
-    } catch {
-      /* Only this visit. */
-    }
-  };
   return (
     <div className="owp-talk-wrap">
       <LiquidGlassSurface as="section" preset="frosted" tint="smoked" className="owp-talk" role="dialog" aria-label={`Conversation with ${view.name}`}>
@@ -236,9 +198,6 @@ function DialoguePanel({ snap, runtime }: { snap: WorldSnapshot; runtime: WorldR
             <h2>{view.name}</h2>
             <p className="owp-kicker">{view.role}</p>
           </div>
-          <GlassButton size="icon" variant="smoked" aria-pressed={voiceOn} aria-label={voiceOn ? "Voice on (your browser's speech). Turn off" : "Voice off. Speak the lines aloud with your browser's speech"} title={voiceOn ? "Voice on" : "Voice off"} onClick={toggleVoice}>
-            {voiceOn ? <Volume2 size={17} /> : <VolumeX size={17} />}
-          </GlassButton>
           <GlassButton size="icon" variant="smoked" aria-label="Leave the conversation (Esc)" title="Leave (Esc)" onClick={() => runtime.closePanel()}><X size={17} /></GlassButton>
         </header>
         <p className="owp-line" aria-live="polite" aria-label={line}>

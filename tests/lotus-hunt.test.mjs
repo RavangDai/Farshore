@@ -1,9 +1,10 @@
 import test from "node:test";
+import { RIVAL } from "../src/lib/lore/names.ts";
 import assert from "node:assert/strict";
 import { newAdventure, lotusTickInPlace, lotusCheckInPlace, LOTUS_CLASSIC } from "../src/lib/encounters/odyssey-games.ts";
-import { safeDistances, cell, WAIT } from "../src/lib/ai/lotus-agent.ts";
+import { safeDistances, cell, WAIT, rivalAction, ACTION_DELTAS } from "../src/lib/ai/lotus-agent.ts";
 import { standardPlan } from "../src/lib/arcade/arcade.ts";
-import { newHunt, huntTick, huntAwaitingDecision, possess, cycleHunter, canStepTo, inLantern, HUNT, toggleThird, summonSpot, leapLive, tryLeap, cornered, bestLanding, pickAction, describeHunt, trySprint, nearestHunterSteps, sailorSpot } from "../src/lib/encounters/lotus-hunt.ts";
+import { newHunt, huntTick, huntAwaitingDecision, possess, cycleHunter, canStepTo, inLantern, HUNT, toggleThird, summonSpot, leapLive, tryLeap, cornered, bestLanding, describeHunt, trySprint, nearestHunterSteps, sailorSpot } from "../src/lib/encounters/lotus-hunt.ts";
 import { pathDistances } from "../src/lib/encounters/lotus-layouts.ts";
 
 const plan = standardPlan("lotus");
@@ -347,20 +348,32 @@ test("a replacement sailor keeps clear of the ship, the lantern light, Odysseus,
 });
 
 // ---------------------------------------------------------------- Task 5 --
-// Soft tie-breaks for the policy, and the result copy.
+// The rival's own move choice (no model), and the result copy.
 
-test("pickAction keeps a clear favourite and shares a close call", () => {
-  for (let r = 0; r < 1; r += 0.1) assert.equal(pickAction([5, 0, 0, 0, 0], () => r), 0);
-  const seen = new Set(Array.from({ length: 50 }, (_, i) => pickAction([2, 2, -5, -5, -5], () => i / 50)));
-  assert.deepEqual([...seen].sort(), [0, 1]);
-  assert.equal(pickAction([2, 1.9, 0, 0, 0], () => 0.99), 1);
+test("rivalAction follows the safe route, breaks ties between equally safe steps, and plays a whole hunt", () => {
+  const h = hunt("normal");
+  const s = h.board, safe = safeDistances(s), here = safe[cell(s.player)];
+  for (let r = 0; r < 1; r += 0.1) {
+    const a = rivalAction(s, () => r);
+    assert.ok(a >= 0 && a <= 4);
+    if (here > 0) {
+      const [dx, dy] = ACTION_DELTAS[a];
+      assert.equal(safe[cell({ x: s.player.x + dx, y: s.player.y + dy })], here - 1, "a safe-route step");
+    }
+  }
+  // A hunt with nobody at the keys ends, and the rival brings sailors home.
+  const solo = hunt("normal");
+  let n = 0;
+  while (!solo.result && n++ < 200_000) huntTick(solo, null, huntAwaitingDecision(solo) ? rivalAction(solo.board, () => 0.5) : null);
+  assert.ok(solo.result, "the hunt ended");
+  assert.ok(solo.result.rescued > 0, "the rival rescued someone");
 });
 
 test("describeHunt names the outcome from the hunters' side", () => {
   const base = { ms: 50000, rescued: 1, catches: 3, leaps: 2, sprints: 3, thirdMs: 20000 };
-  assert.equal(describeHunt({ ...base, winner: "hunters", reason: "caught" }).headline, "You caught Odysseus");
+  assert.equal(describeHunt({ ...base, winner: "hunters", reason: "caught" }).headline, `You caught ${RIVAL.first}`);
   assert.match(describeHunt({ ...base, winner: "odysseus", reason: "timeout", rescued: 4, catches: 1 }).why, /4 of 6 sailors aboard, 1 of 3 catches/);
   assert.match(describeHunt({ ...base, winner: "odysseus", reason: "rescued", rescued: 6, catches: 1 }).why, /All 6 sailors came aboard despite 1 catch\./);
   assert.equal(describeHunt({ ...base, winner: "draw", reason: "timeout", rescued: 1, catches: 1 }).headline, "The storm calls it a draw");
-  assert.equal(describeHunt({ ...base, winner: "odysseus", reason: "rescued" }).headline, "Odysseus escaped with the crew");
+  assert.equal(describeHunt({ ...base, winner: "odysseus", reason: "rescued" }).headline, `${RIVAL.first} escaped with the crew`);
 });

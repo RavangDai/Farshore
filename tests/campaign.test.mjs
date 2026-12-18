@@ -44,21 +44,23 @@ const PROLOGUE_RUN = [
 test("the registry: ten chapters in order, only the prologue playable, and the lint is clean", () => {
   assert.deepEqual(lintChapters(), []);
   assert.deepEqual(CHAPTERS.map(c => `${c.numeral}: ${c.title}`), [
-    "Prologue: Against the Tide",
-    "Chapter I: The Flowers of Oblivion",
-    "Chapter II: The Eye of Polyphemus",
-    "Chapter III: The Winds of Fate",
-    "Chapter IV: The Enchantress",
-    "Chapter V: Beyond the Living",
-    "Chapter VI: The Song of No Return",
-    "Chapter VII: Between Two Monsters",
-    "Chapter VIII: The Wrath of Poseidon",
-    "Epilogue: Home at Last",
+    "Prologue: The Shipwreck",
+    "Chapter I: The Hushbloom Garden",
+    "Chapter II: The Deepshepherd's Hollow",
+    "Chapter III: The Gale Reaches",
+    "Chapter IV: The Glass Conservatory",
+    "Chapter V: The Choir Narrows",
+    "Chapter VI: The Gullet Strait",
+    "Chapter VII: The Driftwreck Crossing",
+    "Chapter VIII: The Hall of Twelve Rings",
+    "Epilogue: Beyond the Veil",
   ]);
+  // Chapters I to VIII are the eight islands, in trial order.
+  assert.deepEqual(CHAPTERS.slice(1, 9).map(c => c.trial), ["lotus", "cyclops", "aeolus", "circe", "sirens", "scylla", "calypso", "bow"]);
   assert.deepEqual(CHAPTERS.filter(c => c.status === "playable").map(c => c.id), ["prologue"]);
   assert.equal(chapter("chapter-1").trial, "lotus");
   assert.equal(chapter("chapter-2").trial, "cyclops");
-  assert.equal(chapter("epilogue").region, "ithaca");
+  assert.equal(chapter("chapter-8").region, "ithaca", "Saltspire is the harbor town");
 });
 
 test("the lint rejects a chapter that would complete on a film or skip a stage", () => {
@@ -89,7 +91,7 @@ test("the director walks the prologue on gameplay events and completes it only a
     if (r.completed) {
       completed = r.completed;
       assert.ok(r.effects.some(x => x.kind === "chapter.complete" && x.next === "chapter-1"));
-      assert.ok(r.effects.some(x => x.kind === "title" && x.title === "The Flowers of Oblivion"));
+      assert.ok(r.effects.some(x => x.kind === "title" && x.title === "The Hushbloom Garden"));
       assert.ok(r.effects.some(x => x.kind === "save"));
     }
   }

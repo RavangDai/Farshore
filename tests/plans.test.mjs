@@ -7,7 +7,7 @@ import { adventureAction, newAdventure, tickAdventure } from "../src/lib/encount
 import { mythicAction, newMythic, tickMythic } from "../src/lib/encounters/mythic.ts";
 import { newCave } from "../src/lib/encounters/cave-runner.ts";
 
-// The model chooses one of two plans before every round. Each must change how
+// The game chooses one of two plans before every round. Each must change how
 // that encounter actually plays, never only its label.
 
 const ai = (planId, focus = "balanced") => ({ planId, focus, source: "ai" });
@@ -25,7 +25,7 @@ function runAdventure(id, difficulty, planId, ms, input = () => null) {
   return trace;
 }
 
-test("every encounter offers the model exactly two plans to choose from", () => {
+test("every encounter offers exactly two plans to choose from", () => {
   for (const t of trials) assert.equal(aiPlans(t.id).length, 2, t.id);
 });
 
@@ -50,8 +50,8 @@ test("Calypso: the storm watch strikes more often; landing prediction aims where
   assert.notDeepEqual(watch, predict);
 });
 
-test("Cyclops: the briefing plan picks the first section's doctrine in a live round", () => {
-  const [focused, sweep] = aiPlans("cyclops").map(plan => newCave("normal", ai(plan, "center"), false, 4242, { modelDecisions: true }));
+test("Cyclops: with section plans, the briefing plan picks the first section's doctrine", () => {
+  const [focused, sweep] = aiPlans("cyclops").map(plan => newCave("normal", ai(plan, "center"), false, 4242, { sectionPlans: true }));
   assert.deepEqual([focused.doctrine, sweep.doctrine], ["hunt", "cutoff"]);
   assert.notEqual(focused.ai.algorithm, sweep.ai.algorithm);
 });

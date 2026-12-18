@@ -12,6 +12,7 @@
 
 import type { Difficulty, TrialId } from "../arcade/arcade.ts";
 import { straitTuning } from "./scylla-boss.ts";
+import { HERO } from "../lore/names.ts";
 
 export type Stage = 1 | 2 | 3;
 /** A tuning's value in stages 1-3. */
@@ -70,9 +71,9 @@ export type TrialProgression = {
 /* ----------------------------------------------------------- the tables */
 
 /**
- * The campaign garden (2026-12-01 rebalance: Odysseus steps every 170 ms, and
+ * The campaign garden (2026-12-01 rebalance: the player steps every 170 ms, and
  * the old 600 ms Hard wardens could never catch a player who kept moving).
- * The Rescue Race, the Lotus Hunt and PPO training keep `LOTUS_TRAINED`.
+ * The Rescue Race and the Warden Hunt keep `LOTUS_TRAINED`.
  */
 export const LOTUS = {
   /** Between warden steps, ms. */
@@ -86,11 +87,11 @@ export const LOTUS = {
   /**
    * How long a moly flower wards you, ms. Short on purpose: a garden takes a
    * direct player 15-20 s, and the old 14/10/7 s ward covered most of it, so
-   * Odysseus could walk straight between the wardens (2026-12-02).
+   * the player could walk straight between the wardens (2026-12-02).
    */
   molyMs: [[6000, 5000, 4000], [4000, 3500, 3000], [3000, 2500, 2000]] as ByTier,
 };
-/** The garden the PPO rival was trained and evaluated in. Never ramped. */
+/** The exhibition garden (the Rescue Race and the Warden Hunt): fixed pace and range. Never ramped. */
 export const LOTUS_TRAINED = { guardStepMs: [1050, 780, 600], chaseRange: [0, 7, 7], molyMs: 14000 } as const;
 
 export const CAVE = {
@@ -165,20 +166,20 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     stages: ["The first sailor", "The second sailor", "The last sailor"],
     announce: ["The wardens quicken. They have seen the ship.", "The last sailor. The wardens hunt in earnest."],
     tunings: [
-      { key: "guardStepMs", label: "Warden step", unit: "ms", harder: "lower", table: LOTUS.guardStepMs, note: "Time between a warden's steps: lower is faster. Odysseus steps every 170 ms.", limit: 230 },
+      { key: "guardStepMs", label: "Warden step", unit: "ms", harder: "lower", table: LOTUS.guardStepMs, note: `Time between a warden's steps: lower is faster. ${HERO.first} steps every 170 ms.`, limit: 230 },
       { key: "chaseRange", label: "Chase range", unit: "steps", harder: "higher", table: LOTUS.chaseRange, note: "How near, walking the paths, you must come before a warden gives chase. Hedges block its senses.", limit: 14, integer: true },
       { key: "wardens", label: "Wardens", unit: "", harder: "higher", table: LOTUS.wardens, note: "Wardens in the garden. A third rises from the far ruins on Medium's last sailor.", limit: 3, integer: true },
       { key: "memorySteps", label: "Chase memory", unit: "steps", harder: "higher", table: LOTUS.memorySteps, note: "How many steps a warden keeps hunting after you slip out of range.", limit: 12, integer: true },
-      { key: "molyMs", label: "Moly ward", unit: "ms", harder: "lower", table: LOTUS.molyMs, note: "How long a moly flower keeps the wardens off you: enough to slip past one warden, not to walk through the garden.", limit: 1500 },
+      { key: "molyMs", label: "Wakeroot ward", unit: "ms", harder: "lower", table: LOTUS.molyMs, note: "How long a wakeroot flower keeps the wardens off you: enough to slip past one warden, not to walk through the garden.", limit: 1500 },
     ],
   },
   cyclops: {
     trial: "cyclops",
     driver: "Distance to daylight",
     stages: ["The narrow passage", "The collapsing hall", "The run to daylight"],
-    announce: ["The hall is collapsing. Polyphemus throws faster.", "Daylight ahead. He throws everything he has."],
+    announce: ["The hall is collapsing. Gorrath throws faster.", "Daylight ahead. He throws everything he has."],
     tunings: [
-      { key: "throwEveryMs", label: "Between attacks", unit: "ms", harder: "lower", table: CAVE.throwEveryMs, note: "Polyphemus' pause between attacks. Every attack keeps its full warning.", limit: 1500 },
+      { key: "throwEveryMs", label: "Between attacks", unit: "ms", harder: "lower", table: CAVE.throwEveryMs, note: "Gorrath's pause between attacks. Every attack keeps its full warning.", limit: 1500 },
       { key: "spacingM", label: "Hazard spacing", unit: "m", harder: "lower", table: CAVE.spacingM, note: "Metres between hazard waves. Spacing is in metres, so a faster run keeps the same reaction distance.", limit: 25 },
     ],
   },
@@ -193,7 +194,7 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
       { key: "gateEveryMs", label: "Between gates", unit: "ms", harder: "lower", table: AEOLUS.gateEveryMs, note: "Time between one gate and the next, at half sail.", limit: 2200 },
       { key: "swingPx", label: "Opening swing", unit: "px", harder: "higher", table: AEOLUS.swingPx, note: "How far openings swing from mid-channel; no gate moves more than 54 px from the last.", limit: 105 },
       { key: "windPush", label: "Steady wind", unit: "", harder: "higher", table: AEOLUS.windPush, note: "The blue current's push across the channel.", limit: 40 },
-      { key: "crossEveryMs", label: "Between crosswinds", unit: "ms", harder: "lower", table: AEOLUS.crossEveryMs, note: "Time between Aeolus's purple crosswinds. Each shimmers on the water 1.3 s before it blows.", limit: 4000 },
+      { key: "crossEveryMs", label: "Between crosswinds", unit: "ms", harder: "lower", table: AEOLUS.crossEveryMs, note: "Time between Saevra's purple crosswinds. Each shimmers on the water 1.3 s before it blows.", limit: 4000 },
       { key: "crossPush", label: "Crosswind force", unit: "", harder: "higher", table: AEOLUS.crossPush, note: "How hard a crosswind shoves the ship; the helm answers with 1000, and a reefed sail feels 60% of it.", limit: 380 },
     ],
   },
@@ -201,17 +202,17 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     trial: "circe",
     driver: "Time on the clock",
     stages: ["The first brew", "The thickening spell", "The final curse"],
-    announce: ["The spell thickens. Potions fall faster.", "The final curse. Circe brews as fast as she can."],
+    announce: ["The spell thickens. Potions fall faster.", "The final curse. Vessaline brews as fast as she can."],
     tunings: [
       { key: "yourDropMs", label: "Your time to place", unit: "ms", harder: "lower", table: CIRCE.yourDropMs, note: "How long you have to place a potion before it drops where it is.", limit: 3000 },
-      { key: "herDropMs", label: "Circe's pace", unit: "ms", harder: "lower", table: CIRCE.herDropMs, note: "Time between Circe's potions.", limit: 3200 },
+      { key: "herDropMs", label: "Vessaline's pace", unit: "ms", harder: "lower", table: CIRCE.herDropMs, note: "Time between Vessaline's potions.", limit: 3200 },
     ],
   },
   sirens: {
     trial: "sirens",
     driver: "Verses of the song",
     stages: ["The opening verses", "The middle verses", "The last verses"],
-    announce: ["The song swells. Listen for the off-beats.", "The last verses. The Sirens sing their hardest."],
+    announce: ["The song swells. Listen for the off-beats.", "The last verses. The Choir sings its hardest."],
     tunings: [
       { key: "pickups", label: "Off-beat pickups", unit: "", harder: "higher", table: SIRENS.pickups, note: "1: extra notes on the off-beat before a strong beat.", limit: 1, integer: true },
       { key: "runs", label: "Eighth-note runs", unit: "", harder: "higher", table: SIRENS.runs, note: "0: none. 1: every other bar. 2: every bar.", limit: 2, integer: true },
@@ -223,11 +224,11 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     trial: "scylla",
     driver: "Escape from the strait",
     stages: ["Phase 1: single strikes", "Phase 2: faster heads", "Phase 3: all six heads"],
-    announce: ["Scylla strikes faster, from every side.", "All six heads. Charybdis roars."],
+    announce: ["Vhorrak strikes faster, from every side.", "All six tendrils. The Gullet roars."],
     tunings: [
       { key: "warnMs", label: "Warning before a strike", unit: "ms", harder: "lower", table: SCYLLA_VIEW.warnMs, note: "The rear and glow before a head strikes.", limit: 650 },
       { key: "restMs", label: "Rest between attacks", unit: "ms", harder: "lower", table: SCYLLA_VIEW.restMs, note: "From one attack's impact to the next warning.", limit: 520 },
-      { key: "pull", label: "Charybdis' pull", unit: "×", harder: "higher", table: SCYLLA_VIEW.pull, note: "The strength of the current toward her eye.", limit: 1.6 },
+      { key: "pull", label: "The Gullet's pull", unit: "×", harder: "higher", table: SCYLLA_VIEW.pull, note: "The strength of the current toward her eye.", limit: 1.6 },
     ],
   },
   calypso: {
@@ -248,7 +249,7 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
     announce: ["The draught rises through the hall.", "The last arrow. The hall holds its breath."],
     tunings: [
       { key: "windRange", label: "Widest draught", unit: "", harder: "higher", table: BOW_RAMP.windRange, note: "How strong the draught across the hall can be, either way.", limit: 160 },
-      { key: "rivalError", label: "Antinous' aim error", unit: "× opening", harder: "lower", table: BOW_RAMP.rivalError, note: "How far his hand can stray, as a share of an axe's opening: lower is steadier.", limit: 1.0 },
+      { key: "rivalError", label: "Corvane's aim error", unit: "× opening", harder: "lower", table: BOW_RAMP.rivalError, note: "How far his hand can stray, as a share of an axe's opening: lower is steadier.", limit: 1.0 },
     ],
   },
 };

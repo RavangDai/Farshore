@@ -180,8 +180,8 @@ export class BossEncounter {
 /** The prologue's guardian: the test bed for the framework (the Lotus Warden and the Cyclops follow it). */
 export const WARDEN_OF_THE_SHORE: BossDef = {
   id: "warden-of-the-shore",
-  name: "The Warden of the Shore",
-  title: "Keeper of the Lotus Road",
+  name: "The Thornwarden of the Shore",
+  title: "Keeper of the Hushbloom Road",
   maxHealth: 320,
   arena: { x: 22, z: 34, radius: 15 },
   phases: [

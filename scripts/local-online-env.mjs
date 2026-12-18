@@ -19,8 +19,7 @@ export function prepareLocalEnvironment() {
     }
   }
   const local = { ...current, ...readLocalEnvironment() };
-  local.FARSHORE_ENCRYPTION_KEY ||= randomBytes(32).toString("base64");
   local.BETTER_AUTH_SECRET ||= randomBytes(48).toString("base64");
-  fs.writeFileSync(".dev.vars", ["FARSHORE_ENCRYPTION_KEY", "BETTER_AUTH_SECRET"].map(key => `${key}=${JSON.stringify(local[key])}`).join("\n") + "\n", { mode: 0o600 });
+  fs.writeFileSync(".dev.vars", ["BETTER_AUTH_SECRET"].map(key => `${key}=${JSON.stringify(local[key])}`).join("\n") + "\n", { mode: 0o600 });
   for (const [key, value] of Object.entries(local)) if (process.env[key] === undefined) process.env[key] = value;
 }

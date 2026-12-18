@@ -159,16 +159,16 @@ test("a stored economy is validated: unknown items dropped, counts clamped, dupl
 
 // ------------------------------------------------------------------ the ship
 
-test("the ship starts as The Odysseus; the brief's prices; one-time upgrades are never charged twice", () => {
+test("the ship starts as The Farshore; the brief's prices; one-time upgrades are never charged twice", () => {
   const s = freshShip();
   assert.equal(s.name, DEFAULT_SHIP_NAME);
-  assert.equal(DEFAULT_SHIP_NAME, "The Odysseus");
+  assert.equal(DEFAULT_SHIP_NAME, "The Farshore");
   const price = id => UPGRADES.find(u => u.id === id).price;
   assert.equal(price("hull-reinforcement"), 150);
   assert.equal(price("reinforced-mast"), 120);
   assert.equal(price("cargo-expansion"), 80);
   assert.equal(SAILS.athena.price, 100);
-  assert.deepEqual(["athena", "crimson", "poseidon"].map(id => SAILS[id].name), ["Athena's Wisdom", "Crimson Odyssey", "Poseidon's Tide"]);
+  assert.deepEqual(["athena", "crimson", "poseidon"].map(id => SAILS[id].name), ["Watchful Gold", "Crimson Watch", "Deepwater Indigo"]);
 
   const hull = { kind: "upgrade", id: "hull-reinforcement" };
   assert.deepEqual(choicePrice(s, hull), { price: 150, owned: false });
@@ -229,7 +229,7 @@ test("Nestor's first line and replies are as written, and each reply acts", () =
   const r = new DialogueRunner(NESTOR, ctx());
   const v = r.view();
   assert.equal(v.line, "The sea does not forgive an unprepared captain. Let me see your vessel.");
-  assert.deepEqual(v.replies.map(x => x.text.replace(/\.$/, "")), ["Inspect my ship", "What upgrades do you offer?", "Tell me about Ithaca", "Farewell"]);
+  assert.deepEqual(v.replies.map(x => x.text.replace(/\.$/, "")), ["Inspect my ship", "What upgrades do you offer?", "Tell me about Saltspire", "Farewell"]);
   const inspect = new DialogueRunner(NESTOR, ctx()).choose(v.replies[0].id);
   assert.ok(inspect.actions.some(a => a.do === "inspect-ship"));
   const upgrades = new DialogueRunner(NESTOR, ctx()).choose(v.replies[1].id);

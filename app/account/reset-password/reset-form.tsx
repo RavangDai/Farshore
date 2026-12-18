@@ -7,6 +7,7 @@ import { readGlassAppearance } from "../../../src/lib/glass/appearance";
 import { glassTier } from "../../../src/lib/glass/presets";
 import { readQualityChoice, readTransparencyChoice, reducesTransparency, resolveQuality } from "../../../src/lib/cinema/quality";
 import "../../../src/styles/liquid-glass.css";
+import { GAME } from "../../../src/lib/lore/names";
 
 export function PasswordReset() {
   const [password, setPassword] = useState(""), [shown, setShown] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [done, setDone] = useState(false), [touched, setTouched] = useState(false);
@@ -33,7 +34,7 @@ export function PasswordReset() {
     <section className="gl ga-card" data-lg="frosted" aria-labelledby="ga-reset-title">
       <GlassLayers preset="frosted" />
       <div className="ga-body">
-        <header className="ga-head"><CompassEmblem size={54} /><a className="ga-wordmark" href="/" style={{ textDecoration: "none" }}>FARSHORE</a><h2 id="ga-reset-title">Choose a new password</h2></header>
+        <header className="ga-head"><CompassEmblem size={54} /><a className="ga-wordmark" href="/" style={{ textDecoration: "none" }}>{GAME.title}</a><h2 id="ga-reset-title">Choose a new password</h2></header>
         {done ? <>
           <div className="gl-banner" data-tone="ok" role="status"><i className="gl-dot" aria-hidden="true" /><p>{message}</p></div>
           <GlassLink variant="primary" className="ga-submit" href="/">Return to your voyage</GlassLink>

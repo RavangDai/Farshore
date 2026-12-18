@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { VoyageAudio, musicMood } from "../src/lib/audio/voyage-audio.ts";
-import { LEVELS, duckGain } from "../src/lib/audio/mix.ts";
+import { LEVELS } from "../src/lib/audio/mix.ts";
 
 class Param {
   value = 0;
@@ -64,7 +64,7 @@ class Context {
   async close() { this.state = "closed"; }
 }
 
-const defaults = { enabled: true, music: .35, effects: .55, ducked: false, quiet: false, mood: "title" };
+const defaults = { enabled: true, music: .35, effects: .55, quiet: false, mood: "title" };
 
 test("music follows the current screen, encounter and ending", () => {
   assert.equal(musicMood("title", "scylla", true, false), "title");
@@ -76,7 +76,7 @@ test("music follows the current screen, encounter and ending", () => {
   assert.equal(musicMood("play", "ithaca", true, true), "home");
 });
 
-test("audio waits for player interaction, respects separate volumes, ducks, and stays silent while recording", async (t) => {
+test("audio waits for player interaction, respects separate volumes, and stays silent while quiet", async (t) => {
   t.mock.method(globalThis, "setInterval", () => 1);
   t.mock.method(globalThis, "clearInterval", () => {});
   const original = globalThis.AudioContext;
@@ -96,10 +96,6 @@ test("audio waits for player interaction, respects separate volumes, ducks, and 
   assert.equal(music.gain.value, .35 * LEVELS.ref.score);
   assert.equal(effects.gain.value, .55 * LEVELS.ref.effects);
 
-  audio.update({ ...defaults, ducked: true });
-  assert.ok(ctx.gains.some(g => Math.abs(g.gain.value - duckGain(LEVELS.duck.score)) < 1e-9), "spoken replies lower the score 15 dB");
-  assert.equal(music.gain.value, .35 * LEVELS.ref.score, "by ducking, not by moving the player's volume");
-  assert.equal(effects.gain.value, .55 * LEVELS.ref.effects);
   audio.update({ ...defaults, music: 0 });
   const beforeCue = ctx.sources.length;
   audio.cue("send");
@@ -111,7 +107,7 @@ test("audio waits for player interaction, respects separate volumes, ducks, and 
   assert.equal(effects.gain.value, 0);
   const beforeSilence = ctx.sources.length;
   audio.cue("reply");
-  assert.equal(ctx.sources.length, beforeSilence, "no cues during dictation or hidden tabs");
+  assert.equal(ctx.sources.length, beforeSilence, "no cues while quiet or in a hidden tab");
   audio.update(defaults);
   assert.equal(ctx.state, "running");
   audio.update({ ...defaults, enabled: false });

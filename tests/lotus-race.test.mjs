@@ -1,14 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newAdventure, mazePath, LOTUS_CLASSIC } from "../src/lib/encounters/odyssey-games.ts";
-import { generateLotusLayout, validateLotusLayout, pathDistances, openTiles, LOTUS_SHOWCASE, EVAL_SEED_START, trainingLayout, seededRandom, freshLayout } from "../src/lib/encounters/lotus-layouts.ts";
+import { newAdventure, mazePath, lotusTickInPlace, LOTUS_CLASSIC } from "../src/lib/encounters/odyssey-games.ts";
+import { generateLotusLayout, validateLotusLayout, pathDistances, openTiles, LOTUS_SHOWCASE, seededRandom, freshLayout } from "../src/lib/encounters/lotus-layouts.ts";
 import { newRace, raceTick, aiAwaitingDecision, compareStandings, describeResult } from "../src/lib/encounters/lotus-race.ts";
-import { OBS_SIZE, observe, agentStep, astarAction, snapshot, stepReward, applyAgentAction, advanceTicks, MOVE_TICKS, TICK_MS, WAIT, liveLine } from "../src/lib/ai/lotus-agent.ts";
+import { astarAction, applyAgentAction, MOVE_TICKS, TICK_MS, WAIT } from "../src/lib/ai/lotus-agent.ts";
 import { standardPlan } from "../src/lib/arcade/arcade.ts";
 
 const plan = standardPlan("lotus");
 const undertow = { planId: "undertow", focus: "balanced", source: "ai" };
 const board = (layout = LOTUS_CLASSIC, difficulty = "hard", p = plan) => newAdventure("lotus", difficulty, p, false, 4200, { layout });
+/** One decision on a single board: act, then wait out the movement cooldown. */
+const stepBoard = (s, action) => { applyAgentAction(s, action); for (let k = 0; k < MOVE_TICKS && !s.done; k++) lotusTickInPlace(s, TICK_MS); };
 /** Runs one side of a race with the A* rescuer until `until` says stop. */
 function runRace(race, human, ai, limit = 30000) {
   for (let i = 0; i < limit && !race.result; i++) raceTick(race, human(race), aiAwaitingDecision(race) ? ai(race) : null);
@@ -32,19 +34,16 @@ test("the classic garden, the showcase garden and thousands of generated gardens
   }
 });
 
-test("gardens are reproducible by seed, and training never draws an evaluation or named garden", () => {
+test("gardens are reproducible by seed, and New Maze never repeats a named garden", () => {
   assert.deepEqual(generateLotusLayout(77), generateLotusLayout(77));
   assert.notDeepEqual(generateLotusLayout(77).maze, generateLotusLayout(78).maze);
   const random = seededRandom(5);
-  const evalMazes = new Set(Array.from({ length: 300 }, (_, i) => generateLotusLayout(EVAL_SEED_START + i).maze.join("")));
   for (let i = 0; i < 300; i++) {
-    const layout = trainingLayout(random);
-    assert.ok(Number(layout.id.split("-")[1]) < EVAL_SEED_START);
-    assert.ok(!evalMazes.has(layout.maze.join("")), "a training garden matched an evaluation garden");
+    const layout = freshLayout(random);
+    assert.deepEqual(validateLotusLayout(layout), []);
     assert.notEqual(layout.maze.join(""), LOTUS_CLASSIC.maze.join(""));
     assert.notEqual(layout.maze.join(""), LOTUS_SHOWCASE.maze.join(""));
   }
-  assert.deepEqual(validateLotusLayout(freshLayout(seededRandom(9))), []);
 });
 
 test("guarded gardens keep the same maze and crew but patrol the busiest escort tiles", async () => {
@@ -118,12 +117,12 @@ test("the rival chooses exactly once per movement opportunity, and the clock wai
   assert.equal(race.tick * TICK_MS, 1700);
 });
 
-test("a race board plays exactly like the training environment", () => {
-  // The rival's board in a race and a board stepped by agentStep reach the same state.
+test("a race board plays exactly like a single board", () => {
+  // The rival's board in a race and a board stepped on its own reach the same state.
   const race = newRace(LOTUS_SHOWCASE, "normal", undertow), solo = board(LOTUS_SHOWCASE, "normal", undertow);
   for (let step = 0; step < 120 && !race.result; step++) {
     const a = astarAction(solo);
-    agentStep(solo, a);
+    stepBoard(solo, a);
     for (let k = 0; k < MOVE_TICKS && !race.result; k++) raceTick(race, null, aiAwaitingDecision(race) ? a : null);
     if (!race.result) assert.deepEqual({ p: race.ai.player, g: race.ai.guardians, r: race.ai.rescued, h: race.ai.hits }, { p: solo.player, g: solo.guardians, r: solo.rescued, h: solo.hits }, `step ${step}`);
   }
@@ -209,82 +208,11 @@ test("restart gives a fresh race on the same garden; relics never count toward t
   assert.equal(compareStandings(r), "draw");
 });
 
-test("the observation has a fixed size, sees only what is on screen, and is deterministic", () => {
-  const s = board(LOTUS_SHOWCASE, "hard", undertow);
-  const o = observe(s);
-  assert.equal(o.length, OBS_SIZE);
-  assert.ok(o.every(Number.isFinite));
-  assert.deepEqual(observe(s), o);
-  // The internal bookkeeping a player cannot see (the patrol counter, the
-  // guardian camping timer, the seed) does not change what the rival sees.
-  const hidden = structuredClone(s);
-  hidden.patrol = 999; hidden.camp = 3; hidden.seed = 1; hidden.debug = { ...hidden.debug, decision: "x" }; hidden.rivalLine = "x";
-  assert.deepEqual(observe(hidden), o);
-});
-
-test("observation version 2 adds which way each guardian last stepped, and nothing else", async () => {
-  const { OBS_SIZES } = await import("../src/lib/ai/lotus-agent.ts");
-  const s = board(LOTUS_CLASSIC, "easy");
-  assert.equal(observe(s, 2).length, OBS_SIZES[2]);
-  assert.equal(OBS_SIZES[2], OBS_SIZE + 4);
-  assert.deepEqual(Array.from(observe(s, 2).slice(0, OBS_SIZE)), Array.from(observe(s, 1)), "version 2 starts with version 1 unchanged");
-  assert.deepEqual(Array.from(observe(s, 2).slice(OBS_SIZE)), [0, 0, 0, 0], "no movement seen before the first step");
-  advanceTicks(s, 110); // one guardian step on Easy (1050 ms)
-  const moved = Array.from(observe(s, 2).slice(OBS_SIZE));
-  for (let g = 0; g < 2; g++) {
-    assert.deepEqual(moved.slice(g * 2, g * 2 + 2), [Math.sign(s.guardians[g].x - s.lastGuardians[g].x), Math.sign(s.guardians[g].y - s.lastGuardians[g].y)]);
-  }
-  assert.ok(moved.some(v => v !== 0), "a patrolling guardian moved");
-  assert.throws(() => observe(s, 9), /Unknown observation version/);
-});
-
-test("observation version 3 adds danger and the safe route, and the guardian-aware baseline avoids the patrolled crossing", async () => {
-  const { OBS_SIZES, carefulAction } = await import("../src/lib/ai/lotus-agent.ts");
-  const s = board(LOTUS_SHOWCASE, "hard");
-  const v2 = observe(s, 2), v3 = observe(s, 3);
-  assert.equal(v3.length, OBS_SIZES[3]);
-  assert.deepEqual(Array.from(v3.slice(0, v2.length)), Array.from(v2), "version 3 starts with version 2 unchanged");
-  assert.ok(v3.every(Number.isFinite));
-  // On the showcase at Hard, plain A* walks into the patrol; the guardian-aware baseline gets everyone home.
-  const run = policy => { const b = board(LOTUS_SHOWCASE, "hard"); while (!b.done) agentStep(b, policy(b)); return b; };
+test("the guardian-aware rescuer avoids the patrolled crossing that plain A* walks into", async () => {
+  const { carefulAction } = await import("../src/lib/ai/lotus-agent.ts");
+  // On the showcase at Hard, plain A* walks into the patrol; the guardian-aware rescuer gets everyone home.
+  const run = policy => { const b = board(LOTUS_SHOWCASE, "hard"); while (!b.done) stepBoard(b, policy(b)); return b; };
   const blind = run(astarAction), careful = run(carefulAction);
   assert.equal(careful.won, true);
   assert.ok(careful.damageTaken < blind.damageTaken, `careful ${careful.damageTaken} hits, blind ${blind.damageTaken}`);
-  // Moly protection lifts the danger: no tile is marked while it lasts.
-  const safe = board(LOTUS_SHOWCASE, "hard");
-  safe.protection = 5000;
-  const marked = Array.from(observe(safe, 3).slice(v2.length + 2)).filter((_, k) => k % 3 === 0);
-  assert.deepEqual(marked, [0, 0, 0, 0]);
-});
-
-test("rewards favour delivering sailors over waiting or losing a sailor and fetching it again", () => {
-  const run = (policy, layout = LOTUS_CLASSIC, difficulty = "easy") => {
-    const s = board(layout, difficulty);
-    let total = 0, steps = 0;
-    while (!s.done && steps < 2000) { const b = snapshot(s); agentStep(s, policy(s, steps)); total += stepReward(b, s); steps++; }
-    return { total, s };
-  };
-  const deliver = run(astarAction), wait = run(() => WAIT);
-  assert.equal(deliver.s.rescued, 3);
-  assert.ok(deliver.total > 25, `delivering earns ${deliver.total}`);
-  assert.ok(wait.total < 0, `waiting earns ${wait.total}`);
-  // Farming: walk to a sailor, then walk back and forth beside it without delivering.
-  const farm = run((s, n) => (s.carrying ? (n % 2 ? 0 : 1) : astarAction(s)));
-  assert.ok(farm.total < deliver.total - 20, `farming earns ${farm.total}`);
-  // The shaping term is a potential difference, so a loop back to the same state nets nothing beyond the time cost.
-  const s = board(LOTUS_CLASSIC, "easy");
-  advanceTicks(s, 5);
-  const start = snapshot(s);
-  applyAgentAction(s, 3); advanceTicks(s, MOVE_TICKS);
-  const mid = snapshot(s), out = stepReward(start, s);
-  applyAgentAction(s, 2); advanceTicks(s, MOVE_TICKS);
-  const back = stepReward(mid, s);
-  assert.ok(Math.abs(out + back - (-0.02 - 0.01 * start.potential)) < 0.01, `round trip nets ${out + back}`);
-});
-
-test("the AI Live line reports the move, the escort and the crew", () => {
-  const s = board();
-  assert.equal(liveLine(s, null), "READY · Seeking crew · Crew aboard 0/3");
-  s.carrying = true; s.rescued = 1;
-  assert.equal(liveLine(s, 2), "LEFT · Escorting sailor · Crew aboard 1/3");
 });

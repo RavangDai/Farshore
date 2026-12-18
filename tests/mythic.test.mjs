@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { FIGURES } from "../src/lib/lore/names.ts";
 import { adaptivePlan, assistTrial, finishAttempt, newArcade, readArcade, standardPlan, trials as campaignTrials, unlocked } from "../src/lib/arcade/arcade.ts";
 import { BOW, archeryShot, bestAim, bowScoreShown, bowSway, columnHeight, draughtAllowance, dropPiece, mythicAction, mythicSummary, newMythic, potionChoice, resolveBoard, tickMythic } from "../src/lib/encounters/mythic.ts";
 import { GOOD_POINTS, PERFECT_POINTS, multiplierFor, rhythmTuning, sectionStart, songEnd } from "../src/lib/encounters/sirens-rhythm.ts";
@@ -54,7 +55,7 @@ test("moly match purifies swine and curses, gravity creates multi-chain clears",
 });
 test("Circe plays her own board; overflow decides the winner and curses remain bounded", () => {
   let s = newMythic("circe", "normal", adaptivePlan("circe"));
-  const board = structuredClone(s.rivalBoard), rivalNext = [...s.rivalNext]; s = advance(s, 5500); assert.notDeepEqual(s.rivalBoard, board); assert.match(s.rivalLine, /Circe/); assert.deepEqual(s.rivalPiece, rivalNext);
+  const board = structuredClone(s.rivalBoard), rivalNext = [...s.rivalNext]; s = advance(s, 5500); assert.notDeepEqual(s.rivalBoard, board); assert.match(s.rivalLine, new RegExp(FIGURES.alchemist)); assert.deepEqual(s.rivalPiece, rivalNext);
   const choice = potionChoice(s.rivalBoard, s.rivalPiece, s.rivalNext, true); assert.ok(choice.column >= 0 && choice.column <= 5);
   const lost = mythicAction({ ...s, board: Array(60).fill(5), column: 2 }, { type: "drop" }); assert.equal(lost.won, false); assert.equal(lost.done, true);
   const won = advance({ ...s, rivalBoard: Array(60).fill(5), rivalTimer: 5390 }, 50); assert.equal(won.won, true);
@@ -317,18 +318,18 @@ test("each turn plays out in order: your arrow lands, Antinous shoots, then fres
   const ideal = bestAim(s.wind, 0, s.difficulty);
   s = loose(s, { ...ideal, aim: ideal.aim + 1.2 });
   assert.equal(s.phase, "rival");
-  // The model picks from the game's measured menu; here it chooses the block shot.
+  // The game measured the menu; here the block shot is made its top option.
   const block = s.decision.menu.options.find(o => o.id.startsWith("block-"));
   assert.ok(block, "a line the lodged arrow would cut offers a block shot on medium");
-  s = mythicAction(s, { type: "choose", choice: { menuId: s.decision.menu.id, optionId: block.id, reason: "test", line: "", latencyMs: 1 } });
+  s.decision.menu.enginePick = block.id;
   const axe = Number(block.id.slice(6));
-  assert.match(s.rivalLine, new RegExp(`axe ${axe}`), "the narrowed axe is announced as soon as it is chosen");
   s = advance(s, BOW.flightMs + BOW.resultMs + BOW.rivalAimMs - 50);
   assert.equal(s.rivalShots.length, 0, "Antinous waits until your arrow has landed");
   // The tick that looses his arrow starts its flight, so 50 ms of it has already passed.
   s = advance(s, 100); assert.equal(s.rivalShots.length, 1); assert.equal(s.phase, "review"); assert.equal(s.blocked, axe);
   assert.ok(s.rivalShots[0] <= 6, "a block shot caps his own count");
-  assert.equal(s.ai.decisions.at(-1).chooser.by, "model");
+  assert.equal(s.ai.decisions.at(-1).chooser.by, "game");
+  assert.match(s.rivalLine, new RegExp(`ring ${axe}`), "the narrowed ring is named");
   s = advance(s, BOW.flightMs + BOW.resultMs - 100); assert.equal(s.phase, "review");
   s = advance(s, 100); assert.equal(s.phase, "player"); assert.equal(s.turn, 2);
   const wind = s.wind, blocked = s.blocked;

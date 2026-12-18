@@ -37,15 +37,15 @@ const profile = (title: string, controls: Control[], options: Omit<ControlProfil
   ({ title, ...options, controls: [...controls, pause, ...(full ? [fullscreen] : []), toggle] });
 
 export const profiles: Record<ProfileId, ControlProfile> = {
-  cyclops: profile("Cyclops’ Cave", [left("Shift left"), right("Shift right"),
+  cyclops: profile("Deepshepherd’s Hollow", [left("Shift left"), right("Shift right"),
     control("jump", "Leap", ["Space", "KeyW", "ArrowUp"], "b0", true),
     control("slide", "Slide", ["KeyS", "ArrowDown"], "b1", true)], { tone: "bronze", side: "left" }),
-  lotus: profile("Lotus-Eaters", move(), { tone: "lotus", side: "right" }),
-  aeolus: profile("Island of Aeolus", [up("Helm north"), down("Helm south"), control("sail", "Hold for full sail", ["Space"], "b0", true)], { side: "left" }),
-  circe: profile("Circe’s Palace", [left("Column left"), right("Column right"),
+  lotus: profile("Hushbloom Garden", move(), { tone: "lotus", side: "right" }),
+  aeolus: profile("Gale Reaches", [up("Helm north"), down("Helm south"), control("sail", "Hold for full sail", ["Space"], "b0", true)], { side: "left" }),
+  circe: profile("Glass Conservatory", [left("Column left"), right("Column right"),
     control("rotate", "Rotate potions", ["KeyW", "ArrowUp"], "b1", true),
     control("drop", "Drop potions", ["Space"], "b0", true)], { pointer: { label: "Select a column", kind: "click" }, side: "left" }),
-  sirens: profile("Sirens’ Passage", [
+  sirens: profile("Choir Narrows", [
     control("note1", "Red string", ["KeyA", "Digit1", "Numpad1"], "b2", true),
     control("note2", "Blue string", ["KeyS", "Digit2", "Numpad2"], "b0", true),
     control("note3", "Green string", ["KeyD", "Digit3", "Numpad3"], "b3", true),
@@ -53,21 +53,21 @@ export const profiles: Record<ProfileId, ControlProfile> = {
     control("timingEarlier", "Timing −10 ms", ["BracketLeft"], "b4"),
     control("timingLater", "Timing +10 ms", ["BracketRight"], "b5"),
   ], { pointer: { label: "Tap a string on the beat", kind: "click" }, side: "right" }, false),
-  scylla: profile("Scylla & Charybdis", [up("Raise shield"), down("Lower shield"),
+  scylla: profile("Gullet Strait", [up("Raise shield"), down("Lower shield"),
     control("row", "Hold to row", ["Space"], "b0", true)], { side: "right" }),
-  calypso: profile("Calypso’s Raft Escape", [up("Hop forward", ["Space"]), left("Hop left"), down("Hop back"), right("Hop right")], { side: "left" }),
-  bow: profile("Palace of Ithaca", [up("Aim high"), left("Aim left"), down("Aim low"), right("Aim right"),
+  calypso: profile("Driftwreck Crossing", [up("Hop forward", ["Space"]), left("Hop left"), down("Hop back"), right("Hop right")], { side: "left" }),
+  bow: profile("Hall of Twelve Rings", [up("Aim high"), left("Aim left"), down("Aim low"), right("Aim right"),
     control("draw", "Hold to draw · release to shoot", ["Space"], "b0", true),
     control("steady", "Hold for fine aim", ["ShiftLeft", "ShiftRight"], "b4")], { pointer: { label: "Aim · hold click to draw", kind: "aim" }, side: "left" }),
-  "blind-cave": profile("Blind Grid Tactics", [...move(), control("hide", "Hide beneath sheep", ["Space"], "b0", true)], { tone: "bronze", pointer: { label: "Select an adjacent tile", kind: "click" } }),
-  "lotus-race": profile("Lotus Rescue Race", move(), { tone: "lotus", side: "right" }),
-  "lotus-hunt": profile("Lotus Hunt", [...move(), control("swap", "Switch hunter", ["Tab", "KeyQ"], "b2", true),
+  "blind-cave": profile("Blind Grid Tactics", [...move(), control("hide", "Hide among the mossgoats", ["Space"], "b0", true)], { tone: "bronze", pointer: { label: "Select an adjacent tile", kind: "click" } }),
+  "lotus-race": profile("Rescue Race", move(), { tone: "lotus", side: "right" }),
+  "lotus-hunt": profile("Warden Hunt", [...move(), control("swap", "Switch hunter", ["Tab", "KeyQ"], "b2", true),
     control("third", "Summon / dismiss hunter", ["Space"], "b0", true),
     control("hunter1", "Select first hunter", ["Digit1", "Numpad1"]), control("hunter2", "Select second hunter", ["Digit2", "Numpad2"]),
     control("hunter3", "Select third hunter", ["Digit3", "Numpad3"])], { tone: "lotus", side: "right" }),
   // The open world (Farshore 2.0 Phase 3). The mouse turns the camera (pointer lock); F is the oil
   // lamp, so fullscreen is not bound here. Crouch toggles: holding Ctrl with W would close the tab.
-  "open-world": profile("The Living Odyssey", [up("Move forward"), left("Move left"), down("Move back"), right("Move right"),
+  "open-world": profile("The Open World", [up("Move forward"), left("Move left"), down("Move back"), right("Move right"),
     control("sprint", "Sprint", ["ShiftLeft", "ShiftRight"], "b10", true),
     control("jump", "Jump", ["Space"], "b0", true),
     control("crouch", "Crouch (toggle)", ["KeyC", "ControlLeft"], "b1"),
@@ -75,10 +75,10 @@ export const profiles: Record<ProfileId, ControlProfile> = {
     control("torch", "Lamp", ["KeyF"], "b3"),
     control("camera", "Camera view", ["KeyV"], "b11"),
     control("map", "Map", ["KeyM"], "b8"),
-    control("inventory", "Pack and drachmae", ["KeyI"], "b5")], { tone: "bronze", pointer: { label: "Look around", kind: "aim" }, side: "right" }, false),
-  // The Odyssey campaign: the open world's movement plus the sword and shield. With the pointer
+    control("inventory", "Pack and coin", ["KeyI"], "b5")], { tone: "bronze", pointer: { label: "Look around", kind: "aim" }, side: "right" }, false),
+  // The Journey campaign: the open world's movement plus the sword and shield. With the pointer
   // locked the left button strikes and the right button holds the shield; J, K and Q do the same.
-  odyssey: profile("The Odyssey", [up("Move forward"), left("Move left"), down("Move back"), right("Move right"),
+  odyssey: profile("The Journey", [up("Move forward"), left("Move left"), down("Move back"), right("Move right"),
     control("sprint", "Sprint", ["ShiftLeft", "ShiftRight"], "b10", true),
     control("jump", "Jump", ["Space"], "b0", true),
     control("interact", "Interact", ["KeyE"], "b2", true),

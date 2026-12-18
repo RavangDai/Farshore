@@ -1,4 +1,4 @@
-// Balance check for the Lotus Hunt: the shipped ONNX policy plays Odysseus, scripted bots play you.
+// Balance check for the Warden Hunt: the game's own rival rescuer (rivalAction) plays the rival, scripted bots play you.
 //
 //   node --experimental-strip-types scripts/hunt-balance.mjs [gamesPerGarden=3] [easy,normal,hard]
 //
@@ -11,21 +11,13 @@
 //   human+3 the same, with the third hunter summoned at the start (his leap live all hunt)
 // The bots know every path distance, so a real player usually does worse than `human`.
 // Rule values live in HUNT (src/lib/encounters/lotus-hunt.ts); edit them there and rerun.
-import { readFileSync } from "node:fs";
-import * as ort from "onnxruntime-web";
-import { HUNT, newHunt, huntTick, huntAwaitingDecision, pickAction, canStepTo, possess, toggleThird } from "../src/lib/encounters/lotus-hunt.ts";
-import { observe, cell, TICK_MS } from "../src/lib/ai/lotus-agent.ts";
+import { HUNT, newHunt, huntTick, huntAwaitingDecision, canStepTo, possess, toggleThird } from "../src/lib/encounters/lotus-hunt.ts";
+import { rivalAction, cell, TICK_MS } from "../src/lib/ai/lotus-agent.ts";
 import { LOTUS_CLASSIC, LOTUS_SHOWCASE, generateLotusLayout, pathDistances, seededRandom } from "../src/lib/encounters/lotus-layouts.ts";
 import { standardPlan } from "../src/lib/arcade/arcade.ts";
 
 const per = Number(process.argv[2] ?? 3);
 const difficulties = (process.argv[3] ?? "easy,normal,hard").split(",");
-const root = new URL("../", import.meta.url);
-const meta = JSON.parse(readFileSync(new URL("public/models/lotus/lotus-policy.json", root), "utf8"));
-ort.env.wasm.numThreads = 1;
-const session = await ort.InferenceSession.create(new Uint8Array(readFileSync(new URL("public/models/lotus/lotus-policy.onnx", root))), { executionProviders: ["wasm"] });
-const logits = async board => (await session.run({ [session.inputNames[0]]: new ort.Tensor("float32", observe(board, meta.obsVersion), [1, meta.obsSize]) }))[session.outputNames[0]].data;
-
 const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 const man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 /** One step for the possessed hunter toward `target` by path, inside the rules. */
@@ -62,7 +54,7 @@ const BOTS = {
 async function play(layout, difficulty, bot, third, seed) {
   const random = seededRandom(seed), h = newHunt(layout, difficulty, standardPlan("lotus"), seed), drive = BOTS[bot]();
   if (third) toggleThird(h);
-  while (!h.result) huntTick(h, drive(h), huntAwaitingDecision(h) ? pickAction(await logits(h.board), random) : null);
+  while (!h.result) huntTick(h, drive(h), huntAwaitingDecision(h) ? rivalAction(h.board, random) : null);
   return h.result;
 }
 
@@ -81,5 +73,5 @@ for (const difficulty of difficulties) {
     console.error(`${difficulty} ${bot}${third ? "+3" : ""} done`);
   }
 }
-console.log(`Lotus Hunt balance · ${meta.label} · hunter step ${JSON.stringify(HUNT.stepMs)} ms · crew ${HUNT.crew}`);
+console.log(`Warden Hunt balance · rival: rivalAction · hunter step ${JSON.stringify(HUNT.stepMs)} ms · crew ${HUNT.crew}`);
 console.table(rows);

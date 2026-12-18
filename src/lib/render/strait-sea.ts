@@ -92,7 +92,7 @@ float ridge(vec2 p) {
   return s / 0.875;
 }
 
-// --- Charybdis' current (world units / s): inward as the ship feels it, plus the swirl. ---
+// --- the Gullet's current (world units / s): inward as the ship feels it, plus the swirl. ---
 float currentMs(float metres) { return ${STRAIT.far.toFixed(3)} + ${STRAIT.near.toFixed(3)} * exp(-max(metres, 0.0) / ${STRAIT.reach.toFixed(3)}); }
 vec2 flowAt(vec2 w) {
   vec2 rel = w - uEye;
@@ -140,7 +140,7 @@ vec3 sky(float up) {
   return mix(horizon, zenith, smoothstep(0.0, 0.55, up)) * (1.0 + 1.6 * uFlash) + vec3(0.25, 0.2, 0.4) * uFlash;
 }
 
-// Scylla's crag: the same edge as cragEdge() in strait-world.ts.
+// Vhorrak's crag: the same edge as cragEdge() in strait-world.ts.
 float cragEdge(float y) {
   return 1050.0 + max(0.0, 560.0 - y) * 0.42 + max(0.0, 230.0 - y) * 0.9 + sin(y / 37.0) * 9.0 + sin(y / 17.0 + 1.3) * 5.0 + sin(y / 71.0 + 0.4) * 12.0;
 }
@@ -251,7 +251,7 @@ void main() {
   float funnelR = 190.0 * (0.9 + 0.15 * uStrength) * (1.0 + 0.1 * uDanger);
   float armsR = 640.0 * (0.85 + 0.15 * uStrength);
 
-  // ---- Height field: swell + advected chop + fine ripples + Charybdis' funnel ----
+  // ---- Height field: swell + advected chop + fine ripples + the Gullet's funnel ----
   vec3 sw = swell(w);
   float e = max(3.0, footprint * 1.2);
   // The chop varies across the sea, so no two stretches repeat.
@@ -301,7 +301,7 @@ void main() {
   float glint = pow(max(dot(refl, moon), 0.0), 140.0) * (0.7 + 2.5 * uFlash);
   col += vec3(0.75, 0.85, 0.9) * glint * sharp;
 
-  // ---- Charybdis ----
+  // ---- the Gullet ----
   float ang = atan(rel.y, rel.x);
   float lr = log(max(d, 6.0));
   float spin = uTime * (0.75 + 0.55 * uStrength + 0.7 * uDanger);
@@ -338,7 +338,7 @@ void main() {
   crestFoam *= (0.4 + 0.6 * zone) * sharp;
   col = mix(col, vec3(0.72, 0.92, 0.92), clamp(crestFoam * 0.7 + streaks * 0.4, 0.0, 1.0));
 
-  // ---- Surf at the foot of Scylla's crag and around the stacks before it ----
+  // ---- Surf at the foot of Vhorrak's crag and around the stacks before it ----
   float cliffDx = st.x - edge;
   float surfNoise = noise(vec2(st.y * 0.06, uTime * 0.9)) * 0.6 + noise(vec2(st.x * 0.05 + uTime * 0.4, st.y * 0.09)) * 0.4;
   float surge = 0.5 + 0.5 * sin(uTime * 1.7 + st.y * 0.035);

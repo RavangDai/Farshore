@@ -111,10 +111,10 @@ test("moly lasts less on harder tiers", () => {
 
 test("adaptive pressure quickens the campaign wardens, and practice ignores it", () => {
   const calm = createGame("lotus", "hard", standardPlan("lotus"), false, 4200);
-  const pressed = createGame("lotus", "hard", standardPlan("lotus"), false, 4200, false, false, { adapt: 1 });
+  const pressed = createGame("lotus", "hard", standardPlan("lotus"), false, 4200, false, { adapt: 1 });
   assert.ok(lotusGuardStepMs(pressed) < lotusGuardStepMs(calm));
   assert.ok(lotusGuardStepMs(pressed) >= 230, "Odysseus stays quicker than any warden");
-  const practice = createGame("lotus", "hard", standardPlan("lotus"), true, 4200, false, false, { adapt: 1 });
+  const practice = createGame("lotus", "hard", standardPlan("lotus"), true, 4200, false, { adapt: 1 });
   assert.equal(practice.adapt, undefined);
 });
 

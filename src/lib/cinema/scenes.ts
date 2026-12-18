@@ -6,6 +6,7 @@
 
 import type { SceneName } from "../audio/ambience.ts";
 import type { TrialId } from "../arcade/arcade.ts";
+import { TRIAL_LORE } from "../lore/names.ts";
 
 /** Interface accent for an environment (buttons, rules, focus). */
 export type SceneLook = { accent: string };
@@ -21,14 +22,14 @@ export type TrialCopy = {
 };
 
 export const TRIAL_COPY: Record<TrialId, TrialCopy> = {
-  lotus: { numeral: "I", short: "Lotus-Eaters", lines: ["Land of the", "Lotus-Eaters"], objective: "Bring three sailors home.", ambience: "garden" },
-  cyclops: { numeral: "II", short: "Cyclops’ Cave", lines: ["The Cyclops’", "Cave"], objective: "Outrun the blinded giant.", ambience: "cave" },
-  aeolus: { numeral: "III", short: "Aeolus", lines: ["Island of", "Aeolus"], objective: "Ride the unbound winds.", ambience: "gale" },
-  circe: { numeral: "IV", short: "Circe’s Palace", lines: ["Circe’s", "Palace"], objective: "Out-brew the enchantress.", ambience: "calm" },
-  sirens: { numeral: "V", short: "Sirens’ Passage", lines: ["The Sirens’", "Passage"], objective: "Keep the oars to the song.", ambience: "calm" },
-  scylla: { numeral: "VI", short: "Scylla & Charybdis", lines: ["Scylla &", "Charybdis"], objective: "Survive the strait.", ambience: "strait" },
-  calypso: { numeral: "VII", short: "Calypso’s Raft", lines: ["Calypso’s", "Raft"], objective: "Cross the storm on drifting timber.", ambience: "storm" },
-  bow: { numeral: "VIII", short: "Ithaca", lines: ["The Palace", "of Ithaca"], objective: "Send an arrow through twelve axes.", ambience: "hall" },
+  lotus: { numeral: "I", short: TRIAL_LORE.lotus.short, lines: ["The Hushbloom", "Garden"], objective: "Bring three sailors back to the ship.", ambience: "garden" },
+  cyclops: { numeral: "II", short: TRIAL_LORE.cyclops.short, lines: ["The Deepshepherd’s", "Hollow"], objective: "Outrun the waking giant.", ambience: "cave" },
+  aeolus: { numeral: "III", short: TRIAL_LORE.aeolus.short, lines: ["The Gale", "Reaches"], objective: "Ride the beacon line through the gale.", ambience: "gale" },
+  circe: { numeral: "IV", short: TRIAL_LORE.circe.short, lines: ["The Glass", "Conservatory"], objective: "Out-brew the alchemist.", ambience: "calm" },
+  sirens: { numeral: "V", short: TRIAL_LORE.sirens.short, lines: ["The Choir", "Narrows"], objective: "Answer the song, note for note.", ambience: "calm" },
+  scylla: { numeral: "VI", short: TRIAL_LORE.scylla.short, lines: ["The Gullet", "Strait"], objective: "Survive the strait.", ambience: "strait" },
+  calypso: { numeral: "VII", short: TRIAL_LORE.calypso.short, lines: ["The Driftwreck", "Crossing"], objective: "Cross the storm on drifting timber.", ambience: "storm" },
+  bow: { numeral: "VIII", short: TRIAL_LORE.bow.short, lines: ["The Hall of", "Twelve Rings"], objective: "Send an arrow through twelve rings.", ambience: "hall" },
 };
 
 export const TRIAL_LOOKS: Record<TrialId, SceneLook> = {

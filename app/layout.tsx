@@ -10,13 +10,13 @@ import "../src/styles/cinema-shell.css";
 import "../src/styles/glass.css";
 import "../src/styles/glass-settings.css";
 import "../src/styles/glass-auth.css";
-import "../src/styles/glass-key.css";
 import { deploymentMode } from "../server/lib/deployment";
+import { GAME, WORLD } from "../src/lib/lore/names";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "FARSHORE | Eight Trials. One Journey Home.",
-  description: "FARSHORE: a cinematic voyage through eight trials from Homer’s Odyssey, against trained and adaptive AI rivals. Rescue your crew, outwit the gods, and bring Odysseus home.",
+  title: GAME.full,
+  description: `${GAME.full}. Eight islands, eight trials, eight stones that hold ${WORLD.veil}. Rescue your crew, outwit adaptive rivals, and find the way beyond.`,
   robots: { index: false, follow: false },
   // Declared explicitly: without this the browser falls back to requesting
   // /favicon.ico, which this project does not ship, and logs a 404.

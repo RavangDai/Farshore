@@ -8,10 +8,8 @@ import { consumeLimit } from "../server/lib/rate-limit.ts";
 import { createAuth } from "../server/lib/auth.ts";
 import { createAuthApi } from "../server/auth-api.ts";
 import { accountsConfigured, authMethods } from "../server/lib/runtime-config.ts";
-import { readAiRow, safeSettings } from "../server/lib/ai-account.ts";
 import { newArcade } from "../src/lib/arcade/arcade.ts";
 import { defaultPreferences } from "../src/lib/online/online.ts";
-import { encryptSecret, decryptSecret } from "../server/lib/secrets.ts";
 import { RevisionConflict, RequestConflict } from "../server/progress-api.ts";
 
 let server, client, db, auth, googleAuth;
@@ -106,18 +104,6 @@ test("MongoDB rate limits hold under concurrent requests and expire by bucket", 
   assert.equal(results.filter(Boolean).length, 6);
   assert.equal(await consumeLimit(db, "test:limit", 6, 60, now + 60000), true);
 });
-test("encrypted AI rows remain private and public metadata never includes credentials", async () => {
-  const master = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
-  const key = "provider-key-only-for-this-test";
-  const encryptedKey = await encryptSecret(key, "alice", master);
-  await db.collection("aiSettings").insertOne({ userId: "alice", provider: "groq", model: "test-model", encryptedKey, keySuffix: key.slice(-4), enabled: true, updatedAt: new Date().toISOString() });
-  assert.equal(await readAiRow(db, "bob"), null);
-  const stored = await readAiRow(db, "alice");
-  assert.ok(!JSON.stringify(stored).includes(key));
-  assert.ok(!JSON.stringify(safeSettings(stored)).includes(encryptedKey));
-  assert.equal(await decryptSecret(stored.encryptedKey, "alice", master), key);
-  await assert.rejects(() => decryptSecret(stored.encryptedKey, "bob", master));
-});
 test("Better Auth verifies email, hashes passwords, validates sessions, and revokes logout", async () => {
   const email = "captain@example.test", password = "a-long-test-password-123";
   const signup = await request("sign-up/email", { name: "Captain", email, password, callbackURL: origin }, null, "192.0.2.10");
@@ -164,6 +150,11 @@ test("Better Auth reset links are single-use, change the password, and revoke ol
 test("Better Auth rejects cross-origin signup and rate-limits repeated sign-ins in MongoDB", async () => {
   const cross = new Request(origin + "/api/auth/sign-up/email", { method: "POST", headers: { origin: "https://attacker.test", "content-type": "application/json" }, body: JSON.stringify({ name: "Attacker", email: "attacker@example.test", password: "long-test-password" }) });
   assert.equal((await auth.handler(cross)).status, 403);
+  // The limiter counts in fixed one-minute buckets (server/lib/rate-limit.ts): six attempts that
+  // straddle a minute boundary split across two buckets and none is refused. Start the burst
+  // well inside a bucket so the sixth attempt always meets the fifth's count.
+  const into = Date.now() % 60000;
+  if (into > 45000) await new Promise(resolve => setTimeout(resolve, 60000 - into + 50));
   const results = [];
   for (let i = 0; i < 6; i++) results.push((await request("sign-in/email", { email: "missing@example.test", password: "wrong-long-password" }, null, "192.0.2.30")).status);
   assert.equal(results[5], 429);

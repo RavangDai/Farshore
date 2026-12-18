@@ -34,7 +34,7 @@ import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 export type CastView = {
   hero: { x: number; y: number; blink: boolean; carrying: boolean; hurt: number };
   wardens: { x: number; y: number }[];
-  /** Each warden's errand, as the campaign engine names it; or the trained garden's one label for all. */
+  /** Each warden's errand, as the campaign engine names it; or the race garden's one label for all. */
   wardenModes?: readonly string[];
   wardenLabel?: string;
   /** Milliseconds between a warden's steps. */
@@ -117,7 +117,7 @@ export class LotusCast {
       })
       .catch(error => {
         this.failed = true;
-        console.warn("The Lotus cast could not be loaded; the painted figures stand in.", error);
+        console.warn("The garden cast could not be loaded; the painted figures stand in.", error);
       });
   }
 

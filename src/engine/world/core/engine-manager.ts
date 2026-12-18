@@ -56,7 +56,8 @@ async function tryWebGPU(host: HTMLElement): Promise<EngineResult> {
 function makeWebGL2(host: HTMLElement): EngineResult {
   const canvas = makeCanvas(host);
   try {
-    const engine = new Engine(canvas, true, { stencil: true, powerPreference: "high-performance", preserveDrawingBuffer: false, premultipliedAlpha: false, failIfMajorPerformanceCaveat: false }, true);
+    // loseContextOnDispose releases the context when the world is left (Babylon keeps it alive by default).
+    const engine = new Engine(canvas, true, { stencil: true, powerPreference: "high-performance", preserveDrawingBuffer: false, premultipliedAlpha: false, failIfMajorPerformanceCaveat: false, loseContextOnDispose: true }, true);
     if (engine.webGLVersion < 2) {
       engine.dispose();
       throw new Error("Only WebGL 1 is available; the open world needs WebGL 2 or WebGPU.");

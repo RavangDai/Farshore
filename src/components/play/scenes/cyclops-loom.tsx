@@ -149,7 +149,7 @@ function drawLoom(f: SceneFrame, s: CaveState, fx: { particles: Particles; roar:
   c.fillStyle = "#ffe6ad";
   c.shadowColor = "#000";
   c.shadowBlur = 6;
-  c.fillText(winding ? "He raises a boulder" : "Polyphemus", box.x + 10, box.y + 8);
+  c.fillText(winding ? "He raises a boulder" : "Gorrath", box.x + 10, box.y + 8);
   c.textAlign = "right";
   c.fillText(`${Math.round(cy.gap)} m`, box.x + box.w - 10, box.y + 8);
   c.restore();

@@ -1,5 +1,7 @@
 # Farshore online verification
 
+> **Development record.** Written before 2026-12-17, when the game became *FARSHORE: Beyond the Veil* and every AI model was removed. Old names (Ithaca, Odysseus, the Oracle) and model features below are historical; the code now uses the names in `src/lib/lore/names.ts`.
+
 Verified locally on October 12, 2026, using Node 22.20.0 on Windows.
 
 | Check | Result |

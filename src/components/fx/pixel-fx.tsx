@@ -4,6 +4,7 @@
 // tabs, and with reduced motion it renders its final state at once.
 import { useEffect, useRef, useState } from "react";
 import { type AmbiencePreset, type Dissolve, PRESETS, moteAlpha, seeded, spawnMote, stepMote, typeSchedule, uncoverAt, type Mote } from "../../lib/render/pixel-fx";
+import { GAME } from "../../lib/lore/names";
 
 const INK: [number, number, number] = [4, 8, 15];
 /** CSS pixels per art pixel for the full-screen effects. */
@@ -129,7 +130,7 @@ export function WordmarkAssembly({ target, still = false, onDone }: { target: ()
     const o = off.getContext("2d")!;
     o.font = `${parseFloat(style.fontSize) / scale}px ${style.fontFamily}`;
     o.textBaseline = "middle"; o.fillStyle = "#fff";
-    o.fillText(el.textContent || "FARSHORE", 0, oh / 2);
+    o.fillText(el.textContent || GAME.title, 0, oh / 2);
     const data = o.getImageData(0, 0, ow, oh).data, rand = seeded(11);
     type P = { tx: number; ty: number; sx: number; sy: number; delay: number; color: string };
     const ps: P[] = [];

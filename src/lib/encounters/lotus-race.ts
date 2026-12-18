@@ -1,13 +1,14 @@
 import type { Difficulty, OpponentPlan } from "../arcade/arcade.ts";
 import { newAdventure, lotusMoveInPlace, lotusTickInPlace, type LotusLayout, type LotusState } from "./odyssey-games.ts";
 import { MOVE_TICKS, TICK_MS, applyAgentAction } from "../ai/lotus-agent.ts";
+import { RIVAL } from "../lore/names.ts";
 
 /**
- * The Lotus-Eaters Rescue Race: you and a trained rival rescue the crew from
+ * The Rescue Race in the Hushbloom Garden: you and Corvane rescue the crew from
  * two copies of the same garden, side by side.
  *
  * Each board is a full, independent Lotus state: its own guardians chase only
- * its own Odysseus, and a pickup, collision or rescue on one board never
+ * its own rescuer, and a pickup, collision or rescue on one board never
  * touches the other. Both boards advance on one shared clock in fixed 10 ms
  * ticks, so they have the same movement cadence, guardian rhythm and time
  * limit. The rival chooses once per movement opportunity (every MOVE_TICKS);
@@ -84,9 +85,10 @@ function finish(r: LotusRace, winner: RaceSide | "draw", reason: RaceResult["rea
 
 /**
  * Advances the race by one tick, in place. `humanMove` is the direction held
- * this tick, if any; it only moves Odysseus when his move is ready, exactly as
- * in solo play. `aiAction` must be given whenever `aiAwaitingDecision` is
- * true; the caller waits for the model rather than skipping its turn.
+ * this tick, if any; it only moves the player's rescuer when the move is ready,
+ * exactly as in solo play. `aiAction` must be given whenever
+ * `aiAwaitingDecision` is true; the caller supplies the rival's move rather
+ * than skipping his turn.
  */
 export function raceTick(r: LotusRace, humanMove: { dx: number; dy: number } | null, aiAction: number | null) {
   if (r.result) return;
@@ -118,11 +120,11 @@ export function raceTick(r: LotusRace, humanMove: { dx: number; dy: number } | n
 /** Plain-language result lines for the results screen. */
 export function describeResult(result: RaceResult) {
   const time = (ms: number | null) => (ms === null ? "—" : `${(ms / 1000).toFixed(1)} s`);
-  const headline = result.winner === "draw" ? "A dead heat" : result.winner === "human" ? "You win the race" : "The trained AI wins";
+  const headline = result.winner === "draw" ? "A dead heat" : result.winner === "human" ? "You win the race" : `${RIVAL.first} wins the race`;
   const why = result.reason === "finished"
-    ? result.winner === "draw" ? "Both crews came aboard on the same tick." : `${result.winner === "human" ? "You" : "The trained AI"} brought all three sailors aboard first.`
+    ? result.winner === "draw" ? "Both crews came aboard on the same tick." : `${result.winner === "human" ? "You" : RIVAL.first} brought all three sailors aboard first.`
     : result.reason === "decided"
-      ? `${result.human.out ? "You were" : "The trained AI was"} caught three times; the other side was already ahead.`
+      ? `${result.human.out ? "You were" : `${RIVAL.first} was`} caught three times; the other side was already ahead.`
       : result.winner === "draw"
         ? result.human.rescued === 0 ? "Time ran out with no sailors aboard on either side." : "Time ran out level, with the same count reached on the same tick."
         : `Time ran out. ${result.human.rescued === result.ai.rescued ? "Level on sailors; the first to reach that count wins." : "More sailors aboard wins."}`;

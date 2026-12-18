@@ -9,7 +9,7 @@
 // the loudness and the codecs are added by scripts/audio/master_score.py).
 //
 // Every cue is centred on D, so cues crossfade and the underscore and the
-// Divine Wrath overlay sit under any of them. Tempos and lengths come from
+// Sleeper's Wrath overlay sit under any of them. Tempos and lengths come from
 // src/lib/audio/score.ts, so the files always match the engine. A loop is
 // rendered three times and the middle pass kept: it starts with the first pass's
 // ringing tails, exactly as it will when it repeats, so it loops seamlessly.
@@ -236,22 +236,6 @@ const COMPOSE = {
     for (const bar of [7, 15]) for (const x of [p("A3"), p("C#4"), p("E4")]) { brass.n(bar * 4 + 2, 0.4, x, 96); brass.n(bar * 4 + 2.5, 0.4, x, 90); brass.n(bar * 4 + 3, 1, x, 104); }
     const cym = hits(track(I.kit, { vol: 80, human: 0 }), [0, 8], 4, [[0, KIT.crash, 86, 4]]);
     return { bed: [basses, strings, horns, choir], pulse: [celli, harp, hornTheme, oboe, violins, hornsB, trumpet], drive: [taiko, drum, timp, brass, cym] };
-  },
-
-  oracle(c) {
-    const H = harmony(["D5", "Bb/D", "Csus2/D", "D5", "Gm/D", "Bb/D", "Asus4/D", "D5"], 4);
-    const basses = track(I.basses, { vol: 92, pan: 76 });
-    for (const t of [0, 8, 16, 24]) { basses.n(t, 8.1, p("D2"), 64); basses.n(t, 8.1, p("A1"), 46); }
-    const choir = pad(track(I.choir, { vol: 90 }), H, { lo: 57, hi: 74, vel: 56, swell: [52, 98, 66] });
-    const oohs = pad(track(I.oohs, { vol: 80, pan: 70 }), H, { lo: 62, hi: 76, voices: 3, vel: 48, swell: [40, 84, 56], every: 2 });
-    const glass = pad(track(I.bowedGlass, { vol: 66, pan: 40 }), H, { lo: 74, hi: 86, voices: 2, vel: 42, every: 2, swell: [30, 80, 40] });
-    const bell = hits(track(I.bells, { vol: 70, pan: 30, human: 0 }), [0, 4], 4, [[0, p("D4"), 54, 6]]);
-    const celesta = hits(track(I.celesta, { vol: 62, pan: 88 }), [1, 3, 5, 7], 4, [[1, p("A5"), 40, 3], [2.5, p("E6"), 34, 3]]);
-    const timp = track(I.timpani, { vol: 84, pan: 64, human: 0.2 });
-    for (let b = 0; b < 32; b++) timp.n(b, 0.9, p("D2"), b % 4 === 0 ? 58 : 44);
-    const harp = arp(track(I.harp, { vol: 72, pan: 36 }), H, { lo: 74, pattern: [0, 2, 1, 3], step: 0.5, vel: 40, accent: 6, ring: 4 });
-    const trem = pad(track(I.violinsTrem, { vol: 62, pan: 52 }), H, { lo: 69, hi: 81, voices: 2, vel: 40, swell: [36, 78, 50] });
-    return { bed: [basses, choir, oohs, glass, bell, celesta], pulse: [timp, harp, trem] };
   },
 
   wrath(c) {
@@ -487,18 +471,6 @@ const STING = {
     const harp = track(I.harp, { vol: 76, pan: 36 }).n(6, 3, p("D2"), 60).n(6.05, 3, p("A2"), 54).n(6.1, 3, p("D3"), 50);
     const strings = track(I.strings, { vol: 82, pan: 50 }); for (const x of ["F3", "A3", "D4"]) strings.n(2, 4.5, p(x), 46); strings.n(5, 1.6, p("Bb3"), 40);
     return [low, horn, oohs, drum, harp, strings];
-  } },
-  prophecy: { bpm: 66, tail: 4, compose(c) {
-    const celesta = track(I.celesta, { vol: 86, pan: 80 }), harp = track(I.harp, { vol: 86, pan: 40 });
-    ["D5", "F#5", "A5", "D6", "E6", "F#6", "A6"].forEach((x, k) => { celesta.n(k * 0.22, 2, p(x), 60 + k * 3); harp.n(k * 0.22 + 0.05, 2.5, p(x) - 12, 56 + k * 3); });
-    const glass = track(I.bowedGlass, { vol: 76 }); for (const x of ["Bb4", "D5", "F5", "A5"]) glass.n(0, 2.2, p(x), 54); glass.ramp(0, 2, 30, 100).ramp(2, 2.4, 100, 20);
-    const choir = track(I.choir, { vol: 90 }); for (const x of ["Bb3", "D4", "F4", "A4"]) choir.n(0, 2.1, p(x), 60); choir.ramp(0, 2, 40, 100);
-    for (const x of ["D4", "F#4", "A4", "D5"]) choir.n(2, 4, p(x), 74);
-    const horns = track(I.horns, { vol: 96, pan: 46 }); for (const x of ["D4", "F#4", "A4"]) horns.n(2, 4, p(x), 74); horns.ramp(2, 3.5, 60, 104).ramp(3.5, 6, 104, 50);
-    const strings = track(I.strings, { vol: 92 }); for (const x of ["D3", "A3", "D4", "F#4", "A4"]) strings.n(2, 4, p(x), 70);
-    const bell = track(I.bells, { vol: 82, pan: 30 }).n(2, 4, p("D5"), 76);
-    const glock = track(I.glock, { vol: 60, pan: 90 }).n(2.02, 3, p("A6"), 56);
-    return [celesta, harp, glass, choir, horns, strings, bell, glock];
   } },
   unlock: { bpm: 120, tail: 3, compose(c) {
     const harp = track(I.harp, { vol: 92, pan: 40 }); let x = p("D3"); for (let k = 0; k < 21; k++) { harp.n(k / 21, 1.5, x, 60 + k * 2); x += [2, 2, 1, 2, 2, 2, 1][k % 7]; }

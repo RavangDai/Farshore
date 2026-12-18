@@ -1,41 +1,24 @@
 "use client";
 import gsap from "gsap";
-import { ChevronDown, CircleUser, FlaskConical, RefreshCw, Settings, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronDown, CircleUser, FlaskConical, Settings, Volume2, VolumeX, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type MouseEventHandler, type ReactNode, type RefObject } from "react";
 import { difficultyNames, type Difficulty } from "../../lib/arcade/arcade";
-import { Helmet, LaurelBranch, SigilGlyph } from "./icons";
+import { Helmet, LaurelBranch } from "./icons";
 import { uiSound } from "../../lib/audio/ui-bus";
 import { GlassLayers, GlassNavbar, WELL } from "../glass/liquid";
+import { GAME } from "../../lib/lore/names";
 
 // A long frame (a world compiling, a voice decoding) should let a reveal finish, not crawl through it.
 if (typeof window !== "undefined") gsap.ticker.lagSmoothing(0);
-
-export type SigilState = "online" | "offline" | "thinking" | "rival" | "trained";
-
-/**
- * The Oracle's sigil: one small mark for the AI's real state. Connected and
- * idle, unavailable, writing something right now, or (in play) a rival acting.
- * The words beside it say which model, never what it is "thinking".
- */
-export function OracleSigil({ state, label, detail, onClick, compact = false }: { state: SigilState; label: string; detail?: string; onClick?: () => void; compact?: boolean }) {
-  const body = <><SigilGlyph size={compact ? 22 : 24} />{!compact && <span className="cn-sigil-text"><b>{label}</b>{detail && <small>{detail}</small>}</span>}</>;
-  return <span className="cn-sigil-wrap" role="status" aria-live="polite">
-    {onClick
-      ? <button type="button" className="cn-sigil" data-state={state} data-compact={compact || undefined} onClick={onClick} aria-label={`${label}${detail ? `. ${detail}` : ""}`} data-tip={compact ? label : undefined}>{body}</button>
-      : <span className="cn-sigil" data-state={state} data-compact={compact || undefined} aria-label={`${label}${detail ? `. ${detail}` : ""}`}>{body}</span>}
-  </span>;
-}
 
 export function IconButton({ label, onClick, children, pressed }: { label: string; onClick: () => void; children: ReactNode; pressed?: boolean }) {
   return <button type="button" className="cn-icon-btn" onClick={onClick} aria-label={label} data-tip={label} aria-pressed={pressed}>{children}</button>;
 }
 
-/** The corner cluster every menu screen shares: sound, AI Lab, account, settings, and the Oracle. */
-export function CornerIcons({ sound, onSound, onLab, account, onSettings, sigil }: { sound: boolean; onSound: () => void; onLab?: () => void; account?: { name: string | null; label: string; open: () => void }; onSettings: () => void; sigil: ReactNode }) {
-  return <GlassNavbar label="Oracle, sound, AI Lab, account and settings" className="cn-corner">
-    {sigil}
-    <span className="cn-corner-rule" aria-hidden="true" />
+/** The corner cluster every menu screen shares: sound, AI Lab, account and settings. */
+export function CornerIcons({ sound, onSound, onLab, account, onSettings }: { sound: boolean; onSound: () => void; onLab?: () => void; account?: { name: string | null; label: string; open: () => void }; onSettings: () => void }) {
+  return <GlassNavbar label="Sound, AI Lab, account and settings" className="cn-corner">
     <IconButton label={sound ? "Mute music and sounds" : "Turn on music and sounds"} pressed={sound} onClick={onSound}>{sound ? <Volume2 size={20} strokeWidth={1.4} /> : <VolumeX size={20} strokeWidth={1.4} />}</IconButton>
     {onLab && <IconButton label="AI Lab" onClick={onLab}><FlaskConical size={19} strokeWidth={1.4} /></IconButton>}
     {account && <IconButton label={account.name ? `${account.name} · ${account.label}` : "Sign in to save online"} onClick={account.open}><CircleUser size={20} strokeWidth={1.4} /></IconButton>}
@@ -127,15 +110,10 @@ export function Subtitle({ speaker, text, action, notice }: { speaker: string; t
   </motion.p>}</AnimatePresence></div>;
 }
 
-/** The button beside a failed AI call's message that sends the same request again. */
-export function RetryCall({ onClick, label }: { onClick: () => void; label: string }) {
-  return <button type="button" className="cn-retry" onClick={onClick} aria-label={label}><RefreshCw size={14} strokeWidth={1.6} aria-hidden="true" /><span>Try again</span></button>;
-}
-
 /** The wordmark in a screen's corner; returns to the main menu. */
 export function Wordmark({ onClick, back }: { onClick: () => void; back?: boolean }) {
   return <button type="button" className="cn-wordmark" onClick={onClick} aria-label={back ? "Back" : "Main menu"}>
     {back && <><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M21 7H2M7 1L1 7l6 6" /></svg><i aria-hidden="true" /></>}
-    <span>Farshore</span>
+    <span>{GAME.name}</span>
   </button>;
 }

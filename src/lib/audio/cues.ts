@@ -14,9 +14,8 @@ import type { SoundName } from "./sounds.ts";
 /** `distance` runs from 0 (beside you) to 1 (far off): farther is quieter, darker and wetter. */
 export type Cue = { sound: SoundName; pan?: number; gain?: number; rate?: number; delay?: number; distance?: number };
 /**
- * `lead` is set only where a rival really keeps score against the player (Circe's
- * brew duel, Antinous at the bow, the trained rival in the Lotus race), so the
- * Oracle never announces a lead that does not exist. `peril` (0..1) is how
+ * `lead` is set only where a rival really keeps score against the player (the
+ * brew duel, the rings contest, the rival in the garden race). `peril` (0..1) is how
  * close the round is to being lost, from the rules that would lose it.
  */
 export type AudioFrame = {

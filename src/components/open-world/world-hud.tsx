@@ -12,6 +12,7 @@ import { keysFor } from "../../systems/input/bindings";
 import { profiles, type Action } from "../../systems/input/profiles";
 import { useBindings } from "../../systems/input/use-input";
 import { Keycap } from "../hud/keycap";
+import { GAME } from "../../lib/lore/names";
 
 /** The key bound to an open-world action (the player's own binding first). */
 export function ActionKey({ input, action, small }: { input?: InputManager; action: Action; small?: boolean }) {
@@ -235,7 +236,7 @@ export function OpeningOverlay({ film, title, onSkip }: { film: NonNullable<Worl
       <i className="ow-film-bar" data-edge="top" aria-hidden="true" />
       <i className="ow-film-bar" data-edge="bottom" aria-hidden="true" />
       <div className="ow-film-title" data-show={film.title || undefined}>
-        <p className="ow-film-kicker">Farshore</p>
+        <p className="ow-film-kicker">{GAME.name}</p>
         <h1>{title}</h1>
         <p className="ow-film-line" data-show={!!film.line || undefined}>{film.line ?? " "}</p>
       </div>

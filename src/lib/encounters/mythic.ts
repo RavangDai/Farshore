@@ -1,8 +1,9 @@
 import { validPlan, type AttemptSummary, type Difficulty, type OpponentPlan, type TrialId, type LegacyTrialId } from "../arcade/arcade.ts";
-import { acceptChoice, settle, type ChoiceAction, type DecisionMenu, type PendingDecision } from "../arcade/decisions.ts";
+import { settle, type DecisionMenu, type PendingDecision } from "../arcade/decisions.ts";
 import { bowMenu, errorScale, intendedAim, intentOf, type BowPhysics } from "../ai/antinous.ts";
 import { BLOCK_SHOT_CAP } from "../ai/ithaca.ts";
 import { commitDecision, logEvent, newRuntime, recordOutcome, type AIRuntime, type Reading } from "../ai/types.ts";
+import { FIGURES, HERO, RIVAL } from "../lore/names.ts";
 import { BOW_RAMP, CIRCE, PROGRESSION, stageOfCount, stageOfShare, tuned } from "./progression.ts";
 import { newSong, songAction, songStatus, songTick, type SongState } from "./sirens-rhythm.ts";
 import { newStrait, straitAction, straitStatus, straitTick, type StraitState } from "./scylla-boss.ts";
@@ -15,7 +16,7 @@ type Base = { id: TrialId; difficulty: Difficulty; plan: OpponentPlan; practice:
 export type Point = { x: number; y: number };
 export type GridState = Base & { id: "cyclops"; player: Point; sheep: Point[]; walls: Point[]; noise: Point[]; heat: number[]; target: Point; turn: number; phase: "player" | "warning"; timer: number; evaded: boolean; stance: "sneak" | "dash"; hidden: boolean };
 export type Tile = 0 | 1 | 2 | 3 | 4 | 5;
-export const TILE_NAMES = ["Empty", "Wine", "Moly", "Swine", "Rune", "Curse"];
+export const TILE_NAMES = ["Empty", "Wine", "Wakeroot", "Husk", "Rune", "Curse"];
 export type PotionState = Base & { id: "circe"; board: Tile[]; rivalBoard: Tile[]; piece: Tile[]; rivalPiece: Tile[]; next: Tile[]; rivalNext: Tile[]; column: number; rivalColumn: number; rivalRotation: number; timer: number; rivalTimer: number; bank: number; turn: number; chains: number };
 /** A sight (`aim` sideways, `elevation` up, in sight units) and how far the string is drawn (`tension`, 0-100). */
 export type Aim = { aim: number; elevation: number; tension: number };
@@ -27,14 +28,12 @@ export type Shot = { aim: Aim; wind: number; rings: number; path: Point[]; block
  */
 export type BowState = Base & { id: "bow"; aim: Aim; wind: number; turn: number; phase: "player" | "rival" | "review"; timer: number; shot: Shot | null; blocked: number; rivalAim: Aim; shots: number[]; rivalShots: number[]; drawing: boolean; draw: number; pull: number; lastShot: Shot | null } & BowMind;
 /**
- * Antinous' mind: his explainable runtime, and the shot menu the game measured
- * for his next arrow with the model's pick once it arrives. `modelDecisions`
- * is set by a live round, where a pretrained model chooses; with it off (the
- * engine on its own, as in tests) the game's own top option plays on time.
+ * The rival archer's mind: his explainable runtime, and the shot menu the game
+ * measured for his next arrow. He plays its top option when his aim is set.
  */
-export type BowMind = { ai: AIRuntime; decision: PendingDecision | null; modelDecisions: boolean; counsel: number };
+export type BowMind = { ai: AIRuntime; decision: PendingDecision | null };
 export type MythicState = GridState | PotionState | SongState | StraitState | BowState;
-export type Action = { type: "move"; dx: number; dy: number } | { type: "stance"; stance: "sneak" | "dash" } | { type: "hide" } | { type: "column"; direction: number } | { type: "rotate" } | { type: "drop" } | { type: "note"; lane: number; at?: number } | { type: "guard"; lane: number } | { type: "guard-step"; dir: number } | { type: "row"; held: boolean } | { type: "aim"; field: "aim" | "elevation"; value: number } | { type: "sight"; aim: number; elevation: number } | { type: "draw"; held: boolean } | { type: "shoot" } | { type: "letdown" } | { type: "counsel" } | ChoiceAction;
+export type Action = { type: "move"; dx: number; dy: number } | { type: "stance"; stance: "sneak" | "dash" } | { type: "hide" } | { type: "column"; direction: number } | { type: "rotate" } | { type: "drop" } | { type: "note"; lane: number; at?: number } | { type: "guard"; lane: number } | { type: "guard-step"; dir: number } | { type: "row"; held: boolean } | { type: "aim"; field: "aim" | "elevation"; value: number } | { type: "sight"; aim: number; elevation: number } | { type: "draw"; held: boolean } | { type: "shoot" } | { type: "letdown" };
 function roll(s: Base) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 const covers = (t: Point, p: Point) => p.x >= t.x && p.x <= t.x + 1 && p.y >= t.y && p.y <= t.y + 1;
@@ -43,18 +42,18 @@ function end<T extends MythicState>(s: T, won: boolean, feedback: string): T { s
 function streak(s: Base, good: boolean) { s.combo = good ? s.combo + 1 : 0; s.bestCombo = Math.max(s.bestCombo, s.combo); }
 function clone<T extends MythicState>(s: T): T { return structuredClone(s); }
 
-export function newMythic(id: LegacyTrialId, difficulty: Difficulty, plan: OpponentPlan, practice = false, seed = 4200, options: { modelDecisions?: boolean; adapt?: number } = {}): MythicState {
+export function newMythic(id: LegacyTrialId, difficulty: Difficulty, plan: OpponentPlan, practice = false, seed = 4200, options: { adapt?: number } = {}): MythicState {
   if (!validPlan(id, plan) || !["easy", "normal", "hard"].includes(difficulty)) throw new Error("Unsupported trial rules");
   const b: Base = { id, difficulty, plan: { ...plan }, practice, seed, ...(options.adapt && !practice ? { adapt: Math.max(0, Math.min(1, options.adapt)) } : {}), elapsed: 0, done: false, won: false, feedback: "", rivalLine: "", score: 0, rivalScore: 0, hits: 0, successes: 0, misses: 0, combo: 0, bestCombo: 0 };
-  if (id === "cyclops") return { ...b, id, player: { x: 0, y: 7 }, sheep: [{ x: 1, y: 7 }, { x: 3, y: 5 }, { x: 5, y: 3 }, { x: 6, y: 7 }, { x: 4, y: 0 }], walls: [{ x: 2, y: 6 }, { x: 2, y: 5 }, { x: 4, y: 4 }, { x: 4, y: 3 }, { x: 1, y: 2 }, { x: 5, y: 1 }], noise: [], heat: Array(64).fill(0), target: { x: 3, y: 3 }, turn: 0, phase: "player", timer: 0, evaded: false, stance: "sneak", hidden: false, feedback: "Sneak toward either gold exit. Sheep conceal your footsteps.", rivalLine: "Nobody... where are you?" };
+  if (id === "cyclops") return { ...b, id, player: { x: 0, y: 7 }, sheep: [{ x: 1, y: 7 }, { x: 3, y: 5 }, { x: 5, y: 3 }, { x: 6, y: 7 }, { x: 4, y: 0 }], walls: [{ x: 2, y: 6 }, { x: 2, y: 5 }, { x: 4, y: 4 }, { x: 4, y: 3 }, { x: 1, y: 2 }, { x: 5, y: 1 }], noise: [], heat: Array(64).fill(0), target: { x: 3, y: 3 }, turn: 0, phase: "player", timer: 0, evaded: false, stance: "sneak", hidden: false, feedback: "Sneak toward either gold exit. Sheep conceal your footsteps.", rivalLine: `Little thief... where are you?` };
   if (id === "circe") {
-    const s: PotionState = { ...b, id, board: Array(60).fill(0), rivalBoard: Array(60).fill(0), piece: [], rivalPiece: [], next: [], rivalNext: [], column: 2, rivalColumn: 2, rivalRotation: 0, timer: 0, rivalTimer: 0, bank: 0, turn: 0, chains: 0, feedback: "Match three potions. Moly clears swine and curses the other board.", rivalLine: "Your crew will make such lovely swine." };
+    const s: PotionState = { ...b, id, board: Array(60).fill(0), rivalBoard: Array(60).fill(0), piece: [], rivalPiece: [], next: [], rivalNext: [], column: 2, rivalColumn: 2, rivalRotation: 0, timer: 0, rivalTimer: 0, bank: 0, turn: 0, chains: 0, feedback: "Match three potions. Wakeroot frees glass husks and curses the other board.", rivalLine: "Your crew will make such lovely glass." };
     for (let y = 8; y < 10; y++) for (let x = 0; x < 6; x++) { s.board[y * 6 + x] = ((x + y) % 4 + 1) as Tile; s.rivalBoard[y * 6 + x] = ((x * 3 + y) % 4 + 1) as Tile; }
     s.piece = [2, 2, 2]; s.next = nextPiece(s); s.rivalPiece = nextPiece(s); s.rivalNext = nextPiece(s); planPotion(s); return s;
   }
-  if (id === "sirens") return newSong({ ...b, id: "sirens" }, options);
-  if (id === "scylla") return newStrait({ ...b, id: "scylla" }, options);
-  const s: BowState = { ...b, id: "bow", aim: { aim: 0, elevation: 0, tension: 0 }, wind: 0, turn: 1, phase: "player", timer: 0, shot: null, blocked: 0, rivalAim: { aim: 0, elevation: 0, tension: 100 }, shots: [], rivalShots: [], drawing: false, draw: 0, pull: 0, lastShot: null, feedback: "Shoot through the twelve axe heads. Hold to draw, let go to loose.", rivalLine: "My hall. My contest.", ai: newRuntime("antinous", "Antinous", bowAlgorithm(difficulty)), decision: null, modelDecisions: !!options.modelDecisions, counsel: 0 }; setWind(s); return s;
+  if (id === "sirens") return newSong({ ...b, id: "sirens" });
+  if (id === "scylla") return newStrait({ ...b, id: "scylla" });
+  const s: BowState = { ...b, id: "bow", aim: { aim: 0, elevation: 0, tension: 0 }, wind: 0, turn: 1, phase: "player", timer: 0, shot: null, blocked: 0, rivalAim: { aim: 0, elevation: 0, tension: 100 }, shots: [], rivalShots: [], drawing: false, draw: 0, pull: 0, lastShot: null, feedback: "Shoot through the twelve bronze rings. Hold to draw, let go to loose.", rivalLine: "My harbor. My contest.", ai: newRuntime("antinous", RIVAL.name, bowAlgorithm(difficulty)), decision: null }; setWind(s); return s;
 }
 
 function chooseSmash(s: GridState) {
@@ -68,7 +67,7 @@ function chooseSmash(s: GridState) {
     } else {
       const weighted = s.heat.map((h, i) => h + (i % 8 >= last.x && i % 8 <= last.x + 1 ? .2 : 0));
       const i = weighted.indexOf(Math.max(...weighted)); clue = { x: i % 8, y: Math.floor(i / 8) };
-      s.rivalLine = "Those footsteps leave a trail, Nobody.";
+      s.rivalLine = "Those footsteps leave a trail, little thief.";
     }
   } else s.rivalLine = last ? "I heard you near there!" : "Silence? Then I will search the cave.";
   s.target = { x: clamp(clue.x - Math.floor(roll(s) * 2), 0, 6), y: clamp(clue.y - Math.floor(roll(s) * 2), 0, 6) };
@@ -83,7 +82,7 @@ function gridMove(s: GridState, dx: number, dy: number) {
     const p = { x: s.player.x + dx, y: s.player.y + dy };
     if (p.x < 0 || p.x > 7 || p.y < 0 || p.y > 7 || s.walls.some(w => same(w, p))) break;
     s.player = p; moved++;
-    if (isExit(p)) { s.score += 100 + Math.max(0, 30 - s.turn) * 10; s.successes++; end(s, true, "Nobody slips out beneath the sheep. The cave is behind you."); return; }
+    if (isExit(p)) { s.score += 100 + Math.max(0, 30 - s.turn) * 10; s.successes++; end(s, true, "You slip out among the mossgoats. The Hollow is behind you."); return; }
   }
   if (!moved) { s.feedback = "Rock blocks that path. Choose another tile."; return; }
   s.hidden = s.sheep.some(p => same(p, s.player)) && steps === 1;
@@ -130,7 +129,7 @@ function curse(s: PotionState, rival: boolean, count: number) {
   for (let k = 0; k < count && !s.done; k++) {
     const options = [0, 1, 2, 3, 4, 5].sort((a, b) => columnHeight(board, a) - columnHeight(board, b));
     const x = options[Math.floor(roll(s) * 2)], h = columnHeight(board, x);
-    if (h >= 10) { end(s, rival, rival ? "Circe's board overflowed. Your crew is free!" : "The curse filled your board. Try a moly match to purify it."); break; }
+    if (h >= 10) { end(s, rival, rival ? `${FIGURES.alchemist}'s board overflowed. Your crew is free!` : "The curse filled your board. Try a wakeroot match to purify it."); break; }
     board[(9 - h) * 6 + x] = 5;
   }
 }
@@ -148,21 +147,21 @@ export function potionChoice(board: Tile[], piece: Tile[], next: Tile[], adaptiv
 function planPotion(s: PotionState) { const c = potionChoice(s.rivalBoard, s.rivalPiece, s.rivalNext, s.difficulty === "hard" || s.plan.source === "ai"); s.rivalColumn = c.column; s.rivalRotation = c.rotation; }
 function potionDrop(s: PotionState, rival: boolean) {
   const result = dropPiece(rival ? s.rivalBoard : s.board, rival ? rotatePiece(s.rivalPiece, s.rivalRotation) : s.piece, rival ? s.rivalColumn : s.column);
-  if (!result) { end(s, rival, rival ? "Circe's board reaches the ceiling. The enchantment breaks!" : "Your board reaches the ceiling. Keep columns open and brew moly."); return; }
+  if (!result) { end(s, rival, rival ? `${FIGURES.alchemist}'s board reaches the ceiling. The enchantment breaks!` : "Your board reaches the ceiling. Keep columns open and brew wakeroot."); return; }
   if (rival) {
     s.rivalBoard = result.board; s.rivalScore += result.cleared * 10 * Math.max(1, result.chains); s.bank += result.attack;
     const crowded = Math.max(...[0, 1, 2, 3, 4, 5].map(x => columnHeight(s.board, x))) >= 7;
     const release = s.plan.planId !== "hoard" || s.bank >= 4 || crowded;
-    s.rivalLine = release && s.bank ? `Circe sends ${s.bank} curse blocks!` : result.chains > 1 ? `Circe brews a ${result.chains}-chain combo.` : s.bank ? `Circe banks ${s.bank} curses for later.` : `Circe drops into column ${s.rivalColumn + 1}.`;
+    s.rivalLine = release && s.bank ? `${FIGURES.alchemist} sends ${s.bank} curse blocks!` : result.chains > 1 ? `${FIGURES.alchemist} brews a ${result.chains}-chain combo.` : s.bank ? `${FIGURES.alchemist} banks ${s.bank} curses for later.` : `${FIGURES.alchemist} drops into column ${s.rivalColumn + 1}.`;
     if (release) { curse(s, false, s.bank); s.bank = 0; }
     s.rivalPiece = s.rivalNext; s.rivalNext = nextPiece(s); planPotion(s); s.rivalTimer = 0;
   } else {
     s.board = result.board; s.score += result.cleared * 10 * Math.max(1, result.chains); s.successes += result.cleared; s.chains = Math.max(s.chains, result.chains); streak(s, result.cleared > 0); s.turn++;
-    s.feedback = result.moly >= 3 ? `Moly purified the swine! ${result.attack} curses sent to Circe.` : result.chains ? `${result.chains}-chain brew! ${result.cleared} potions cleared.` : "Potions placed. Build a match of three.";
+    s.feedback = result.moly >= 3 ? `Wakeroot freed the glass husks! ${result.attack} curses sent to ${FIGURES.alchemist}.` : result.chains ? `${result.chains}-chain brew! ${result.cleared} potions cleared.` : "Potions placed. Build a match of three.";
     curse(s, true, result.attack); s.piece = s.next; s.next = nextPiece(s); s.timer = 0;
   }
-  if (!s.done && (rival ? s.rivalBoard : s.board).slice(0, 6).some(Boolean)) end(s, rival, rival ? "Circe's board is full. The enchantment breaks!" : "Your board is full. Match moly before curses pile up.");
-  if (s.practice && s.turn >= 4 && !s.done) end(s, true, "Potion practice complete. You can now challenge Circe.");
+  if (!s.done && (rival ? s.rivalBoard : s.board).slice(0, 6).some(Boolean)) end(s, rival, rival ? `${FIGURES.alchemist}'s board is full. The enchantment breaks!` : "Your board is full. Match wakeroot before curses pile up.");
+  if (s.practice && s.turn >= 4 && !s.done) end(s, true, `Potion practice complete. You can now challenge ${FIGURES.alchemist}.`);
 }
 
 /** ms per beat of the Sirens' song. */
@@ -205,12 +204,10 @@ export const BOW = {
   /** An arrow reaches the twelfth axe this long after it is loosed, then flies on to the doorway. */
   reachMs: 1050,
   doorway: 1.2,
-  /** Each arrow flies, then its result holds, then Antinous lines up his own. */
+  /** Each arrow flies, then its result holds, then the rival lines up his own. */
   flightMs: 1500,
   resultMs: 1100,
   rivalAimMs: 1300,
-  /** How much longer Antinous may hold his aim while the model decides, before the game picks for him. */
-  decisionWaitMs: 5000,
 };
 /** Axe `i` (1-12) as a share of the way to the twelfth. */
 export const axeZ = (i: number) => (BOW.firstAxeM + (i - 1) * BOW.axeGapM) / (BOW.firstAxeM + (BOW.axes - 1) * BOW.axeGapM);
@@ -277,12 +274,12 @@ export function bowSway(s: BowState) {
 }
 /** What went wrong, read at the axe the arrow struck, and how to correct it. */
 export function shotAdvice(shot: Shot): string {
-  if (shot.rings >= BOW.axes) return "Clean through all twelve axes!";
+  if (shot.rings >= BOW.axes) return "Clean through all twelve rings!";
   const p = shot.path[shot.rings], sideways = Math.abs(p.x) >= Math.abs(p.y);
   const side = sideways ? (p.x > 0 ? "wide right" : "wide left") : p.y > 0 ? "high" : "low";
   const fix = sideways ? `aim further ${p.x > 0 ? "left" : "right"}` : p.y > 0 ? "aim a little lower" : shot.aim.tension < 95 ? "draw fully, or aim higher" : "aim a little higher";
   const wind = sideways && Math.sign(p.x) === Math.sign(shot.wind) ? " on the draught" : "";
-  return `Through ${shot.rings} of 12. It struck axe ${shot.rings + 1} ${side}${wind}: ${fix}.`;
+  return `Through ${shot.rings} of 12. It struck ring ${shot.rings + 1} ${side}${wind}: ${fix}.`;
 }
 /**
  * The scores as the hall shows them. The rules count an arrow the moment it
@@ -309,13 +306,11 @@ function loose(s: BowState) {
   s.shot = archeryShot({ aim: s.aim.aim + sway.aim, elevation: s.aim.elevation + sway.elevation, tension: Math.round(s.draw * 100) }, s.wind, s.blocked, "player", s.difficulty);
   const rings = s.shot.rings;
   s.lastShot = s.shot; s.shots.push(rings); s.score += rings; s.successes += Number(rings >= 8); s.misses += Number(rings < BOW.axes); streak(s, rings >= 8);
-  s.feedback = `${shotAdvice(s.shot)} Antinous shoots next.`;
+  s.feedback = `${shotAdvice(s.shot)} ${RIVAL.first} shoots next.`;
   learnFromBlock(s);
   s.blocked = 0; s.phase = "rival"; s.timer = 0; letDown(s);
   openRivalMenu(s);
 }
-/** Questions Athena will answer in one contest. */
-export const ATHENA_COUNSEL = 3;
 /** The hall's flight rules on this tier, for the menu to measure shots with. */
 export function bowPhysics(s: Pick<BowState, "difficulty" | "practice">): BowPhysics {
   const cache = new Map<number, Aim>();
@@ -334,13 +329,23 @@ export function bowPhysics(s: Pick<BowState, "difficulty" | "practice">): BowPhy
 }
 export const bowAlgorithm = (d: Difficulty) => ["Measured shot menu (no block shots)", "Measured shot menu + one block target", "Measured shot menu + two block targets"][tierOf(d)];
 const rivalView = (s: BowState, playerAim: Aim) => ({ difficulty: s.difficulty, planId: s.plan.planId, turn: s.turn, score: s.score, rivalScore: s.rivalScore, wind: s.wind, playerAim, seed: s.seed });
-/** Lay out Antinous' options for the arrow he is about to loose, measured with the hall's own physics. */
+/**
+ * Lay out the rival's options for the arrow he is about to loose, measured with
+ * the hall's own physics, and announce his pick at once: a narrowed ring is
+ * named well before it lodges.
+ */
 function openRivalMenu(s: BowState) {
   const menu: DecisionMenu = bowMenu(rivalView(s, s.shot!.aim), bowPhysics(s), `bow-${s.turn}`, s.elapsed);
-  s.decision = { menu, choice: null, failed: null };
+  s.decision = { menu };
   s.ai.state = "evaluating";
   const pick = menu.options.find(o => o.id === menu.enginePick)!;
   logEvent(s.ai, s.elapsed, "evaluate", `Measured ${menu.options.length} shots for arrow ${s.turn}. The game's own pick: ${pick.label}.`);
+  announce(s, pick.id);
+}
+/** The rival's spoken intent for the option he has picked. */
+function announce(s: BowState, optionId: string) {
+  const intent = intentOf(optionId);
+  s.rivalLine = intent.kind === "block" ? `${RIVAL.first} eyes ring ${intent.block}. He means to narrow it for your next arrow.` : intent.kind === "boast" ? `${RIVAL.first} smirks and eases his draw for a show.` : `${RIVAL.first} reads the draught down the line.`;
 }
 const readingsOf = (facts: Record<string, string | number>): Reading[] => Object.entries(facts).map(([key, value]) => ({ key, label: key.replace(/^./, c => c.toUpperCase()), value: String(value) }));
 /** A block shot is judged by what it actually cost the next arrow, against that same arrow flown through an open axe. */
@@ -349,12 +354,12 @@ function learnFromBlock(s: BowState) {
   const open = archeryShot(s.shot.aim, s.shot.wind, 0, "player", s.difficulty).rings, cost = open - s.shot.rings;
   s.ai.stats.attacks++;
   if (cost > 0) s.ai.stats.attacksLanded++;
-  logEvent(s.ai, s.elapsed, "learn", cost > 0 ? `The arrow lodged in axe ${s.blocked} cost your shot ${cost} axe${cost === 1 ? "" : "s"}.` : `The arrow lodged in axe ${s.blocked} did not cost your shot an axe.`);
+  logEvent(s.ai, s.elapsed, "learn", cost > 0 ? `The arrow lodged in ring ${s.blocked} cost your shot ${cost} ring${cost === 1 ? "" : "s"}.` : `The arrow lodged in ring ${s.blocked} did not cost your shot a ring.`);
 }
 function rivalShot(s: BowState) {
   const tier = tierOf(s.difficulty);
-  const pending: PendingDecision = s.decision ?? { menu: bowMenu(rivalView(s, s.lastShot?.aim ?? s.aim), bowPhysics(s), `bow-${s.turn}`, s.elapsed), choice: null, failed: null };
-  const { option, chooser, reason, line } = settle(pending, s.modelDecisions);
+  const pending: PendingDecision = s.decision ?? { menu: bowMenu(rivalView(s, s.lastShot?.aim ?? s.aim), bowPhysics(s), `bow-${s.turn}`, s.elapsed) };
+  const { option, chooser, reason } = settle(pending);
   const intent = intentOf(option.id);
   const aim: Aim = intendedAim(intent, s.wind, bowPhysics(s));
   if (intent.kind !== "boast") aim.tension = Math.round(88 + roll(s) * 12);
@@ -369,52 +374,43 @@ function rivalShot(s: BowState) {
   aim.elevation += (roll(s) - .5) * 2 * [1.5, 1.1, 0.9][tier] * steadier * openings * widen;
   s.rivalAim = aim; s.shot = archeryShot(aim, s.wind, 0, "rival", s.difficulty);
   if (intent.kind === "block") s.shot.rings = Math.min(BLOCK_SHOT_CAP, s.shot.rings);
-  const rings = s.shot.rings, axes = `${rings} axe${rings === 1 ? "" : "s"}`;
+  const rings = s.shot.rings, axes = `${rings} ring${rings === 1 ? "" : "s"}`;
   s.rivalScore += rings; s.rivalShots.push(rings); s.blocked = intent.kind === "block" ? intent.block : 0;
-  s.rivalLine = intent.kind === "block" ? `Antinous threads ${axes}, then lodges an arrow in axe ${s.blocked}. Its opening is narrower for your next shot.` : intent.kind === "boast" ? `Antinous shows off with a quick half-draw and threads ${axes}.` : intent.kind === "steady" ? `Antinous holds steady down the line and threads ${axes}.` : `Antinous leans into the draught and threads ${axes}.`;
+  s.rivalLine = intent.kind === "block" ? `${RIVAL.first} threads ${axes}, then lodges an arrow in ring ${s.blocked}. Its opening is narrower for your next shot.` : intent.kind === "boast" ? `${RIVAL.first} shows off with a quick half-draw and threads ${axes}.` : intent.kind === "steady" ? `${RIVAL.first} holds steady down the line and threads ${axes}.` : `${RIVAL.first} leans into the draught and threads ${axes}.`;
   const decision = commitDecision(s.ai, s.elapsed, {
     algorithm: bowAlgorithm(s.difficulty),
     state: "attacking",
     observations: readingsOf(pending.menu.facts),
-    memory: s.lastShot ? [{ key: "last", label: "Your last arrow", value: `${s.lastShot.rings} of ${BOW.axes} axes`, hint: `${s.lastShot.aim.aim.toFixed(1)} sideways · ${s.lastShot.aim.elevation.toFixed(1)} up · ${s.lastShot.aim.tension}% draw` }] : [],
+    memory: s.lastShot ? [{ key: "last", label: "Your last arrow", value: `${s.lastShot.rings} of ${BOW.axes} rings`, hint: `${s.lastShot.aim.aim.toFixed(1)} sideways · ${s.lastShot.aim.elevation.toFixed(1)} up · ${s.lastShot.aim.tension}% draw` }] : [],
     candidates: pending.menu.options.map(o => ({ action: o.label, score: Math.round(o.score * 10) / 10, note: Object.entries(o.features).map(([k, v]) => `${k} ${v}`).join(" · ") })),
     selectedAction: option.label,
     selectedCandidate: option.label,
-    ...(intent.kind === "block" ? { target: `Axe ${intent.block}` } : {}),
+    ...(intent.kind === "block" ? { target: `Ring ${intent.block}` } : {}),
     reason,
-    summary: chooser.by === "model" ? (line || reason) : `Game's pick: ${option.label}`,
+    summary: `Game's pick: ${option.label}`,
     chooser,
   });
-  recordOutcome(s.ai, s.elapsed, decision.id, "scored", `${option.label}: ${axes}${intent.kind === "block" ? `, axe ${s.blocked} narrowed for your next arrow` : ""}.`);
+  recordOutcome(s.ai, s.elapsed, decision.id, "scored", `${option.label}: ${axes}${intent.kind === "block" ? `, ring ${s.blocked} narrowed for your next arrow` : ""}.`);
   s.ai.state = "recovering";
   s.decision = null;
   s.phase = "review"; s.timer = 0;
 }
 export function mythicAction(state: MythicState, action: Action): MythicState {
   if (state.done) return state;
-  if (state.id === "sirens") return action.type === "note" || action.type === "choose" || action.type === "choose-failed" ? songAction(state, action) : state;
-  if (state.id === "scylla") return action.type === "guard" || action.type === "guard-step" || action.type === "row" || action.type === "choose" || action.type === "choose-failed" ? straitAction(state, action) : state;
+  if (state.id === "sirens") return action.type === "note" ? songAction(state, action) : state;
+  if (state.id === "scylla") return action.type === "guard" || action.type === "guard-step" || action.type === "row" ? straitAction(state, action) : state;
   const s = clone(state);
   if (s.id === "cyclops") {
     if (action.type === "move") gridMove(s, action.dx, action.dy);
     if (action.type === "stance" && s.phase === "player") s.stance = action.stance;
     if (action.type === "hide" && s.phase === "player") {
-      if (!s.sheep.some(p => same(p, s.player))) { s.feedback = "Move onto a sheep tile before hiding."; return s; }
+      if (!s.sheep.some(p => same(p, s.player))) { s.feedback = "Move onto a mossgoat tile before hiding."; return s; }
       s.turn++; s.hidden = true; s.noise = []; s.heat = s.heat.map(h => h * .3); chooseSmash(s);
     }
   } else if (s.id === "circe") {
     if (action.type === "column") s.column = clamp(s.column + action.direction, 0, 5);
     if (action.type === "rotate") s.piece = rotatePiece(s.piece);
     if (action.type === "drop") potionDrop(s, false);
-  } else if (s.id === "bow" && (action.type === "choose" || action.type === "choose-failed")) {
-    const before = s.decision;
-    s.decision = acceptChoice(s.decision, action);
-    // The moment a block target is chosen it is announced, well before it lodges.
-    if (s.decision?.choice && !before?.choice) {
-      const intent = intentOf(s.decision.choice.optionId);
-      s.rivalLine = intent.kind === "block" ? `Antinous eyes axe ${intent.block}. He means to narrow it for your next arrow.` : intent.kind === "boast" ? "Antinous smirks and eases his draw for a show." : "Antinous reads the draught down the line.";
-      s.ai.state = "preparing";
-    }
   } else if (s.id === "bow" && s.phase === "player") {
     if (action.type === "aim" && (action.field === "aim" || action.field === "elevation") && Number.isFinite(action.value)) s.aim[action.field] = clamp(action.value, -BOW.sightLimit, BOW.sightLimit);
     if (action.type === "sight" && Number.isFinite(action.aim) && Number.isFinite(action.elevation)) {
@@ -427,8 +423,6 @@ export function mythicAction(state: MythicState, action: Action): MythicState {
       else { letDown(s); s.feedback = "Draw the bow further before you let go."; }
     }
     if (action.type === "letdown") letDown(s);
-    // Athena's counsel is counted, not scored: three questions a contest, no medal cost.
-    if (action.type === "counsel" && !s.drawing && s.counsel < ATHENA_COUNSEL) s.counsel++;
   }
   return s;
 }
@@ -443,7 +437,7 @@ export function tickMythic(state: MythicState, delta: number): MythicState {
     if (s.timer >= [1500, 1150, 900][tier]) {
       if (covers(s.target, s.player)) { s.hits++; streak(s, false); s.feedback = "The smash found you! Two quiet paths lead toward the exits."; } else { s.score += 15; streak(s, true); s.feedback = "His hand strikes empty stone. Your turn."; }
       s.phase = "player"; s.timer = 0;
-      if (s.hits >= 3) end(s, false, "Polyphemus catches Nobody. Use sheep and evade the warned smash.");
+      if (s.hits >= 3) end(s, false, `${FIGURES.giant} catches you. Use the mossgoats and evade the warned smash.`);
       else if (s.turn >= (s.practice ? 4 : [32, 26, 22][tier])) end(s, s.practice, s.practice ? "Stealth practice complete." : "The cave door closes. Dash when you have an open path.");
     }
   } else if (s.id === "circe") {
@@ -454,20 +448,15 @@ export function tickMythic(state: MythicState, delta: number): MythicState {
     if (s.timer >= tuned(CIRCE.yourDropMs, s.difficulty, stage, s.adapt)) potionDrop(s, false);
     if (!s.done && s.rivalTimer >= tuned(CIRCE.herDropMs, s.difficulty, stage, s.adapt)) potionDrop(s, true);
     // Long duels finish on a visible score comparison; no unbounded demonstration.
-    if (!s.done && s.elapsed >= (s.practice ? 25000 : 120000)) end(s, s.practice || s.score > s.rivalScore, `Brew time is over. You ${s.score}, Circe ${s.rivalScore}. ${s.score > s.rivalScore ? "Your crew is free." : "Circe holds the spell. A tie belongs to the defending enchantress."}`);
+    if (!s.done && s.elapsed >= (s.practice ? 25000 : 120000)) end(s, s.practice || s.score > s.rivalScore, `Brew time is over. You ${s.score}, ${FIGURES.alchemist} ${s.rivalScore}. ${s.score > s.rivalScore ? "Your crew is free." : `${FIGURES.alchemist} holds the spell. A tie belongs to the defending alchemist.`}`);
   } else if (s.id === "bow") {
     s.timer += dt;
     if (s.phase === "player") {
       if (s.drawing) { s.pull += dt; s.draw = Math.min(1, s.pull / BOW.drawMs); s.aim.tension = Math.round(s.draw * 100); }
-    } else if (s.phase === "rival" && s.timer >= BOW.flightMs + BOW.resultMs + BOW.rivalAimMs) {
-      // With a model deciding, Antinous holds his aim until it answers, up to
-      // a cap; then the game plays its own top option and says so.
-      const d = s.decision, answered = !s.modelDecisions || !d || !!d.choice || !!d.failed;
-      if (answered || s.timer >= BOW.flightMs + BOW.resultMs + BOW.rivalAimMs + BOW.decisionWaitMs) rivalShot(s);
-    }
+    } else if (s.phase === "rival" && s.timer >= BOW.flightMs + BOW.resultMs + BOW.rivalAimMs) rivalShot(s);
     else if (s.phase === "review" && s.timer >= BOW.flightMs + BOW.resultMs) {
-      if (s.turn >= (s.practice ? 1 : BOW.turns)) end(s, s.practice || s.score > s.rivalScore, `Final score: Odysseus ${s.score}, Antinous ${s.rivalScore}. ${s.score > s.rivalScore ? "The bow remembers its king." : "Antinous wins ties. Read the draught and draw fully."}`);
-      else { const was = bowStage(s); s.turn++; setWind(s); s.phase = "player"; s.timer = 0; const now = bowStage(s), lift = now > was ? ` ${PROGRESSION.bow.announce[now - 2]}` : ""; s.feedback = s.blocked ? `Your arrow ${s.turn} of ${BOW.turns}. Axe ${s.blocked} has Antinous' arrow in it: its opening is narrower. Read the new draught.` : `Your arrow ${s.turn} of ${BOW.turns}. The draught has changed: read the wind, then draw.`; s.feedback += lift; }
+      if (s.turn >= (s.practice ? 1 : BOW.turns)) end(s, s.practice || s.score > s.rivalScore, `Final score: ${HERO.first} ${s.score}, ${RIVAL.first} ${s.rivalScore}. ${s.score > s.rivalScore ? "The rite is yours." : `${RIVAL.first} wins ties. Read the draught and draw fully.`}`);
+      else { const was = bowStage(s); s.turn++; setWind(s); s.phase = "player"; s.timer = 0; const now = bowStage(s), lift = now > was ? ` ${PROGRESSION.bow.announce[now - 2]}` : ""; s.feedback = s.blocked ? `Your arrow ${s.turn} of ${BOW.turns}. Ring ${s.blocked} has ${RIVAL.first}'s arrow in it: its opening is narrower. Read the new draught.` : `Your arrow ${s.turn} of ${BOW.turns}. The draught has changed: read the wind, then draw.`; s.feedback += lift; }
     }
   }
   return s;
@@ -481,6 +470,6 @@ export function statusLabel(s: MythicState) {
   if (s.id === "sirens") return songStatus(s);
   if (s.id === "scylla") return straitStatus(s);
   const flying = s.phase === "rival" && s.timer < BOW.flightMs + BOW.resultMs;
-  const deciding = s.phase === "rival" && !!s.decision && !s.decision.choice && !s.decision.failed;
-  return `Arrow ${s.turn}/${s.practice ? 1 : BOW.turns} · You ${s.score} – Antinous ${s.rivalScore} · ${s.phase === "player" ? "Your shot" : flying ? "Your arrow flies" : deciding ? "Antinous studies the draught" : "Antinous shoots"}`;
+  const deciding = s.phase === "rival" && !!s.decision;
+  return `Arrow ${s.turn}/${s.practice ? 1 : BOW.turns} · You ${s.score} – ${RIVAL.first} ${s.rivalScore} · ${s.phase === "player" ? "Your shot" : flying ? "Your arrow flies" : deciding ? `${RIVAL.first} studies the draught` : `${RIVAL.first} shoots`}`;
 }

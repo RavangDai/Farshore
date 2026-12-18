@@ -1,5 +1,7 @@
 # Farshore 2.0 Phase 4: the Harbor of Ithaca
 
+> **Development record.** Written before 2026-12-17, when the game became *FARSHORE: Beyond the Veil* and every AI model was removed. Old names (Ithaca, Odysseus, the Oracle) and model features below are historical; the code now uses the names in `src/lib/lore/names.ts`.
+
 Phase 4 adds a second open-world region, **The Harbor of Ithaca**. It is a working
 harbour town on the Phase 3 Babylon.js engine. There are 26 townspeople, six
 market stalls (three that trade with you), a shipyard and a boardable ship, a tavern, training grounds and a Temple

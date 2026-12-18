@@ -3,9 +3,6 @@ import assert from 'node:assert/strict';
 import { newArcade } from '../src/lib/arcade/arcade.ts';
 import { defaultPreferences, applyProgressCommand, commandSchema } from '../src/lib/online/online.ts';
 import { createProgressApi, RevisionConflict, RequestConflict } from '../server/progress-api.ts';
-import { decryptSecret, encryptSecret } from '../server/lib/secrets.ts';
-import { modelSettingsSchema } from '../src/lib/online/ai-account.ts';
-import { POST as prepare } from '../server/arcade.ts';
 import { canonicalRequest, checkWriteRequest } from '../server/lib/http.ts';
 
 function store() {
@@ -104,29 +101,4 @@ test('import only applies to an empty account and assistance can be upgraded nor
   assert.throws(()=>applyProgressCommand({...base,...imported},{type:'import',save:old,preferences:defaultPreferences()}));
   const assisted=applyProgressCommand({...base,...imported},{type:'assist',trialId:'lotus'});
   const cleared=applyProgressCommand({...base,...assisted},{type:'complete',trialId:'lotus',summary});assert.equal(cleared.save.records.lotus.cleared,'cleared');
-});
-test('API keys are encrypted with unique IVs and cannot be decrypted under another owner', async () => {
-  const master=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))),secret='test-provider-key-123456';
-  const first=await encryptSecret(secret,'alice',master),second=await encryptSecret(secret,'alice',master);
-  assert.notEqual(first,second);assert.ok(!first.includes(secret));assert.equal(await decryptSecret(first,'alice',master),secret);
-  await assert.rejects(()=>decryptSecret(first,'bob',master));
-  const parts=first.split(':');parts[2]=(parts[2][0]==='A'?'B':'A')+parts[2].slice(1);await assert.rejects(()=>decryptSecret(parts.join(':'),'alice',master));
-  await assert.rejects(()=>encryptSecret(secret,'alice',btoa('too short')));
-});
-test('AI settings accept supported providers and reject arbitrary request targets', () => {
-  assert.ok(modelSettingsSchema.safeParse({provider:'openrouter',model:'provider/model',apiKey:'key',enabled:true}).success);
-  assert.ok(!modelSettingsSchema.safeParse({provider:'custom',model:'model',apiKey:'key',enabled:true}).success);
-  assert.ok(!modelSettingsSchema.safeParse({provider:'openai',model:'model',apiKey:'key',enabled:true,url:'http://169.254.169.254/latest/meta-data'}).success);
-});
-test('simultaneous model calls use each player connection without changing global credentials', async () => {
-  const originalFetch=globalThis.fetch,previousUrl=process.env.FARSHORE_MODEL_URL,previousKey=process.env.FARSHORE_API_KEY;
-  process.env.FARSHORE_MODEL_URL='https://shared.test/chat/completions';process.env.FARSHORE_API_KEY='shared-key';
-  const calls=[];
-  globalThis.fetch=async(url,init)=>{calls.push({url,key:init.headers.Authorization});await new Promise(resolve=>setTimeout(resolve,5));return Response.json({choices:[{message:{content:'{"planId":"focused","focus":"center"}'}}]});};
-  try {
-    const make=()=>new Request('https://game.test/api/arcade',{method:'POST',headers:{origin:'https://game.test','content-type':'application/json'},body:JSON.stringify({trialId:'cyclops',difficulty:'normal',recent:[]})});
-    const responses=await Promise.all([prepare(make(),{url:'https://alice.test/chat/completions',model:'alice-model',key:'alice-key'}),prepare(make(),{url:'https://bob.test/chat/completions',model:'bob-model',key:'bob-key'})]);
-    assert.ok(responses.every(r=>r.status===200));assert.deepEqual(calls.map(c=>c.key).sort(),['Bearer alice-key','Bearer bob-key']);assert.equal(process.env.FARSHORE_API_KEY,'shared-key');
-    assert.equal((await prepare(make(),{})).status,503);assert.equal(calls.length,2);
-  } finally { globalThis.fetch=originalFetch; if(previousUrl===undefined)delete process.env.FARSHORE_MODEL_URL;else process.env.FARSHORE_MODEL_URL=previousUrl;if(previousKey===undefined)delete process.env.FARSHORE_API_KEY;else process.env.FARSHORE_API_KEY=previousKey; }
 });

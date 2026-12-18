@@ -60,16 +60,16 @@ export const FORGOTTEN_SHORE: RegionDefinition = {
   landmarks: [
     { id: "shipwreck", name: "Shipwreck Beach", epithet: "Where the sea let you go", at: [0, -74], radius: 22, ambience: "beach", icon: "wreck" },
     { id: "grove", name: "The Olive Grove", epithet: "Old trees, older stones", at: [-34, -18], radius: 22, ambience: "grove", icon: "olive" },
-    { id: "temple", name: "Temple of Athena", epithet: "The grey-eyed goddess keeps watch", at: [22, 34], radius: 19, ambience: "temple", icon: "temple" },
+    { id: "temple", name: "Veilkeeper Shrine", epithet: "The grey-eyed goddess keeps watch", at: [22, 34], radius: 19, ambience: "temple", icon: "temple" },
     { id: "watchtower", name: "The Ancient Watchtower", epithet: "The whole sea, end to end", at: [63, -9], radius: 13, ambience: "highland", icon: "tower" },
     { id: "cave", name: "The Hidden Sea Cave", epithet: "The tide remembers", at: [-75, 12], radius: 10, ambience: "cave", icon: "cave" },
   ],
   interactables: [
     {
       // Once the shore has told its story: a fishing boat on the beach, bound for Ithaca.
-      id: "shore.passage", kind: "travel", destination: "ithaca", afterObjective: true, label: "Travel to Ithaca", at: [-14.4, 1.4, -84.2], radius: 3, landmark: "shipwreck", repeatable: true,
-      title: "A boat for Ithaca",
-      text: "A fishing boat drawn up on the sand, her sail brailed to the yard. Her owner, an old man called Kreon, says he sails to Ithaca with the morning wind and has room for one more.",
+      id: "shore.passage", kind: "travel", destination: "ithaca", afterObjective: true, label: "Travel to Saltspire", at: [-14.4, 1.4, -84.2], radius: 3, landmark: "shipwreck", repeatable: true,
+      title: "A boat for Saltspire",
+      text: "A fishing boat drawn up on the sand, her sail brailed to the yard. Her owner, an old man called Kreon, says he sails to Saltspire with the morning wind and has room for one more.",
     },
     {
       id: "shipwreck.hull", kind: "inspect", label: "Inspect the wreck", radius: 2.6, facing: 70, landmark: "shipwreck", repeatable: true,
@@ -83,8 +83,8 @@ export const FORGOTTEN_SHORE: RegionDefinition = {
     },
     {
       id: "temple.inscription", kind: "examine", label: "Examine the inscription", radius: 2.6, facing: 65, landmark: "temple", repeatable: true,
-      title: "ΑΘΗΝΑΙ ΓΛΑΥΚΩΠΙΔΙ",
-      text: "To grey-eyed Athena. “The sailors of this shore set her owl in bronze upon the altar. Whoever is lost may take it up: it knows the way home.”",
+      title: "THE EDGE IS KEPT",
+      text: "Cut in the old Veilkeeper hand: “The sailors of this shore set an owl in bronze upon the altar. Whoever is lost may take it up: it knows the way home.”",
     },
     {
       id: "temple.relic", kind: "collect", label: "Take up the bronze owl", radius: 2.2, facing: 75, landmark: "temple", repeatable: false,
@@ -119,7 +119,7 @@ export const FORGOTTEN_SHORE: RegionDefinition = {
     steps: [
       { id: "wake", label: "Wake on Shipwreck Beach", when: { start: true } },
       { id: "explore", label: "Explore the shore (3 places)", when: { explored: 3 } },
-      { id: "temple", label: "Find the Temple of Athena", when: { discovered: "temple" } },
+      { id: "temple", label: "Find the Veilkeeper Shrine", when: { discovered: "temple" } },
       { id: "inscription", label: "Examine the inscription", when: { interacted: "temple.inscription" } },
       { id: "relic", label: "Take up the bronze owl", when: { interacted: "temple.relic" } },
       { id: "beacon", label: "Light the beacon on the watchtower", when: { interacted: "watchtower.survey" } },

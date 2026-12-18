@@ -161,11 +161,11 @@ export class PrologueController implements RegionController {
     }
     // The Lotus scouts and the Warden.
     const scout = (id: string, at: readonly [number, number], yaw: number, seed: number) => {
-      const actor = new Actor(scene, nav, rt.physics!, { id, name: "Lotus scout", container: models.get("character.warden")!, unique: false, lib, at: this.at(at), yaw, speed: 3.6, group: GROUP.prop });
+      const actor = new Actor(scene, nav, rt.physics!, { id, name: "Tidebound scout", container: models.get("character.warden")!, unique: false, lib, at: this.at(at), yaw, speed: 3.6, group: GROUP.prop });
       const blade = this.armoury.make("kopis", id);
       actor.arm(blade, "r", "blade");
       for (const m of actor.meshes) rt.atmosphere?.addCaster(m);
-      const foe = new Foe({ actor, name: "Lotus scout", health: 70, moves: { slash: 3, cut: 2, lunge: 1 }, difficulty: ctx.difficulty, blade, home: { x: at[0], z: at[1] }, seed, poise: 30, steady: 0.8 });
+      const foe = new Foe({ actor, name: "Tidebound scout", health: 70, moves: { slash: 3, cut: 2, lunge: 1 }, difficulty: ctx.difficulty, blade, home: { x: at[0], z: at[1] }, seed, poise: 30, steady: 0.8 });
       this.spots.set(foe, { ...this.at(at), yaw });
       return foe;
     };
@@ -183,7 +183,7 @@ export class PrologueController implements RegionController {
       this.wardenAdd = scout("warden-add", add.at, add.yaw, 333);
       this.wardenAdd.dormant = true;
     }
-    this.ambush = new Encounter(shared, this.hero, "grove-ambush", this.scouts, ctx.difficulty, { actor: this.crew.get("elpenor")!, health: 100, max: 100, name: "Elpenor" });
+    this.ambush = new Encounter(shared, this.hero, "grove-ambush", this.scouts, ctx.difficulty, { actor: this.crew.get("elpenor")!, health: 100, max: 100, name: CREW.elpenor.name });
     this.ambush.onWon = () => this.emit({ type: "encounter.won", encounter: "grove-ambush" });
     this.ambush.onWardLost = () => this.emit({ type: "crew.lost", crew: "elpenor" });
     this.ambush.onFoeStrike = () => this.teachOnce("block");
@@ -810,12 +810,12 @@ export class PrologueController implements RegionController {
   private afterDeparture() {
     const next = chapterById("chapter-1")!;
     const store = this.store;
-    store.set({ cinematic: true, fade: 1, journeyMap: { from: "The Forgotten Shore", to: "Lotus Island", progress: 0 } });
+    store.set({ cinematic: true, fade: 1, journeyMap: { from: "The Forgotten Shore", to: "Isle of Somnar", progress: 0 } });
     const t0 = performance.now();
     const tick = () => {
       if (this.disposed) return;
       const p = Math.min(1, (performance.now() - t0) / 4200);
-      store.set({ journeyMap: { from: "The Forgotten Shore", to: "Lotus Island", progress: p } });
+      store.set({ journeyMap: { from: "The Forgotten Shore", to: "Isle of Somnar", progress: p } });
       if (p < 1) requestAnimationFrame(tick);
       else
         setTimeout(() => {
@@ -933,9 +933,9 @@ export class PrologueController implements RegionController {
       const a = this.crew.get(id)!;
       out.push({ id: `crew:${id}`, label, x: a.pos.x, y: a.pos.y + 1.1, z: a.pos.z, radius: 2.6 });
     };
-    if (stage === "voice") person("polites", "Help Polites up");
-    if (stage === "elpenor") person("elpenor", "Speak with Elpenor");
-    if (stage === "eurylochus") person("eurylochus", "Cut Eurylochus free");
+    if (stage === "voice") person("polites", `Help ${CREW.polites.name} up`);
+    if (stage === "elpenor") person("elpenor", `Speak with ${CREW.elpenor.name}`);
+    if (stage === "eurylochus") person("eurylochus", `Cut ${CREW.eurylochus.name} free`);
     if (stage === "crate" && !this.searching) {
       const c = this.set.crateAt;
       out.push({ id: "prologue.crate", label: "Search the crate", x: c.x, y: c.y, z: c.z, radius: 2.4 });

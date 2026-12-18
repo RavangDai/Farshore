@@ -81,7 +81,7 @@ class CaveProbe implements Probe<CaveState> {
     const labels: Record<string, string> = { zone: CAVE_ZONES[s.zone] ?? "the cave" };
     if (lanes.topName) labels.favouriteLane = lanes.topName;
     const hunted = s.plans.map(p => `${p.label} (${p.outcome})`).join("; ");
-    return { metrics, labels, rival: hunted || `Polyphemus threw ${s.ai.stats.attacks} boulders and ${this.thrownHits} struck` };
+    return { metrics, labels, rival: hunted || `Gorrath threw ${s.ai.stats.attacks} boulders and ${this.thrownHits} struck` };
   }
 }
 
@@ -94,7 +94,7 @@ class GridProbe implements Probe<GridState> {
     if (next.hits > prev.hits) note("the giant's marked smash");
   }
   read(s: GridState): Reading {
-    return { metrics: { turns: s.turn, hitsTaken: s.hits, dashes: this.dashes, hiddenMoves: this.hides }, labels: { variant: "original tactics" }, rival: "Polyphemus searched by sound" };
+    return { metrics: { turns: s.turn, hitsTaken: s.hits, dashes: this.dashes, hiddenMoves: this.hides }, labels: { variant: "original tactics" }, rival: "Gorrath searched by sound" };
   }
 }
 
@@ -222,13 +222,13 @@ class PotionProbe implements Probe<PotionState> {
     if (next.turn > prev.turn) this.drops[Math.min(2, Math.floor(prev.column / 2))]++;
     const curses = (b: number[]) => b.filter(t => t === 5).length;
     const gained = curses(next.board) - curses(prev.board);
-    if (gained > 0 && next.turn === prev.turn) { this.cursesTaken += gained; note("Circe's curses", `${gained} block${gained === 1 ? "" : "s"}`); }
+    if (gained > 0 && next.turn === prev.turn) { this.cursesTaken += gained; note("Vessaline's curses", `${gained} block${gained === 1 ? "" : "s"}`); }
     this.tallest = Math.max(this.tallest, ...[0, 1, 2, 3, 4, 5].map(x => columnHeight(next.board, x)));
   }
   read(s: PotionState): Reading {
     const d = shares(["left", "middle", "right"], this.drops);
     const metrics: Metrics = { brew: s.score, rivalBrew: s.rivalScore, margin: s.score - s.rivalScore, bestChain: s.chains, potionsMatched: s.successes, drops: this.drops.reduce((a, b) => a + b, 0), cursesTaken: this.cursesTaken, tallestColumn: this.tallest, columnTop: d.topShare };
-    return { metrics, labels: d.topName ? { favouriteColumns: d.topName } : {}, rival: `Circe brewed ${s.rivalScore}` };
+    return { metrics, labels: d.topName ? { favouriteColumns: d.topName } : {}, rival: `Vessaline brewed ${s.rivalScore}` };
   }
 }
 
@@ -245,7 +245,7 @@ class SongProbe implements Probe<SongState> {
   read(s: SongState): Reading {
     const worst = s.laneMisses.indexOf(Math.max(...s.laneMisses)), struck = s.perfects + s.goods;
     const metrics: Metrics = { accuracy: struck + s.misses ? Math.round((struck / (struck + s.misses)) * 100) : 0, perfects: s.perfects, bestCombo: s.bestCombo, notesMissed: s.misses, temptation: Math.min(100, Math.round(this.worst)), missedRed: s.laneMisses[0], missedBlue: s.laneMisses[1], missedGreen: s.laneMisses[2], missedGold: s.laneMisses[3] };
-    return { metrics, labels: Math.max(...s.laneMisses) > 0 ? { weakestLane: NOTE_NAMES[worst].toLowerCase() } : {}, rival: `The Sirens sang ${Math.max(0, s.section)} of ${s.sections} verses` };
+    return { metrics, labels: Math.max(...s.laneMisses) > 0 ? { weakestLane: NOTE_NAMES[worst].toLowerCase() } : {}, rival: `The Choir sang ${Math.max(0, s.section)} of ${s.sections} verses` };
   }
 }
 
@@ -265,13 +265,13 @@ class StraitProbe implements Probe<StraitState> {
     this.bands[next.guard] += dt;
     if (next.hits > prev.hits && next.judge) {
       this.struck[next.judge.lane]++;
-      note("one of Scylla's heads", ["high on the hull", "amidships", "low on the hull"][next.judge.lane]);
+      note("one of Vhorrak's tendrils", ["high on the hull", "amidships", "low on the hull"][next.judge.lane]);
     }
   }
   read(s: StraitState): Reading {
     const b = shares(["high", "middle", "low"], this.bands);
     const metrics: Metrics = { deflected: s.blocks, perfectParries: s.perfects, hitsTaken: s.hits, rowing: share(this.rowMs, this.ms), shieldHigh: b.pct[0], shieldMiddle: b.pct[1], shieldLow: b.pct[2], closestToVortex: Math.round(this.lowest), progress: Math.round(s.maxEscape), phaseReached: s.phase };
-    return { metrics, labels: b.topName ? { favouriteShield: b.topName } : {}, rival: s.strategy ? `Scylla's last plan: ${s.strategy.label}` : s.rivalLine };
+    return { metrics, labels: b.topName ? { favouriteShield: b.topName } : {}, rival: s.strategy ? `Vhorrak's last plan: ${s.strategy.label}` : s.rivalLine };
   }
 }
 
@@ -283,13 +283,13 @@ class BowProbe implements Probe<BowState> {
     if (next.shots.length <= prev.shots.length) return;
     const axes = next.shots[next.shots.length - 1], shot = next.shot ?? next.lastShot;
     if (shot) this.draws.push(shot.aim.tension);
-    if (axes < 5) note("a poor arrow", `${axes} of 12 axes${next.blocked ? `, with axe ${next.blocked} narrowed` : ""}`);
+    if (axes < 5) note("a poor arrow", `${axes} of 12 rings${next.blocked ? `, with ring ${next.blocked} narrowed` : ""}`);
   }
   read(s: BowState): Reading {
-    const n = s.shots.length, metrics: Metrics = { axes: s.score, rivalAxes: s.rivalScore, margin: s.score - s.rivalScore, arrows: n, perfectArrows: s.shots.filter(v => v >= 12).length, blocked: s.ai.stats.attacksLanded, counsel: s.counsel };
+    const n = s.shots.length, metrics: Metrics = { axes: s.score, rivalAxes: s.rivalScore, margin: s.score - s.rivalScore, arrows: n, perfectArrows: s.shots.filter(v => v >= 12).length, blocked: s.ai.stats.attacksLanded };
     if (n) { metrics.axesPerArrow = round(s.score / n, 1); metrics.worstArrow = Math.min(...s.shots); metrics.bestArrow = Math.max(...s.shots); }
     if (this.draws.length) metrics.drawPercent = Math.round(this.draws.reduce((a, b) => a + b, 0) / this.draws.length);
-    return { metrics, labels: n ? { arrows: s.shots.join(", ") } : {}, rival: `Antinous shot ${s.rivalShots.join(", ") || "no arrows"}` };
+    return { metrics, labels: n ? { arrows: s.shots.join(", ") } : {}, rival: `Corvane shot ${s.rivalShots.join(", ") || "no arrows"}` };
   }
 }
 
@@ -312,10 +312,10 @@ const EVENT_OF: Partial<Record<RoundEvent["kind"], TrialEvent["kind"]>> = { hit:
 function lossCause(s: GameState, last: Setback | undefined): string {
   if (isCave(s)) return s.hits < 3 ? "the giant closing the gap" : last?.cause ?? "three hits";
   if (isAdventure(s)) return s.hits >= 3 ? last?.cause ?? "three hits" : "the storm closing in as time ran out";
-  if (s.id === "circe") return /time is over/i.test(s.feedback) ? "Circe's larger brew when time ran out" : "a board filled to the ceiling";
+  if (s.id === "circe") return /time is over/i.test(s.feedback) ? "Vessaline's larger brew when time ran out" : "a board filled to the ceiling";
   if (s.id === "sirens") return "the song's temptation";
   if (s.id === "scylla") return s.escape <= 0 ? "the whirlpool" : "five strikes on the hull";
-  if (s.id === "bow") return "Antinous' higher count of axes";
+  if (s.id === "bow") return "Corvane's higher count of rings";
   return last?.cause ?? "";
 }
 
@@ -382,9 +382,9 @@ export class TrialRecorder {
   }
 }
 
-// ------------------------------------------------- the trained-AI exhibitions
+// ------------------------------------------------------- the garden exhibitions
 
-/** The rescue race: the human's own board, with how the trained rival did beside it. */
+/** The rescue race: the human's own board, with how the rival captain did beside it. */
 export function raceDraft(draft: AttemptDraft, r: RaceResult, layout: string): AttemptDraft {
   const outcome: AttemptOutcome = r.winner === "human" ? "won" : r.winner === "ai" ? "lost" : "drawn";
   const metrics: Metrics = { ...draft.metrics, won: outcome === "won" ? 1 : 0, seconds: round(r.ms / 1000), rivalRescued: r.ai.rescued, sailorsRescued: r.human.rescued, rescueLead: r.human.rescued - r.ai.rescued };
@@ -394,11 +394,11 @@ export function raceDraft(draft: AttemptDraft, r: RaceResult, layout: string): A
     ...draft, mode: "race", outcome, metrics, seconds: round(r.ms / 1000),
     labels: { ...draft.labels, garden: layout },
     reason: `${r.winner === "human" ? "Won" : r.winner === "ai" ? "Lost" : "Drew"} the rescue race ${r.human.rescued} sailors to ${r.ai.rescued}.`,
-    rival: { tactic: "Trained PPO rescuer", did: `Brought ${r.ai.rescued} of 3 sailors aboard${r.ai.finishMs !== null ? ` in ${round(r.ai.finishMs / 1000)} s` : ""}` },
+    rival: { tactic: "Guardian-aware route search", did: `Brought ${r.ai.rescued} of 3 sailors aboard${r.ai.finishMs !== null ? ` in ${round(r.ai.finishMs / 1000)} s` : ""}` },
   };
 }
 
-/** The Lotus Hunt, where the player drives the guardians against the trained Odysseus. */
+/** The Warden Hunt, where the player drives the guardians against the rival captain. */
 export function huntDraft(r: HuntResult, difficulty: Difficulty, layout: string): AttemptDraft {
   const outcome: AttemptOutcome = r.winner === "hunters" ? "won" : r.winner === "odysseus" ? "lost" : "drawn", seconds = round(r.ms / 1000);
   const reason = `${outcome === "won" ? "Won" : outcome === "lost" ? "Lost" : "Drew"} the hunt: ${r.catches} of 3 catches, ${r.rescued} of 6 sailors reached the ship.`;
@@ -406,7 +406,7 @@ export function huntDraft(r: HuntResult, difficulty: Difficulty, layout: string)
     trial: "lotus", mode: "hunt", difficulty, outcome, seconds, score: r.catches, reason,
     metrics: { won: outcome === "won" ? 1 : 0, seconds, score: r.catches, catches: r.catches, sailorsEscaped: r.rescued, leaps: r.leaps, sprints: r.sprints, thirdHunterSeconds: round(r.thirdMs / 1000) },
     labels: { garden: layout }, setbacks: [],
-    events: [{ at: 0, kind: "start", text: "The Lotus Hunt began: the player drove the guardians." }, { at: seconds, kind: "end", text: reason }],
-    rival: { tactic: "Trained PPO Odysseus", did: `Sprinted ${r.sprints} times and leapt ${r.leaps} times` },
+    events: [{ at: 0, kind: "start", text: "The Warden Hunt began: the player drove the guardians." }, { at: seconds, kind: "end", text: reason }],
+    rival: { tactic: "Guardian-aware route search", did: `Sprinted ${r.sprints} times and leapt ${r.leaps} times` },
   };
 }

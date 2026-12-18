@@ -10,7 +10,7 @@ import type { LoopName, SceneName } from "./ambience.ts";
 import { TRIAL_PLACE, type AudioPlace, type SampleName } from "./library.ts";
 import type { SoundName } from "./sounds.ts";
 
-export type MusicState = "menu" | "exploration" | "introduction" | "gameplay" | "victory" | "defeat" | "homecoming" | "oracle";
+export type MusicState = "menu" | "exploration" | "introduction" | "gameplay" | "victory" | "defeat" | "homecoming";
 
 export type Soundscape = {
   state: MusicState;
@@ -28,7 +28,7 @@ export const PLACE_SCENE: Record<AudioPlace, SceneName> = {
   "circes-palace": "hall", "sirens-passage": "calm", "scylla-charybdis": "strait", "calypsos-raft": "storm", ithaca: "hall",
 };
 
-type Screen = "splash" | "title" | "intro" | "trials" | "map" | "brief" | "play" | "result" | "ending" | "howto" | "credits" | "lab" | "crossing" | "oracle";
+type Screen = "splash" | "title" | "intro" | "trials" | "map" | "brief" | "play" | "result" | "ending" | "howto" | "credits" | "lab" | "crossing";
 
 export function soundscape(screen: Screen | string, selected: TrialId, outcome: "victory" | "defeat" | "practice" | null = null): Soundscape {
   const place = TRIAL_PLACE[selected];
@@ -44,8 +44,6 @@ export function soundscape(screen: Screen | string, selected: TrialId, outcome: 
       if (outcome === "victory") return at("victory", place);
       if (outcome === "defeat") return at("defeat", place);
       return at("introduction", place);
-    // The Oracle of Delphi: sacred music under the temple's own air, so speech is always clear above it.
-    case "oracle": return { ...at("oracle", "ithaca", false, 0.7), scene: "temple" };
     case "ending": return at("homecoming", "ithaca");
     default: return at("menu", "home");
   }

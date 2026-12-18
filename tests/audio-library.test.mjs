@@ -16,16 +16,15 @@ test("the registry carries the pack's scenes, narration, lines, subtitles and ef
     assert.equal(PLACES[place].name, scene.name, place);
     assert.equal(PLACES[place].narration, scene.narration, `${place} narration`);
   }
-  assert.deepEqual(Object.keys(LINES).sort(), Object.keys(pack.voices).sort());
-  for (const [id, line] of Object.entries(pack.voices)) {
-    assert.equal(LINES[id].subtitle, line.subtitle, `${id} subtitle`);
-    assert.equal(LINES[id].role, line.role, `${id} role`);
-  }
+  // The pack's Oracle lines and sounds went with the Oracle; every other line keeps the words it says.
+  const kept = names => names.filter(n => !n.startsWith("oracle-")).sort();
+  assert.deepEqual(Object.keys(LINES).sort(), kept(Object.keys(pack.voices)));
+  for (const id of Object.keys(LINES)) assert.equal(LINES[id].subtitle, pack.voices[id].subtitle, `${id} subtitle`);
   // Every pack effect, plus the whispered phrases made for FARSHORE (scripts/audio/render-whispers.mjs).
-  assert.deepEqual(Object.keys(SAMPLES).filter(n => !n.startsWith("whisper-")).sort(), Object.keys(pack.sfx).sort());
+  assert.deepEqual(Object.keys(SAMPLES).filter(n => !n.startsWith("whisper-")).sort(), kept(Object.keys(pack.sfx)));
 });
 
-test("each speaker has one consistent voice; narration is the bard's and the Oracle has its own", () => {
+test("each speaker has one consistent voice, and narration is the narrator's", () => {
   const byRole = new Map();
   for (const [id, line] of Object.entries(LINES)) {
     assert.ok(line.voice in voices, `${id} speaks with a real voice`);
@@ -33,7 +32,7 @@ test("each speaker has one consistent voice; narration is the bard's and the Ora
     byRole.set(line.role, line.voice);
   }
   assert.equal(byRole.get("Narrator"), "bard");
-  assert.equal(byRole.get("Oracle"), "oracle");
+  assert.ok(Object.values(LINES).every(l => l.kind !== "oracle"), "no Oracle lines remain");
   assert.deepEqual(Object.keys(TRIAL_PLACE).sort(), trials.map(t => t.id).sort());
 });
 

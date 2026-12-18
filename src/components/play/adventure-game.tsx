@@ -103,7 +103,7 @@ export function AdventureGame({ state: s, active, act, still }: { state: Adventu
         if (!gate.collected) { circle(c, gate.x, gate.center, 20, gate.pickup === "repair" ? "#5dde9333" : "#32d4f533"); if (!drawFarshoreItem(c, items, gate.pickup === "repair" ? 9 : 10, gate.x - 19, gate.center - 19, 38)) circle(c, gate.x, gate.center, 8, cyan); }
       }
       if (!s.invulnerable || Math.floor(s.elapsed / 100) % 2) ship(c, 155, s.y + 7, .72, sprites);
-      c.fillStyle = "#aec5d0"; c.font = "12px monospace"; c.textAlign = "left"; c.fillText("THE WINDS OF AEOLUS", 25, 30);
+      c.fillStyle = "#aec5d0"; c.font = "12px monospace"; c.textAlign = "left"; c.fillText("THE GALE REACHES", 25, 30);
       c.fillStyle = "#0d304f77"; c.fillRect(0, 395, 800, 85); c.strokeStyle = "#96e2ef4a"; c.beginPath(); for (let x = 0; x <= 800; x += 8) { const y = 394 + Math.sin(x / 27 + (still ? 0 : s.elapsed / 450)) * 7; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); motes(c, still ? 0 : s.elapsed, "rain");
     } else {
       drawFarshoreTile(c, atlas, 6, 0, 0, 800, 480, .3);

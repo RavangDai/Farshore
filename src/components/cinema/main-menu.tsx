@@ -8,8 +8,9 @@ import { stageOf } from "../../campaign/chapters";
 import { TRIAL_COPY } from "../../lib/cinema/scenes";
 import type { TrialId } from "../../lib/arcade/arcade";
 import { Cta } from "./chrome";
-import { Constellation, Rule, SigilGlyph, Trident } from "./icons";
+import { Constellation, Rule, Trident } from "./icons";
 import { GlassLayers } from "../glass/liquid";
+import { GAME } from "../../lib/lore/names";
 
 type Props = {
   started: boolean;
@@ -21,27 +22,25 @@ type Props = {
   onContinue: () => void;
   onNewVoyage: MouseEventHandler<HTMLButtonElement>;
   onMap: () => void;
-  /** Absent in the online edition, which has no Oracle of Delphi. */
-  onOracle?: () => void;
   onHowTo: () => void;
   /** The open world (The Forgotten Shore), on its own route. */
   onOpenWorld?: () => void;
-  /** The Odyssey campaign's entries (Continue Journey, New Journey, Chapter Select). False in FARSHORE ARCADE, whose menu is the trials alone. */
+  /** The Journey campaign's entries (Continue Journey, New Journey, Chapter Select). False in FARSHORE ARCADE, whose menu is the trials alone. */
   journeys?: boolean;
 };
 
 /** The large FARSHORE mark: a trident, the name in bronze, and its ceremonial line. */
-export function FarshoreMark({ tagline = "The long way home" }: { tagline?: string }) {
+export function FarshoreMark({ tagline = GAME.menuLine }: { tagline?: string }) {
   return <div className="cn-mark">
     <div className="cn-mark-crest"><i /><Trident size={46} /><i /></div>
-    <span className="cn-mark-name" aria-label="Farshore">{"FARSHORE".split("").map((c, i) => <span key={i} aria-hidden="true">{c}</span>)}</span>
+    <span className="cn-mark-name" aria-label={GAME.name}>{GAME.title.split("").map((c, i) => <span key={i} aria-hidden="true">{c}</span>)}</span>
     <div className="cn-mark-tag"><i /><span>{tagline}</span><i /></div>
   </div>;
 }
 
 type Journey = { resumable: boolean; label: string } | null;
 
-/** The Odyssey's journey, read from its own save (never the arcade's): null while there is none, or when the menu has no journeys. */
+/** The campaign's journey, read from its own save (never the arcade's): null while there is none, or when the menu has no journeys. */
 function useJourney(enabled: boolean) {
   const [journey, setJourney] = useState<Journey | undefined>(enabled ? undefined : null);
   useEffect(() => {
@@ -61,7 +60,7 @@ function useJourney(enabled: boolean) {
   return journey;
 }
 
-export function MainMenu({ started, next, done, still, corner, headingRef, onContinue, onNewVoyage, onMap, onOracle, onHowTo, onOpenWorld, journeys = true }: Props) {
+export function MainMenu({ started, next, done, still, corner, headingRef, onContinue, onNewVoyage, onMap, onHowTo, onOpenWorld, journeys = true }: Props) {
   const root = useRef<HTMLElement>(null);
   const cleared = done.filter(Boolean).length;
   const journey = useJourney(journeys);
@@ -90,26 +89,24 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
       {!journeys ? <nav className="cn-menu-nav" aria-label="Main menu">
         {/* FARSHORE ARCADE: the eight trials are the whole game. */}
         {started
-          ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={next ? TRIAL_COPY[next].short : "Return to Ithaca"} onClick={onContinue} className="cn-cta-menu" laurels>Continue</Cta>
-          : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub="Set sail from Troy" onClick={onNewVoyage} className="cn-cta-menu" laurels>Begin</Cta>}
+          ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={next ? TRIAL_COPY[next].short : "The eight stones are yours"} onClick={onContinue} className="cn-cta-menu" laurels>Continue</Cta>
+          : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub="Set sail for the Veil" onClick={onNewVoyage} className="cn-cta-menu" laurels>Begin</Cta>}
         <div className="cn-menu-links">
           <MenuAction onClick={onMap} icon={<MapIcon size={21} strokeWidth={1.3} />}>Voyage Map</MenuAction>
           {started && <MenuAction onClick={onNewVoyage} icon={<RotateCcw size={20} strokeWidth={1.3} />}>Restart Trials</MenuAction>}
-          {onOracle && <MenuAction onClick={onOracle} icon={<SigilGlyph size={21} />}>Oracle of Delphi</MenuAction>}
           <MenuAction onClick={onHowTo} icon={<BookOpen size={21} strokeWidth={1.3} />}>How to Play</MenuAction>
         </div>
       </nav> : <nav className="cn-menu-nav" aria-label="Main menu">
-        {/* The Odyssey first: Continue Journey only when a journey is saved. */}
+        {/* The Journey first: Continue Journey only when a journey is saved. */}
         {journey?.resumable
-          ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={journey.label} onClick={go("/odyssey")} className="cn-cta-menu" laurels>Continue Journey</Cta>
-          : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={journey ? journey.label : "A storm, a wreck, a scattered crew"} onClick={go(journey ? "/odyssey" : "/odyssey?new=1")} className="cn-cta-menu" laurels>The Odyssey</Cta>}
+          ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={journey.label} onClick={go("/journey")} className="cn-cta-menu" laurels>Continue Journey</Cta>
+          : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={journey ? journey.label : "A storm, a wreck, a scattered crew"} onClick={go(journey ? "/journey" : "/journey?new=1")} className="cn-cta-menu" laurels>The Journey</Cta>}
         <div className="cn-menu-links">
-          {journey && <MenuAction onClick={go("/odyssey?new=1")} icon={<Swords size={21} strokeWidth={1.3} />}>New Journey</MenuAction>}
-          <MenuAction onClick={go("/odyssey?view=chapters")} icon={<Layers size={21} strokeWidth={1.3} />}>Chapter Select</MenuAction>
-          <MenuAction onClick={started ? onContinue : onNewVoyage} icon={<StarIcon />} id="arcade" title={started ? (next ? `Continue the trials: ${TRIAL_COPY[next].short}` : "The trials: return to Ithaca") : "The eight trials: set sail from Troy"}>Arcade Trials</MenuAction>
+          {journey && <MenuAction onClick={go("/journey?new=1")} icon={<Swords size={21} strokeWidth={1.3} />}>New Journey</MenuAction>}
+          <MenuAction onClick={go("/journey?view=chapters")} icon={<Layers size={21} strokeWidth={1.3} />}>Chapter Select</MenuAction>
+          <MenuAction onClick={started ? onContinue : onNewVoyage} icon={<StarIcon />} id="arcade" title={started ? (next ? `Continue the trials: ${TRIAL_COPY[next].short}` : "The trials: the eight stones are yours") : "The eight trials: set sail for the Veil"}>Arcade Trials</MenuAction>
           <MenuAction onClick={onMap} icon={<MapIcon size={21} strokeWidth={1.3} />}>Voyage Map</MenuAction>
           {started && <MenuAction onClick={onNewVoyage} icon={<RotateCcw size={20} strokeWidth={1.3} />}>Restart Trials</MenuAction>}
-          {onOracle && <MenuAction onClick={onOracle} icon={<SigilGlyph size={21} />}>Oracle of Delphi</MenuAction>}
           {onOpenWorld && <MenuAction onClick={onOpenWorld} icon={<Compass size={21} strokeWidth={1.3} />}>Free Roam</MenuAction>}
           <MenuAction onClick={onHowTo} icon={<BookOpen size={21} strokeWidth={1.3} />}>How to Play</MenuAction>
         </div>

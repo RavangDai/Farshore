@@ -199,7 +199,7 @@ if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.0058
   float foamN = owNoise(owP.xz * 1.7 + vec2(t * 0.2, 0.0));
   float foam = clamp(band * (0.35 + wave * 0.65) * smoothstep(0.35, 0.75, foamN + band * 0.4), 0.0, 1.0);
   col = mix(col, vec3(0.95, 0.97, 0.96), foam);
-  surfaceAlbedo = pow(col, vec3(2.2));
+  surfaceAlbedo = pow(col, vec3(2.2)) * ow_tint.rgb;
   alpha = mix(0.42, 0.96, smoothstep(0.0, 2.6, d));
   alpha = max(alpha, foam * 0.95);
 }
@@ -362,7 +362,7 @@ if (fract(52.9829189 * fract(dot(floor(fragmentInputs.position.xy), vec2f(0.0671
   let foamN = owNoise(owP.xz * 1.7 + vec2f(t * 0.2, 0.0));
   let foam = clamp(band * (0.35 + wave * 0.65) * smoothstep(0.35, 0.75, foamN + band * 0.4), 0.0, 1.0);
   col = mix(col, vec3f(0.95, 0.97, 0.96), foam);
-  surfaceAlbedo = pow(col, vec3f(2.2));
+  surfaceAlbedo = pow(col, vec3f(2.2)) * uniforms.ow_tint.rgb;
   alpha = mix(0.42, 0.96, smoothstep(0.0, 2.6, d));
   alpha = max(alpha, foam * 0.95);
 }
@@ -417,7 +417,7 @@ export class WorldMaterialPlugin extends MaterialPluginBase {
   terrain: TerrainTextures | null = null;
   /** Sway strength for OW_WIND (0 = rigid), scaled by the vertex's height above the model's origin. */
   sway = 1;
-  /** Bump strength and tint (terrain). */
+  /** Bump strength (terrain) and tint (terrain; the ocean's colour, which the voyages shade per weather). */
   bump = 1;
   tint: [number, number, number] = [1, 1, 1];
 

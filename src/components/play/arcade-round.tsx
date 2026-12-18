@@ -9,13 +9,10 @@ import { HOW_TO } from "../../lib/arcade/how-to";
 import { demoDone, demoStep, demoWant, newDemoMemory, type DemoMemory } from "../../lib/arcade/demo-bots";
 import { TutorialFilm, shotStyle, type Press, type Tutor } from "./tutorial-film";
 import { TUTORIAL, keyLabel, shotFor } from "../../lib/arcade/tutorial";
-import { DecisionDirector, type ChoiceAction } from "../../lib/arcade/decisions";
-import { AthenaCounsel } from "./athena-counsel";
 import { adventureStatus } from "../../lib/encounters/odyssey-games";
 import { caveStatus } from "../../lib/encounters/cave-runner";
 import { audioFrame, type AudioFrame, type Cue } from "../../lib/audio/cues";
-import { CommentaryDirector, detectMoment, moment, type CommentaryLine } from "../../lib/arcade/commentary";
-import type { VoiceId } from "../../lib/arcade/rivals";
+import { detectMoment } from "../../lib/arcade/commentary";
 import { AdventureGame } from "./adventure-game";
 import { MythicGame } from "./mythic-games";
 import { SirensScene } from "./scenes/sirens-scene";
@@ -37,9 +34,9 @@ import { InsightsDrawer } from "../ai/insights-drawer";
 import { TrialCinematic } from "./trial-cinematic";
 import { useTrialAssets } from "../../lib/assets/preload";
 import { PLAN_EFFECTS, bowFeed, caveFeed, planFeed, planRuntime, songFeed, straitFeed } from "../../lib/ai/feeds";
-import { CommentarySubtitle, EncounterCodex } from "./encounter-codex";
+import { EncounterCodex } from "./encounter-codex";
 import { emptyLog, logEvent, logLine, type RoundLog } from "../../lib/arcade/report";
-import { TrialRecorder, type AttemptDraft } from "../../lib/delphi/telemetry";
+import { TrialRecorder, type AttemptDraft } from "../../lib/telemetry/telemetry";
 import { GlassLayers, MENU_GLASS } from "../glass/liquid";
 import { useControlLabels, useGameInput } from "../../systems/input/use-input";
 import { directions, type Action } from "../../systems/input/profiles";
@@ -64,7 +61,6 @@ type Props = {
   effects?: number;
   /** The device's graphics tier: caps pixel ratio and particle budgets. */
   quality?: SceneQuality;
-  modelPrepared?: boolean;
   originalCave?: boolean;
   demo?: { onReplay: () => void };
   /**
@@ -76,19 +72,12 @@ type Props = {
   /** The finished round, with what happened in it and what was said, for the results screen. */
   onFinish?: (round: GameState, log: RoundLog) => void;
   onLeave: () => void;
-  /** What was measured in the round, finished or left, for the Oracle of Delphi. Not called for the demonstration. */
+  /** What was measured in the round, finished or left, for the round history. Not called for the demonstration. */
   onTrace?: (draft: AttemptDraft) => void;
   /** What the round sounds like: cues, continuous loops and the scene, from the engine's own state. */
   onAudio?: (frame: AudioFrame) => void;
-  /** The rival's opening line from the model, spoken over the title card. */
+  /** The rival's written opening line, shown over the title card. */
   taunt?: string;
-  /** The bard's opening line, written while the player read the briefing. */
-  opening?: Promise<string>;
-  /** Live model commentary during play. */
-  commentary?: boolean;
-  /** A connected model makes the rival's in-game decisions from the game's checked menus. */
-  decisions?: boolean;
-  onSpeak?: (text: string, voice: VoiceId) => void;
   onSilence?: () => void;
   /** The AI Lab's recorder: shown every engine step of a lab run. */
   onLabFrame?: (s: GameState) => void;
@@ -111,7 +100,6 @@ export function ArcadeRound({
   shake = 1,
   effects = 1,
   quality = "cinematic",
-  modelPrepared,
   originalCave,
   demo,
   labOverlay,
@@ -121,17 +109,13 @@ export function ArcadeRound({
   onTrace,
   onAudio,
   taunt,
-  opening: openingLine,
-  commentary = false,
-  decisions = false,
-  onSpeak,
   onSilence,
   onLabFrame,
   tutor,
   subtitles = true,
   onTutorial,
 }: Props) {
-  const [round, setRound] = useState(() => createGame(id, difficulty, plan, practice, seed, originalCave, decisions, { adapt }));
+  const [round, setRound] = useState(() => createGame(id, difficulty, plan, practice, seed, originalCave, { adapt }));
   const current = useRef(round), finished = useRef(false);
   const songInput = useRef<((action: Action) => void) | null>(null);
   const rescueConfirmed = useRef<number | null>(null);
@@ -223,10 +207,9 @@ export function ArcadeRound({
   /** A won Lotus-Eaters round plays its golden reveal before the results. */
   const finishTimer = useRef(0);
   useEffect(() => () => clearTimeout(finishTimer.current), []);
-  const [log, setLog] = useState<CommentaryLine[]>([]);
   const arena = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
-  const callbacks = useRef({ onFinish, onAudio, onSpeak, onSilence, onTrace }), shownCount = useRef(0);
-  callbacks.current = { onFinish, onAudio, onSpeak, onSilence, onTrace };
+  const callbacks = useRef({ onFinish, onAudio, onSilence, onTrace }), shownCount = useRef(0);
+  callbacks.current = { onFinish, onAudio, onSilence, onTrace };
   const labFrame = useRef(onLabFrame);
   labFrame.current = onLabFrame;
   // The demonstration behind "How to play": the real engine, played by a steady hand, heard but never recorded.
@@ -247,7 +230,7 @@ export function ArcadeRound({
     setFocusAt(at);
     window.setTimeout(() => setFocusAt(f => (f === at ? 0 : f)), 1200);
   }
-  // The director holds the rival's lines while the bard teaches.
+  // The round's owner hears when the narrated "How to play" starts and ends.
   const tutorialCallback = useRef(onTutorial);
   tutorialCallback.current = onTutorial;
   // The control the bard is describing: the demonstration shows it soon, waiting first for a natural chance.
@@ -257,7 +240,7 @@ export function ArcadeRound({
     if (demoRun.current) demoWant(demoRun.current.mem, control);
   }
   function newDemo() {
-    let state = createGame(id, difficulty, plan, false, 9000 + Math.floor(Math.random() * 1000), originalCave, false);
+    let state = createGame(id, difficulty, plan, false, 9000 + Math.floor(Math.random() * 1000), originalCave);
     const mem = newDemoMemory();
     if (wanted.current) demoWant(mem, wanted.current);
     // The cave's first hazard is five seconds down the tunnel: start the demonstration closer to it.
@@ -272,15 +255,8 @@ export function ArcadeRound({
   phaseRef.current = phase;
   useEffect(() => { tutorialCallback.current?.(phase === "howto"); }, [phase]);
   useEffect(() => () => tutorialCallback.current?.(false), []);
-  const director = useRef<CommentaryDirector | null>(null);
-  const decider = useRef<DecisionDirector | null>(null);
-  const spoken = useRef(-100);
   // The round's story for the results screen: every event, and every line said about one.
   const report = useRef<RoundLog>(emptyLog());
-  const say = (line: CommentaryLine) => {
-    report.current = logLine(report.current, line);
-    setLog(old => [...old, line].slice(-8));
-  };
 
   // The opening film waits for real readiness: the trial's images, and the
   // scene's first drawn frame for the trials that build one.
@@ -301,14 +277,14 @@ export function ArcadeRound({
   const trial = originalCave
     ? {
         ...trialFor(id),
-        title: "Cyclops’ Cave: Original Tactics",
+        title: "Deepshepherd’s Hollow: Original Tactics",
         kind: "Grid stealth",
         controls:
-          "Arrows / WASD or tap an adjacent tile. Sneak one tile, dash two, or hide beneath a sheep with Space. Evade each marked smash before it lands.",
+          "Arrows / WASD or tap an adjacent tile. Sneak one tile, dash two, or hide among the mossgoats with Space. Evade each marked smash before it lands.",
       }
     : trialFor(id);
   const strategy = originalCave ? planNames[plan.planId] : planLabel(id, plan);
-  // The Oracle's telemetry watches every step from outside; the demonstration is not the player's play.
+  // The round history watches every step from outside; the demonstration is not the player's play.
   const recorder = useRef<TrialRecorder | null>(null);
   const record = (s: GameState) => (demo ? null : new TrialRecorder(s, { mode: labOverlay ? "lab" : practice ? "practice" : "voyage", tactic: strategy }));
   if (recorder.current === null && !demo) recorder.current = record(round);
@@ -329,77 +305,14 @@ export function ArcadeRound({
     if (labRun) setInspector(mode);
   }
 
-  useEffect(() => {
-    if (!commentary) return;
-    const d = new CommentaryDirector({
-      trialId: id,
-      difficulty,
-      onLine: line => {
-        say(line);
-        callbacks.current.onSpeak?.(line.text, line.speaker === "bard" ? "bard" : id);
-      },
-    });
-    director.current = d;
-    return () => {
-      d.dispose();
-      director.current = null;
-    };
-  }, [commentary, id, difficulty]);
-
-  // In-game decisions: each time an engine opens a menu, the model is asked to
-  // pick from it. The answer comes back as an engine action, which the engine
-  // re-validates; the rival's line is spoken and shown as a subtitle.
-  useEffect(() => {
-    if (!decisions) return;
-    const d = new DecisionDirector({
-      trialId: id,
-      difficulty,
-      lab: !!labOverlay,
-      onAction: (action: ChoiceAction) => {
-        if (finished.current) return;
-        if (action.type === "choose" && action.choice.line) {
-          const text = action.choice.line;
-          director.current?.remember(text);
-          say({ id: --spoken.current, speaker: "rival", text, moment: "rival", at: Math.round(current.current.elapsed) });
-          // The Sirens' verse is shown, never spoken: the ear belongs to the melody.
-          if (id !== "sirens") callbacks.current.onSpeak?.(text, id);
-        }
-        commit(gameAction(current.current, action));
-      },
-    });
-    decider.current = d;
-    d.offer(pendingMenu(current.current));
-    return () => {
-      d.dispose();
-      decider.current = null;
-    };
-  }, [decisions, id, difficulty]);
-
   // The rival's taunt opens the encounter, once, over the title card.
   useEffect(() => {
     // Development mounts twice; the taunt is still one line of the round.
     if (taunt && !report.current.lines.some(l => l.id === -2)) {
       report.current = logLine(report.current, { id: -2, speaker: "rival", text: taunt, moment: "start", at: 0 });
-      callbacks.current.onSpeak?.(taunt, id);
     }
     return () => callbacks.current.onSilence?.();
   }, []);
-
-  // The prefetched opening line is used when it is ready in time; otherwise the
-  // director asks for one live.
-  function beginCommentary() {
-    // The Sirens' passage is a song: no narration is laid over it.
-    if (!commentary || id === "sirens") return;
-    const begun = performance.now();
-    if (!openingLine) { director.current?.offer(moment("start"), current.current, statusOf(current.current)); return; }
-    void openingLine.then(text => {
-      if (!text) { director.current?.offer(moment("start"), current.current, statusOf(current.current)); return; }
-      if (finished.current || performance.now() - begun > 12000) return;
-      director.current?.remember(text);
-      say({ id: -1, speaker: "bard", text, moment: "start", at: 0 });
-      callbacks.current.onSpeak?.(text, "bard");
-    });
-  }
 
   function commit(next: GameState) {
     if (next === current.current) return;
@@ -411,7 +324,6 @@ export function ArcadeRound({
     setRound(next);
     recorder.current?.observe(old, next);
     labFrame.current?.(next);
-    decider.current?.offer(pendingMenu(next));
     // Sound and commentary are both derived from what just changed in the
     // engine. The final word on a round belongs to the results screen.
     const sound = audioFrame(old, next, { stepsDriven: stepsDriven.current });
@@ -433,7 +345,6 @@ export function ArcadeRound({
     callbacks.current.onAudio?.(sound);
     const m = detectMoment(old, next);
     if (m) report.current = logEvent(report.current, { at: Math.round(next.elapsed), kind: m.kind, detail: m.detail ?? "" });
-    if (m && m.priority < 3 && phaseRef.current === "active" && next.id !== "sirens") director.current?.offer(m, next, statusOf(next));
     if (next.done && !finished.current) {
       finished.current = true;
       trace(next.won ? "won" : "lost");
@@ -486,22 +397,19 @@ export function ArcadeRound({
     // The demonstration is not the round: nothing to pause.
     if (phaseRef.current === "howto" || phaseRef.current === "paused" || finished.current) return;
     release();
-    director.current?.hold();
     callbacks.current.onSilence?.();
     callbacks.current.onAudio?.({ ...audioFrame(null, current.current), loops: {} });
     setPhase("paused");
   }
   function restartRound() {
     if (!finished.current) trace("abandoned");
-    const next = createGame(id, difficulty, plan, practice, seed, originalCave, decisions, { adapt });
+    const next = createGame(id, difficulty, plan, practice, seed, originalCave, { adapt });
     recorder.current = record(next);
-    decider.current?.reset();
     current.current = next;
     rescueConfirmed.current = null;
     finished.current = false;
     input.clear();
     setRound(next);
-    setLog([]);
     report.current = emptyLog();
     // A new attempt opens with the film, as every round does.
     if (filmed) beginFilm(false);
@@ -606,9 +514,6 @@ export function ArcadeRound({
         if (countdown.current <= 0) {
           shownCount.current = 0;
           callbacks.current.onAudio?.({ ...audioFrame(null, current.current), cues: [{ sound: "go" }] });
-          // The bard sets the scene as play begins. On a local model this first
-          // line also warms the prompt cache for the rest of the encounter.
-          if (opening) beginCommentary();
           setPhase("active");
           setOpening(false);
           return;
@@ -662,19 +567,14 @@ export function ArcadeRound({
   // in play, otherwise the engine's own current line, shortened to its first sentence.
   const firstSentence = (text: string) => { const cut = text.split(/(?<=[.!?])\s/)[0] ?? text; return cut.length > 74 ? `${cut.slice(0, 72).trimEnd()}…` : cut; };
   const intentText = isCave(round) || isBow(round) || isSong(round) ? feed.headline ?? "" : round.rivalLine ? firstSentence(round.rivalLine) : feed.headline ?? "";
-  const latest = log.at(-1) ?? null;
-  // The 2D encounter the model steers live keeps its compact panel in the sidebar.
+  // The 2D encounter whose rival re-plans live keeps its compact panel in the sidebar.
   const live = isSong(round);
   const effect = !live && !perspective ? PLAN_EFFECTS[id]?.[plan.planId] : undefined;
   const note = demo
     ? "Demonstration · not saved"
     : practice
       ? "Practice · not saved"
-      : modelPrepared
-        ? decisions && (id === "bow" || id === "sirens" || id === "cyclops" || id === "scylla")
-          ? "Your rival picks each move live, from options the game has checked. F3 shows its reasoning."
-          : `The game chose this tactic from your last attempts.${effect ? ` ${effect}` : ""}`
-        : "The rival reacts as you play.";
+      : `The game chose this tactic from your last attempts.${effect ? ` ${effect}` : ""}`;
 
   const veil =
     !demo && phase !== "active" && phase !== "howto" ? (
@@ -841,17 +741,8 @@ export function ArcadeRound({
             <b>{climb.stages[stageBanner.stage - 1]}</b>
             <small>{climb.announce[stageBanner.stage - 2]}</small>
           </div>}
-          {phase === "active" && id !== "sirens" && id !== "scylla" && <CommentarySubtitle line={latest} id={id} still={still} />}
-          {phase === "active" && isBow(round) && decisions && (
-            <AthenaCounsel
-              state={round}
-              active={phase === "active"}
-              onCounsel={() => act({ type: "counsel" })}
-              onSpeak={text => callbacks.current.onSpeak?.(text, "athena")}
-            />
-          )}
           {immersive && labRun && (
-            <InsightsDrawer id={id} mode={inspector} onMode={chooseInspector} feed={feed} plan={plan} strategy={strategy} intent={intentText} log={log} note={note} />
+            <InsightsDrawer id={id} mode={inspector} onMode={chooseInspector} feed={feed} plan={plan} strategy={strategy} intent={intentText} note={note} />
           )}
         </>
       }
@@ -932,7 +823,6 @@ export function ArcadeRound({
             portrait={trial.portrait}
             strategy={strategy}
             objective={trial.objective}
-            log={log}
             note={note}
             feedback={round.feedback}
           />

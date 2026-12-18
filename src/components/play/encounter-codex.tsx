@@ -1,12 +1,8 @@
 "use client";
 import { Anchor, BrainCircuit, Feather, Flame, Heart, Music, Shield, Ship, Sparkles, Target, Timer, Wind } from "lucide-react";
 import type { ReactNode } from "react";
-import type { TrialId } from "../../lib/arcade/arcade";
 import { isAdventure, isCave, type GameState } from "../../lib/arcade/arcade-runtime";
-import type { CommentaryLine } from "../../lib/arcade/commentary";
-import { voices } from "../../lib/arcade/rivals";
 import { CharacterPortrait } from "../farshore-art";
-import { Typewriter } from "../fx/pixel-fx";
 import { FieldNotes } from "../ai/encounter-intel";
 
 type Track = { icon: ReactNode; label: string; value: string; fill?: number; pips?: [number, number]; warn?: boolean };
@@ -27,7 +23,7 @@ export function trackersFor(s: GameState): Track[] {
     if (s.id === "lotus") return [
       { icon: <Ship size={13} />, label: "Crew aboard", value: `${s.rescued} / 3`, pips: [s.rescued, 3] },
       { icon: <Sparkles size={13} />, label: "Laurel relics", value: `${s.relicsFound} / 3`, pips: [s.relicsFound, 3] },
-      { icon: <Shield size={13} />, label: "Moly ward", value: s.protection > 0 ? `${Math.ceil(s.protection / 1000)}s` : "None", fill: s.protection > 0 ? Math.min(1, s.protection / 14000) : 0 },
+      { icon: <Shield size={13} />, label: "Wakeroot ward", value: s.protection > 0 ? `${Math.ceil(s.protection / 1000)}s` : "None", fill: s.protection > 0 ? Math.min(1, s.protection / 14000) : 0 },
       { icon: <Anchor size={13} />, label: "Leading", value: s.carrying ? "A sailor" : "No one" },
       lives(s.hits),
     ];
@@ -48,7 +44,7 @@ export function trackersFor(s: GameState): Track[] {
   if (s.id === "circe") return [
     { icon: <Sparkles size={13} />, label: "Chain reactions", value: String(s.chains) },
     { icon: <Flame size={13} />, label: "Curses banked", value: String(s.bank), warn: s.bank > 2 },
-    { icon: <BrainCircuit size={13} />, label: "Circe's brew", value: s.rivalScore.toLocaleString() },
+    { icon: <BrainCircuit size={13} />, label: "Vessaline's brew", value: s.rivalScore.toLocaleString() },
   ];
   if (s.id === "sirens") return [
     { icon: <Music size={13} />, label: "Verse", value: s.section ? `${s.section} / ${s.sections}` : "Practice", pips: [Math.max(0, s.section - 1), s.sections] },
@@ -63,25 +59,20 @@ export function trackersFor(s: GameState): Track[] {
   ];
   if (s.id === "bow") return [
     { icon: <Target size={13} />, label: "Shot", value: `${Math.min(5, s.shots.length + (s.phase === "player" ? 1 : 0))} / 5`, pips: [s.shots.length, 5] },
-    { icon: <Sparkles size={13} />, label: "Your axes", value: String(sum(s.shots)) },
-    { icon: <BrainCircuit size={13} />, label: "Antinous", value: String(sum(s.rivalShots)), warn: sum(s.rivalShots) > sum(s.shots) },
+    { icon: <Sparkles size={13} />, label: "Your rings", value: String(sum(s.shots)) },
+    { icon: <BrainCircuit size={13} />, label: "Corvane", value: String(sum(s.rivalShots)), warn: sum(s.rivalShots) > sum(s.shots) },
     { icon: <Wind size={13} />, label: "Wind", value: s.wind === 0 ? "Calm" : `${Math.abs(s.wind)} ${s.wind > 0 ? "east" : "west"}` },
   ];
   return [
     { icon: <Target size={13} />, label: "Turn", value: String(s.turn) },
-    { icon: <Shield size={13} />, label: "Cover", value: s.hidden ? "Beneath a sheep" : "Exposed", warn: !s.hidden },
+    { icon: <Shield size={13} />, label: "Cover", value: s.hidden ? "Among the mossgoats" : "Exposed", warn: !s.hidden },
     { icon: <Heart size={13} />, label: "Hits taken", value: String(s.hits) },
   ];
 }
 
-export function speakerName(line: Pick<CommentaryLine, "speaker">, id: TrialId) {
-  return line.speaker === "bard" ? voices.bard.name : voices[id].name;
-}
-
 /**
  * The encounter's companion column: what you are trying to do and how it is
- * going, who you are up against and what they are planning, and the live
- * commentary as a running log.
+ * going, and who you are up against and what they are planning.
  */
 export function EncounterCodex({
   state,
@@ -89,7 +80,6 @@ export function EncounterCodex({
   portrait,
   strategy,
   objective,
-  log,
   note,
   feedback,
 }: {
@@ -98,7 +88,6 @@ export function EncounterCodex({
   portrait: number;
   strategy: string;
   objective: string;
-  log: CommentaryLine[];
   note: string;
   /** The engine's latest feedback line ("Guardian spotted you"). */
   feedback?: string;
@@ -136,34 +125,8 @@ export function EncounterCodex({
         </div>
         <p aria-live="polite">{state.rivalLine}</p>
       </section>
-      <section className="fs-codex-card fs-codex-log" aria-label="Live commentary">
-        <h3><Feather size={13} /> Commentary</h3>
-        {log.length === 0 ? (
-          <p className="fs-codex-empty">Lines appear here as you play.</p>
-        ) : (
-          <ol>
-            {log.slice(-4).reverse().map((line, i) => (
-              <li key={line.id} data-speaker={line.speaker} data-latest={i === 0 || undefined}>
-                <span>{speakerName(line, state.id as TrialId)}</span>
-                <p>{line.text}</p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
       <FieldNotes id={state.id} />
       <p className="fs-codex-note">{note}</p>
     </>
-  );
-}
-
-/** Broadcast-style subtitle for the newest line, over the action. */
-export function CommentarySubtitle({ line, id, still = false }: { line: CommentaryLine | null; id: TrialId; still?: boolean }) {
-  if (!line) return null;
-  return (
-    <div className="fs-subtitle" key={line.id} data-speaker={line.speaker} role="status" aria-live="polite">
-      <span>{speakerName(line, id)}</span>
-      <Typewriter as="p" text={line.text} still={still} cps={48} />
-    </div>
   );
 }

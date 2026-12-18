@@ -58,7 +58,7 @@ export function Constellation({ done, active, className }: { done: boolean[]; ac
   </svg>;
 }
 
-/** The Oracle's sigil: a Delphic eye inside a ring of rays. Its state is styled by the parent. */
+/** The Veilkeeper eye: an eye inside a ring of rays, the mark of the game's reasoning panels. */
 export function SigilGlyph({ size = 22 }: { size?: number }) {
   return <svg className="cn-sigil-glyph" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round">
     <g className="cn-sigil-rays" strokeWidth="1.2">{Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return <line key={i} x1={16 + Math.cos(a) * 12.2} y1={16 + Math.sin(a) * 12.2} x2={16 + Math.cos(a) * 15} y2={16 + Math.sin(a) * 15} />; })}</g>

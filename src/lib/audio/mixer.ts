@@ -9,13 +9,13 @@ export const MIXER_KEY = "farshore-mixer-v1";
 export type MixerPrefs = {
   master: number;
   ambience: number;
-  /** The recorded narration and the Oracle's announcements (the live AI voices have their own volume). */
+  /** The recorded narration and character lines. */
   narrationVolume: number;
   /** Interface sounds: hover, selection, glass panels. */
   ui: number;
   /** The bard's chapter narration (once per voyage). */
   narration: boolean;
-  /** Subtitles for narration, character lines and the Oracle. */
+  /** Subtitles for narration and character lines. */
   subtitles: boolean;
 };
 

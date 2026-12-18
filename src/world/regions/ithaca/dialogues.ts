@@ -9,6 +9,7 @@
 // which changes what the speaker says next time.
 
 import type { DialogueProfile } from "../../../systems/dialogue/dialogue.ts";
+import { WORLD } from "../../../lib/lore/names.ts";
 
 const bye = { id: "bye", text: "Farewell.", next: null } as const;
 
@@ -24,7 +25,7 @@ export const DOROS: DialogueProfile = {
     first: {
       id: "first",
       gesture: "call",
-      lines: [{ text: "Another one off the passage boat, and walking like the deck is still under you. Welcome to Ithaca, stranger. I'm Doros. I fish, I mend, and I know who comes and goes." }],
+      lines: [{ text: "Another one off the passage boat, and walking like the deck is still under you. Welcome to Saltspire, stranger. I'm Doros. I fish, I mend, and I know who comes and goes." }],
       replies: [
         { id: "where", text: "Where am I, exactly?", actions: [{ do: "flag", flag: "met:doros" }, { do: "flag", flag: "lore:harbour" }], next: "harbour" },
         { id: "work", text: "Where can I find work, or coin?", actions: [{ do: "flag", flag: "met:doros" }], next: "coin" },
@@ -34,7 +35,7 @@ export const DOROS: DialogueProfile = {
     },
     harbour: {
       id: "harbour",
-      lines: [{ text: "The Grand Harbor. Quay, mole, two piers, and every ship that still dares the western sea. Up the great stair is the agora, where the stalls are. Above that the houses climb the hill to Athena's temple. Shipwrights are east, past the warehouses. The Wandering Sailor is west, if you want a bench and a rumour." }],
+      lines: [{ text: "The Grand Harbor. Quay, mole, two piers, and every ship that still dares the western sea. Up the great stair is the agora, where the stalls are. Above that the houses climb the hill to the old Veilkeeper shrine. Shipwrights are east, past the warehouses. The Wandering Sailor is west, if you want a bench and a rumour." }],
       replies: [
         { id: "coin", text: "And coin?", next: "coin" },
         { id: "map", text: "Mark it on my map.", actions: [{ do: "map" }], next: null },
@@ -79,7 +80,7 @@ export const DOROS: DialogueProfile = {
       lines: [
         { text: "A boat came in from the south with half her crew grinning at nothing. They'd eaten some flower on a beach. The other half had to tie them to the benches to bring them home." },
         { text: "Fishermen won't go past the black headland anymore. They say a shepherd lives in the caves there, as tall as the mast, and he doesn't like visitors." },
-        { text: "The crates on the quay marked for Scheria have sat there three weeks. No captain will take them. Nobody says why." },
+        { text: "The crates on the quay marked for Vitrine have sat there three weeks. No captain will take them. Nobody says why." },
       ],
       replies: [
         { id: "more", text: "Anything else?", next: "again" },
@@ -112,7 +113,7 @@ export const THALIA: DialogueProfile = {
     welcome: {
       id: "welcome",
       lines: [
-        { text: "Ithaca looks after the ones the sea sends back. It's an old custom and a good one. Here: a hundred drachmae to start. Spend it on food before pride.", when: { welcome: false } },
+        { text: "Saltspire looks after the ones the sea sends back. It's an old custom and a good one. Here: a hundred drachmae to start. Spend it on food before pride.", when: { welcome: false } },
         { text: "I already gave you the welcome purse. The custom is generous. It isn't foolish." },
       ],
       replies: [
@@ -143,7 +144,7 @@ export const THALIA: DialogueProfile = {
     },
     people: {
       id: "people",
-      lines: [{ text: "Nestor builds ships and judges men by their knots. Kallista keeps Athena's fire on the hill and talks to strangers more kindly than to us. Leon trains the young ones at the grounds above the yard. Andros pours the wine at the Sailor and hears everything twice." }],
+      lines: [{ text: "Nestor builds ships and judges men by their knots. Kallista keeps the shrine fire on the hill and talks to strangers more kindly than to us. Leon trains the young ones at the grounds above the yard. Andros pours the wine at the Sailor and hears everything twice." }],
       replies: [
         { id: "market", text: "And the market?", next: "market" },
         { id: "buy", text: "Let me trade.", actions: [{ do: "shop", merchant: "thalia", tab: "buy" }], next: null },
@@ -161,7 +162,7 @@ export const THALIA: DialogueProfile = {
         { id: "buy", text: "I'd like to buy.", actions: [{ do: "shop", merchant: "thalia", tab: "buy" }], next: null },
         { id: "sell", text: "I'd like to sell.", actions: [{ do: "shop", merchant: "thalia", tab: "sell" }], next: null },
         { id: "help", text: "About that welcome purse...", when: { welcome: false }, next: "welcome" },
-        { id: "people", text: "Who's who in Ithaca?", actions: [{ do: "flag", flag: "lore:people" }], next: "people" },
+        { id: "people", text: "Who's who in Saltspire?", actions: [{ do: "flag", flag: "lore:people" }], next: "people" },
         bye,
       ],
     },
@@ -184,7 +185,7 @@ export const NESTOR: DialogueProfile = {
       replies: [
         { id: "inspect", text: "Inspect my ship.", actions: [{ do: "flag", flag: "met:nestor" }, { do: "inspect-ship" }], next: null },
         { id: "upgrades", text: "What upgrades do you offer?", actions: [{ do: "flag", flag: "met:nestor" }, { do: "shipyard" }], next: null },
-        { id: "ithaca", text: "Tell me about Ithaca.", actions: [{ do: "flag", flag: "met:nestor" }, { do: "flag", flag: "lore:ithaca" }], next: "ithaca" },
+        { id: "ithaca", text: "Tell me about Saltspire.", actions: [{ do: "flag", flag: "met:nestor" }, { do: "flag", flag: "lore:ithaca" }], next: "ithaca" },
         { id: "bye", text: "Farewell.", actions: [{ do: "flag", flag: "met:nestor" }], next: null },
       ],
     },
@@ -207,7 +208,7 @@ export const NESTOR: DialogueProfile = {
       replies: [
         { id: "inspect", text: "Inspect my ship.", actions: [{ do: "inspect-ship" }], next: null },
         { id: "upgrades", text: "What upgrades do you offer?", actions: [{ do: "shipyard" }], next: null },
-        { id: "ithaca", text: "Tell me about Ithaca.", actions: [{ do: "flag", flag: "lore:ithaca" }], next: "ithaca" },
+        { id: "ithaca", text: "Tell me about Saltspire.", actions: [{ do: "flag", flag: "lore:ithaca" }], next: "ithaca" },
         { id: "timber", text: "Where do I get timber and bronze?", actions: [{ do: "flag", flag: "lead:kastor" }], next: "kastor" },
         bye,
       ],
@@ -226,7 +227,7 @@ export const NESTOR: DialogueProfile = {
 export const KALLISTA: DialogueProfile = {
   npc: "kallista",
   name: "Kallista",
-  role: "Priestess of Athena",
+  role: "Keeper of the shrine",
   entry: [
     { node: "first", when: { notFlag: "met:kallista" } },
     { node: "again" },
@@ -235,37 +236,34 @@ export const KALLISTA: DialogueProfile = {
     first: {
       id: "first",
       gesture: "talk",
-      lines: [{ text: "You climbed all those steps with that much salt in your bones? The goddess notices effort. I'm Kallista. I keep her fire, and I listen to the ones the sea delivers." }],
+      lines: [{ text: "You climbed all those steps with that much salt in your bones? The old stones notice effort. I'm Kallista. I keep the shrine fire, and I listen to the ones the sea delivers." }],
       replies: [
-        { id: "athena", text: "Tell me about this temple.", actions: [{ do: "flag", flag: "met:kallista" }, { do: "flag", flag: "lore:temple" }], next: "temple" },
+        { id: "athena", text: "Tell me about this shrine.", actions: [{ do: "flag", flag: "met:kallista" }, { do: "flag", flag: "lore:temple" }], next: "temple" },
         { id: "oracle", text: "Is there anyone who can tell me what comes next?", actions: [{ do: "flag", flag: "met:kallista" }, { do: "flag", flag: "lore:oracle" }], next: "oracle" },
         { id: "bye", text: "I only came to look.", actions: [{ do: "flag", flag: "met:kallista" }], next: null },
       ],
     },
     temple: {
       id: "temple",
-      lines: [{ text: "Athena's house, built when the harbour was half its size. Look at the stele by the stair. It shows the contest for her city across the sea: a trident against an olive. She won with the gift that feeds. That's why the olives grow all the way up this hill." }],
+      lines: [{ text: `The Veilkeepers built it, before ${WORLD.catastrophe}, when the harbour was half its size. Look at the frieze by the stair: one land, a crack of light, then eight islands inside a ring of storm. Nobody remembers why they did it. That's why we keep the fire: so someone is watching the edge.` }],
       replies: [
-        { id: "oracle", text: "And prophecy? Does she speak?", actions: [{ do: "flag", flag: "lore:oracle" }], next: "oracle" },
-        { id: "owl", text: "Why the owl at her feet?", actions: [{ do: "flag", flag: "lore:owl" }], next: "owl" },
+        { id: "oracle", text: "And the future? Can anyone read it?", actions: [{ do: "flag", flag: "lore:oracle" }], next: "oracle" },
+        { id: "owl", text: "Why the closed eye?", actions: [{ do: "flag", flag: "lore:owl" }], next: "owl" },
         bye,
       ],
     },
     owl: {
       id: "owl",
-      lines: [{ text: "Because owls see in the dark, and so does wisdom when it's any good. The fishermen leave her a shell before a long trip. You'll see them in the shrine, east of the steps." }],
+      lines: [{ text: "The Veilkeepers' sign: a horizon over a closed eye. The fishermen say it means let it sleep, and leave a shell before a long trip. You'll see them in the shrine, east of the steps." }],
       replies: [
-        { id: "oracle", text: "Tell me about prophecy.", actions: [{ do: "flag", flag: "lore:oracle" }], next: "oracle" },
+        { id: "oracle", text: "Tell me about the future.", actions: [{ do: "flag", flag: "lore:oracle" }], next: "oracle" },
         bye,
       ],
     },
     oracle: {
       id: "oracle",
-      lines: [{ text: "Not here. At Delphi the Pythia sits over the god's vapours and answers anyone brave enough to ask properly. I've walked the road twice. If you want to put a question to her, I can show you the way, in your mind if not on foot." }],
-      replies: [
-        { id: "go", text: "Take me to the Oracle of Delphi.", actions: [{ do: "flag", flag: "visited:oracle" }, { do: "arcade", view: "oracle" }], next: null },
-        { id: "later", text: "Not yet. Later.", actions: [{ do: "flag", flag: "lead:oracle" }], next: null },
-      ],
+      lines: [{ text: "Nobody here reads the future, and I'd distrust anyone who claimed to. The sea tells you what comes next, one wave at a time. Watch the weather, keep your crew close, and listen when the old sailors talk." }],
+      replies: [bye],
     },
     again: {
       id: "again",
@@ -274,8 +272,7 @@ export const KALLISTA: DialogueProfile = {
         { text: "The fire's steady today. A good sign, or just good wood." },
       ],
       replies: [
-        { id: "oracle", text: "The Oracle. I'm ready.", actions: [{ do: "flag", flag: "visited:oracle" }, { do: "arcade", view: "oracle" }], next: null },
-        { id: "temple", text: "Tell me about the temple again.", actions: [{ do: "flag", flag: "lore:temple" }], next: "temple" },
+        { id: "temple", text: "Tell me about the shrine again.", actions: [{ do: "flag", flag: "lore:temple" }], next: "temple" },
         { id: "blessing", text: "Any word for a sailor?", cooldown: 120, actions: [{ do: "flag", flag: "rumour:kallista" }], next: "saying" },
         bye,
       ],
@@ -329,7 +326,7 @@ export const LEON: DialogueProfile = {
     },
     trials: {
       id: "trials",
-      lines: [{ text: "Harder? Ask the sailors who came back from the great voyage. Cyclops caves, sirens, whirlpools. They practise those trials in the old arcade hall. Go if you like. You'll come back humbler." }],
+      lines: [{ text: "Harder? Ask the sailors who came back from the far islands. Giants in the dark, choirs on the water, whirlpools. They practise those trials in the old arcade hall. Go if you like. You'll come back humbler." }],
       replies: [
         { id: "go", text: "Take me to the trials.", actions: [{ do: "flag", flag: "visited:trials" }, { do: "arcade", view: "trials" }], next: null },
         { id: "drills", text: "I'll start with your drills.", next: "drills" },
@@ -414,8 +411,8 @@ export const ANDROS: DialogueProfile = {
       id: "rumours",
       cycle: true,
       lines: [
-        { text: "See that scratch on the east wall? A sailor wrote it after the lotus coast. He couldn't remember his wife's name but he remembered the taste. Sat there till spring." },
-        { text: "Merchant from Scheria swore there's a king there who'll give any castaway a ship home. Then again, he swore he'd pay his tab." },
+        { text: "See that scratch on the east wall? A sailor wrote it after the Somnar coast. He couldn't remember his wife's name but he remembered the taste. Sat there till spring." },
+        { text: "Merchant from Vitrine swore there's an alchemist there who'll mend any castaway's ship for nothing. Then again, he swore he'd pay his tab." },
         { text: "Leon's put a hurdle on the training ground that nobody's cleared in a week. Says it builds character. I say it builds bruises." },
         { text: "Thalia's lantern stock came in from the potters' quarter. Good for the dark, and the dark's longer than you'd think out past the headland." },
       ],

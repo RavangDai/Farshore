@@ -4,6 +4,7 @@
 
 import type { FilmDef, FilmLine, Shot, Vec3 } from "../cinematic.ts";
 import { LINES, type LineId } from "./script.ts";
+import { GAME, WORLD, cap } from "../../lib/lore/names.ts";
 
 export const line = (id: LineId, at: number): FilmLine => ({ at, until: at + LINES[id].seconds, speaker: LINES[id].speaker, text: LINES[id].text });
 
@@ -63,9 +64,9 @@ export function stormFilm(h: StormHooks): FilmDef {
     cues: [
       { at: 0, run: () => (h.music("storm"), h.setLevel(1), h.setProgress(0)) },
       { at: 0.4, run: () => h.sound("thunder-far") },
-      { at: 0.8, run: () => h.title("FARSHORE", "The Journey Home", null) },
+      { at: 0.8, run: () => h.title(GAME.title, GAME.subtitle, null) },
       { at: 3.6, run: () => h.clearTitle() },
-      { at: 4.2, run: () => h.title("Prologue", "Against the Tide", "The sea between Troy and home.") },
+      { at: 4.2, run: () => h.title("Prologue", "The Shipwreck", `${cap(WORLD.sea)}, a night from ${WORLD.veil}.`) },
       { at: 6.2, run: () => h.clearTitle() },
       { at: 5.6, run: () => h.sound("wave") },
       { at: 8.2, run: () => h.bolt(false) },

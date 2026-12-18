@@ -577,7 +577,7 @@ function perceptionReadings(view: SirensPerception): Reading[] {
     {
       key: "phase",
       label: "Song phase",
-      value: view.phase === "listen" ? "Sirens singing" : view.phase === "reply" ? "Player echoing" : "Between melodies",
+      value: view.phase === "listen" ? "Choir singing" : view.phase === "reply" ? "Player echoing" : "Between melodies",
       hint: `${(view.phaseMs / 1000).toFixed(1)}s in`,
     },
     {
@@ -845,11 +845,11 @@ export function evaluateSirens(
   };
 }
 
-/** How many melodies a menu offers the model, best-scored first. */
+/** How many melodies a menu offers, best-scored first. */
 export const MENU_SIZE = 4;
 
 /**
- * The model's menu: the best fair melodies, each with the numbers that
+ * The verse's menu: the best fair melodies, each with the numbers that
  * describe it. Withheld melodies never appear. Null when fewer than two remain,
  * because one option is not a choice.
  */
@@ -878,7 +878,7 @@ export function sirensMenu(evaluation: SirensEvaluation, model: PlayerModel, id:
     "your pace": `${Math.round(evaluation.perNoteMs)} ms per note`,
     adaptation: evaluation.adaptationNote,
   };
-  return openMenu(id, `The Sirens' melody ${evaluation.round}`, facts, options, openedAt);
+  return openMenu(id, `The Choir's melody ${evaluation.round}`, facts, options, openedAt);
 }
 
 /** The proposal behind a menu option id. */
@@ -887,16 +887,16 @@ export const proposalFor = (evaluation: SirensEvaluation, optionId: string) =>
 
 /**
  * Stages 4-5: decide and telegraph. With no `pick`, the highest-scored
- * proposal wins, as the controller always has. With one (a model's choice from
- * the menu), that proposal is sung, but only if it was fair: a withheld or
- * unknown id falls back to the controller's own winner.
+ * proposal wins. With one (the menu's settled option), that proposal is sung,
+ * but only if it was fair: a withheld or unknown id falls back to the
+ * controller's own winner.
  */
 export function commitSirens(
   ai: AIRuntime,
   model: PlayerModel,
   evaluation: SirensEvaluation,
   view: SirensPerception,
-  pick?: { optionId: string; chooser: Chooser; reason?: string; summary?: string },
+  pick?: { optionId: string; chooser: Chooser },
   /**
    * The rhythm passage plays a chosen melody as a falling-note section at the
    * song's own tempo rather than as a sung call to echo. When given, the
@@ -929,8 +929,8 @@ export function commitSirens(
       selectedCandidate: "hold",
       reason:
         withheld.length > 0
-          ? `Every melody scored was withheld: at your measured pace of ${Math.round(perNoteMs)} ms per note, none of them opens a reply window that admits the notes it asks for.${withheldNote} The Sirens wait rather than ask for something unanswerable.`
-          : "No melody outscored holding. The Sirens wait a moment longer.",
+          ? `Every melody scored was withheld: at your measured pace of ${Math.round(perNoteMs)} ms per note, none of them opens a reply window that admits the notes it asks for.${withheldNote} The Choir waits rather than ask for something unanswerable.`
+          : "No melody outscored holding. The Choir waits a moment longer.",
     });
     ai.committed = null;
     ai.commitRemaining = 0;
@@ -948,14 +948,13 @@ export function commitSirens(
   const windowSentence = played ? played.sentence : `Sung at ${chosen.beatMs} ms per note: ${ms(listenMs)} of listening, then a ${ms(replyMs)} reply window, which admits ${chosen.answerable} taps against the ${asks} asked.`;
 
   const ownReason = grounded
-    ? `${noteName(weakest as number)} is the lane you have answered worst (${evaluation.weakestMissed} of ${evaluation.weakestAsked} missed), and this ${chosen.label} scored highest on the model's own forecast: ${forecast?.expectedMisses?.toFixed(2)} expected misses of ${asks} (${pct(forecast?.expectedShare ?? 0)}), complexity ${chosen.complexity.toFixed(2)}. ${windowSentence}${withheldNote}`
+    ? `${noteName(weakest as number)} is the lane you have answered worst (${evaluation.weakestMissed} of ${evaluation.weakestAsked} missed), and this ${chosen.label} scored highest on the player model's forecast: ${forecast?.expectedMisses?.toFixed(2)} expected misses of ${asks} (${pct(forecast?.expectedShare ?? 0)}), complexity ${chosen.complexity.toFixed(2)}. ${windowSentence}${withheldNote}`
     : policy.weighted
       ? `${adaptationNote}, so the weighting had nothing to weight with and complexity alone decided: this ${chosen.label} measured ${chosen.complexity.toFixed(2)} against the round-${evaluation.round} target of ${complexityTarget.toFixed(2)}, and differs from the melody just played. ${windowSentence}${withheldNote}`
       : policy.varied
         ? `Round ${evaluation.round} targets complexity ${complexityTarget.toFixed(2)}; this ${chosen.label} measured ${chosen.complexity.toFixed(2)}, the closest of ${proposals.length} melodies scored, and changes ${pct(laneNovelty(chosen.notes, evaluation.previous))} of the positions from the melody just played. Your per-lane record is not read on this difficulty. ${windowSentence}${withheldNote}`
         : `Fixed rotation step ${((tick - 1) % NOTE_NAMES.length) + 1} sings ${noteLine(chosen.notes)}. No player history is consulted on this difficulty and the tempo stays at ${chosen.beatMs} ms per note. ${windowSentence}`;
-  // A model's reason leads; the window the game promises always follows it.
-  const reason = pick?.reason ? `${pick.reason} ${windowSentence}` : ownReason;
+  const reason = ownReason;
 
   const state: AIState = grounded ? "predicting" : policy.varied ? "evaluating" : "preparing";
   const decision = commitDecision(ai, view.at, {
@@ -973,7 +972,6 @@ export function commitSirens(
     ...(grounded && weakest !== null ? { target: `${noteName(weakest)} lane` } : {}),
     ...(confidence === undefined ? {} : { confidence }),
     reason,
-    ...(pick?.summary ? { summary: pick.summary } : {}),
     ...(pick ? { chooser: { ...pick.chooser, engineAction: winner.action } } : {}),
     // The listen phase is the telegraph: the melody is heard in full before any
     // answer is asked for, and neither the notes nor the tempo move inside it.

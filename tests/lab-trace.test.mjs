@@ -4,7 +4,7 @@ import { createGame, tickGame, aiRuntimeOf, isCave, gameAction } from "../src/li
 import { adaptivePlan } from "../src/lib/arcade/arcade.ts";
 import { DECISION_LIMIT, commitDecision, newRuntime } from "../src/lib/ai/types.ts";
 import { LabRecorder, TRACE_DECISIONS, actionDistribution, forecastHits, forecastTotals } from "../src/lib/ai/lab-trace.ts";
-import { addLabRun, addLatency, clearLabRuns, emptyLabStore, percentiles, readLabStore, writeLabStore, LAB_RUN_LIMIT } from "../src/lib/ai/lab-store.ts";
+import { addLabRun, clearLabRuns, emptyLabStore, readLabStore, writeLabStore, LAB_RUN_LIMIT } from "../src/lib/ai/lab-store.ts";
 
 /** Plays the real cave engine, dodging a lane now and then, and feeds every step to the recorder. */
 function playCave(difficulty = "hard", ms = 60000) {
@@ -86,20 +86,16 @@ test("distribution and forecast tallies read only recorded rows", () => {
   assert.equal(forecastTotals([{ decisions: [] }]), null);
 });
 
-test("the store keeps a bounded history, survives bad data, and measures latency honestly", () => {
+test("the store keeps a bounded history and survives bad data", () => {
   let store = emptyLabStore();
   for (let i = 0; i < LAB_RUN_LIMIT + 5; i++) store = addLabRun(store, { id: i, trial: "cyclops", difficulty: "easy", elapsedMs: 1000 * i }, { id: i, trial: "cyclops", decisions: [], samples: [] });
   assert.equal(store.runs.length, LAB_RUN_LIMIT);
   assert.equal(store.runs[0].id, 5, "the oldest runs go first");
-  store = addLatency(store, "commentary", [{ at: 1, ms: 300 }, { at: 2, ms: -5 }, { at: 3, ms: 900 }]);
-  assert.equal(store.latency.commentary.length, 2, "a negative time is not a measurement");
-  assert.deepEqual(percentiles([300, 900, 600]), { median: 600, p95: 900, n: 3 });
-  assert.equal(percentiles([]), null);
   const mem = new Map();
   writeLabStore(store, { setItem: (k, v) => mem.set(k, v) });
   const back = readLabStore({ getItem: k => mem.get(k) ?? null });
   assert.equal(back.runs.length, LAB_RUN_LIMIT);
   assert.deepEqual(readLabStore({ getItem: () => "{not json" }), emptyLabStore());
-  assert.deepEqual(readLabStore({ getItem: () => JSON.stringify({ runs: [{ nope: 1 }], latency: { oracle: [{ at: 1, ms: "fast" }] } }) }), emptyLabStore());
+  assert.deepEqual(readLabStore({ getItem: () => JSON.stringify({ runs: [{ nope: 1 }], traces: [{ nope: 2 }] }) }), emptyLabStore());
   assert.equal(clearLabRuns(store, "cyclops").runs.length, 0);
 });

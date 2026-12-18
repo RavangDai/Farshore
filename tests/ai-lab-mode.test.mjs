@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { FIGURES } from "../src/lib/lore/names.ts";
 import assert from "node:assert/strict";
 import { newCave, tickCave, caveAction } from "../src/lib/encounters/cave-runner.ts";
 import { labRunFrom } from "../src/lib/ai/lab.ts";
@@ -38,7 +39,7 @@ test("labRunFrom projects a real AIRuntime into a comparison row, with no fabric
   assert.equal(row.difficulty, "hard");
   assert.equal(row.seed, 909);
   assert.equal(row.id, 1);
-  assert.equal(row.agent, "Polyphemus");
+  assert.equal(row.agent, FIGURES.giant);
   assert.equal(row.algorithm, finished.ai.algorithm);
   assert.equal(row.decisions, finished.ai.stats.decisions);
   assert.equal(row.attacks, finished.ai.stats.attacks);

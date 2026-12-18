@@ -24,18 +24,14 @@ import { shortNames } from "./trial-panel";
  * reduced motion the game never opens this screen.
  */
 
-type Rival = "studying" | "ready" | "waiting";
 type Props = {
   save: ArcadeSave;
   from: TrialId;
   to: TrialId;
   /** A showcase preview: the briefing does not follow and nothing is prepared. */
   preview?: boolean;
-  rival: Rival;
   headingRef?: Ref<HTMLElement>;
   onSound: (name: SoundName, gain?: number, pan?: number) => void;
-  onSpeak: (text: string) => void;
-  onSilence: () => void;
   onDone: () => void;
 };
 type Point = { x: number; y: number };
@@ -86,7 +82,7 @@ function anchorLengths(path: SVGPathElement) {
 }
 
 export function VoyageCrossing(props: Props) {
-  const { save, from, to, preview = false, rival, headingRef } = props;
+  const { save, from, to, preview = false, headingRef } = props;
   const fromIndex = trials.findIndex(t => t.id === from), toIndex = trials.findIndex(t => t.id === to);
   const legs = Math.max(1, Math.abs(toIndex - fromIndex));
   const beats = crossingBeats(legs);
@@ -107,7 +103,6 @@ export function VoyageCrossing(props: Props) {
   function finish(skipped: boolean) {
     if (finished.current) return;
     finished.current = true;
-    if (skipped) live.current.onSilence();
     live.current.onDone();
   }
 
@@ -174,7 +169,7 @@ export function VoyageCrossing(props: Props) {
       [beats.arrive, "relic", 0.65],
       [beats.card, "ui-confirm", 0.45],
     ];
-    let next = 0, spoken = false, steps = -1, oars = -1, foamClock = 0, slot = 0;
+    let next = 0, steps = -1, oars = -1, foamClock = 0, slot = 0;
     let facing = Math.sign(headingAt(L0).x) || 1, shown: Beat = "sky";
     let t = 0, last = performance.now(), raf = 0;
 
@@ -193,7 +188,6 @@ export function VoyageCrossing(props: Props) {
         const [, name, gain, pan] = cues[next++];
         live.current.onSound(name, gain, pan);
       }
-      if (!spoken && t >= b.dive - 0.6) { spoken = true; live.current.onSpeak(line); }
 
       // The beat the overlay text follows.
       const nowBeat: Beat = t >= b.card ? "card" : t >= b.arrive ? "arrived" : t >= b.dive ? "voyage" : "sky";
@@ -326,10 +320,7 @@ export function VoyageCrossing(props: Props) {
     "--x-arrive": `${beats.arrive}s`,
     "--x-card": `${beats.card}s`,
   } as CSSProperties;
-  const rivalLine = preview ? "Preview"
-    : rival === "studying" ? `${trial.character} is preparing…`
-    : rival === "ready" ? `${trial.character} is ready`
-    : `${trial.character} awaits`;
+  const rivalLine = preview ? "Preview" : `${trial.character} awaits`;
   const sprite = <image href={SHEET} width={SHEET_SIZE} height={SHEET_SIZE} />;
 
   return (
@@ -409,13 +400,13 @@ export function VoyageCrossing(props: Props) {
       <header className="fs-crossing-top">
         <span>{pad(fromIndex + 1)} {shortNames[from]} <ArrowRight size={12} aria-label="to" /> {pad(toIndex + 1)} {shortNames[to]}</span>
       </header>
-      <p className="fs-crossing-line" aria-live="polite"><span>The bard</span>{line}</p>
+      <p className="fs-crossing-line" aria-live="polite"><span>The narrator</span>{line}</p>
       <section className="fs-crossing-card">
         <TrialArtwork id={to} className="fs-crossing-art" />
         <div>
           <span className="fs-crossing-eyebrow">Trial {toIndex + 1} of {trials.length} · {trial.kind}</span>
           <h1 id="fs-crossing-title">{trial.title}</h1>
-          <p data-rival={preview ? "preview" : rival}>{rivalLine}</p>
+          <p data-rival={preview ? "preview" : "waiting"}>{rivalLine}</p>
         </div>
       </section>
       <button className="fs-crossing-skip" onClick={() => finish(true)} aria-label={preview ? "End the preview" : beat === "card" ? "Open the briefing" : "Skip the voyage and open the briefing"}>

@@ -7,7 +7,12 @@
 // shown labelled "for future voyages": Phase 8 reads them; nothing here
 // pretends they act yet.
 
+import { HERO, cap } from "../../lib/lore/names.ts";
 export type SailId = "linen" | "athena" | "crimson" | "poseidon";
+/** What is painted on a sail. "compass" is Kael's own mark, a compass rose broken by a wave (the story's sail, never sold). */
+export type SailEmblem = "none" | "owl" | "eye" | "trident" | "compass";
+/** How a sail is painted: its cloth, its trim and border, its emblem. */
+export type SailLook = { colour: string; trim: string; emblem: SailEmblem };
 export type HullFinish = "pitch" | "ochre" | "azure";
 
 export type ShipState = {
@@ -24,20 +29,23 @@ export type ShipState = {
   condition: number;
 };
 
-export const DEFAULT_SHIP_NAME = "The Odysseus";
+export const DEFAULT_SHIP_NAME = cap(HERO.ship);
 /** The hull after the crossing: worn, not wrecked. */
 export const ARRIVAL_CONDITION = 72;
 export const REPAIR_PER_POINT = 2;
 
-export const SAILS: Record<SailId, { name: string; price: number; colour: string; trim: string; emblem: "none" | "owl" | "eye" | "trident"; text: string }> = {
-  linen: { name: "Ithacan linen", price: 0, colour: "#e9dfc8", trim: "#b89a62", emblem: "none", text: "The plain sail she crossed with, patched and salt-stiff." },
-  athena: { name: "Athena's Wisdom", price: 100, colour: "#f1ead8", trim: "#c9a24a", emblem: "owl", text: "Bleached linen with a gold owl and olive border: the goddess of good counsel at your back." },
-  crimson: { name: "Crimson Odyssey", price: 100, colour: "#8f2a2a", trim: "#1d1a18", emblem: "eye", text: "Madder-dyed red with a black-figure eye that watches the sea ahead." },
-  poseidon: { name: "Poseidon's Tide", price: 100, colour: "#1f3f63", trim: "#e7dcc2", emblem: "trident", text: "Deep indigo with a pale trident and running waves, an offering to the sea's lord." },
+export const SAILS: Record<SailId, SailLook & { name: string; price: number; text: string }> = {
+  linen: { name: "Saltspire linen", price: 0, colour: "#e9dfc8", trim: "#b89a62", emblem: "none", text: "The plain sail she crossed with, patched and salt-stiff." },
+  athena: { name: "Watchful Gold", price: 100, colour: "#f1ead8", trim: "#c9a24a", emblem: "owl", text: "Bleached linen with a gold owl and olive border: a night-sighted watcher at your back." },
+  crimson: { name: "Crimson Watch", price: 100, colour: "#8f2a2a", trim: "#1d1a18", emblem: "eye", text: "Madder-dyed red with a black-figure eye that watches the sea ahead." },
+  poseidon: { name: "Deepwater Indigo", price: 100, colour: "#1f3f63", trim: "#e7dcc2", emblem: "trident", text: "Deep indigo with a pale trident and running waves, an old sailors' charm against the deep." },
 };
 
+/** The Farshore's own sail on the open sea: indigo cloth with Kael's mark. The voyages between islands fly it; the shipyard does not sell it. */
+export const STORY_SAIL: SailLook = { colour: "#22344d", trim: "#e2d3ae", emblem: "compass" };
+
 export const HULL_FINISHES: Record<HullFinish, { name: string; price: number; band: string; text: string }> = {
-  pitch: { name: "Black pitch", price: 0, band: "#1b1714", text: "Tarred black, the way every Ithacan hull leaves the slip." },
+  pitch: { name: "Black pitch", price: 0, band: "#1b1714", text: "Tarred black, the way every Saltspire hull leaves the slip." },
   ochre: { name: "Ochre strakes", price: 40, band: "#b5742e", text: "A band of ochre along the sheer strake, bright from far off." },
   azure: { name: "Azure strakes", price: 40, band: "#2f6f8f", text: "A band of sea-blue along the sheer strake." },
 };

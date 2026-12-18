@@ -210,7 +210,7 @@ const waitMenu = async label => {
 };
 
 /**
- * After a navigation into /odyssey: wait for play. If it has not started in 90 s, record what the
+ * After a navigation into /journey: wait for play. If it has not started in 90 s, record what the
  * page was waiting on (as for the menu), count a failed check, and reload once.
  */
 const bootWait = async label => {
@@ -376,17 +376,17 @@ try {
   check("E1 the arcade opens the trial as a story encounter (banner)", banner, await page.evaluate(() => document.querySelector(".cn-campaign-banner")?.textContent ?? null));
   await shot("12-story-encounter-brief");
   await page.click(".cn-campaign-banner button");
-  await page.waitForURL(/\/odyssey/, { timeout: 60000 });
+  await page.waitForURL(/\/journey/, { timeout: 60000 });
   await bootWait("back-from-arcade");
   s = await waitFor(x => x.stage && !x.cin && x.fade === 0, 20, "back from the arcade");
   const session = await page.evaluate(() => ({ ticket: sessionStorage.getItem("farshore:campaign-encounter"), result: sessionStorage.getItem("farshore:campaign-encounter-result"), url: location.pathname + location.search }));
   const arcadeAfter = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter(k => /arcade|progress|medal|voyage/i.test(k)).map(k => [k, localStorage.getItem(k)])));
-  check("E2 quitting returns to the journey unchanged (ticket consumed, nothing won)", s?.stage === "footprints" && !session.ticket && !session.result && session.url === "/odyssey", { stage: s?.stage, ...session });
+  check("E2 quitting returns to the journey unchanged (ticket consumed, nothing won)", s?.stage === "footprints" && !session.ticket && !session.result && session.url === "/journey", { stage: s?.stage, ...session });
   check("E3 the arcade's own progress is untouched by the story encounter", JSON.stringify(arcadeBefore) === JSON.stringify(arcadeAfter), { keys: Object.keys(arcadeAfter) });
   await openMenu(`${origin}/?campaign=forged-token-000`, "forged-token");
   await sleep(1500);
   check("E4 a forged token opens no story encounter", !(await page.$(".cn-campaign-banner")));
-  await page.goto(`${origin}/odyssey`, { waitUntil: "domcontentloaded", timeout: 180000 });
+  await page.goto(`${origin}/journey`, { waitUntil: "domcontentloaded", timeout: 180000 });
   await bootWait("resume-after-arcade");
   await waitFor(x => x.stage && !x.cin && x.fade === 0, 20, "resumed");
 
@@ -535,7 +535,7 @@ try {
   const replay = await slot("replay");
   const main3 = await slot("main");
   check("I5 the replay saves to its own slot; the main journey is untouched", replay?.chapter === "prologue" && main3?.chapter === "chapter-1" && main3.savedAt === saved2.savedAt, { replay, main: main3 });
-  await page.goto(`${origin}/odyssey?new=1`, { waitUntil: "domcontentloaded", timeout: 180000 });
+  await page.goto(`${origin}/journey?new=1`, { waitUntil: "domcontentloaded", timeout: 180000 });
   await page.waitForSelector(".od-begin", { timeout: 60000 });
   await page.click(".od-begin");
   await sleep(400);
@@ -547,7 +547,7 @@ try {
   check("I6 New Journey over a journey asks first; keeping it changes nothing", confirm && main4?.savedAt === saved2.savedAt, { confirm, main: main4?.chapter });
 
   // ------------------------------------------------------------- J: WebGL 2
-  await page.goto(`${origin}/odyssey?stage=defend&backend=webgl2`, { waitUntil: "domcontentloaded", timeout: 180000 });
+  await page.goto(`${origin}/journey?stage=defend&backend=webgl2`, { waitUntil: "domcontentloaded", timeout: 180000 });
   const gl = await bootWait("webgl2");
   await waitFor(x => x.stage === "defend" && x.fade === 0, 30, "webgl2 defend");
   const glr = await renderer();

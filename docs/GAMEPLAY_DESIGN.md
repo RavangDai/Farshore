@@ -24,8 +24,8 @@ Every round of a trial opens on a short narrated film, and any key that skips it
 - **Leaving it:** *Skip* (on screen from the first frame), Enter or Escape stops the bard and closes the bars to black in 0.4 s. Then the usual title film and countdown begin. The real round is untouched until then.
 - **Every round:** a trial launched from the map, a replay from the results, and *Restart* from the pause menu each open with the film. The pause menu's *How to play* plays it over a fresh demonstration, and *Back to the trial* resumes the round where it was.
 - **Skipped** for the menu's demonstration, AI Lab runs and the original cave tactics.
-- **The Rescue Race and the Lotus Hunt** (since 2026-12-02) open the same way before every race or hunt, with a replay, a new garden and the pause menu's *How to play* included. The film plays once the trained policy has loaded, in the garden about to be played, over a live demonstration against the real trained policy, asked move by move as in play. The lines are `EXHIBITION_TUTORIAL` in `tutorial.ts`, with the controls in `EXHIBITION_CONTROLS` (`how-to.ts`). Each film has five lines, rendered and mastered like the trials' lines and checked with Whisper. The film's side of each round is in `components/play/exhibition-film.tsx`.
-  - **The race:** the garden demonstration walks your board against the trained rival on the other board. It rests and starts again once two sailors are home. Its lookahead is now 4.5 s for the trials' garden too: with 3 s, one generated garden let it walk into a dead end ahead of two guardians.
+- **The Rescue Race and the Warden Hunt** (since 2026-12-02) open the same way before every race or hunt, with a replay, a new garden and the pause menu's *How to play* included. The film plays once the trained policy has loaded, in the garden about to be played, over a live demonstration against the real trained policy, asked move by move as in play. The lines are `EXHIBITION_TUTORIAL` in `tutorial.ts`, with the controls in `EXHIBITION_CONTROLS` (`how-to.ts`). Each film has five lines, rendered and mastered like the trials' lines and checked with Whisper. The film's side of each round is in `components/play/exhibition-film.tsx`.
+  - **The race:** the garden demonstration walks your board against Corvane on the other board. It rests and starts again once two sailors are home. Its lookahead is now 4.5 s for the trials' garden too: with 3 s, one generated garden let it walk into a dead end ahead of two guardians.
   - **The hunt:** a steady hunter (`src/lib/arcade/exhibition-demo.ts`) steps toward Odysseus by the hunters' own ways (the ship's lantern light is closed to them). Every six seconds or so it switches with Tab to whichever hunter is three steps nearer him. It switches at once when the bard asks for Tab, and raises the third hunter with Space only when the bard asks for it. A hunt rests and starts again after it ends or after 40 s.
 - **Reduced motion** (the in-game setting): the same title, lines and "Your turn", but shorter (0.9 s of title, 0.7 s of "Your turn"). Nothing travels, there is no grain or flash, the camera stays still, and a skip cuts at once.
 - **Tests:** `tests/how-to.test.mjs` plays every demonstration for 20 s on Easy, Medium and Hard. It checks that it never loses, that it scores, and that it presses only keys the film shows. It also checks:
@@ -36,7 +36,7 @@ Every round of a trial opens on a short narrated film, and any key that skips it
   - that no camera shot shows the frame's edge, that a taught move is shot closer than the opening line, that each line is shot from the other side, and that the last line is on the trial's own frame;
   - that the film's timings keep their order: the bars part before the first line, a skip is no slower than the ending, and the title holds 3 s at most.
 
-  `tests/exhibition-demo.test.mjs` plays the race and hunt demonstrations in five gardens on every difficulty, with the A* rescuer standing in for the trained policy. It checks:
+  `tests/exhibition-demo.test.mjs` plays the race and hunt demonstrations in five gardens on every difficulty, with the rival's own route search. It checks:
   - that the race demonstration is never caught and gets a sailor home in nearly every garden;
   - that the hunt demonstration shows every control, presses Tab and Space within the line's wait, raises the third hunter only when asked, and closes on Odysseus;
   - that both films teach their controls, end "Your turn.", and have their recordings.
@@ -55,7 +55,7 @@ Every trial now grows harder as it is played, in three named stages, and Easy, M
   - every wind gate stays at least 90 px wider than the ship;
   - the strongest draught in Ithaca can still be aimed into.
 - Practice stays in stage 1.
-- The Rescue Race, the Lotus Hunt and the PPO training keep the garden the policy learned.
+- The Rescue Race and the Warden Hunt keep the original garden.
 
 When a stage begins, the round says so: a banner names it with one line ("The gale rises. The gates narrow."), beside the lyre for the Sirens so no note is hidden, and fading to half strength after its first second elsewhere. The HUD shows the stage beside the difficulty.
 
@@ -73,7 +73,6 @@ When a stage begins, the round says so: a banner names it with one line ("The ga
 **Checked by simulation** (2026-11-30):
 - A scripted pilot with 120 ms and 200 ms reactions clears Aeolus on every difficulty and tactic.
 - A careful raft-hopper clears Calypso on every difficulty and tactic; its log shows the currents quickening at crossings 3 and 5.
-- The shipped PPO policy still rescues every crew in the ramped Lotus garden on all three difficulties over 24 gardens. The ramp shows on Easy and Medium as more catches and slower rescues (Easy 13 s and no catches before, 29 s and 0.46 catches after).
 - The Antinous test still finds him sharper on Hard than on Easy.
 
 ## Adaptive pressure: your last five rounds (2026-12-01)
@@ -94,7 +93,6 @@ Every trial remembers the player's last five rounds and plays harder as they mas
 
 - **Difficulty**: Easy / Medium / Hard, chosen per attempt, selectable independently of campaign progress once an island is unlocked.
 - **The rival**: every attempt is played against a rival that plays by the game's rules. At the briefing the game reads your last two attempts and picks one of the encounter's two tactics (`gamePlan`): the gentler after two losses in a row, the sharper otherwise. The tactic changes how the rival plays. During play the rival's moves come from its engine: pathfinding, forecasts and menus of fair options scored by the game. No language model decides anything in play. See `AI_ARCHITECTURE.md`.
-- **The language model**: it writes the Oracle's question before a campaign round, the rival's opening taunt, the live commentary (spoken by Kokoro) and the closing recap. The Sirens' song has no commentary during play. Online, a model service must be reachable to start any encounter. In no-internet mode with no model on this computer, the trials are played without AI: the same rivals, but no Oracle's question and no commentary.
 - **Medals**: gold (0 hits, 0 misses), silver (≤2 combined), bronze (any clear). `medalFor()` in `src/lib/arcade/arcade.ts`.
 - **Progression**: clearing an island unlocks the next (`unlocked()` in `src/lib/arcade/arcade.ts`). Practice and AI-demonstration runs never touch campaign state. An "Assisted" accessibility passage is available after a failed attempt, explicitly confirmed, and earns no medal.
 - **Saves**: per-device by default; versioned and validated (`readArcade`, `validSummary`) so a corrupted or tampered save is rejected rather than silently accepted.
@@ -295,36 +293,36 @@ Phase 2 (the palace battle against the suitors) is not implemented. Phase 1 is a
 
 ---
 
-## The Rescue Race — you against the trained AI
+## The Rescue Race — you against Corvane
 
-An exhibition mode on the Lotus-Eaters briefing ("Race the trained AI"). You and a reinforcement-learning Odysseus rescue the crew from two copies of the same garden, side by side. **Files**: rules in `src/lib/encounters/lotus-race.ts`, the view in `src/components/play/lotus-race.tsx`, the model in `src/lib/ai/lotus-onnx.ts`.
+An exhibition mode on the Hushbloom briefing (its *Race* mode). You and the rival captain, Corvane Hask, rescue the crew from two copies of the same garden, side by side. **Files**: rules in `src/lib/encounters/lotus-race.ts`, the view in `src/components/play/lotus-race.tsx`, the rival in `src/lib/ai/lotus-agent.ts`.
 
-**The rival**: a PPO policy trained with Stable-Baselines3 on the game's own rules, exported to ONNX and run in your browser with ONNX Runtime Web. At every movement opportunity it reads its board as 193 numbers (open directions, path distances to the goal, the ship, the sailors, the guardians and moly, the safe route) and picks one of five moves: up, down, left, right or wait. No language model is involved. On 120 held-out gardens it brought all three sailors home in 94.4% of runs, against 93.6% for a guardian-aware A* and 66.7% for plain A* (`docs/ai-eval/lotus-race.md`). Training, the observation table and the garden splits are in `training/README.md`.
+**The rival**: a route search, with no model of any kind. At every movement opportunity (one step per 170 ms, like yours) he takes the shortest path that avoids every guardian and the tiles beside them (`carefulAction`), and breaks ties between equally safe steps with a fair coin (`rivalAction`) so no two races replay the same. Plain A* (`astarAction`) is the baseline the tests compare him with: it walks into the patrolled crossing that he avoids.
 
-**The race**: each board has its own guardians, and both run on one shared clock in 10 ms ticks; the clock waits for the rival's choice, so neither board runs ahead. The first to bring three sailors aboard wins. When time runs out, more sailors aboard wins, and an equal count goes to whoever reached it first. Pick the classic garden, the showcase garden with a patrolled crossing, or a new random garden. Races never change your voyage. If the model cannot load, the race shows an error and a retry, never a scripted rival.
+**The race**: each board has its own guardians, and both run on one shared clock in 10 ms ticks, so neither board runs ahead. The first to bring three sailors aboard wins. When time runs out, more sailors aboard wins, and an equal count goes to whoever reached it first. Pick the classic garden, the showcase garden with a patrolled crossing, or a new random garden. Races never change your voyage.
 
 ---
 
-## The Lotus Hunt — you play the guardians
+## The Warden Hunt — you play the guardians
 
-An exhibition mode on the Lotus-Eaters briefing ("Hunt the trained AI"), beside the Rescue Race. The trained PPO Odysseus (the race's rival, run in the browser with ONNX Runtime Web) rescues the crew on one garden; you drive the guardians.
+An exhibition mode on the Hushbloom briefing (its *Hunt* mode), beside the Rescue Race. Corvane (the race's rival) rescues the crew on one garden; you drive the Thornwardens.
 
 **Controls**: arrows or WASD step the hunter you possess; Tab or Q swaps; 1, 2, 3 select; Space summons or dismisses the third hunter; Escape pauses. Your hunter cannot enter the ship's lantern light (the ship tile and its four neighbours). The hunters you are not driving keep the game's own patrol and pursuit.
 
-**The race**: he must bring the whole crew aboard, six sailors, three waiting at a time; each one he lands is replaced by another wandering out at least six steps from the ship. You must catch him three times. A catch makes him drop the sailor he escorts and return to the ship. When the clock (120 s) runs out, the larger share of its goal wins (sailors out of six against catches out of three); equal shares draw, so a camping villain gains nothing. The policy only ever sees three waiting sailors and a count aboard that rises for the last three, as in training.
+**The hunt**: he must bring the whole crew aboard, six sailors, three waiting at a time; each one he lands is replaced by another wandering out at least six steps from the ship. You must catch him three times. A catch makes him drop the sailor he escorts and return to the ship. When the clock (120 s) runs out, the larger share of its goal wins (sailors out of six against catches out of three); equal shares draw, so a camping villain gains nothing.
 
-**His two powers** (game rules applied at his decision time; the policy is unchanged):
-- *Hermes' sandals* are always his: when a hunter comes within two steps by path, he sprints for 1.2 s, stepping every 90 ms instead of 170 ms, then they recharge (14 / 11 / 8 s by difficulty). Not while moly or a fresh catch already protects him.
-- *The leap* is the price of your third hunter: Space calls it up; it rises three seconds later at the patrol point farthest from Odysseus (waiting if he stands on or beside the tile). While it is in the garden, and until it has fully faded after a dismissal, he can leap one hedge when cornered (no safe route and a hunter within two tiles), then not again for 12 / 10 / 7 s. He only half-sees a third guardian, since the model was trained on two.
+**His two powers** (game rules applied at his decision time):
+- *Tidestep* is always his: when a hunter comes within two steps by path, he sprints for 1.2 s, stepping every 90 ms instead of 170 ms, then it recharges (14 / 11 / 8 s by difficulty). Not while wakeroot or a fresh catch already protects him.
+- *Vault* is the price of your third hunter: Space calls it up; it rises three seconds later at the patrol point farthest from him (waiting if he stands on or beside the tile). While it is in the garden, and until it has fully faded after a dismissal, he can vault one hedge when cornered (no safe route and a hunter within two tiles), then not again for 12 / 10 / 7 s.
 
 His close calls are broken with a little randomness so no single trap works every time.
 
-**Difficulty** (yours): your hunter steps every 140 / 150 / 160 ms on Easy / Medium / Hard, a little faster than his 170 ms (190 ms on Easy), so you can run him down unless he sprints or leaps. The scripted hunters use the board's Hard / Medium / Easy rules (600 ms with interception, 780 ms A* pursuit, 1050 ms patrol only).
+**Difficulty** (yours): your hunter steps every 140 / 150 / 160 ms on Easy / Medium / Hard, a little faster than his 170 ms (190 ms on Easy), so you can run him down unless he sprints or vaults. The scripted hunters use the board's Hard / Medium / Easy rules (600 ms with interception, 780 ms A* pursuit, 1050 ms patrol only).
 
-**Balance**: `node --experimental-strip-types scripts/hunt-balance.mjs` plays the shipped policy against scripted hunters on six gardens. On 2026-11-17, a bot that drives roughly like a person (200 ms reactions, occasional swaps, knows every path) won about three hunts in four on Easy and Medium and one in four to one in two on Hard; hunts lasted 25-60 s. Nobody at the keys always loses. Expect a real player to do somewhat worse than the bot. Design: `docs/superpowers/specs/2026-11-17-lotus-hunt-design.md`; rules in `src/lib/encounters/lotus-hunt.ts`, tests in `tests/lotus-hunt.test.mjs`.
+**Balance**: `node --experimental-strip-types scripts/hunt-balance.mjs` plays the rival against scripted hunters on six gardens; rerun it after changing `HUNT` in `src/lib/encounters/lotus-hunt.ts`. Tests are in `tests/lotus-hunt.test.mjs`.
 
 ---
 
 ## Honest status summary
 
-All eight encounters have win and loss conditions and scoring. The game chooses each rival's tactic from up to five recent attempts. The language model writes the Oracle's question, taunts, commentary and recaps. Trained PPO Odysseus competes in the Lotus Rescue Race and the Lotus Hunt. See `AI_ARCHITECTURE.md`.
+All eight encounters have win and loss conditions and scoring. The game chooses each rival's tactic from up to five recent attempts. No AI model is used anywhere: every rival plays by the game's own rules. Corvane's route search plays the Rescue Race and the Warden Hunt. See `AI_ARCHITECTURE.md`.

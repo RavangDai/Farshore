@@ -271,7 +271,7 @@ export function StraitScene({
   const laneGap = (lanes[1].y - lanes[0].y) * cam.k;
   const warned = s.attacks.filter(a => !a.result && s.clock >= a.warnAt).sort((a, b) => a.hitAt - b.hitAt)[0];
   const phaseStarted = s.phase >= 1 && s.strategy && s.clock - (s.ai.decisions.at(-1)?.at ?? -1e9) < 2600;
-  const cue = s.done ? null : warned ? { mode: "defend", text: `${LANE_NAMES[warned.lane]} strike: shield ${LANE_NAMES[warned.lane].toLowerCase()}, stop rowing` } : s.lull > 0 || s.phase >= 1 ? { mode: "row", text: s.lull > 0 ? "Scylla gathers her heads: row!" : "Scylla recovering: row now" } : null;
+  const cue = s.done ? null : warned ? { mode: "defend", text: `${LANE_NAMES[warned.lane]} strike: shield ${LANE_NAMES[warned.lane].toLowerCase()}, stop rowing` } : s.lull > 0 || s.phase >= 1 ? { mode: "row", text: s.lull > 0 ? "Vhorrak gathers its tendrils: row!" : "Vhorrak recovering: row now" } : null;
   return (
     <div ref={host} className="sc-scene sc-strait2" data-phase={s.phase} data-rowing={s.rowing || undefined}>
       <canvas ref={seaCanvas} className="sc-canvas st3-sea" aria-hidden="true" />
@@ -321,7 +321,7 @@ export function StraitScene({
           )}
         </div>
       )}
-      {s.lull > 0 && s.phase >= 1 && <div className="st2-banner" key={`lull-${s.nextPhase}`}>Scylla gathers her heads<small>Row while you can</small></div>}
+      {s.lull > 0 && s.phase >= 1 && <div className="st2-banner" key={`lull-${s.nextPhase}`}>Vhorrak gathers its tendrils<small>Row while you can</small></div>}
       {phaseStarted && s.strategy && (
         <div className="st2-banner" key={`phase-${s.phase}`}>
           Phase {s.phase}

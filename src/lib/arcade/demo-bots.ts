@@ -142,7 +142,7 @@ function caveDemo(s: CaveState, mem: DemoMemory, apply: Apply) {
  */
 const LOTUS_DEMO_MS = 230, LOTUS_LOOKAHEAD_MS = 4500, LOTUS_TICK_MS = 48;
 const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-type LotusPolicy = "goal" | "moly" | "flee" | "haven";
+type LotusPolicy = "goal" | "wakeroot" | "flee" | "haven";
 
 /**
  * The demonstration's next step while playing a choice forward. "goal": toward
@@ -172,9 +172,9 @@ function lotusRolloutStep(s: LotusState, policy: LotusPolicy, near: Int16Array[]
   }
   // Breadth-first over tiles at least two steps from every warden, remembering each tile's first step.
   const goals = new Set<number>();
-  if (policy === "goal" || policy === "moly") {
+  if (policy === "goal" || policy === "wakeroot") {
     const warned = threatAt(here) <= 4 && s.protection <= 0;
-    const list = policy === "moly" ? (s.protection > 1500 ? [] : s.pickups) : s.carrying ? [s.layout.ship] : warned && s.pickups.length ? [...s.sailors, ...s.pickups] : s.sailors;
+    const list = policy === "wakeroot" ? (s.protection > 1500 ? [] : s.pickups) : s.carrying ? [s.layout.ship] : warned && s.pickups.length ? [...s.sailors, ...s.pickups] : s.sailors;
     for (const g of list) goals.add(g.y * w + g.x);
     if (!goals.size) return null;
   }
@@ -259,7 +259,7 @@ export function lotusDemoMove(s: LotusState, mem: DemoMemory, dt: number): { dx:
 
 function lotusDemo(s: LotusState, mem: DemoMemory, apply: Apply) {
   if (mem.wait > 0 || s.moveClock > 0 || s.done) return;
-  const policies: LotusPolicy[] = evading(s) ? ["moly", "flee", "haven"] : ["goal", "flee"];
+  const policies: LotusPolicy[] = evading(s) ? ["wakeroot", "flee", "haven"] : ["goal", "flee"];
   const onSailor = (x: number, y: number) => evading(s) && s.sailors.some(p => p.x === x && p.y === y);
   const options: ([number, number] | null)[] = [null, ...STEPS.filter(([dx, dy]) => walkable({ x: s.player.x + dx, y: s.player.y + dy }, s.layout.maze) && !onSailor(s.player.x + dx, s.player.y + dy))];
   // A choice is as good as its better way of carrying on.

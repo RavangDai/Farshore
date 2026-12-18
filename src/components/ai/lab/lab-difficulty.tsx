@@ -10,7 +10,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { difficultyNames, trials, type Difficulty, type TrialId } from "../../../lib/arcade/arcade";
 import { DIFFICULTIES } from "../../../lib/ai/lab";
 import { PROGRESSION, climb, type Tuning } from "../../../lib/encounters/progression";
-import type { OracleMemory } from "../../../lib/delphi/memory";
+import type { RoundMemory } from "../../../lib/telemetry/memory";
 import { TrialArtwork } from "../../farshore-art";
 import { InfoTip } from "../../glass/glass";
 import { LegendKey, LineChart, SERIES } from "./charts";
@@ -34,7 +34,7 @@ function Climb({ t, d }: { t: Tuning; d: Difficulty }) {
   return <svg className="lab-climb" width="48" height="22" viewBox="0 0 48 22" aria-hidden="true"><polyline points={pts} fill="none" stroke={SERIES[d].color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />{row.map((v, i) => <circle key={i} cx={4 + i * 20} cy={y(v)} r="2.4" fill={SERIES[d].color} />)}</svg>;
 }
 
-export function LabDifficulty({ trial, onTrial, memory }: { trial: TrialId; onTrial: (t: TrialId) => void; memory: OracleMemory }) {
+export function LabDifficulty({ trial, onTrial, memory }: { trial: TrialId; onTrial: (t: TrialId) => void; memory: RoundMemory }) {
   const data = useSyncExternalStore(memory.subscribe, memory.snapshot, memory.snapshot);
   const p = PROGRESSION[trial], t = trials.find(x => x.id === trial)!;
   const fared = useMemo(() => DIFFICULTIES.map(d => {
@@ -83,7 +83,7 @@ export function LabDifficulty({ trial, onTrial, memory }: { trial: TrialId; onTr
           {f.seconds !== null && <small>{Math.round(f.seconds)} s on average</small>}
         </div>)}</div> : <p className="lab-empty-line">No round of {t.title} is recorded yet. Play it on the voyage or run it in the live demo, and each difficulty fills in.</p>}
       </figure>
-      <p className="lab-source-note">Every value above is read from <code>src/lib/encounters/progression.ts</code>, the same table the {t.title} engine plays by{trial === "scylla" ? " (Scylla's own phase tuning)" : ""}. Practice keeps each difficulty's first stage{trial === "lotus" ? "; the Rescue Race and the Lotus Hunt keep the garden the trained rival learned" : ""}.</p>
+      <p className="lab-source-note">Every value above is read from <code>src/lib/encounters/progression.ts</code>, the same table the {t.title} engine plays by{trial === "scylla" ? " (Vhorrak's own phase tuning)" : ""}. Practice keeps each difficulty's first stage{trial === "lotus" ? "; the Rescue Race and the Warden Hunt keep the original garden" : ""}.</p>
     </section>
   </div>;
 }

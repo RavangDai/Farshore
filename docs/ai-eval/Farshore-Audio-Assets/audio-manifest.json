@@ -22,7 +22,7 @@
       "narration": "intro"
     },
     "voyage-map": {
-      "name": "Aegean Atlas",
+      "name": "Chart of the Sundered Sea",
       "ambience": [
         "ambience/voyage-map.ogg",
         "ambience/voyage-map.mp3"
@@ -35,7 +35,7 @@
       "narration": null
     },
     "lotus-eaters": {
-      "name": "Lotus-Eaters",
+      "name": "Hushbloom Garden",
       "ambience": [
         "ambience/lotus-eaters.ogg",
         "ambience/lotus-eaters.mp3"
@@ -48,7 +48,7 @@
       "narration": "lotus-eaters"
     },
     "cyclops-cave": {
-      "name": "Cyclops' Cave",
+      "name": "Deepshepherd's Hollow",
       "ambience": [
         "ambience/cyclops-cave.ogg",
         "ambience/cyclops-cave.mp3"
@@ -61,7 +61,7 @@
       "narration": "cyclops-cave"
     },
     "aeolus": {
-      "name": "Aeolus",
+      "name": "Gale Reaches",
       "ambience": [
         "ambience/aeolus.ogg",
         "ambience/aeolus.mp3"
@@ -74,7 +74,7 @@
       "narration": "aeolus"
     },
     "circes-palace": {
-      "name": "Circe's Palace",
+      "name": "Glass Conservatory",
       "ambience": [
         "ambience/circes-palace.ogg",
         "ambience/circes-palace.mp3"
@@ -87,7 +87,7 @@
       "narration": "circes-palace"
     },
     "sirens-passage": {
-      "name": "Sirens' Passage",
+      "name": "Choir Narrows",
       "ambience": [
         "ambience/sirens-passage.ogg",
         "ambience/sirens-passage.mp3"
@@ -100,7 +100,7 @@
       "narration": "sirens-passage"
     },
     "scylla-charybdis": {
-      "name": "Scylla & Charybdis",
+      "name": "Gullet Strait",
       "ambience": [
         "ambience/scylla-charybdis.ogg",
         "ambience/scylla-charybdis.mp3"
@@ -113,7 +113,7 @@
       "narration": "scylla-charybdis"
     },
     "calypsos-raft": {
-      "name": "Calypso's Raft",
+      "name": "Driftwreck Crossing",
       "ambience": [
         "ambience/calypsos-raft.ogg",
         "ambience/calypsos-raft.mp3"
@@ -126,7 +126,7 @@
       "narration": "calypsos-raft"
     },
     "ithaca": {
-      "name": "Ithaca",
+      "name": "Hall of Twelve Rings",
       "ambience": [
         "ambience/ithaca.ogg",
         "ambience/ithaca.mp3"
@@ -315,31 +315,31 @@
     "intro": {
       "src": "voice/intro.mp3",
       "role": "Narrator",
-      "subtitle": "The war is over. But the gods are not finished with you. Eight trials stand between you and Ithaca. The sea remembers. The gods are watching. Your journey home begins now.",
+      "subtitle": "The world was broken. Eight islands drift where one land stood, and the Veil holds them all. Eight stones stand between you and home. The sea remembers. Something beyond it is listening. Your journey begins now.",
       "loop": false
     },
     "lotus-eaters": {
       "src": "voice/lotus-eaters.mp3",
       "role": "Narrator",
-      "subtitle": "Beware the sweetness of forgetting. The lotus has stolen your sailors' memories. Bring your crew home before the island claims them.",
+      "subtitle": "Beware the sweetness of forgetting. The dreambloom has stolen your sailors' memories. Bring your crew home before the island claims them.",
       "loop": false
     },
     "cyclops-cave": {
       "src": "voice/cyclops-cave.mp3",
       "role": "Narrator",
-      "subtitle": "Within the darkness, a single eye awaits. The cave is not your home. Run, and find the light beyond the mountain.",
+      "subtitle": "Within the darkness, something vast is listening. The cave is not your home. Run, and find the light beyond the mountain.",
       "loop": false
     },
     "aeolus": {
       "src": "voice/aeolus.mp3",
       "role": "Narrator",
-      "subtitle": "The lord of winds has granted you a chance. Read the changing currents, master the storm, and guide your ship onward.",
+      "subtitle": "A great shape rides the gale above these reaches. Read the changing currents, master the storm, and guide your ship onward.",
       "loop": false
     },
     "circes-palace": {
       "src": "voice/circes-palace.mp3",
       "role": "Narrator",
-      "subtitle": "Not every enchantment can be broken by strength. In Circe's palace, wisdom may be your only way through.",
+      "subtitle": "Not every enchantment can be broken by strength. In Vessaline's glasshouse, wisdom may be your only way through.",
       "loop": false
     },
     "sirens-passage": {
@@ -357,13 +357,13 @@
     "calypsos-raft": {
       "src": "voice/calypsos-raft.mp3",
       "role": "Narrator",
-      "subtitle": "Calypso's island can offer peace, but your journey is not yet ended. Freedom lies beyond the breaking waves.",
+      "subtitle": "The Still Isle can offer peace, but your journey is not yet ended. Freedom lies beyond the breaking waves.",
       "loop": false
     },
     "ithaca": {
       "src": "voice/ithaca.mp3",
       "role": "Narrator",
-      "subtitle": "After all these years, the shores of Ithaca rise before you. One final trial remains. Claim the home you have longed for.",
+      "subtitle": "At last, the lights of Saltspire rise before you. One final trial remains. Claim the last of the stones.",
       "loop": false
     },
     "oracle-ready": {
@@ -398,32 +398,32 @@
     },
     "sailor-rescued": {
       "src": "voice/sailor-rescued.mp3",
-      "role": "Odysseus",
+      "role": "Kael",
       "subtitle": "One more sailor safely home. Keep moving.",
       "loop": false
     },
     "cyclops-approach": {
       "src": "voice/cyclops-approach.mp3",
-      "role": "Cyclops",
+      "role": "Gorrath",
       "subtitle": "You tread upon the stones of my cave.",
       "loop": false
     },
     "circe-challenge": {
       "src": "voice/circe-challenge.mp3",
-      "role": "Circe",
+      "role": "Vessaline",
       "subtitle": "Come, wanderer. Let us see how well you understand enchantment.",
       "loop": false
     },
     "sirens-warning": {
       "src": "voice/sirens-warning.mp3",
-      "role": "Siren",
+      "role": "The Hollow Choir",
       "subtitle": "Come closer, traveler. The sea has such sweet secrets.",
       "loop": false
     },
     "victory": {
       "src": "voice/victory.mp3",
       "role": "Narrator",
-      "subtitle": "Another trial is behind you. The gods have witnessed your resolve. Continue your voyage.",
+      "subtitle": "Another trial is behind you. Another stone burns in the prow. Continue your voyage.",
       "loop": false
     },
     "defeat": {
@@ -435,7 +435,7 @@
     "homecoming": {
       "src": "voice/homecoming.mp3",
       "role": "Narrator",
-      "subtitle": "The long voyage has ended. The seas, the gods, the monsters, and the trials could not keep you from Ithaca. Welcome home, Odysseus.",
+      "subtitle": "Eight stones burn in the prow, and the Veil is parting. The storms, the monsters, and the trials could not stop you. Beyond the Veil, a light is waiting, Kael.",
       "loop": false
     }
   }

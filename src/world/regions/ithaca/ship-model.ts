@@ -21,9 +21,11 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { Kit } from "../../../engine/world/environment/kit.ts";
-import { plainMaterial, paintedTexture } from "../../../engine/world/environment/world-materials.ts";
-import { GROUP } from "../../../engine/world/physics/physics-manager.ts";
-import { HULL_FINISHES, SAILS, type ShipState } from "../../../systems/ship/ship.ts";
+import { glowMaterial, plainMaterial, paintedTexture } from "../../../engine/world/environment/world-materials.ts";
+import { GROUP } from "../../../engine/world/physics/groups.ts";
+import { HULL_FINISHES, SAILS, type SailLook, type ShipState } from "../../../systems/ship/ship.ts";
+import { STONE_COLOURS, STORY_ORDER, lanternPoint, type ShipMarks } from "../../../systems/ship/voyage-marks.ts";
+import type { TrialId } from "../../../lib/arcade/arcade.ts";
 
 export type Geometry = { pos: number[]; nrm: number[]; uv: number[]; idx: number[] };
 
@@ -74,8 +76,8 @@ export function hullHalfBeam(beam: number, u: number) {
 
 type ShipMaterials = { hull: Material; deck: Material; wood: Material; bronze: Material; rope: Material; linen: Material };
 
-/** Paint the sail cloth: the colour, a border, and the emblem (owl, eye, trident). */
-function paintSail(ctx: CanvasRenderingContext2D, w: number, h: number, sail: (typeof SAILS)[keyof typeof SAILS], worn: boolean) {
+/** Paint the sail cloth: the colour, a border, the emblem (owl, eye, trident, Kael's compass), and patches where a gale tore it. */
+function paintSail(ctx: CanvasRenderingContext2D, w: number, h: number, sail: SailLook, worn: boolean, patches = false) {
   ctx.fillStyle = sail.colour;
   ctx.fillRect(0, 0, w, h);
   // Seams of the sewn cloths and a little weathering.
@@ -173,6 +175,60 @@ function paintSail(ctx: CanvasRenderingContext2D, w: number, h: number, sail: (t
       ctx.arc(w * 0.12 + k * w * 0.15, h * 0.88, s * 0.14, Math.PI, Math.PI * 1.9);
       ctx.stroke();
     }
+  } else if (sail.emblem === "compass") {
+    // Kael's mark: a compass rose in a ring, broken across its foot by a cresting wave.
+    ctx.lineWidth = s * 0.06;
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.78, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    for (let k = 0; k < 16; k++) {
+      const a = (k * Math.PI) / 8, r = k % 4 === 0 ? s * 1.05 : k % 2 === 0 ? s * 0.55 : s * 0.15;
+      ctx.lineTo(cx + Math.sin(a) * r, cy - Math.cos(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // The wave: cloth-coloured water cutting the rose, its crest drawn in the trim.
+    const crest = () => {
+      ctx.moveTo(cx - s * 1.25, cy + s * 0.5);
+      ctx.quadraticCurveTo(cx - s * 0.6, cy + s * 0.05, cx - s * 0.05, cy + s * 0.3);
+      ctx.quadraticCurveTo(cx + s * 0.25, cy + s * 0.42, cx + s * 0.2, cy + s * 0.12);
+      ctx.quadraticCurveTo(cx + s * 0.55, cy + s * 0.22, cx + s * 1.25, cy + s * 0.62);
+    };
+    ctx.fillStyle = sail.colour;
+    ctx.beginPath();
+    crest();
+    ctx.lineTo(cx + s * 1.25, cy + s * 1.3);
+    ctx.lineTo(cx - s * 1.25, cy + s * 1.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = s * 0.07;
+    ctx.beginPath();
+    crest();
+    ctx.stroke();
+    ctx.lineWidth = s * 0.04;
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      ctx.arc(cx - s * 0.7 + k * s * 0.55, cy + s * 0.78, s * 0.16, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    }
+  }
+  if (patches) {
+    // Patches of new canvas where the gale tore the cloth, with their stitching.
+    const spots: [number, number, number, number, number][] = [[0.24, 0.28, 0.17, 0.12, -0.12], [0.7, 0.6, 0.13, 0.18, 0.08], [0.42, 0.8, 0.2, 0.1, 0.05], [0.83, 0.2, 0.09, 0.08, -0.2]];
+    for (const [px, py, pw, ph, turn] of spots) {
+      ctx.save();
+      ctx.translate(px * w, py * h);
+      ctx.rotate(turn);
+      ctx.fillStyle = "rgba(226,214,186,0.82)";
+      ctx.fillRect((-pw * w) / 2, (-ph * h) / 2, pw * w, ph * h);
+      ctx.strokeStyle = "rgba(40,30,20,0.55)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect((-pw * w) / 2 + 4, (-ph * h) / 2 + 4, pw * w - 8, ph * h - 8);
+      ctx.restore();
+    }
+    ctx.setLineDash([]);
   }
 }
 
@@ -205,7 +261,11 @@ export class PlayerShip {
   private fixed: Mesh[] = [];
   private parts: Mesh[] = [];
   private owned: { dispose(): void }[] = [];
-  private state: ShipState | null = null;
+  private key = "";
+  /** The lit Veilstones' own materials, so the voyage can bring one up as it catches. */
+  private stones = new Map<TrialId, PBRMaterial>();
+  /** The Wayglass needle in the prow lantern (present when the ship carries the voyage's marks); it points along +z at rest. */
+  needle: TransformNode | null = null;
   /** Shadow casters change when the parts are rebuilt. */
   onRebuilt: ((meshes: Mesh[]) => void) | null = null;
 
@@ -285,13 +345,17 @@ export class PlayerShip {
   }
 
   /** Rebuild every part that shows the ship's state (cheap: a few thousand triangles). */
-  apply(state: ShipState) {
-    if (this.state && JSON.stringify(this.state) === JSON.stringify(state)) return;
-    this.state = JSON.parse(JSON.stringify(state)) as ShipState;
+  apply(state: ShipState, opts: { marks?: ShipMarks; sail?: SailLook } = {}) {
+    const key = JSON.stringify([state, opts]);
+    if (key === this.key) return;
+    this.key = key;
     for (const m of this.parts) m.dispose();
     for (const o of this.owned) o.dispose();
     this.parts = [];
     this.owned = [];
+    this.stones.clear();
+    this.needle?.dispose(false, true);
+    this.needle = null;
     const scene = this.scene;
     const kit = new Kit(scene);
     const L = this.length, B = this.beam, D = this.deck;
@@ -344,9 +408,10 @@ export class PlayerShip {
     kit.lathe(wood, new Vector3(0, D + 8.2, 0.6), [[0.09, -B * 1.15], [0.11, 0], [0.09, B * 1.15]], 8, { roll: Math.PI / 2 });
 
     // The sail: painted cloth hung from the yard, bellied a little.
-    const sail = SAILS[state.sail];
-    const sailTex = paintedTexture(`sail-${state.sail}`, scene, 512, 384, (ctx, w, h) => paintSail(ctx, w, h, sail, worn));
-    const sailMat = plainMaterial(`sail-${state.sail}`, scene, "#ffffff", 0.92);
+    const sail = opts.sail ?? SAILS[state.sail];
+    const sailName = opts.sail ? "story" : state.sail;
+    const sailTex = paintedTexture(`sail-${sailName}`, scene, 512, 384, (ctx, w, h) => paintSail(ctx, w, h, sail, worn, !!opts.marks?.patches));
+    const sailMat = plainMaterial(`sail-${sailName}`, scene, "#ffffff", 0.92);
     sailMat.albedoTexture = sailTex;
     sailMat.backFaceCulling = false;
     sailMat.twoSidedLighting = true;
@@ -360,7 +425,8 @@ export class PlayerShip {
           const belly = Math.sin(Math.PI * u) * Math.sin(Math.PI * (0.15 + v * 0.85)) * 0.55;
           pos.push((u - 0.5) * W, -v * H, belly);
           nrm.push(0, 0, 1);
-          uv.push(1 - u, 1 - v);
+          // v = 0 is the canvas's top row (paintedTexture uploads it unflipped), so the emblem stands upright.
+          uv.push(1 - u, v);
         }
       }
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -407,17 +473,144 @@ export class PlayerShip {
       for (let k = 0; k < 5; k++) kit.box(rope, new Vector3(-0.9 + k * 0.45, D + 1.25, -2.3), new Vector3(0.03, 0.03, 1.8), { roll: 0.1 });
       for (let k = 0; k < 4; k++) kit.box(rope, new Vector3(0, D + 1.25, -3 + k * 0.5), new Vector3(2.0, 0.03, 0.03));
     }
+    if (opts.marks) this.addMarks(kit, opts.marks);
     this.parts = kit.build("ship-parts");
+    if (opts.marks) this.parts.push(...this.addNeedle());
     for (const m of this.parts) {
-      m.parent = this.root;
+      if (!m.parent) m.parent = this.root;
       m.unfreezeWorldMatrix();
     }
     this.onRebuilt?.(this.meshes);
   }
 
+  /** A lit Veilstone's light: 0 dark, 1 burning (above 1 flares). */
+  setStoneLight(id: TrialId, level: number) {
+    const m = this.stones.get(id);
+    if (m) m.emissiveIntensity = 2.4 * Math.max(0, level);
+  }
+
+  /**
+   * What the voyage has done to her (voyage-marks.ts): dreambloom on the deck,
+   * boulder scars, glass at the bow, coral, a split rail, driftwood planks, and
+   * the prow lantern holding the Wayglass and a socket for each Veilstone.
+   */
+  private addMarks(kit: Kit, marks: ShipMarks) {
+    const scene = this.scene;
+    const L = this.length, B = this.beam, D = this.deck;
+    const { wood, bronze, rope } = this.mats;
+    const own = (m: PBRMaterial) => {
+      this.owned.push(m);
+      return m;
+    };
+    // A point on the hull's side: a fraction along it (0 stern, 1 bow) and a height above the waterline. `tilt` lays a plank on the curve.
+    const side = (u: number, y: number) => {
+      const rel = Math.min(1, Math.max(0, (y + 0.9) / (D + 1.4))), a = Math.acos(1 - rel);
+      return { x: hullHalfBeam(B, u) * Math.sin(a), z: (u - 0.5) * L, tilt: (Math.PI / 2 - a) * 0.85, yaw: (u - 0.5) * -0.35 };
+    };
+    const plank = (m: Material, u: number, y: number, size: Vector3, s: number, pitch = 0) => {
+      const p = side(u, y);
+      kit.box(m, new Vector3(s * (p.x + size.x / 2 + 0.01), y, p.z), size, { yaw: s * p.yaw, roll: -s * p.tilt, pitch });
+    };
+    if (marks.scars) {
+      const scar = own(plainMaterial("mark-scar", scene, "#0d0a08", 0.95));
+      [0.3, 0.41, 0.52, 0.63, 0.72].forEach((u, k) => {
+        for (const s of [-1, 1]) plank(scar, u + s * 0.02, 0.45 + (k % 3) * 0.32, new Vector3(0.04, 0.11, 0.9 + (k % 2) * 0.7), s, (k % 2 ? 0.28 : -0.22) * s);
+      });
+    }
+    if (marks.driftwood) {
+      const drift = own(plainMaterial("mark-driftwood", scene, "#a39582", 0.9));
+      [[0.36, 0.95], [0.58, 0.7], [0.76, 1.1]].forEach(([u, y], k) => {
+        for (const s of [-1, 1]) plank(drift, u - s * 0.03, y, new Vector3(0.05, 0.34, 1.5 + k * 0.2), s, 0.06 * s);
+      });
+      kit.box(drift, new Vector3(-0.5, D + 0.02, -4.6), new Vector3(0.36, 0.05, 1.7), { yaw: 0.08 });
+      kit.box(drift, new Vector3(0.6, D + 0.02, 3.1), new Vector3(0.32, 0.05, 1.4), { yaw: -0.12 });
+    }
+    if (marks.coral) {
+      const coral = [own(plainMaterial("mark-coral", scene, "#d9776a", 0.8)), own(plainMaterial("mark-coral-teal", scene, "#3fa89a", 0.75))];
+      for (let i = 0; i < 18; i++) {
+        const u = 0.24 + (i / 17) * 0.56, y = 0.08 + ((i * 7) % 5) * 0.07, r = 0.16 + ((i * 3) % 4) * 0.04;
+        for (const s of [-1, 1]) {
+          const p = side(u, y);
+          kit.lathe(coral[(i + (s > 0 ? 1 : 0)) % 2], new Vector3(s * (p.x + r * 0.35), y - r * 0.4, p.z + s * 0.2), [[0.02, 0], [r, r * 0.35], [r * 0.75, r * 0.95], [0.03, r * 1.15]], 7);
+        }
+      }
+    }
+    if (marks.glass) {
+      const glass = own(glowMaterial("mark-glass", scene, Color3.FromHexString("#7fd8e8").toLinearSpace(), 0.35));
+      glass.unlit = false;
+      glass.albedoColor = Color3.FromHexString("#bfeef5").toLinearSpace();
+      glass.roughness = 0.06;
+      glass.alpha = 0.82;
+      [[0.83, 1.2, 0.85], [0.86, 1.55, 1.1], [0.88, 0.95, 0.7], [0.8, 1.7, 0.6], [0.9, 1.35, 0.9]].forEach(([u, y, size], k) => {
+        for (const s of [-1, 1]) {
+          const p = side(u, y);
+          kit.lathe(glass, new Vector3(s * (p.x + 0.02), y, p.z - s * 0.1), [[0.13 * size, 0], [0.1 * size, 0.42 * size], [0, 0.8 * size]], 6, { roll: -s * (0.7 + (k % 3) * 0.25), pitch: (k % 2 ? 0.35 : -0.2) });
+        }
+      });
+    }
+    if (marks.crackedRail) {
+      // The port rail amidships, split by a tendril and lashed back together.
+      const p = side(0.58, D + 0.3);
+      const gap = own(plainMaterial("mark-split", scene, "#120d0a", 0.95));
+      kit.box(gap, new Vector3(-(p.x + 0.06), D + 0.18, p.z), new Vector3(0.06, 0.36, 0.9), { yaw: -p.yaw });
+      [[0.5, -0.6, 0.2], [-0.4, -0.9, -0.15], [0.15, -1.15, 0.35]].forEach(([dz, roll, yaw]) => kit.box(wood, new Vector3(-(p.x + 0.12), D + 0.5, p.z + dz), new Vector3(0.07, 0.07, 0.85), { roll, yaw }));
+      for (const dz of [-0.55, 0.55]) kit.box(rope, new Vector3(-(p.x + 0.05), D + 0.25, p.z + dz), new Vector3(0.16, 0.62, 0.05));
+    }
+    if (marks.petals) {
+      const petal = [own(plainMaterial("mark-petal", scene, "#b48ad8", 0.7)), own(plainMaterial("mark-petal-pink", scene, "#e79ab9", 0.7))];
+      for (let i = 0; i < 16; i++) {
+        const x = Math.sin(i * 12.9898) * B * 0.3, z = Math.sin(i * 78.233) * 6.2;
+        kit.lathe(petal[i % 2], new Vector3(x, D + 0.01, z), [[0.1, 0], [0.08, 0.025], [0.01, 0.035]], 6);
+      }
+      // A garland of dreambloom across the stern fan.
+      for (let k = 0; k < 7; k++) kit.lathe(petal[k % 2], new Vector3((k - 3) * 0.17, D + 2.05 - Math.abs(k - 3) * 0.1, -L / 2 - 0.05), [[0.02, -0.08], [0.11, 0], [0.02, 0.09]], 7);
+    }
+    // The prow lantern: a bronze cage on a post above the foredeck, the Wayglass's bowl of seawater inside, and a socket for each stone.
+    const [, cy, cz] = lanternPoint(L, D);
+    const postTop = cy - 0.36, foredeck = D + 0.23;
+    kit.box(wood, new Vector3(0, (postTop + foredeck) / 2, cz), new Vector3(0.14, postTop - foredeck, 0.14));
+    kit.lathe(bronze, new Vector3(0, cy - 0.36, cz), [[0.34, 0], [0.34, 0.07]], 16);
+    const pane = own(plainMaterial("lantern-glass", scene, "#cfe7ee", 0.05));
+    pane.alpha = 0.28;
+    kit.lathe(pane, new Vector3(0, cy - 0.29, cz), [[0.22, 0], [0.25, 0.25], [0.22, 0.5]], 14, {}, 0, 0, false);
+    kit.lathe(own(glowMaterial("wayglass", scene, Color3.FromHexString("#5fd6c8").toLinearSpace(), 1.1)), new Vector3(0, cy - 0.21, cz), [[0.04, 0], [0.13, 0.06], [0.14, 0.13], [0.11, 0.2]], 12);
+    kit.lathe(bronze, new Vector3(0, cy + 0.21, cz), [[0.27, 0], [0.16, 0.12], [0.04, 0.26], [0.06, 0.32]], 12);
+    for (let k = 0; k < 4; k++) kit.box(bronze, new Vector3(Math.sin((k * Math.PI) / 2 + Math.PI / 4) * 0.24, cy - 0.05, cz + Math.cos((k * Math.PI) / 2 + Math.PI / 4) * 0.24), new Vector3(0.03, 0.52, 0.03));
+    const socket = own(plainMaterial("stone-socket", scene, "#1b2533", 0.25));
+    STORY_ORDER.forEach((id, k) => {
+      const a = (k * Math.PI) / 4 + Math.PI / 8;
+      let m: Material = socket;
+      if (marks.stones.includes(id)) {
+        const lit = own(glowMaterial(`stone-${id}`, scene, Color3.FromHexString(STONE_COLOURS[id]).toLinearSpace(), 2.4));
+        this.stones.set(id, lit);
+        m = lit;
+      }
+      kit.lathe(m, new Vector3(Math.sin(a) * 0.34, cy - 0.35, cz + Math.cos(a) * 0.34), [[0, 0], [0.055, 0.06], [0, 0.13]], 4);
+    });
+  }
+
+  /** The Wayglass needle: its own small mesh on a pivot in the bowl, so the voyage can swing it. */
+  private addNeedle() {
+    const [, cy, cz] = lanternPoint(this.length, this.deck);
+    const pivot = new TransformNode("wayglass-needle", this.scene);
+    pivot.parent = this.root;
+    pivot.position.set(0, cy - 0.06, cz);
+    const kit = new Kit(this.scene);
+    const red = glowMaterial("needle", this.scene, new Color3(1, 0.32, 0.22), 1.4);
+    this.owned.push(red);
+    kit.box(red, new Vector3(0, 0, 0.05), new Vector3(0.014, 0.014, 0.18));
+    kit.box(this.mats.bronze, new Vector3(0, 0, -0.04), new Vector3(0.012, 0.012, 0.08));
+    const meshes = kit.build("needle");
+    for (const m of meshes) m.parent = pivot;
+    this.needle = pivot;
+    return meshes;
+  }
+
   dispose() {
     for (const m of [...this.fixed, ...this.parts]) m.dispose();
     for (const o of this.owned) o.dispose();
+    this.needle?.dispose(false, true);
+    this.needle = null;
     this.fixed = [];
     this.parts = [];
     this.owned = [];

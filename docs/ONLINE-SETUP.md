@@ -1,6 +1,6 @@
 # Farshore online setup
 
-Farshore uses Next.js on Node, MongoDB for accounts and arcade progress, and Better Auth for email/password authentication. Players can save a private AI provider connection in their account. The five games, artwork, controls, and earlier game modes are retained.
+Farshore uses Next.js on Node, MongoDB for accounts and arcade progress, and Better Auth for email/password authentication. The game itself runs in the browser and needs no AI service.
 
 Database setup is deferred as requested. With no database configured, the game works on the device and the account form explains that accounts are being set up. This repository is prepared for deployment; no public deployment or personal MongoDB database has been provisioned.
 
@@ -15,7 +15,7 @@ npm.cmd run dev
 
 Open http://localhost:3000, or the address printed by the server. Use `npm.cmd run dev -- --port 53173` for a different port. Set `BETTER_AUTH_URL` to that same origin when enabling accounts.
 
-Your existing `.env` local model configuration is preserved. Development startup generates stable local authentication and encryption secrets in ignored `.dev.vars` if they are absent. It reads `.env` and `.env.local` into server configuration. Production requires explicitly configured secrets and never generates them.
+Development startup generates a stable local authentication secret in ignored `.dev.vars` if they are absent. It reads `.env` and `.env.local` into server configuration. Production requires explicitly configured secrets and never generates them.
 
 Earlier mystery and advice modes remain available from Settings.
 
@@ -25,7 +25,7 @@ Accounts need `MONGODB_URI` (Atlas below), `BETTER_AUTH_URL` (`http://localhost:
 
 For everything on this PC, including the database, stop the regular dev server and run `npm.cmd run dev:accounts`. It runs a MongoDB replica set in `.cache/local-accounts/mongo` (kept across restarts) and the same inbox. Hosted sign-in uses the Atlas and sign-in provider settings below.
 
-Accounts work in no-internet mode and in *No AI, no internet* too. Those modes keep AI services off the internet, but your database still serves accounts and saved rounds.
+The local database serves accounts and saved rounds without any internet connection.
 
 ### Real email for other players
 
@@ -51,7 +51,7 @@ The adaptive difficulty reads each player's last five rounds of every trial from
 
 Each player keeps at most five rounds per trial; a guest's expire after 400 days without play. Without a database, or in no-internet mode, the rounds stay in the browser and are sent once MongoDB answers.
 
-Preserve the encryption key: replacing it makes existing saved provider keys unreadable. Keep the MongoDB URI, authentication secret, SMTP password, Google client secret, and encryption key in the host's server secret settings.
+Keep the MongoDB URI, authentication secret, SMTP password and Google client secret in the host's server secret settings.
 
 ## Add Google sign-in
 
@@ -71,13 +71,9 @@ Updates include an expected revision and a unique request ID. MongoDB transactio
 
 These are personal progress records. Round results come from the browser; they are not verified leaderboard scores. Multiplayer and competitive rankings require a server-owned match system.
 
-## AI settings
+## AI
 
-Open **Account > AI connection**. Choose OpenAI, Groq, or OpenRouter, add the model ID and API key, save, then check the connection. The current model adapters request strict JSON-schema responses; the chosen model must support that format. A model-list check confirms availability, not a successful game generation.
-
-Keys are encrypted with AES-256-GCM before storage, with the player ID bound to the ciphertext. Account responses contain only metadata and the key's last four characters. A blank replacement field preserves the saved key for the same provider. Changing providers requires a new key. The player can disable or remove the connection.
-
-Local development also offers Ollama at `http://127.0.0.1:11434/v1`. The existing local configuration still works for guest play. A public server's localhost is the server itself, so it cannot access Ollama running on a visitor's laptop. Use a hosted provider for online model requests. Adaptive game rivals work without a provider key.
+There is nothing to configure. FARSHORE uses no AI model, API key or model server in any edition: the rivals play by the game's own rules in the browser.
 
 ## Deploy to a Node host
 
@@ -98,11 +94,11 @@ The app listens on port 3000 by default; the host can set `PORT`. `/api/health` 
 
 The included [Dockerfile](../Dockerfile) produces a standalone Next.js server and runs it as a non-root user. Supply secrets at runtime. Do not copy a local environment file into the image.
 
-After deployment, check signup and email confirmation, Google sign-in if configured, login/logout, password reset, saving across two devices, rejected anonymous/private requests, and a real request with the chosen AI provider. Set up database backups and monitor server errors without logging passwords, reset links, or API keys.
+After deployment, check signup and email confirmation, Google sign-in if configured, login/logout, password reset, saving across two devices, rejected anonymous/private requests. Set up database backups and monitor server errors without logging passwords, reset links, or API keys.
 
 ## What is tested
 
-The integration suite starts a temporary real MongoDB replica set and exercises the production indexes, transactions, concurrent saves, idempotency, rate limiting, encrypted keys, Better Auth's email/session/reset behavior, and the Google sign-in flow against a stand-in for Google's token endpoint. Test emails are captured in memory; they do not prove your SMTP provider delivers email. The first test run may download a MongoDB test binary into ignored `.tmp/mongodb-binaries`.
+The integration suite starts a temporary real MongoDB replica set and exercises the production indexes, transactions, concurrent saves, idempotency, rate limiting, Better Auth's email/session/reset behavior, and the Google sign-in flow against a stand-in for Google's token endpoint. Test emails are captured in memory; they do not prove your SMTP provider delivers email. The first test run may download a MongoDB test binary into ignored `.tmp/mongodb-binaries`.
 
 The tests do not provision your Atlas account or publish the app. Live SMTP delivery and deployment checks remain dependent on your later configuration.
 

@@ -12,6 +12,7 @@ import { ART } from "../../lib/art";
 import type { InspectorMode } from "../ai/ai-inspector";
 import { SigilGlyph } from "../cinema/icons";
 import { GlassLayers, HUD_GLASS } from "../glass/liquid";
+import { HERO } from "../../lib/lore/names";
 
 function Hearts({ lives, max }: { lives: number; max: number }) {
   return (
@@ -89,7 +90,7 @@ export function ArcadeHUD({
           <span
             className="hud2-portrait"
             role="img"
-            aria-label="Odysseus"
+            aria-label={HERO.first}
             style={{ backgroundImage: `url('${ART.hd.trials}')`, backgroundSize: "400% 300%", backgroundPosition: "0% 100%" }}
           />
           <div className="hud2-captain">
@@ -131,9 +132,9 @@ export function ArcadeHUD({
 
         <div className="hud2-right">
           {cave && (
-            <div className="hud2-chase" data-close={state.cyclops.gap < 26} aria-label={`Polyphemus is ${Math.round(state.cyclops.gap)} metres behind`}>
+            <div className="hud2-chase" data-close={state.cyclops.gap < 26} aria-label={`Gorrath is ${Math.round(state.cyclops.gap)} metres behind`}>
               <span className="hud2-label">
-                <Footprints size={10} /> Polyphemus <b>{Math.round(state.cyclops.gap)} m</b>
+                <Footprints size={10} /> Gorrath <b>{Math.round(state.cyclops.gap)} m</b>
               </span>
               <span className="hud2-label"><b>{Math.round(state.speed)} m/s</b> &middot; {Math.floor(state.elapsed / 1000)} s</span>
               <span className="hud2-chase-bar">
@@ -326,7 +327,7 @@ function StraitHUD({
         <div className="hud2-captain">
           <h2 className="hud2-strait-title">
             <Meander />
-            <span>Scylla &amp; Charybdis</span>
+            <span>Gullet Strait</span>
             <Meander flip />
           </h2>
           <span className="hud2-strait-score" aria-label={`Score ${state.score}`}>

@@ -1,7 +1,7 @@
 // FARSHORE's original score, as the engine plays it.
 //
 // Every cue is centred on D (minor, Dorian or Phrygian), so any two can
-// crossfade, and the narration underscore and the Divine Wrath overlay can sit
+// crossfade, and the narration underscore and the Sleeper's Wrath overlay can sit
 // under any of them without a clash. A cue is made of up to three stems of the
 // same tempo and length, started together on the audio clock and looped:
 //
@@ -17,35 +17,34 @@
 
 import type { TrialId } from "../arcade/arcade.ts";
 import { AUDIO_ROOT, type AudioFormat } from "./library.ts";
+import { WORLD } from "../lore/names.ts";
 
 export type CueId =
-  | "menu" | "voyage" | "oracle" | "wrath" | "underscore"
+  | "menu" | "voyage" | "wrath" | "underscore"
   | "lotus" | "cyclops" | "aeolus" | "circe" | "sirens" | "scylla" | "calypso" | "bow";
 export type StemId = "bed" | "pulse" | "drive";
 export type ScoreCue = { title: string; mood: string; bpm: number; meter: number; bars: number; stems: StemId[] };
 
 export const CUES: Record<CueId, ScoreCue> = {
   menu: { title: "The Long Way Home", mood: "mysterious, majestic", bpm: 60, meter: 4, bars: 12, stems: ["bed", "pulse"] },
-  voyage: { title: "Aegean Atlas", mood: "expansive, adventurous", bpm: 88, meter: 4, bars: 16, stems: ["bed", "pulse", "drive"] },
-  oracle: { title: "The Pythia", mood: "sacred, supernatural", bpm: 56, meter: 4, bars: 8, stems: ["bed", "pulse"] },
-  wrath: { title: "Divine Wrath", mood: "relentless, intimidating", bpm: 60, meter: 4, bars: 8, stems: ["bed"] },
-  underscore: { title: "Under the Bard", mood: "warm, supportive", bpm: 60, meter: 4, bars: 8, stems: ["bed"] },
+  voyage: { title: `Chart of ${WORLD.sea}`, mood: "expansive, adventurous", bpm: 88, meter: 4, bars: 16, stems: ["bed", "pulse", "drive"] },
+  wrath: { title: "The Sleeper's Wrath", mood: "relentless, intimidating", bpm: 60, meter: 4, bars: 8, stems: ["bed"] },
+  underscore: { title: "Under the Narrator", mood: "warm, supportive", bpm: 60, meter: 4, bars: 8, stems: ["bed"] },
   lotus: { title: "Sweetness of Forgetting", mood: "hypnotic, unsettling", bpm: 72, meter: 3, bars: 16, stems: ["bed", "pulse", "drive"] },
-  cyclops: { title: "The Single Eye", mood: "heavy, dark, pursuing", bpm: 100, meter: 4, bars: 16, stems: ["bed", "pulse", "drive"] },
-  aeolus: { title: "Lord of Winds", mood: "swirling, stormy", bpm: 138, meter: 3, bars: 24, stems: ["bed", "pulse", "drive"] },
-  circe: { title: "The Enchantress", mood: "enchanting, sly", bpm: 84, meter: 3, bars: 16, stems: ["bed", "pulse", "drive"] },
+  cyclops: { title: "The Blind Shepherd", mood: "heavy, dark, pursuing", bpm: 100, meter: 4, bars: 16, stems: ["bed", "pulse", "drive"] },
+  aeolus: { title: "The Sky-Ray", mood: "swirling, stormy", bpm: 138, meter: 3, bars: 24, stems: ["bed", "pulse", "drive"] },
+  circe: { title: "The Glass Alchemist", mood: "enchanting, sly", bpm: 84, meter: 3, bars: 16, stems: ["bed", "pulse", "drive"] },
   sirens: { title: "The Sweetest Song", mood: "seductive, dangerous", bpm: 60, meter: 3, bars: 12, stems: ["bed", "pulse", "drive"] },
-  scylla: { title: "Six Heads, One Ship", mood: "terror, relentless", bpm: 120, meter: 4, bars: 16, stems: ["bed", "pulse", "drive"] },
+  scylla: { title: "Six Tendrils, One Ship", mood: "terror, relentless", bpm: 120, meter: 4, bars: 16, stems: ["bed", "pulse", "drive"] },
   calypso: { title: "Beyond the Breaking Waves", mood: "longing, storm", bpm: 84, meter: 4, bars: 12, stems: ["bed", "pulse", "drive"] },
-  bow: { title: "The Bow of Odysseus", mood: "noble, tense", bpm: 76, meter: 4, bars: 12, stems: ["bed", "pulse", "drive"] },
+  bow: { title: "The Twelve Rings", mood: "noble, tense", bpm: 76, meter: 4, bars: 12, stems: ["bed", "pulse", "drive"] },
 };
 
 /** One-shot orchestral moments; they play on the score channel and the loop makes room for them. */
-export type StingerId = "victory" | "defeat" | "prophecy" | "unlock" | "correct" | "wrong" | "chime" | "begin";
+export type StingerId = "victory" | "defeat" | "unlock" | "correct" | "wrong" | "chime" | "begin";
 export const STINGERS: Record<StingerId, { mood: string; gain: number }> = {
   victory: { mood: "powerful orchestral resolution", gain: 1 },
   defeat: { mood: "haunting, restrained", gain: 0.9 },
-  prophecy: { mood: "celestial reveal, warm resolution", gain: 0.85 },
   unlock: { mood: "rising orchestral flourish", gain: 0.8 },
   correct: { mood: "mystical harmonic resolution", gain: 0.55 },
   wrong: { mood: "dark, restrained dissonance", gain: 0.5 },
@@ -68,11 +67,11 @@ export type ScoreMix = {
   stems: StemLevels;
   /** 0..1: the score is muffled (a low-pass closes) as defeat nears, or after it. */
   muffle: number;
-  /** 0..1: the Divine Wrath overlay under the cue. */
+  /** 0..1: the Sleeper's Wrath overlay under the cue. */
   wrath: number;
 };
 
-export type ScoreScreen = "splash" | "title" | "intro" | "trials" | "map" | "brief" | "play" | "result" | "ending" | "howto" | "credits" | "lab" | "crossing" | "oracle";
+export type ScoreScreen = "splash" | "title" | "intro" | "trials" | "map" | "brief" | "play" | "result" | "ending" | "howto" | "credits" | "lab" | "crossing";
 export type ScoreInput = {
   screen: ScoreScreen | string;
   trial: TrialId;
@@ -81,10 +80,8 @@ export type ScoreInput = {
   tension?: number;
   /** 0..1 from the simulation: how close the player is to losing the round. */
   peril?: number;
-  /** Divine Wrath: the hardest difficulty, in play. */
+  /** The Sleeper's Wrath: the hardest difficulty, in play. */
   wrath?: boolean;
-  /** The Oracle is consulting the model (a question is being answered). */
-  thinking?: boolean;
 };
 
 const clamp01 = (v: number | undefined) => Math.max(0, Math.min(1, Number.isFinite(v) ? (v as number) : 0));
@@ -120,7 +117,6 @@ export function scoreMix(input: ScoreInput): ScoreMix {
       if (input.outcome === "victory") return at("voyage", levels(0.9, 0.55, 0));
       if (input.outcome === "defeat") return at(trial, levels(0.6, 0, 0), 0.45);
       return at(trial, levels(0.8, 0.3, 0));
-    case "oracle": return at("oracle", levels(1, input.thinking ? 1 : 0, 0));
     case "ending": return at("bow", levels(1, 0.8, 0));
     case "intro": return at("menu", levels(1, 0, 0));
     case "howto": case "credits": case "lab": return at("menu", levels(0.85, 0.35, 0));

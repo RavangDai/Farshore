@@ -22,8 +22,8 @@ export type TraceDecision = {
   target?: string;
   outcome?: string;
   outcomeNote?: string;
-  /** Who chose a menu option: the game's rules or a model. */
-  chooser?: "game" | "model";
+  /** Set when the decision came from one of the game's checked menus. */
+  chooser?: "game";
 };
 export type TraceSample = { t: number; score: number };
 /** Lanes: time (ms) or misses per lane. Grid: visits per cell, row-major. */

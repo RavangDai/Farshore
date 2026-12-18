@@ -312,12 +312,12 @@ try {
   assert.equal(await pressed("KeyJ"), "true");
   await ekey("j", "keyUp");
   assert.equal(await pressed("KeyJ"), "false");
-  await evaluate("(() => { const host=document.createElement('section'); host.setAttribute('aria-modal','true'); host.innerHTML='<textarea aria-label=\"Ask the Oracle\"></textarea>'; document.body.append(host); host.firstChild.focus(); })()");
+  await evaluate("(() => { const host=document.createElement('section'); host.setAttribute('aria-modal','true'); host.innerHTML='<textarea aria-label=\"Write a note\"></textarea>'; document.body.append(host); host.firstChild.focus(); })()");
   const lane = await read("s.lane");
   await press("a");
   assert.equal(await read("s.lane"), lane);
-  assert.equal(await evaluate("document.querySelector('textarea[aria-label=\"Ask the Oracle\"]').value"), "a");
-  await evaluate("document.querySelector('textarea[aria-label=\"Ask the Oracle\"]').parentElement.remove(); document.querySelector('.fs-arena').focus()");
+  assert.equal(await evaluate("document.querySelector('textarea[aria-label=\"Write a note\"]').value"), "a");
+  await evaluate("document.querySelector('textarea[aria-label=\"Write a note\"]').parentElement.remove(); document.querySelector('.fs-arena').focus()");
   await evaluate("window.testPad={index:0,id:'Xbox test device',mapping:'standard',connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false}))}; window.dispatchEvent(new Event('gamepadconnected'));");
   await until(".fh-glyph");
   await evaluate("window.testPad.axes[0] = -1");

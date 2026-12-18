@@ -1,11 +1,59 @@
 // The round report on the results screen: how the round was won or lost, in
-// the engine's own numbers, and where the AI took part. Nothing here asks a
-// model anything; it only arranges what the round already recorded.
+// the engine's own numbers, and where the rival's rules took part. It only
+// arranges what the round already recorded.
 
 import { medalFor, type TrialId } from "./arcade.ts";
 import { gameSummary, isAdventure, isBow, isCave, isSong, type GameState } from "./arcade-runtime.ts";
-import { debriefFacts } from "./debrief.ts";
 import type { CommentaryLine, MomentKind, RoundEvent } from "./commentary.ts";
+import { meanReaction } from "../ai/player-model.ts";
+import { laneName } from "../ai/cyclops.ts";
+import { HAZARD_WORDS, type HazardKind } from "../ai/polyphemus.ts";
+import { NOTE_NAMES } from "../ai/sirens.ts";
+import { FIGURES, ITEMS } from "../lore/names.ts";
+
+const seconds = (ms: number) => `${Math.round(ms / 1000)} s`;
+
+/** The game's own measurements of a round, shown on the results screen. */
+export function measuredFacts(s: GameState): Record<string, string | number> | null {
+  if (isCave(s)) {
+    const facts: Record<string, string | number> = {
+      "time in each lane": [0, 1, 2].map(lane => `${laneName(lane)} ${seconds(s.laneMs[lane])}`).join(", "),
+      "boulders thrown": s.ai.stats.attacks,
+      "boulders that hit": s.ai.stats.attacksLanded,
+      "hits taken": s.hits,
+      [`${ITEMS.healers} saved`]: s.sheepSaved,
+    };
+    const reaction = meanReaction(s.model);
+    if (reaction !== null) facts["mean reaction"] = `${Math.round(reaction)} ms`;
+    for (const kind of ["jump", "slide", "lane"] as HazardKind[]) {
+      const { met, failed } = s.hazards[kind];
+      if (met > 0) facts[HAZARD_WORDS[kind]] = `${failed} of ${met} failed`;
+    }
+    return facts;
+  }
+  if (isBow(s)) {
+    return {
+      "your arrows": s.shots.join(", ") || "none",
+      "his arrows": s.rivalShots.join(", ") || "none",
+      "your total": s.score,
+      "his total": s.rivalScore,
+      "block shots that cost you": `${s.ai.stats.attacksLanded} of ${s.ai.stats.attacks}`,
+    };
+  }
+  if (isSong(s)) {
+    const struck = s.perfects + s.goods;
+    return {
+      "notes struck": `${struck} of ${struck + s.misses}`,
+      "perfect strikes": s.perfects,
+      "best combo": s.bestCombo,
+      "verses without a miss": `${s.successes} of ${s.sections}`,
+      "notes missed": s.misses,
+      "missed by lane": NOTE_NAMES.map((name, lane) => `${name} ${s.laneMisses[lane]}`).join(", "),
+      [`${ITEMS.lure.toLowerCase()} at the end`]: `${Math.min(100, Math.round(s.temptation))}%`,
+    };
+  }
+  return null;
+}
 
 /** Everything a round recorded for its report: what happened, and what was said about it. */
 export type RoundLog = { events: RoundEvent[]; lines: CommentaryLine[] };
@@ -36,17 +84,17 @@ export function roundStats(s: GameState): StatRow[] {
   if (isCave(s)) {
     rows.push(row("Way to daylight", `${Math.round(Math.min(1, s.elapsed / Math.max(1, s.duration)) * 100)}%`), row("Distance run", `${Math.round(s.distance)} m`), row("Precise escapes", s.precision));
   } else if (isAdventure(s)) {
-    if (s.id === "lotus") rows.push(row("Sailors rescued", of(s.rescued, s.practice ? 1 : 3)), row("Relics found", of(s.relicsFound, 3)), row("Times caught", s.hits));
-    if (s.id === "aeolus") rows.push(row("Perfect gates", s.perfectPasses), row("Blessings caught", s.blessings), row("Hull damage", s.hits));
+    if (s.id === "lotus") rows.push(row("Sailors rescued", of(s.rescued, s.practice ? 1 : 3)), row(`${ITEMS.relics.replace(/^./, c => c.toUpperCase())} found`, of(s.relicsFound, 3)), row("Times caught", s.hits));
+    if (s.id === "aeolus") rows.push(row("Perfect gates", s.perfectPasses), row("Golden gusts caught", s.blessings), row("Hull damage", s.hits));
     if (s.id === "calypso") rows.push(row("Shores reached", s.progress), row("Driftwood gathered", s.wood), row("Falls and strikes", s.hits));
     if (s.id === "cyclops") rows.push(row("Precise escapes", s.precision), row("Hits taken", s.hits));
   } else if (s.id === "circe") {
-    rows.push(row("Your brew", s.score), row("Circe's brew", s.rivalScore), row("Best chain", s.chains), row("Potions matched", s.successes));
+    rows.push(row("Your brew", s.score), row(`${FIGURES.alchemist}'s brew`, s.rivalScore), row("Best chain", s.chains), row("Potions matched", s.successes));
   } else if (s.id === "scylla") {
-    rows.push(row("Heads deflected", s.successes), row("Hull strikes", of(s.hits, 5)));
+    rows.push(row("Tendrils deflected", s.successes), row("Hull strikes", of(s.hits, 5)));
   }
-  const facts = debriefFacts(s);
-  if (facts) for (const [label, value] of Object.entries(facts)) if (label !== "questions to Athena" || Number(value) > 0) rows.push(row(label.replace(/^./, c => c.toUpperCase()), value));
+  const facts = measuredFacts(s);
+  if (facts) for (const [label, value] of Object.entries(facts)) rows.push(row(label.replace(/^./, c => c.toUpperCase()), value));
   if (isBow(s)) rows.push(row("Perfect arrows", s.shots.filter(n => n >= 12).length));
   rows.push(row("Best streak", s.bestCombo), row("Time", clock(s.elapsed)));
   return rows;
@@ -61,7 +109,7 @@ export function medalRule(s: GameState): string {
   return `${slips} slip${slips === 1 ? "" : "s"} (${summary.hits} hit${summary.hits === 1 ? "" : "s"}, ${summary.misses} miss${summary.misses === 1 ? "" : "es"}): gold needs none, silver two or fewer, so ${medal}.`;
 }
 
-/** One sentence of the round's facts, handed to the model for the closing recap. */
+/** One sentence of the round's facts. */
 export function roundHighlights(s: GameState): string {
   const stats = roundStats(s).filter(r => r.label !== "Time" && r.label !== "Best streak").slice(0, 4);
   const said = stats.map(r => `${r.label.toLowerCase()} ${r.value}`).join("; ");
@@ -86,33 +134,7 @@ export function timeline(log: RoundLog): TimelineEntry[] {
   return entries.sort((a, b) => a.at - b.at);
 }
 
-/** Commentary totals for the AI section of the report. */
-export function commentaryStats(lines: CommentaryLine[]) {
-  const timed = lines.map(l => l.latencyMs).filter((n): n is number => typeof n === "number").sort((a, b) => a - b);
-  return {
-    total: lines.length,
-    bard: lines.filter(l => l.speaker === "bard").length,
-    rival: lines.filter(l => l.speaker === "rival").length,
-    medianMs: timed.length ? timed[Math.floor(timed.length / 2)] : null,
-  };
-}
-
 /** The rival's in-play choices, for the encounters whose rules weigh a menu of moves. */
 export function rivalChoices(s: GameState): number {
   return isBow(s) || isSong(s) || isCave(s) ? s.ai.decisions.filter(d => d.chooser).length : 0;
 }
-
-/** What the player answered at the Oracle before this trial. */
-export type OracleAttempt = {
-  trial: TrialId;
-  question: string;
-  picked: string;
-  answer: string;
-  correct: boolean;
-  evidence: string;
-  ref: string;
-  model: string;
-  ms: number;
-  retrieval: string;
-  mock: boolean;
-};

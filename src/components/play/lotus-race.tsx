@@ -4,18 +4,18 @@ import { pointerBinding, useControlLabels, useGameInput } from "../../systems/in
 import type { Action } from "../../systems/input/profiles";
 import { hudSound } from "../../systems/input/hud-preferences";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Heart, Keyboard, LogOut, Pause, Play, RefreshCw, RotateCcw, Shuffle } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Heart, Keyboard, LogOut, Pause, Play, RotateCcw, Shuffle } from "lucide-react";
 import { difficultyNames, planLabel, type Difficulty, type OpponentPlan } from "../../lib/arcade/arcade";
 import type { LotusLayout, LotusState } from "../../lib/encounters/odyssey-games";
 import { freshLayout } from "../../lib/encounters/lotus-layouts";
 import { aiAwaitingDecision, describeResult, newRace, raceTick, type LotusRace, type RaceResult } from "../../lib/encounters/lotus-race";
-import { TICK_MS, observe } from "../../lib/ai/lotus-agent";
-import { loadLotusPolicy, type LotusModelMeta, type LotusPolicy } from "../../lib/ai/lotus-onnx";
+import { TICK_MS, carefulAction } from "../../lib/ai/lotus-agent";
+import { RIVAL, HERO } from "../../lib/lore/names";
 import { audioFrame, type AudioFrame } from "../../lib/audio/cues";
 import { useFarshoreItems, useFarshoreSprites } from "../../lib/render/farshore-rendering";
 import { LOTUS_UNIT, drawLotusGarden } from "./adventure-game";
 import { LaurelWreath } from "../cinema/icons";
-import { TrialRecorder, raceDraft, type AttemptDraft } from "../../lib/delphi/telemetry";
+import { TrialRecorder, raceDraft, type AttemptDraft } from "../../lib/telemetry/telemetry";
 import { GameStage } from "./game-stage";
 import { TutorialFilm, type Tutor } from "./tutorial-film";
 import { useExhibitionFilm } from "./exhibition-film";
@@ -25,23 +25,23 @@ import { raceDemoDone, raceDemoStep } from "../../lib/arcade/exhibition-demo";
 import { GlassLayers, MENU_GLASS } from "../glass/liquid";
 
 /**
- * The Lotus-Eaters Rescue Race: you on the left board, the trained rival on
- * the right, the same garden and guardians on both, one shared clock.
+ * The Hushbloom Rescue Race: you on the left board, the rival captain on the
+ * right, the same garden and wardens on both, one shared clock.
  *
  * The race runs in fixed 10 ms ticks (lib/encounters/lotus-race.ts). When the
- * rival's move is due, its PPO policy (ONNX, in the browser) is asked once and
- * the clock waits for the answer, so neither board gains a movement
- * opportunity. The boards are painted straight onto their canvases from the
- * animation loop; React only re-renders when a number on screen changes.
- * There is no commentary and no language model in the race.
+ * rival's move is due, the game's own guardian-aware rescuer (carefulAction in
+ * lib/ai/lotus-agent.ts) picks it on the spot: follow the safe route home, step
+ * away from a warden when there is none. No model of any kind is involved. The
+ * boards are painted straight onto their canvases from the animation loop;
+ * React only re-renders when a number on screen changes.
  *
- * Every race opens with the bard's narrated "How to play" (skippable): the
- * same film as a trial's, over a demonstration race in the same garden, the
- * garden demonstration (exhibition-demo.ts) on your board against the trained
- * rival itself. The demonstration is heard but never recorded.
+ * Every race opens with the narrated "How to play" (skippable): the same film
+ * as a trial's, over a demonstration race in the same garden, the garden
+ * demonstration (exhibition-demo.ts) on your board against the rival itself.
+ * The demonstration is heard but never recorded.
  */
 
-type Phase = "loading" | "error" | "howto" | "countdown" | "running" | "paused" | "done";
+type Phase = "howto" | "countdown" | "running" | "paused" | "done";
 type Props = {
   difficulty: Difficulty;
   plan: OpponentPlan;
@@ -49,7 +49,7 @@ type Props = {
   onLeave: () => void;
   onSettings?: () => void;
   onAudio?: (frame: AudioFrame) => void;
-  /** The finished race, measured on the player's own board, for the Oracle of Delphi. */
+  /** The finished race, measured on the player's own board, for the AI Lab's record. */
   onTrace?: (draft: AttemptDraft) => void;
   /** The bard's voice for the "How to play" film, and the player's subtitle and motion settings. */
   tutor?: Tutor;
@@ -105,17 +105,13 @@ export function Lives({ hits }: { hits: number }) {
 
 export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeave, onSettings, onAudio, onTrace, tutor, subtitles = true, still = false, onTutorial }: Props) {
   const [layout, setLayout] = useState(initialLayout);
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [error, setError] = useState("");
-  const [meta, setMeta] = useState<LotusModelMeta | null>(null);
+  const [phase, setPhase] = useState<Phase>("howto");
   const [count, setCount] = useState(3);
   const [hud, setHud] = useState<Hud | null>(null);
   const [result, setResult] = useState<RaceResult | null>(null);
   const [showAi, setShowAi] = useState(true);
   const race = useRef<LotusRace | null>(null);
-  const policy = useRef<LotusPolicy | null>(null);
   const ready = useRef<{ race: LotusRace; tick: number; action: number } | null>(null);
-  const inflight = useRef(false);
 
   const humanCanvas = useRef<HTMLCanvasElement>(null), aiCanvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
@@ -162,28 +158,18 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
     if (key !== lastHud.current) { lastHud.current = key; setHud(next); }
   }, []);
 
-  /** Asks the trained policy for the rival's move at the current tick. The clock waits for the answer. */
+  /** The rival's move at the current tick, chosen by the game's own rescuer. */
   const decide = useCallback(() => {
-    const r = race.current, p = policy.current;
-    if (!r || !p || inflight.current || !aiAwaitingDecision(r) || ready.current?.race === r) return;
-    inflight.current = true;
-    const tick = r.tick;
-    p.act(observe(r.ai, p.meta.obsVersion)).then(({ action }) => {
-      inflight.current = false;
-      if (race.current !== r || r.tick !== tick) return;
-      ready.current = { race: r, tick, action };
-    }).catch(e => {
-      inflight.current = false;
-      setError(`The trained rival stopped responding: ${e instanceof Error ? e.message : String(e)}`);
-      setPhase("error");
-    });
+    const r = race.current;
+    if (!r || !aiAwaitingDecision(r) || ready.current?.race === r) return;
+    ready.current = { race: r, tick: r.tick, action: carefulAction(r.ai) };
   }, []);
 
   const start = useCallback((next: LotusLayout) => {
     race.current = newRace(next, difficulty, plan);
     ready.current = null;
     heard.current = structuredClone(race.current.human);
-    recorder.current = new TrialRecorder(heard.current, { mode: "race", tactic: "Trained PPO rescuer" });
+    recorder.current = new TrialRecorder(heard.current, { mode: "race", tactic: `${RIVAL.name}, guardian-aware rescuer` });
     input.clear();
     setResult(null);
     setCount(3);
@@ -192,7 +178,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
     requestAnimationFrame(() => { paint(); decide(); });
   }, [difficulty, plan, paint, decide]);
 
-  /** A demonstration race in the film's garden; the rival is the trained policy, asked as in the race. */
+  /** A demonstration race in the film's garden; the rival plays as in the race. */
   const newDemo = (next: LotusLayout) => {
     demo.current = newRace(next, difficulty, plan);
     demoReady.current = null;
@@ -219,16 +205,8 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
     start(filmLayout.current);
   }
 
-  const loadModel = useCallback(() => {
-    setPhase("loading");
-    setError("");
-    loadLotusPolicy().then(p => { policy.current = p; setMeta(p.meta); beginFilm(layout); }).catch(e => {
-      setError(e instanceof Error ? e.message : String(e));
-      setPhase("error");
-    });
-  }, [layout, start]);
-
-  useEffect(() => { loadModel(); }, []);
+  // The race opens on its film at once: the rival needs nothing loaded.
+  useEffect(() => { beginFilm(layout); }, []);
 
   const pause = useCallback(() => {
     if (phaseRef.current !== "running" && phaseRef.current !== "countdown") return;
@@ -243,20 +221,13 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
   useEffect(() => { onTutorial?.(phase === "howto"); }, [phase, onTutorial]);
   useEffect(() => () => onTutorial?.(false), [onTutorial]);
 
-  /** Asks the trained policy for the demonstration rival's move (one question at a time, shared with the race). */
+  /** The demonstration rival's move, chosen as in the race. */
   const demoDecide = (d: LotusRace) => {
-    const p = policy.current;
-    if (!p || inflight.current || !aiAwaitingDecision(d) || demoReady.current?.race === d) return;
-    inflight.current = true;
-    const tick = d.tick;
-    p.act(observe(d.ai, p.meta.obsVersion)).then(({ action }) => {
-      inflight.current = false;
-      if (demo.current !== d || d.tick !== tick) return;
-      demoReady.current = { race: d, tick, action };
-    }).catch(() => { inflight.current = false; });
+    if (!aiAwaitingDecision(d) || demoReady.current?.race === d) return;
+    demoReady.current = { race: d, tick: d.tick, action: carefulAction(d.ai) };
   };
 
-  // The film's demonstration race: your board walked by the demonstration, the trained rival on its own, slowed while a move is shown.
+  // The film's demonstration race: your board walked by the demonstration, the rival on its own, slowed while a move is shown.
   useEffect(() => {
     if (phase !== "howto") return;
     let handle = 0, last = 0, pending = 0, rest = 0;
@@ -370,30 +341,15 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
   );
 
   const h = hud;
-  const trained = !!meta && !!policy.current;
   const words = result ? describeResult(result) : null;
-  const checkpoint = meta ? `${meta.label} · ${meta.steps.toLocaleString()} steps` : "";
   const veil = phase === "running" || phase === "howto" ? null : (
-    <div ref={overlay} className="fs-stage-veil fs-race-veil" role={phase === "paused" || phase === "done" || phase === "error" ? "dialog" : "status"} aria-modal={phase === "paused" || phase === "done" ? true : undefined} data-input-pause={phase === "paused" ? "" : undefined} data-phase={phase}>
+    <div ref={overlay} className="fs-stage-veil fs-race-veil" role={phase === "paused" || phase === "done" ? "dialog" : "status"} aria-modal={phase === "paused" || phase === "done" ? true : undefined} data-input-pause={phase === "paused" ? "" : undefined} data-phase={phase}>
       <div className="fs-veil-panel fs-race-panel" data-lg="frosted">
         <GlassLayers preset="frosted" />
-        {phase === "loading" && <>
-          <span className="a-eyebrow">RESCUE RACE</span>
-          <h2>Loading the trained rival…</h2>
-          <p>The trained rival is loading in your browser.</p>
-        </>}
-        {phase === "error" && <>
-          <span className="a-eyebrow">RESCUE RACE</span>
-          <h2>The trained rival could not be loaded</h2>
-          <p role="alert">{error}</p>
-          <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={loadModel}><GlassLayers preset="crystal" tune={MENU_GLASS} /><RefreshCw size={17} /><span><b>Try again</b></span></button>
-          <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={onLeave}><GlassLayers preset="crystal" tune={MENU_GLASS} /><LogOut size={17} /><span><b>Briefing</b></span></button>
-        </>}
         {phase === "countdown" && <>
-          <span className="a-eyebrow">YOU VS TRAINED AI · {layout.name.toUpperCase()}</span>
+          <span className="a-eyebrow">YOU VS {RIVAL.name.toUpperCase()} · {layout.name.toUpperCase()}</span>
           <strong className="fs-veil-count" key={count}>{count}</strong>
           <p>Bring all three sailors aboard first.</p>
-          <p className="fs-race-small">Rival: {checkpoint}</p>
         </>}
         {phase === "paused" && <>
           {onSettings && <button type="button" className="a-btn" onClick={onSettings}>Settings</button>}
@@ -410,10 +366,10 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
           {result.winner === "human" && <div className="cn-beat-ai" aria-hidden="true"><LaurelWreath size={112} /></div>}
           <span className="a-eyebrow">RESCUE RACE · {layout.name.toUpperCase()} · {difficultyNames[difficulty].toUpperCase()}</span>
           <h2>{words.headline}</h2>
-          {result.winner === "human" && <p className="cn-beat-ai-line">You outran a policy trained for {meta ? `${(meta.steps / 1e6).toFixed(1)} million` : "two million"} steps.</p>}
+          {result.winner === "human" && <p className="cn-beat-ai-line">You brought your crew home before {RIVAL.first} did.</p>}
           <p>{words.why}</p>
           <table className="fs-race-table">
-            <thead><tr><th scope="col"><span className="sr-only">Measure</span></th><th scope="col">You</th><th scope="col">Trained AI</th></tr></thead>
+            <thead><tr><th scope="col"><span className="sr-only">Measure</span></th><th scope="col">You</th><th scope="col">{RIVAL.first}</th></tr></thead>
             <tbody>
               <tr><th scope="row">Sailors aboard</th><td>{result.human.rescued}/3</td><td>{result.ai.rescued}/3</td></tr>
               <tr><th scope="row">Finish time</th><td>{words.time(result.human.finishMs)}</td><td>{words.time(result.ai.finishMs)}</td></tr>
@@ -421,7 +377,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
               <tr><th scope="row">Relics <small>(not scored)</small></th><td>{result.human.relics}</td><td>{result.ai.relics}</td></tr>
             </tbody>
           </table>
-          <p className="fs-race-small">Race time {(result.ms / 1000).toFixed(1)} s · Rival: {checkpoint}</p>
+          <p className="fs-race-small">Race time {(result.ms / 1000).toFixed(1)} s</p>
           <div className="fs-race-actions">
             <button className="a-btn a-primary fs-rich" data-lg="crystal" data-tint="champagne" onClick={again}><GlassLayers preset="crystal" tune={MENU_GLASS} /><RotateCcw size={17} /><span><b>Race again</b></span></button>
             <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={newMaze}><GlassLayers preset="crystal" tune={MENU_GLASS} /><Shuffle size={17} /><span><b>New garden</b></span></button>
@@ -438,7 +394,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
       controlsActive={phase === "running"}
       controlsStill={still}
       signal={phase === "running" && race.current ? lotusSignal(race.current.human, difficulty) : null}
-      label="Lotus-Eaters rescue race"
+      label="Hushbloom rescue race"
       overlay={phase === "howto" ? (
         <TutorialFilm
           title="Rescue Race"
@@ -467,7 +423,7 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
           </div>
           <div className="fs-race-side" data-side="ai">
             {h && <><Lives hits={h.ai.hits} /><Crew rescued={h.ai.rescued} carrying={h.ai.carrying} /></>}
-            <b>{trained ? "TRAINED AI" : "RIVAL"}</b>
+            <b>{RIVAL.first.toUpperCase()}</b>
           </div>
           <button className="fs-race-pause" onClick={pause} aria-label="Pause the race" disabled={phase !== "running"}><Pause size={16} /></button>
         </header>
@@ -482,22 +438,22 @@ export function LotusRaceRound({ difficulty, plan, layout: initialLayout, onLeav
           </figure>
           <figure className="fs-race-board" data-side="ai">
             <figcaption>
-              <span>{trained ? "TRAINED AI" : "RIVAL"}</span>
+              <span>{RIVAL.first.toUpperCase()}</span>
               <button className="fs-race-ai-toggle" onClick={() => setShowAi(v => !v)} aria-expanded={showAi}>{showAi ? "Hide board" : "Show board"}</button>
             </figcaption>
             <div className="fs-race-live" data-side="ai" aria-live="off">
               <span className="fs-race-live-line">{h?.ai.out ? "Out of the race" : h?.ai.won ? "All crew aboard" : h?.ai.carrying ? "Escorting sailor" : "Seeking crew"} · Crew aboard {h?.ai.rescued ?? 0}/3</span>
             </div>
-            <canvas ref={aiCanvas} width={BOARD_W} height={BOARD_H} role="img" aria-label={`The trained rival's garden. ${h?.ai.rescued ?? 0} of 3 sailors aboard.`} />
+            <canvas ref={aiCanvas} width={BOARD_W} height={BOARD_H} role="img" aria-label={`${RIVAL.first}'s garden. ${h?.ai.rescued ?? 0} of 3 sailors aboard.`} />
           </figure>
         </div>
-        <div className="fs-race-pad" aria-label="Move Odysseus">
+        <div className="fs-race-pad" aria-label={`Move ${HERO.first}`}>
           {pad("up", "Move up", <ArrowUp size={20} />)}
           {pad("left", "Move left", <ArrowLeft size={20} />)}
           {pad("down", "Move down", <ArrowDown size={20} />)}
           {pad("right", "Move right", <ArrowRight size={20} />)}
         </div>
-        <p className="sr-only" aria-live="polite">{h ? `You ${h.human.rescued} of 3. Trained AI ${h.ai.rescued} of 3.` : ""}</p>
+        <p className="sr-only" aria-live="polite">{h ? `You ${h.human.rescued} of 3. ${RIVAL.first} ${h.ai.rescued} of 3.` : ""}</p>
       </div>
     </GameStage>
   );

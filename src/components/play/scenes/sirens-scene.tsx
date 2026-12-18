@@ -260,7 +260,7 @@ export function SirensScene({
           {toast.text}
         </div>
       )}
-      <div className="sr2-lanes" role="group" aria-label="Lyre strings">
+      <div className="sr2-lanes" role="group" aria-label="Wayharp strings">
         {LANES.map((lane, i) => {
           const x = L.strings[i].hit.x - L.spacing / 2;
           const y = L.hitY - L.lyreH * 0.3;

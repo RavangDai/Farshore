@@ -308,9 +308,9 @@ try {
   check("H3 E speaks with Kallista", await talkTo("kallista"));
   await choose("oracle");
   const oracle = await replies();
-  check("H4 Kallista introduces the Oracle (and offers the way)", oracle.includes("go"), oracle);
-  await shot("11-kallista-oracle");
-  await choose("later");
+  check("H4 Kallista answers about the future, and the talk can end", oracle.includes("bye") && !oracle.includes("go"), oracle);
+  await shot("11-kallista-future");
+  await choose("bye");
 
   // ------------------------------------------------------------- I: training
   check("I1 E speaks with Leon", await talkTo("leon"));

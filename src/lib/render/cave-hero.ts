@@ -10,6 +10,7 @@ import { CAVE_RUNNER, CameraMotion, clamp01, smoothTo } from "../../engine/anima
 import { loadGltf, loadMotionLibrary, characterUrl } from "../../engine/animation/three/character-library.ts";
 import { CharacterRig } from "../../engine/animation/three/character-rig.ts";
 import { JUMP_MS, SLIDE_MS, type CaveState } from "../encounters/cave-runner.ts";
+import { HERO } from "../lore/names.ts";
 
 /** The engine state, advanced to this display frame (see CaveWorld.render). */
 export type CaveView = {
@@ -51,7 +52,7 @@ export class CaveHero {
       })
       .catch(error => {
         this.failed = true;
-        console.warn("Odysseus could not be loaded; the painted runner stands in.", error);
+        console.warn(`${HERO.first} could not be loaded; the painted runner stands in.`, error);
       });
   }
 

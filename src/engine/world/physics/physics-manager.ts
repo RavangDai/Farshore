@@ -25,15 +25,9 @@ import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlug
 import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
 import type { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 
-/** Collision groups (membership bits). */
-export const GROUP = {
-  terrain: 1,
-  /** Architecture, cliffs and big rocks: block the player and the camera. */
-  solid: 2,
-  /** Trunks, crates, small rocks: block the player, not the camera. */
-  prop: 4,
-  player: 8,
-} as const;
+import { GROUP } from "./groups.ts";
+/** Collision groups (membership bits), kept in groups.ts so shape-only code never loads Havok. */
+export { GROUP };
 
 export const GRAVITY = 9.81;
 

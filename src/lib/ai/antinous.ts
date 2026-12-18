@@ -3,9 +3,9 @@
 // Before each of his arrows the game lays out the shots open to him and what
 // each is worth, measured with the hall's own physics (handed in by the engine,
 // so there is one copy of the flight rules, not a mirror that can drift). A
-// pretrained model then picks one in character; the engine looses it with its
-// own seeded execution error. Antinous chooses what to try, never how well it
-// flies.
+// The rival plays the highest-scored option (decisions.ts `settle`); the engine
+// looses it with its own seeded execution error. The rival chooses what to
+// try, never how well it flies.
 //
 // What every menu guarantees, on every tier:
 //
@@ -21,14 +21,15 @@
 //   3. The showy half-draw is offered only when Antinous leads comfortably
 //      (`boardStrategy` reads "guard"): pride is a luxury he has to afford.
 //   4. Easy never lodges an arrow; Hard offers a second block target. The
-//      difficulty sets the menu; the model picks from it. Under the declared
-//      "Unsteady suitor" plan he cannot read the full draught at all, which is
+//      difficulty sets the menu; the rules pick from it. Under the declared
+//      "Patient marksman" plan he cannot read the full draught at all, which is
 //      what that plan has always meant.
 
 import type { Difficulty, PlanId } from "../arcade/arcade.ts";
 import { openMenu, type DecisionMenu, type DecisionOption, type Facts } from "../arcade/decisions.ts";
 import { BLOCK_SHOT_CAP, BOARD_LEAD_BAND, boardStrategy } from "./ithaca.ts";
 import { tierOf } from "./types.ts";
+import { HERO, RIVAL } from "../lore/names.ts";
 
 export type BowAim = { aim: number; elevation: number; tension: number };
 
@@ -146,7 +147,7 @@ export function bowMenu(view: BowView, physics: BowPhysics, menuId: string, open
     options.push({
       id: "full",
       label: "Read the full draught",
-      features: { "expected axes": full.mean, "usual range": range(full) },
+      features: { "expected rings": full.mean, "usual range": range(full) },
       score: full.mean,
     });
   }
@@ -157,7 +158,7 @@ export function bowMenu(view: BowView, physics: BowPhysics, menuId: string, open
   options.push({
     id: "steady",
     label: "Steady hand, half the draught",
-    features: { "expected axes": steady.mean, "usual range": range(steady) },
+    features: { "expected rings": steady.mean, "usual range": range(steady) },
     score: steady.mean,
   });
 
@@ -166,7 +167,7 @@ export function bowMenu(view: BowView, physics: BowPhysics, menuId: string, open
     options.push({
       id: "boast",
       label: "Showy half-draw",
-      features: { "expected axes": boast.mean, "usual range": range(boast), "lead now": board.lead },
+      features: { "expected rings": boast.mean, "usual range": range(boast), "lead now": board.lead },
       score: boast.mean,
     });
   }
@@ -181,12 +182,12 @@ export function bowMenu(view: BowView, physics: BowPhysics, menuId: string, open
       const declared = view.planId === "feint" ? 0.75 : 0;
       options.push({
         id: `block-${target.axe}`,
-        label: `Lodge an arrow in axe ${target.axe}`,
+        label: `Lodge an arrow in ring ${target.axe}`,
         features: {
-          "expected axes": block.mean,
-          "own axes capped at": BLOCK_SHOT_CAP,
-          "narrows": `axe ${target.axe}`,
-          "your last line would lose": `${target.cost} of ${target.baseline} axes if repeated`,
+          "expected rings": block.mean,
+          "own rings capped at": BLOCK_SHOT_CAP,
+          "narrows": `ring ${target.axe}`,
+          "your last line would lose": `${target.cost} of ${target.baseline} rings if repeated`,
         },
         score: block.mean + target.cost * 0.5 + declared,
       });
@@ -195,14 +196,14 @@ export function bowMenu(view: BowView, physics: BowPhysics, menuId: string, open
 
   const facts: Facts = {
     arrow: `${view.turn} of ${physics.turns}`,
-    score: `Odysseus ${view.score}, Antinous ${view.rivalScore}`,
+    score: `${HERO.first} ${view.score}, ${RIVAL.first} ${view.rivalScore}`,
     "board read": board.strategy === "press" ? `trailing by ${-board.lead}` : board.strategy === "guard" ? `leading by ${board.lead}` : `within ${Math.abs(board.lead)}`,
     draught: signed(view.wind),
     "arrows after this one": arrowsLeft,
-    "comfortable lead": `${BOARD_LEAD_BAND} axes or more`,
-    "declared plan": view.planId === "feint" ? "Block-shot gambit" : view.planId === "surge" ? "Wind reader" : "Unsteady suitor",
+    "comfortable lead": `${BOARD_LEAD_BAND} rings or more`,
+    "declared plan": view.planId === "feint" ? "Block-shot gambit" : view.planId === "surge" ? "Wind reader" : "Patient marksman",
   };
-  return openMenu(menuId, `Antinous' arrow ${view.turn} of ${physics.turns}`, facts, options, openedAt);
+  return openMenu(menuId, `Corvane's arrow ${view.turn} of ${physics.turns}`, facts, options, openedAt);
 }
 
 /** Turn an executed option id back into the intent the engine looses. */

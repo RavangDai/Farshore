@@ -12,7 +12,7 @@ const FILES = [
   "src/styles/arcade.css", "src/styles/mythic.css", "src/styles/odyssey.css", "src/styles/farshore.css",
   "src/styles/farshore-brand.css", "src/styles/farshore-detail.css", "src/styles/farshore-stage.css",
   "src/styles/farshore-cinema.css", "src/styles/farshore-viewport.css", "src/styles/farshore-crossing.css",
-  "src/styles/farshore-race.css", "src/styles/farshore-oracle.css", "app/online.css",
+  "src/styles/farshore-race.css", "app/online.css",
 ];
 const check = process.argv.includes("--check");
 

@@ -42,7 +42,7 @@ export type LotusWorldView = {
   won: boolean;
   /** Times caught so far (a catch throws Odysseus down). */
   hits: number;
-  /** Each warden's errand (campaign garden), or the trained garden's one label: what their bodies show. */
+  /** Each warden's errand (campaign garden), or the race garden's one label: what their bodies show. */
   wardenModes?: readonly string[];
   wardenLabel?: string;
   /** Milliseconds between a warden's steps: the period its gait is paced over. */
@@ -1592,6 +1592,8 @@ export class LotusWorld {
     this.shadowTex.dispose();
     this.moon.shadow.map?.dispose();
     this.renderer.dispose();
+    // dispose() frees the GPU resources but not the context itself: release it, or every round leaves one alive.
+    this.renderer.forceContextLoss();
     this.gl.remove();
   }
 }

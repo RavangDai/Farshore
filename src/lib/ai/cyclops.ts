@@ -43,6 +43,7 @@ import {
   weakestOption,
   type PlayerModel,
 } from "./player-model.ts";
+import { HERO } from "../lore/names.ts";
 
 export const LANE_NAMES = ["Left", "Centre", "Right"] as const;
 export const laneName = (lane: number) => LANE_NAMES[lane] ?? "Unknown";
@@ -114,7 +115,7 @@ export type CaveAction =
 
 /**
  * How Polyphemus hunts for one section of the cave. Difficulty decides which
- * doctrines are on the menu; a pretrained model picks one per section. Every
+ * doctrines are on the menu; the section planner picks one per section. Every
  * doctrine runs through the same fairness vetoes and the tier's own timings.
  */
 export type CaveDoctrine = "rotation" | "hunt" | "cutoff" | "press";
@@ -162,7 +163,7 @@ export type CavePolicy = {
   lockMs: number;
   /** Bonus for the lane the player has escaped worst; doubled by the weak-spot doctrine. */
   weakBonus: number;
-  /** The section doctrine in force, when a model planned one. */
+  /** The section doctrine in force, when the section planner chose one. */
   doctrine?: CaveDoctrine;
 };
 
@@ -330,11 +331,11 @@ export function throwWithheld(view: CavePerception, lane: number, horizonMs: num
 
 function perceptionReadings(view: CavePerception): Reading[] {
   return [
-    { key: "lane", label: "Odysseus lane", value: laneName(view.lane), hint: view.laneProgress > 0.05 ? "mid-change" : "settled" },
+    { key: "lane", label: `${HERO.first}'s lane`, value: laneName(view.lane), hint: view.laneProgress > 0.05 ? "mid-change" : "settled" },
     { key: "posture", label: "Posture", value: view.airborne ? "Airborne" : view.sliding ? "Sliding" : "Running" },
     { key: "gap", label: "Chase gap", value: `${Math.round(view.gap)} m` },
     { key: "speed", label: "Player speed", value: `${view.speed.toFixed(1)} m/s` },
-    { key: "lives", label: "Odysseus lives", value: String(view.lives) },
+    { key: "lives", label: `${HERO.first}'s lives`, value: String(view.lives) },
     {
       key: "layout",
       label: "Lanes blocked ahead",
@@ -403,7 +404,7 @@ export function decideCave(
   const policy = cavePolicy(difficulty, adaptive, doctrine);
   const observations = perceptionReadings(view);
   const memory = memoryReadings(model, policy);
-  logEvent(ai, view.at, "perceive", `Odysseus in ${laneName(view.lane)}, gap ${Math.round(view.gap)} m`);
+  logEvent(ai, view.at, "perceive", `${HERO.first} in ${laneName(view.lane)}, gap ${Math.round(view.gap)} m`);
 
   const horizonMs = policy.telegraphMs + policy.flightMs;
   const forecast = predictAfter(model, view.lane, horizonMs);
@@ -456,7 +457,7 @@ export function decideCave(
       // Aim at Odysseus. The forecast only separates the other lanes.
       const onHim = lane === aim.lane;
       score = onHim ? 80 : 30 - Math.abs(lane - aim.lane) * 10;
-      note = onHim ? (aim.why === "dodge" ? "the lane Odysseus must dodge into" : "Odysseus is here now") : "away from Odysseus";
+      note = onHim ? (aim.why === "dodge" ? `the lane ${HERO.first} must dodge into` : `${HERO.first} is here now`) : `away from ${HERO.first}`;
       if (policy.predictive) {
         const p = forecast.distribution[lane] ?? 0;
         score += p * 6;
@@ -513,11 +514,11 @@ export function decideCave(
     const tracking = policy.tracking && !!aim;
     const lockMs = Math.min(policy.lockMs, policy.telegraphMs + policy.flightMs);
     const reason = tracking
-      ? `${aim!.why === "dodge" ? `A hazard blocks ${laneName(view.lane)} before the boulder lands, so Polyphemus aims at ${laneName(lane)}, where Odysseus must dodge.` : `Odysseus is in ${laneName(lane)}, so Polyphemus aims there.`} His aim follows Odysseus while he winds up and locks ${ms(lockMs)} before impact. ${clean.length} action-free escape lane${clean.length === 1 ? "" : "s"} stay open.`
+      ? `${aim!.why === "dodge" ? `A hazard blocks ${laneName(view.lane)} before the boulder lands, so Gorrath aims at ${laneName(lane)}, where ${HERO.first} must dodge.` : `${HERO.first} is in ${laneName(lane)}, so Gorrath aims there.`} His aim follows ${HERO.first} while he winds up and locks ${ms(lockMs)} before impact. ${clean.length} action-free escape lane${clean.length === 1 ? "" : "s"} stay open.`
       : policy.predictive
-      ? `${laneName(lane)} scored highest: the decayed lane history and the observed ${laneName(view.lane)}→? transitions put Odysseus there with probability ${pct(forecast.distribution[lane] ?? 0)} in ${ms(horizonMs)}${weakest === lane ? ", and that lane has the worst escape record" : ""}. ${clean.length} action-free escape lane${clean.length === 1 ? "" : "s"} stay open.`
+      ? `${laneName(lane)} scored highest: the decayed lane history and the observed ${laneName(view.lane)}→? transitions put ${HERO.first} there with probability ${pct(forecast.distribution[lane] ?? 0)} in ${ms(horizonMs)}${weakest === lane ? ", and that lane has the worst escape record" : ""}. ${clean.length} action-free escape lane${clean.length === 1 ? "" : "s"} stay open.`
       : policy.tracking
-        ? `Odysseus is in ${laneName(view.lane)} right now, so the throw tracks that lane. ${clean.length} action-free escape lane${clean.length === 1 ? "" : "s"} stay open.`
+        ? `${HERO.first} is in ${laneName(view.lane)} right now, so the throw tracks that lane. ${clean.length} action-free escape lane${clean.length === 1 ? "" : "s"} stay open.`
         : `Fixed rotation reached step ${(wave % 3) + 1}, which targets ${laneName(lane)}. No player history is consulted on this difficulty.`;
     const summary = tracking
       ? `He tracks you and locks on ${ms(lockMs)} before impact.`
@@ -568,7 +569,7 @@ export function decideCave(
       candidates,
       selectedAction: "Roar",
       selectedCandidate: "roar",
-      reason: `A roar scored highest this cycle. The gap is ${Math.round(view.gap)} m, so Polyphemus presses the chase instead of committing a boulder.${fairnessNote}`,
+      reason: `A roar scored highest this cycle. The gap is ${Math.round(view.gap)} m, so Gorrath presses the chase instead of committing a boulder.${fairnessNote}`,
       summary: `${Math.round(view.gap)} m behind you, so he presses the chase.`,
       commitMs: 700,
     });
@@ -586,7 +587,7 @@ export function decideCave(
       candidates,
       selectedAction: "Sprint to close the gap",
       selectedCandidate: "sprint",
-      reason: `At ${Math.round(view.gap)} m Polyphemus is too far back for a throw to matter, so closing distance scored highest.${fairnessNote}`,
+      reason: `At ${Math.round(view.gap)} m Gorrath is too far back for a throw to matter, so closing distance scored highest.${fairnessNote}`,
       summary: `${Math.round(view.gap)} m back is too far to throw, so he closes in.`,
       commitMs: 900,
     });
@@ -605,8 +606,8 @@ export function decideCave(
     selectedCandidate: "wait",
     reason:
       withheldLanes > 0
-        ? `${withheldLanes} of 3 lanes were withheld because a throw there would have left Odysseus no action-free escape lane. Polyphemus waits for a fair opening.`
-        : "No action outscored holding position. Polyphemus keeps watching.",
+        ? `${withheldLanes} of 3 lanes were withheld because a throw there would have left ${HERO.first} no action-free escape lane. Gorrath waits for a fair opening.`
+        : "No action outscored holding position. Gorrath keeps watching.",
     summary: withheldLanes > 0 ? "No fair throw is open yet, so he waits." : "Nothing beats waiting, so he keeps watching.",
   });
   ai.committed = null;
@@ -641,7 +642,7 @@ export function learnFromThrow(
   if (decision && !decision.outcome) {
     decision.outcome = hit ? "hit" : "dodged";
     decision.outcomeNote = correct
-      ? `Odysseus was in ${laneName(actualLane)} as forecast${hit ? " and the boulder landed" : ", but cleared it"}`
+      ? `${HERO.first} was in ${laneName(actualLane)} as forecast${hit ? " and the boulder landed" : ", but cleared it"}`
       : `Forecast ${laneName(forecastLane ?? targetLane)}, actual ${laneName(actualLane)} — prediction failed`;
     if (hit) ai.stats.attacksLanded++;
     if (decision.confidence !== undefined && correct) ai.stats.predictionsCorrect++;
@@ -651,7 +652,7 @@ export function learnFromThrow(
     ai,
     at,
     "learn",
-    `${hit ? "Boulder landed" : "Odysseus dodged"} — ${correct ? "forecast held" : `forecast missed (${laneName(forecastLane ?? targetLane)} vs ${laneName(actualLane)})`}; lane statistics updated`,
+    `${hit ? "Boulder landed" : `${HERO.first} dodged`} — ${correct ? "forecast held" : `forecast missed (${laneName(forecastLane ?? targetLane)} vs ${laneName(actualLane)})`}; lane statistics updated`,
     decisionId,
   );
 }

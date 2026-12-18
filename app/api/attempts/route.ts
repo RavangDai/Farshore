@@ -6,6 +6,7 @@ import { database } from "../../../server/lib/mongodb";
 import { consumeLimit } from "../../../server/lib/rate-limit";
 import { accountsConfigured, runtimeConfig } from "../../../server/lib/runtime-config";
 import { ATTEMPT_PLAYER_HEADER } from "../../../src/lib/arcade/attempt-history";
+import { GAME } from "../../../src/lib/lore/names";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 /** After a failed connection, the database is not asked again for this long: no request waits on a database that is down. */
@@ -34,7 +35,7 @@ async function handle(request: Request) {
     const player = accountsConfigured() ? await verifiedPlayer(request) : null;
     const expected = request.headers.get(ATTEMPT_PLAYER_HEADER);
     if (expected && expected !== (player ? `user:${player.id}` : "guest")) {
-      return json({ error: "The session changed. Reload Farshore to sync your rounds." }, 409);
+      return json({ error: `The session changed. Reload ${GAME.name} to sync your rounds.` }, 409);
     }
     const known = guestIdOf(request), guest = player ? null : known ?? crypto.randomUUID();
     const playerId = player ? `user:${player.id}` : `guest:${guest}`;

@@ -10,16 +10,12 @@ import { LOTUS_CLASSIC, type LotusLayout, type Point } from "./odyssey-games.ts"
  * from the ship, two moly pickups, three relics and a patrol route. Every
  * garden passes `validateLotusLayout` before it is used.
  *
- * Seeds are split so a trained rival is always measured on gardens it never
- * saw: training draws seeds below EVAL_SEED_START, evaluation uses seeds from
- * EVAL_SEED_START up, and the classic and showcase gardens are never trained on.
+ * "New Maze" draws from its own seed range (`freshLayout`), so a generated
+ * garden is reproducible from its id.
  */
 
 export const LOTUS_WIDTH = 15;
 export const LOTUS_HEIGHT = 11;
-export const EVAL_SEED_START = 1_000_000;
-/** Gardens kept out of training entirely. */
-export const HELD_OUT_LAYOUTS = ["classic", "showcase"];
 
 const DIRS: [number, number][] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 const key = (p: Point) => p.y * LOTUS_WIDTH + p.x;
@@ -73,7 +69,7 @@ export function validateLotusLayout(layout: LotusLayout): string[] {
   const reach = (p: Point) => fromShip[key(p)];
   if (!open(layout.ship)) problems.push("The ship must stand on a path.");
   if (openTiles(maze).some(p => reach(p) < 0)) problems.push("Every path must connect to the ship.");
-  const named: [string, Point[], number][] = [["sailor", layout.sailors, 3], ["guardian", layout.guardians, 2], ["moly", layout.pickups, 2], ["relic", layout.relics, 3]];
+  const named: [string, Point[], number][] = [["sailor", layout.sailors, 3], ["guardian", layout.guardians, 2], ["wakeroot", layout.pickups, 2], ["relic", layout.relics, 3]];
   const occupied: Point[] = [layout.ship];
   for (const [name, points, count] of named) {
     if (points.length !== count) problems.push(`There must be ${count} ${name}s.`);
@@ -272,19 +268,7 @@ export const LOTUS_SHOWCASE: LotusLayout = {
 /** The named gardens a race can start on. */
 export const RACE_LAYOUTS: LotusLayout[] = [LOTUS_CLASSIC, LOTUS_SHOWCASE];
 
-/** A fresh validated garden for "New Maze": from its own seed range, apart from training and evaluation. */
+/** A fresh validated garden for "New Maze", from its own seed range. */
 export const freshLayout = (random: () => number = Math.random) => generateLotusLayout(2_000_000 + Math.floor(random() * 1_000_000));
-
-/**
- * A garden for training: any seed below the evaluation range. `guardedShare`
- * of them keep their patrol on the escort routes.
- */
-export function trainingLayout(random: () => number, guardedShare = 0): LotusLayout {
-  const seed = 1 + Math.floor(random() * (EVAL_SEED_START - 2));
-  return generateLotusLayout(seed, guardedShare > 0 && random() < guardedShare ? "guarded" : "spread");
-}
-
-/** The n-th held-out evaluation garden. */
-export const evaluationLayout = (n: number, patrol: PatrolStyle = "spread") => generateLotusLayout(EVAL_SEED_START + n, patrol);
 
 export { LOTUS_CLASSIC };

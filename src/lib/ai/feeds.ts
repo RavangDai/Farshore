@@ -28,8 +28,8 @@ export const PLAN_EFFECTS: Partial<Record<TrialId, Partial<Record<PlanId, string
   },
   aeolus: {
     patrol: "The gates follow a gentle wave; crosswinds shove toward the nearer shore.",
-    pincer: "The gate openings swing further north and south, and Aeolus lays his crosswinds just before the narrows, shoving you off the gate.",
-    undertow: "From Medium up, the steady wind leans against your helm, and Aeolus's crosswinds shove against the way you are steering.",
+    pincer: "The gate openings swing further north and south, and Saevra lays her crosswinds just before the narrows, shoving you off the gate.",
+    undertow: "From Medium up, the steady wind leans against your helm, and Saevra's crosswinds shove against the way you are steering.",
   },
   calypso: {
     patrol: "Lightning is telegraphed and ignores where you are heading.",
@@ -37,14 +37,14 @@ export const PLAN_EFFECTS: Partial<Record<TrialId, Partial<Record<PlanId, string
     undertow: "From Medium up, lightning aims where the current will carry you.",
   },
   circe: {
-    brew: "Circe brews one potion at a time.",
-    chain: "Circe plans two drops ahead and sends her curses as soon as she brews them.",
-    hoard: "Circe plans two drops ahead and banks her curses until your board is crowded.",
+    brew: "Vessaline brews one potion at a time.",
+    chain: "Vessaline plans two drops ahead and sends her curses as soon as she brews them.",
+    hoard: "Vessaline plans two drops ahead and banks her curses until your board is crowded.",
   },
   scylla: {
-    patrol: "Scylla's phase planner leans toward ladders and strikes around your resting guard.",
-    pincer: "Scylla's phase planner leans toward twin-head alternation and combinations.",
-    undertow: "Scylla's phase planner leans toward plans where Charybdis surges during warnings.",
+    patrol: "Vhorrak's phase planner leans toward ladders and strikes around your resting guard.",
+    pincer: "Vhorrak's phase planner leans toward twin-tendril alternation and combinations.",
+    undertow: "Vhorrak's phase planner leans toward plans where the Gullet surges during warnings.",
   },
 };
 
@@ -79,12 +79,12 @@ export function planFeed(runtime: AIRuntime, difficulty: Difficulty, elapsed: nu
  * numbers the game measured for each.
  */
 export function bowFeed(s: BowState): InspectorFeed {
-  const pending = s.decision && !s.decision.choice && !s.decision.failed ? s.decision.menu : undefined;
+  const pending = s.decision ? s.decision.menu : undefined;
   const allowance = draughtAllowance(s.wind, s.difficulty);
   const blocks = s.ai.stats.attacks;
   const metrics: AIMetric[] = [
     { key: "draught", label: "Draught", value: s.wind ? `${s.wind > 0 ? "right" : "left"}, ${allowance.words}` : "still", detail: "the allowance into the wind, in hole widths" },
-    { key: "score", label: "Contest", value: `You ${s.score} · Antinous ${s.rivalScore}`, detail: `arrow ${s.turn} of ${s.practice ? 1 : BOW.turns}; ties go to Antinous` },
+    { key: "score", label: "Contest", value: `You ${s.score} · Corvane ${s.rivalScore}`, detail: `arrow ${s.turn} of ${s.practice ? 1 : BOW.turns}; ties go to Corvane` },
     { key: "blocks", label: "Block shots that cost you", value: blocks ? `${s.ai.stats.attacksLanded} of ${blocks}` : "none yet", detail: "judged against the same arrow through an open axe" },
   ];
   const latest = s.ai.decisions.at(-1);
@@ -97,11 +97,11 @@ export function bowFeed(s: BowState): InspectorFeed {
  * one; once it is written, the one they chose.
  */
 export function songFeed(s: SongState): InspectorFeed {
-  const pending = s.decision && !s.decision.choice && !s.decision.failed ? s.decision.menu : undefined;
+  const pending = s.decision ? s.decision.menu : undefined;
   const weak = weakestLane(s.model), records = laneRecords(s.model);
   const struck = s.perfects + s.goods, judged = struck + s.misses;
   const metrics: AIMetric[] = [
-    { key: "temptation", label: "Temptation", value: `${Math.min(100, Math.round(s.temptation))}%`, detail: "the Sirens win at 100%" },
+    { key: "temptation", label: "Temptation", value: `${Math.min(100, Math.round(s.temptation))}%`, detail: "the Choir wins at 100%" },
     { key: "tempo", label: "Tempo", value: `${Math.round(songBeat(s))} ms per beat`, detail: `${Math.round(60000 / songBeat(s))} beats a minute, fixed for the song` },
     { key: "accuracy", label: "Notes struck", value: judged ? `${struck} of ${judged}` : "none yet", detail: `${s.perfects} perfect · ${s.goods} good · ${s.misses} missed` },
     { key: "weak", label: "Your weakest lane", value: weak === null ? "none yet" : `${noteName(weak)} (${records[weak].missed} of ${records[weak].asked} missed)`, detail: "counted at the end of each section" },
@@ -112,7 +112,7 @@ export function songFeed(s: SongState): InspectorFeed {
 
 export function caveFeed(s: CaveState): InspectorFeed {
   const policy = cavePolicy(s.difficulty, s.plan.source === "ai", s.doctrine ?? undefined);
-  const pending = s.decision && !s.decision.choice && !s.decision.failed ? s.decision.menu : undefined;
+  const pending = s.decision ? s.decision.menu : undefined;
   const reaction = meanReaction(s.model);
   const horizon = policy.telegraphMs + policy.flightMs;
 
@@ -205,14 +205,14 @@ export function caveFeed(s: CaveState): InspectorFeed {
  * it was chosen from; between phases, the plans it is weighing for the next.
  */
 export function straitFeed(s: StraitState): InspectorFeed {
-  const pending = s.decision && !s.decision.choice && !s.decision.failed ? s.decision.menu : undefined;
+  const pending = s.decision ? s.decision.menu : undefined;
   const judged = s.laneHits.map((h, l) => h + s.laneBlocks[l]);
   const chance = landingChance(s);
   const rest = restingShares(s.model);
   const metrics: AIMetric[] = [
     { key: "record", label: "Strikes landed per lane", value: judged.some(n => n) ? [0, 1, 2].map(l => `${guardName(l)} ${s.laneHits[l]}/${judged[l]}`).join(" · ") : "none judged yet", detail: `the planner's landing estimate: ${[0, 1, 2].map(l => `${Math.round(chance[l] * 100)}%`).join(" / ")}` },
     { key: "rest", label: "Where your shield rests", value: rest.total >= 1000 ? [0, 1, 2].map(l => `${guardName(l)} ${Math.round(rest.shares[l] * 100)}%`).join(" · ") : "not measured yet", detail: "time-weighted; older habits fade" },
-    { key: "undertow", label: "Charybdis", value: `current ${(-s.flow).toFixed(1)} m/s toward her eye${s.surging ? " (surging)" : ""}`, detail: `the ship ${s.vel >= 0 ? "pulls away" : "drifts in"} at ${Math.abs(s.vel).toFixed(1)} m/s, ${Math.round(s.pos)} m from the eye; she pulls harder the closer it drifts` },
+    { key: "undertow", label: "The Gullet", value: `current ${(-s.flow).toFixed(1)} m/s toward her eye${s.surging ? " (surging)" : ""}`, detail: `the ship ${s.vel >= 0 ? "pulls away" : "drifts in"} at ${Math.abs(s.vel).toFixed(1)} m/s, ${Math.round(s.pos)} m from the eye; she pulls harder the closer it drifts` },
     { key: "plan", label: "This phase", value: s.strategy ? s.strategy.label : "practice strikes", detail: s.strategy ? `chosen once, at the start of phase ${s.phase}` : "the plan for phase 1 is weighed during practice" },
   ];
   const headline = pending ? `Weighing ${pending.options.length} plans for phase ${s.nextPhase > s.phase ? s.nextPhase : 1}` : s.done ? "The strait is behind you" : s.phase ? `Phase ${s.phase}: ${s.strategy?.label ?? ""}` : "Practice strikes";

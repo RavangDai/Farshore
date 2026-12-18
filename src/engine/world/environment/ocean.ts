@@ -14,7 +14,8 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { TerrainField } from "./terrain-field.ts";
 import { worldPlugin } from "./world-material-plugin.ts";
 
-function grid(name: string, scene: Scene, size: number, step: number, depthAt: (x: number, z: number) => number, hole = 0) {
+/** A square sea grid centred on the origin, carrying the water depth per vertex (`ow_depth`); `hole` leaves the middle open for a denser grid. */
+export function seaGrid(name: string, scene: Scene, size: number, step: number, depthAt: (x: number, z: number) => number, hole = 0) {
   const n = Math.round(size / step) + 1;
   const half = size / 2;
   const positions: number[] = [], normals: number[] = [], depth: number[] = [], indices: number[] = [];
@@ -66,10 +67,10 @@ export class Ocean {
     this.material = m;
     const depthAt = (x: number, z: number) => Math.max(0, waterLevel - field.heightAt(x, z));
     // The dense grid covers the terrain; beyond it the sea is deep everywhere.
-    const inner = grid("ocean-near", scene, field.size, step, depthAt);
+    const inner = seaGrid("ocean-near", scene, field.size, step, depthAt);
     // 4004 m in 26 m cells puts grid lines on the dense grid's edges (+-130 m for a 260 m island grid).
     const cell = field.size / 10;
-    const outer = grid("ocean-far", scene, cell * (2 * Math.round(2002 / cell)), cell, () => 30, field.size / 2);
+    const outer = seaGrid("ocean-far", scene, cell * (2 * Math.round(2002 / cell)), cell, () => 30, field.size / 2);
     this.meshes = [inner, outer];
     for (const mesh of this.meshes) {
       mesh.material = m;

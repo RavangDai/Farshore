@@ -26,7 +26,8 @@
 // to move the shield between them.
 
 import type { Difficulty, OpponentPlan } from "../arcade/arcade.ts";
-import { acceptChoice, settle, type ChoiceAction, type PendingDecision } from "../arcade/decisions.ts";
+import { settle, type PendingDecision } from "../arcade/decisions.ts";
+import { FIGURES, ITEMS } from "../lore/names.ts";
 import { newRuntime, type AIRuntime } from "../ai/types.ts";
 import { newPlayerModel, observeDwell, observeReaction, observeResolution, type PlayerModel } from "../ai/player-model.ts";
 import { closePhase, commitScylla, evaluateScylla, guardName, scyllaMenu, scyllaPolicy, type ScyllaEvaluation, type ScyllaStrategy, type ScyllaView } from "../ai/scylla.ts";
@@ -79,7 +80,6 @@ export type StraitMind = {
   model: PlayerModel;
   composition: ScyllaEvaluation | null;
   decision: PendingDecision | null;
-  modelDecisions: boolean;
   strategy: (ScyllaStrategy & { decisionId: string }) | null;
 };
 
@@ -186,7 +186,7 @@ const TUTORIAL = [
 ];
 const TUTORIAL_TAIL = 1300;
 
-export function newStrait(base: Base, options: { modelDecisions?: boolean }): StraitState {
+export function newStrait(base: Base): StraitState {
   const t = straitTuning(base.difficulty, base.practice, base.adapt);
   const s: StraitState = {
     ...base,
@@ -233,11 +233,10 @@ export function newStrait(base: Base, options: { modelDecisions?: boolean }): St
     judged: 0,
     feedback: "Move the shield to block.",
     rivalLine: "Six heads. One ship.",
-    ai: newRuntime("scylla", "Scylla", scyllaPolicy(base.difficulty, base.plan.source === "ai").algorithm),
+    ai: newRuntime("scylla", "Vhorrak", scyllaPolicy(base.difficulty, base.plan.source === "ai").algorithm),
     model: newPlayerModel(3, 1),
     composition: null,
     decision: null,
-    modelDecisions: !!options.modelDecisions,
     strategy: null,
   };
   const first = TUTORIAL[0];
@@ -267,18 +266,16 @@ function openPhaseMenu(s: StraitState, phase: number) {
   const evaluation = evaluateScylla(s.model, view(s, phase), s.difficulty, s.plan.source === "ai", s.plan.planId, s.strategy?.id ?? null);
   const menu = scyllaMenu(evaluation, `scylla-${phase}`, s.clock);
   s.composition = evaluation;
-  s.decision = menu ? { menu, choice: null, failed: null } : null;
+  s.decision = menu ? { menu } : null;
 }
 
-/** Begin a phase with its plan: the model's pick if one has arrived, the planner's own otherwise. */
+/** Begin a phase with its plan: the planner's top-scored option. */
 function beginPhase(s: StraitState, phase: number) {
   if (!s.composition || s.composition.phase !== phase) openPhaseMenu(s, phase);
   const evaluation = s.composition!;
-  let line = "";
   if (s.decision) {
-    const { option, chooser, reason, line: spoken } = settle(s.decision, s.modelDecisions);
-    line = spoken;
-    s.strategy = commitScylla(s.ai, evaluation, s.clock, { optionId: option.id, chooser, ...(chooser.by === "model" ? { reason, summary: spoken || reason } : {}) });
+    const { option, chooser } = settle(s.decision);
+    s.strategy = commitScylla(s.ai, evaluation, s.clock, { optionId: option.id, chooser });
   } else s.strategy = commitScylla(s.ai, evaluation, s.clock);
   s.composition = null;
   s.decision = null;
@@ -289,7 +286,7 @@ function beginPhase(s: StraitState, phase: number) {
   s.ladder = 0;
   s.flip = 0;
   s.schedule = s.clock + (phase === 1 ? 900 : 600);
-  s.rivalLine = line || (phase === 1 ? "Scylla strikes!" : phase === 2 ? "The heads strike faster, from every side." : "All six heads at once. Charybdis roars.");
+  s.rivalLine = phase === 1 ? `${FIGURES.leviathan} strikes!` : phase === 2 ? "The tendrils strike faster, from every side." : `All six tendrils at once. ${ITEMS.whirlpool.replace(/^t/, "T")} roars.`;
   s.feedback = phase === 1 ? "Row between strikes. Release Space to raise the shield." : phase === 2 ? `Phase 2: ${s.strategy.label.toLowerCase()}.` : `Phase 3: ${s.strategy.label.toLowerCase()}.`;
 }
 
@@ -346,7 +343,7 @@ function spawnGroup(s: StraitState) {
   }
   s.ai.state = "attacking";
   s.schedule = lastHit + t.gap[phase - 1];
-  if (combo > 1) s.rivalLine = `${combo} heads strike together!`;
+  if (combo > 1) s.rivalLine = `${combo} tendrils strike together!`;
 }
 
 // ---------------------------------------------------------------------------
@@ -362,13 +359,9 @@ function setGuard(s: StraitState, lane: number) {
   s.guardSince = s.clock;
 }
 
-export function straitAction(state: StraitState, action: StraitAction | ChoiceAction): StraitState {
+export function straitAction(state: StraitState, action: StraitAction): StraitState {
   if (state.done) return state;
   const s = structuredClone(state);
-  if (action.type === "choose" || action.type === "choose-failed") {
-    s.decision = acceptChoice(s.decision, action);
-    return s;
-  }
   if (action.type === "guard" && Number.isFinite(action.lane)) setGuard(s, action.lane);
   else if (action.type === "guard-step" && Number.isFinite(action.dir) && action.dir) setGuard(s, s.guard + Math.sign(action.dir));
   else if (action.type === "row") {
@@ -513,14 +506,14 @@ export function straitTick(state: StraitState, delta: number): StraitState {
     s.lull = t.lull;
     s.nextPhase = s.phase + 1;
     s.ai.state = "adapting";
-    s.feedback = `Scylla gathers her heads for phase ${s.nextPhase}. Row!`;
+    s.feedback = `Vhorrak gathers its tendrils for phase ${s.nextPhase}. Row!`;
     openPhaseMenu(s, s.nextPhase);
   } else if (s.phase >= 1 && s.clock >= s.schedule && !(s.phase < 3 && s.maxEscape >= t.phaseAt[s.phase + 1])) {
     spawnGroup(s);
   }
 
   if (s.hits >= HULL) finish(s, false, "Five strikes breach the hull. Raise the shield into the glowing lane before each strike.");
-  else if (s.pos <= 0 && s.phase >= 1) finish(s, false, "Charybdis drags the ship into her maw. Row between strikes.");
+  else if (s.pos <= 0 && s.phase >= 1) finish(s, false, "The Gullet drags the ship into its maw. Row between strikes.");
   else if (s.escape >= 100) finish(s, true, "The ship slips beyond the six heads and the whirlpool.");
   return s;
 }

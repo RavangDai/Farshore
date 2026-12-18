@@ -48,7 +48,7 @@ class Context {
   async close() { this.state = "closed"; }
 }
 
-const settings = { enabled: true, music: 0.5, effects: 0.6, ducked: false, quiet: false, mood: "title", master: 0.8, ambience: 0.4, voice: 0.9, narration: 0.7, ui: 0.5 };
+const settings = { enabled: true, music: 0.5, effects: 0.6, quiet: false, mood: "title", master: 0.8, ambience: 0.4, narration: 0.7, ui: 0.5 };
 const tick = () => new Promise(r => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
 const near = (a, b) => Math.abs(a - b) < 1e-9;
@@ -70,7 +70,7 @@ async function engine(t) {
 }
 const isStem = s => s.loop && s.started && s.buffer?.duration === 3;
 
-test("seven channels: master, score, ambience, effects, narration, AI voices and interface follow the mixer", async t => {
+test("six channels: master, score, ambience, effects, narration and interface follow the mixer", async t => {
   const { ctx, fetched } = await engine(t);
   const [music, effects] = ctx.gains;
   assert.ok(near(music.gain.value, 0.5 * LEVELS.ref.score), "score");
@@ -78,7 +78,6 @@ test("seven channels: master, score, ambience, effects, narration, AI voices and
   assert.ok(ctx.gains.some(g => near(g.gain.value, 0.8)), "master");
   assert.ok(ctx.gains.some(g => near(g.gain.value, 0.4 * LEVELS.ref.ambience)), "ambience");
   assert.ok(ctx.gains.some(g => near(g.gain.value, 0.7 * LEVELS.ref.voice)), "narration");
-  assert.ok(ctx.gains.some(g => near(g.gain.value, 0.9 * LEVELS.ref.voice)), "AI voices");
   assert.ok(ctx.gains.some(g => near(g.gain.value, 0.5 * LEVELS.ref.ui)), "interface");
   assert.ok(fetched.some(u => u.endsWith("/score/stinger-correct.mp3")), "the interface stingers load as soon as audio is unlocked");
 });
@@ -129,21 +128,18 @@ test("in play the drive opens with tension and the score muffles as defeat nears
 
 test("any voice ducks the score 15 dB, the ambience 9 and the effects 4, and they come back gently", async t => {
   const { audio, ctx } = await engine(t);
-  const out = audio.voiceOutput();
-  assert.ok(out, "the AI voices play on the engine's graph while it is live");
-  const token = out.begin();
+  const line = audio.narrate("aeolus");
+  await tick(); await tick();
   const score = ctx.gains.find(g => near(g.gain.value, duckGain(LEVELS.duck.score)));
   assert.ok(score, "the score dips");
   assert.ok(ctx.gains.some(g => near(g.gain.value, duckGain(LEVELS.duck.ambience))), "the ambience dips");
   assert.ok(ctx.gains.some(g => near(g.gain.value, duckGain(LEVELS.duck.effects))), "the effects dip");
   assert.ok(ctx.filters.some(f => f.gain.value === LEVELS.duck.pocket), "and a pocket opens where speech lives");
-  out.end(token);
+  audio.stopNarration();
+  assert.equal(await line, "stopped");
   assert.equal(score.gain.value, 1);
   const back = score.gain.targets.at(-1);
   assert.ok(back.tc >= 0.5 && back.at > 0, "restored gradually, after a breath");
-  out.end(token);
-  audio.update({ ...settings, ducked: true });
-  assert.ok(near(score.gain.value, duckGain(LEVELS.duck.score)), "the browser's own speech ducks too");
 });
 
 test("a won round plays the orchestral stinger, not the old fanfare", async t => {
@@ -155,15 +151,15 @@ test("a won round plays the orchestral stinger, not the old fanfare", async t =>
   assert.equal(ctx.sources.length, before + 1, "one stinger, no procedural fanfare on top");
 });
 
-test("narration: one at a time, chapters outrank announcements, and stop ends it", async t => {
+test("narration: one at a time, chapters outrank character lines, and stop ends it", async t => {
   const { audio } = await engine(t);
   let started = 0;
-  const oracle = audio.narrate("oracle-ready", { onStart: () => started++ });
+  const said = audio.narrate("sailor-rescued", { onStart: () => started++ });
   await tick(); await tick();
-  assert.equal(audio.narrating, "oracle-ready");
-  assert.equal(await audio.narrate("sailor-rescued"), "refused", "a character line waits its turn");
+  assert.equal(audio.narrating, "sailor-rescued");
+  assert.equal(await audio.narrate("circe-challenge"), "refused", "another character line waits its turn");
   const chapter = audio.narrate("aeolus");
-  assert.equal(await oracle, "stopped", "a chapter narration cuts an announcement short");
+  assert.equal(await said, "stopped", "a chapter narration cuts a character line short");
   await tick(); await tick();
   assert.equal(audio.narrating, "aeolus");
   assert.equal(await audio.narrate("cyclops-cave"), "refused", "but never another chapter");
@@ -222,7 +218,7 @@ test("a distant sound is quieter and darker than a near one", async t => {
   assert.ok(air.frequency.value < 1500, "far: the highs are gone");
 });
 
-test("near defeat a heartbeat rises; Divine Wrath brings its overlay", async t => {
+test("near defeat a heartbeat rises; the Sleeper's Wrath brings its overlay", async t => {
   const { audio, ctx, fetched } = await engine(t);
   audio.setScore({ screen: "play", trial: "scylla", wrath: true });
   audio.setPeril(1);
@@ -242,7 +238,6 @@ test("a background tab suspends the audio clock and refuses new sound", async t 
   doc.listeners.forEach(fn => fn());
   assert.equal(ctx.state, "suspended");
   assert.equal(audio.live, false);
-  assert.equal(audio.voiceOutput(), null, "voices fall back to their own player");
   assert.equal(await audio.narrate("intro"), "refused");
   doc.visibilityState = "visible";
   doc.listeners.forEach(fn => fn());

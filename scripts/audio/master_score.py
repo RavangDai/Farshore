@@ -1,7 +1,7 @@
 """Masters FARSHORE's score (scripts/audio/compose-score.mjs) into public/audio/farshore/score.
 
     python -m pip install numpy scipy soundfile   (a virtual environment is fine)
-    python -I scripts/audio/master_score.py
+    python -I scripts/audio/master_score.py [--whispers [name ...]]   (--whispers: the whispered phrases alone, or the ones named)
 
 For every stem and stinger rendered in .cache/audio-build/score:
 
@@ -30,15 +30,15 @@ OUT = os.path.join(ROOT, "public", "audio", "farshore", "score")
 
 # Each stem's loudness before the engine's levels (LUFS).
 STEM_BASE = -24.0
-# Per-layer offsets (dB): the drive punches a little above the bed; the Oracle's
-# thinking pulse and the Lotus drums stay a shade under it.
+# Per-layer offsets (dB): the drive punches a little above the bed; the garden's
+# drums stay a shade under it.
 LAYER = {"bed": 0.0, "pulse": -0.5, "drive": 1.0}
-OFFSET = {("oracle", "pulse"): -3.0, ("lotus", "drive"): -1.5, ("underscore", "bed"): -3.5, ("wrath", "bed"): -1.0, ("menu", "pulse"): -0.5}
-STINGER = {"victory": -16.0, "defeat": -20.0, "prophecy": -19.5, "unlock": -19.0, "begin": -19.0, "chime": -21.0, "correct": -23.0, "wrong": -24.0}
+OFFSET = {("lotus", "drive"): -1.5, ("underscore", "bed"): -3.5, ("wrath", "bed"): -1.0, ("menu", "pulse"): -0.5}
+STINGER = {"victory": -16.0, "defeat": -20.0, "unlock": -19.0, "begin": -19.0, "chime": -21.0, "correct": -23.0, "wrong": -24.0}
 
 # The room each cue is heard in: (rt60 seconds, wet level, predelay seconds, darkness 0..1).
 ROOM = {
-    "menu": (2.8, 0.30, 0.025, 0.4), "voyage": (2.2, 0.24, 0.02, 0.35), "oracle": (4.2, 0.38, 0.04, 0.3),
+    "menu": (2.8, 0.30, 0.025, 0.4), "voyage": (2.2, 0.24, 0.02, 0.35),
     "wrath": (3.6, 0.34, 0.03, 0.55), "underscore": (3.0, 0.32, 0.03, 0.5), "lotus": (3.4, 0.34, 0.03, 0.35),
     "cyclops": (3.0, 0.30, 0.03, 0.6), "aeolus": (2.0, 0.22, 0.015, 0.35), "circe": (2.6, 0.28, 0.025, 0.4),
     "sirens": (3.4, 0.34, 0.035, 0.3), "scylla": (2.4, 0.24, 0.02, 0.5), "calypso": (2.4, 0.26, 0.02, 0.45),
@@ -128,7 +128,8 @@ def write(x, sr, base, quality):
 
 
 def main():
-    plan = json.load(open(os.path.join(SRC, "plan.json"), encoding="utf-8"))
+    whispers_only = "--whispers" in sys.argv
+    plan = {"cues": {}, "stingers": {}} if whispers_only else json.load(open(os.path.join(SRC, "plan.json"), encoding="utf-8"))
     report = []
     for cue, info in sorted(plan["cues"].items()):
         for stem in info["stems"]:
@@ -149,7 +150,10 @@ def main():
         write(y, sr, os.path.join(OUT, f"stinger-{name}"), 0.5)
         report.append((f"stinger-{name}", loudness(y, sr), 20 * math.log10(np.max(np.abs(y)) + 1e-12), len(y) / sr))
     whispers = os.path.join(ROOT, ".cache", "audio-build", "whisper")
+    named = {a for a in sys.argv[1:] if not a.startswith("--")}
     for name in sorted(os.listdir(whispers)) if os.path.isdir(whispers) else []:
+        if named and name[:-4] not in named:
+            continue
         x, sr = sf.read(os.path.join(whispers, name), always_2d=True, dtype="float64")
         y = whisperize(x[:, 0], sr)
         y = reverb(np.stack([y, y], axis=1), sr, (2.6, 0.5, 0.03, 0.5), loop=False)

@@ -33,7 +33,7 @@ OUT = os.path.join(ROOT, "public", "audio", "farshore")
 
 # Integrated loudness targets (LUFS). Buses and the mixer set the balance on top.
 TARGET = {"music": -20.0, "ambience": -23.0, "voice": -18.0, "ui": -22.0, "sfx": -18.0, "stinger": -17.0}
-UI = {"ui-hover", "ui-select", "ui-back", "glass-open", "glass-close", "checkpoint-complete", "checkpoint-locked", "oracle-activate", "oracle-thinking"}
+UI = {"ui-hover", "ui-select", "ui-back", "glass-open", "glass-close", "checkpoint-complete", "checkpoint-locked"}
 STINGERS = {"victory", "defeat"}
 CEILING = 10 ** (-1.0 / 20)
 
@@ -130,7 +130,33 @@ def write(x, sr, base):
                 f.write(x[i:i + 4096])
 
 
+def master_voices(only):
+    """Masters the voice lines alone (all, or the stems named), and records them in generation-status.json."""
+    if not os.path.isdir(VOICES):
+        sys.exit("Render the voices first: node --experimental-strip-types scripts/audio/render-voices.mjs")
+    path = os.path.join(OUT, "generation-status.json")
+    status = json.load(open(path, encoding="utf-8"))
+    for name in sorted(os.listdir(VOICES)):
+        stem = name[:-4]
+        if not name.endswith(".wav") or (only and stem not in only):
+            continue
+        x, sr = sf.read(os.path.join(VOICES, name), always_2d=True)
+        y = normalize(fades(compress(x, sr), sr, 0.004, 0.03), sr, TARGET["voice"])
+        write(y, sr, os.path.join(OUT, "voice", stem))
+        status.setdefault("voice", {})[stem] = VOICE_NOTE
+        print(f"voice/{stem:<24} {loudness(y, sr):6.1f} LUFS {len(y) / sr:6.2f} s")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(status, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+
+VOICE_NOTE = "Kokoro-82M (offline, in the speaker's voice); replaces the Flite starter"
+
+
 def main():
+    if "--voices" in sys.argv:
+        master_voices({a for a in sys.argv[1:] if not a.startswith("--")})
+        return
     report, status = [], json.load(open(os.path.join(PACK, "generation-status.json"), encoding="utf-8"))
     for kind in ("music", "ambience"):
         for name in sorted(os.listdir(os.path.join(PACK, "audio", kind))):
@@ -160,7 +186,7 @@ def main():
         y = normalize(fades(compress(x, sr), sr, 0.004, 0.03), sr, TARGET["voice"])
         write(y, sr, os.path.join(OUT, "voice", stem))
         report.append((f"voice/{stem}", loudness(y, sr), len(y) / sr))
-        status.setdefault("voice", {})[stem] = "Kokoro-82M (the game's own engine and character voice); replaces the Flite starter"
+        status.setdefault("voice", {})[stem] = VOICE_NOTE
     with open(os.path.join(OUT, "generation-status.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(status, f, indent=2, ensure_ascii=False)
         f.write("\n")

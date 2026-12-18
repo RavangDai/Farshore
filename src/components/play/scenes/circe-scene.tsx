@@ -17,6 +17,7 @@ import {
   type SceneFrame,
   type SceneQuality,
 } from "../../../lib/render/scene-kit";
+import { HERO } from "../../../lib/lore/names";
 
 /**
  * Circe's Palace as an alchemy chamber: two glass potion cabinets, yours and
@@ -100,15 +101,15 @@ export function CirceScene({
     <div ref={host} className="sc-scene sc-circe">
       <canvas ref={canvas} className="sc-canvas" aria-hidden="true" />
       <div className="sc-circe-side sc-circe-you">
-        <span className="sc-label">Odysseus</span>
+        <span className="sc-label">{HERO.first}</span>
         <b>{s.score.toLocaleString()}</b>
       </div>
       <div className="sc-circe-side sc-circe-her">
-        <span className="sc-label">Circe</span>
+        <span className="sc-label">Vessaline</span>
         <b>{s.rivalScore.toLocaleString()}</b>
       </div>
       <div className="sc-circe-bank" data-on={s.bank > 0 || undefined}>
-        <span className="sc-label">Curses Circe holds</span>
+        <span className="sc-label">Curses Vessaline holds</span>
         <b>{s.bank}</b>
       </div>
       <ul className="sc-circe-legend" aria-label="Potions">
@@ -241,7 +242,7 @@ function drawCirce(f: SceneFrame, s: PotionState, fx: CirceFx, shakeStrength: nu
   drawPiece(f, s.rivalBoard, rotatePiece(s.rivalPiece, s.rivalRotation), s.rivalColumn, s.rivalTimer / RIVAL_DELAY[tier], B.right, B.cell, B.top);
   // Next brews, beneath each cabinet.
   drawNext(f, s.next, B.left.x, B.top + B.bh + B.cell * 0.35, B.cell * 0.7, "Your next");
-  drawNext(f, s.rivalNext, B.right.x, B.top + B.bh + B.cell * 0.35, B.cell * 0.7, "Circe's next");
+  drawNext(f, s.rivalNext, B.right.x, B.top + B.bh + B.cell * 0.35, B.cell * 0.7, "Vessaline's next");
 
   // Curses crossing the chamber.
   for (const o of fx.orbs) {

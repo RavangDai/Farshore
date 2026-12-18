@@ -4,19 +4,20 @@
 // before every round of a trial.
 
 import type { TrialId } from "./arcade.ts";
+import { RIVAL } from "../lore/names.ts";
 
 export type HowToControl = { id: string; keys: string[]; does: string };
 export type HowTo = { goal: string; controls: HowToControl[]; win: string; watch: string };
 
 export const HOW_TO: Record<TrialId, HowTo> = {
   lotus: {
-    goal: "Find your sailors in the lotus garden and lead each one back to the ship.",
+    goal: "Find your sailors in the Hushbloom Garden and lead each one back to the ship.",
     controls: [{ id: "move", keys: ["W", "A", "S", "D"], does: "Walk the paths, one tile a step (or the arrow keys)" }],
     win: "Bring three sailors aboard before the storm closes in.",
-    watch: "A guardian that reaches you sends you back to the ship and costs a life. Moly keeps you safe for 14 seconds.",
+    watch: "A guardian that reaches you sends you back to the ship and costs a life. Wakeroot keeps you safe for 14 seconds.",
   },
   cyclops: {
-    goal: "Run from Polyphemus through the collapsing cave to daylight.",
+    goal: "Run from Gorrath through the collapsing cave to daylight.",
     controls: [
       { id: "lane", keys: ["A", "D"], does: "Change lane, away from pillars and his boulders" },
       { id: "jump", keys: ["W", "Space"], does: "Jump crates, rocks, fire and cracks" },
@@ -26,13 +27,13 @@ export const HOW_TO: Record<TrialId, HowTo> = {
     watch: "Each hazard shows what it needs. His target ring follows you while he winds up; when it turns red he has locked on: leave that lane. Three hits ends the run.",
   },
   aeolus: {
-    goal: "Sail Aeolus's channel to the harbour, through every gate between the golden buoys.",
+    goal: "Sail Saevra's channel to the harbour, through every gate between the golden buoys.",
     controls: [
       { id: "steer", keys: ["↑", "↓"], does: "Steer north or south across the channel (or W and S)" },
       { id: "sail", keys: ["Space"], does: "Hold for full sail: faster, but every wind pushes harder" },
     ],
     win: "Reach the harbour.",
-    watch: "Golden gusts speed you on and score; Aeolus's purple crosswinds shove you toward the rocks, so let go of Space and steer against them. Touching rock costs a hull point; three ends the voyage.",
+    watch: "Golden gusts speed you on and score; Saevra's purple crosswinds shove you toward the rocks, so let go of Space and steer against them. Touching rock costs a hull point; three ends the voyage.",
   },
   circe: {
     goal: "Drop potions to match three of a colour and clear them before your board fills.",
@@ -41,11 +42,11 @@ export const HOW_TO: Record<TrialId, HowTo> = {
       { id: "rotate", keys: ["W"], does: "Turn its colours" },
       { id: "drop", keys: ["Space"], does: "Drop it now (it drops by itself in time)" },
     ],
-    win: "Outscore Circe before the clock runs out, or fill her board.",
-    watch: "Matches with moly curse Circe's board. If your board reaches the top, she wins.",
+    win: "Outscore Vessaline before the clock runs out, or fill her board.",
+    watch: "Matches with wakeroot curse Vessaline's board. If your board reaches the top, she wins.",
   },
   sirens: {
-    goal: "Play the Sirens' song back on the lyre to resist it.",
+    goal: "Play the Choir's song back on the Wayharp to resist it.",
     controls: [
       { id: "string-0", keys: ["A"], does: "Red string" },
       { id: "string-1", keys: ["S"], does: "Blue string" },
@@ -53,10 +54,10 @@ export const HOW_TO: Record<TrialId, HowTo> = {
       { id: "string-3", keys: ["F"], does: "Gold string" },
     ],
     win: "Finish the song. Strike each note as it reaches the golden line.",
-    watch: "Every missed note fills the Temptation gauge; at 100% the Sirens take the ship.",
+    watch: "Every missed note fills the Lure gauge; at 100% the Choir takes the ship.",
   },
   scylla: {
-    goal: "Row clear of Charybdis' whirlpool while Scylla's heads strike at the ship.",
+    goal: "Row clear of the Gullet's pull while Vhorrak's tendrils strike at the ship.",
     controls: [
       { id: "guard", keys: ["W", "S"], does: "Move the shield to the glowing lane before the strike" },
       { id: "row", keys: ["Space"], does: "Hold to row; the shield drops while you row" },
@@ -75,18 +76,18 @@ export const HOW_TO: Record<TrialId, HowTo> = {
     watch: "Missing a timber costs a life. A glowing timber is about to be struck by lightning: hop off it.",
   },
   bow: {
-    goal: "Shoot your arrows through the twelve axe heads, against Antinous.",
+    goal: "Shoot your arrows through the twelve bronze rings, against Corvane.",
     controls: [
       { id: "aim", keys: ["Mouse", "Arrows"], does: "Aim; lean into the draught shown on the gauge" },
       { id: "draw", keys: ["Hold Space"], does: "Draw the bow to full (or hold the mouse button)" },
       { id: "loose", keys: ["Release"], does: "Let go to shoot" },
     ],
-    win: "Beat Antinous' total after five arrows each. He wins ties.",
+    win: "Beat Corvane's total after five arrows each. He wins ties.",
     watch: "The draught carries your arrow sideways. A full draw held too long starts to tremble.",
   },
 };
 
-/** The garden's two exhibitions against the trained policy, which have their own narrated film too. */
+/** The garden's two exhibitions against Corvane, which have their own narrated film too. */
 export type Exhibition = "race" | "hunt";
 
 /** The exhibitions' controls, as HOW_TO gives a trial's. */
@@ -95,6 +96,6 @@ export const EXHIBITION_CONTROLS: Record<Exhibition, HowToControl[]> = {
   hunt: [
     { id: "chase", keys: ["W", "A", "S", "D"], does: "Step the hunter you are driving (or the arrow keys)" },
     { id: "swap", keys: ["Tab"], does: "Take over your other hunter (or 1, 2 and 3)" },
-    { id: "third", keys: ["Space"], does: "Summon or dismiss the third hunter; while it is out, Odysseus can leap" },
+    { id: "third", keys: ["Space"], does: `Summon or dismiss the third hunter; while it is out, ${RIVAL.first} can vault a hedge` },
   ],
 };

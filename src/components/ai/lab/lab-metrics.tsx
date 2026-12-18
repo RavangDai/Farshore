@@ -1,73 +1,25 @@
 "use client";
 /**
- * Models & metrics: what the game's models are, whether they are connected,
- * how fast they really answered, and how the rivals fared, drawn only from
- * recorded rounds (the Oracle's memory of every round, AI Lab runs
- * included) and the lab's own decision logs.
+ * Metrics: how the rivals fared, drawn only from recorded rounds (the round
+ * history, AI Lab runs included) and the lab's own decision logs. Every rival
+ * plays by the game's own rules; no model of any kind is involved.
  */
-import { Check, Gauge, Loader2, Timer, Trophy, Waypoints, X, ShieldHalf } from "lucide-react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Check, Gauge, Timer, Trophy, Waypoints, X, ShieldHalf } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { difficultyNames, trials, type Difficulty, type TrialId } from "../../../lib/arcade/arcade";
-import { standardPlan } from "../../../lib/arcade/arcade";
 import { DOCTRINE_ALGORITHMS, DOCTRINE_LABELS } from "../../../lib/ai/cyclops";
 import { PLAN_EFFECTS } from "../../../lib/ai/feeds";
 import { DIFFICULTIES } from "../../../lib/ai/lab";
-import { percentiles, type LabStore } from "../../../lib/ai/lab-store";
+import type { LabStore } from "../../../lib/ai/lab-store";
 import { actionDistribution, forecastTotals } from "../../../lib/ai/lab-trace";
-import { agentStep, observe } from "../../../lib/ai/lotus-agent";
-import { LOTUS_MODEL_META_URL, loadLotusPolicy } from "../../../lib/ai/lotus-onnx";
-import type { OracleMemory } from "../../../lib/delphi/memory";
-import type { TrialAttempt } from "../../../lib/delphi/types";
-import { RACE_LAYOUTS } from "../../../lib/encounters/lotus-layouts";
-import { newRace } from "../../../lib/encounters/lotus-race";
+import type { RoundMemory } from "../../../lib/telemetry/memory";
+import type { TrialAttempt } from "../../../lib/telemetry/types";
+import { FIGURES, RIVAL, TRIAL_LORE } from "../../../lib/lore/names";
 import { InfoTip, Segmented } from "../../glass/glass";
 import { BarChart, HBars, LegendKey, LineChart, SERIES, outcomeTone } from "./charts";
-import { GlassButton } from "../../glass/liquid";
-
-export type ModelInfo = { status: "checking" | "online" | "offline"; message?: string; model: string | null; commentary: string | null; oracle?: string | null; embedder?: string | null; reranker?: string | null; offline?: { on: boolean } };
-
-type Meta = {
-  label: string; run: string; steps: number; seed: number; obsVersion: number; obsSize: number; exportedAt: string; sha256: string;
-  validation?: { runs: number; full_rescue_rate: number; avg_rescued: number; median_finish_s: number | null; avg_hits: number };
-  parity?: { observations: number; mismatches: number; maxLogitDifference: number };
-};
-type Bench = { runs: number; median: number; p95: number; min: number; loadMs: number | null; device: string };
-
-/**
- * Held-out evaluation of the shipped policy and its baselines. Copied from
- * docs/ai-eval/lotus-race.md (training/evaluate_lotus.py --run ppo-v3,
- * 2026-11-12): 120 unseen gardens x three difficulties = 360 runs each.
- */
-const HELD_OUT = [
-  { policy: "PPO v3, the shipped rival", rate: 0.944 },
-  { policy: "Guardian-aware A*", rate: 0.936 },
-  { policy: "Plain A* (shortest path)", rate: 0.667 },
-];
-
-/** Times the trained policy on real garden states, on this device. Nothing is estimated. */
-async function benchmark(runs = 150): Promise<Bench> {
-  const t0 = performance.now();
-  const policy = await loadLotusPolicy();
-  const loadMs = performance.now() - t0;
-  const fresh = () => newRace(RACE_LAYOUTS[0], "normal", standardPlan("lotus")).ai;
-  let s = fresh();
-  await policy.act(observe(s, policy.meta.obsVersion));
-  const times: number[] = [];
-  for (let i = 0; i < runs; i++) {
-    const obs = observe(s, policy.meta.obsVersion);
-    const a = performance.now();
-    const { action } = await policy.act(obs);
-    times.push(performance.now() - a);
-    agentStep(s, action);
-    if (s.done) s = fresh();
-  }
-  times.sort((x, y) => x - y);
-  return { runs, median: times[Math.floor(runs / 2)], p95: times[Math.floor(runs * 0.95)], min: times[0], loadMs, device: `${navigator.hardwareConcurrency ?? "?"} logical cores, WebAssembly, one thread` };
-}
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const s1 = (n: number) => `${n.toFixed(n < 10 ? 1 : 0)} s`;
-const ms = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)} s` : `${Math.round(n)} ms`);
 const OUTCOME_WORDS: Record<string, string> = { hit: "Landed", dodged: "Dodged", blocked: "Blocked", correct: "Forecast right", wrong: "Forecast wrong", expired: "Expired", scored: "Scored" };
 
 function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
@@ -78,7 +30,7 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <div className="lab-empty"><p>{children}</p></div>;
 }
 
-export function LabMetrics({ trial, onTrial, store, memory, model, modelFree, hosted = false, onMeasure }: { trial: TrialId; onTrial: (t: TrialId) => void; store: LabStore; memory: OracleMemory; model: ModelInfo; modelFree: boolean; /** The online edition: no language model card. */ hosted?: boolean; onMeasure: () => Promise<string | null> }) {
+export function LabMetrics({ trial, onTrial, store, memory }: { trial: TrialId; onTrial: (t: TrialId) => void; store: LabStore; memory: RoundMemory }) {
   const data = useSyncExternalStore(memory.subscribe, memory.snapshot, memory.snapshot);
   const [source, setSource] = useState<"lab" | "voyage">("lab"), [range, setRange] = useState<"10" | "25" | "all">("10");
   const t = trials.find(x => x.id === trial)!;
@@ -141,7 +93,7 @@ export function LabMetrics({ trial, onTrial, store, memory, model, modelFree, ho
             <td>{difficultyNames[d.difficulty as Difficulty]}</td>
             <td><span className="lab-outcome" data-tone={outcomeTone(d.outcome)}>{d.outcome === "dodged" || d.outcome === "blocked" || d.outcome === "correct" ? <Check size={14} /> : d.outcome === "hit" || d.outcome === "scored" ? <X size={14} /> : <i />}{d.outcome ? OUTCOME_WORDS[d.outcome] ?? d.outcome : "Unresolved"}</span></td>
           </tr>)}</tbody>
-        </table></div> : <Empty>{["lotus", "aeolus", "circe", "calypso"].includes(trial) ? `${t.character} plays by its engine’s rules and keeps no decision log. Pick Cyclops' Cave, the Sirens, Scylla or Ithaca to see one.` : `No decisions recorded for ${t.title} yet. Run the live demo.`}</Empty>}
+        </table></div> : <Empty>{["lotus", "aeolus", "circe", "calypso"].includes(trial) ? `${t.character} plays by its engine’s rules and keeps no decision log. Pick ${TRIAL_LORE.cyclops.short}, ${TRIAL_LORE.sirens.short}, ${TRIAL_LORE.scylla.short} or ${TRIAL_LORE.bow.short} to see one.` : `No decisions recorded for ${t.title} yet. Run the live demo.`}</Empty>}
       </figure>
       <figure className="lab-card gl-thin">
         <figcaption><h3>Strategy distribution</h3><InfoTip align="end" text="Rival tactics: which of its two tactics the game chose before each round shown. Actions: what the rival did, from the lab's decision logs." /></figcaption>
@@ -151,21 +103,17 @@ export function LabMetrics({ trial, onTrial, store, memory, model, modelFree, ho
       </figure>
     </div>
 
-    <h3 className="lab-section">Models</h3>
-    <div className="lab-models">
-      {!hosted && <LanguageModelCard model={model} modelFree={modelFree} store={store} onMeasure={onMeasure} />}
-      <TrainedModelCard />
-    </div>
     <details className="gl-disclosure lab-tech">
-      <summary><Gauge size={16} strokeWidth={1.5} />The rule-based rivals, and every lab run</summary>
+      <summary><Gauge size={16} strokeWidth={1.5} />How every rival decides, and every lab run</summary>
       <dl className="lab-facts">
-        <div><dt>Polyphemus</dt><dd>{(["rotation", "hunt", "cutoff", "press"] as const).map(d => `${DOCTRINE_LABELS[d]} (${DOCTRINE_ALGORITHMS[d]})`).join("; ")}</dd></div>
-        <div><dt>The Sirens</dt><dd>Score the patterns they could sing next against your measured misses per lane, novelty and complexity, and write the song one verse ahead.</dd></div>
-        <div><dt>Antinous</dt><dd>Flies each option 40 times with the hall’s own physics and plays the best-scored one.</dd></div>
-        <div><dt>Circe</dt><dd>{PLAN_EFFECTS.circe?.chain}</dd></div>
-        <div><dt>Scylla</dt><dd>{PLAN_EFFECTS.scylla?.pincer} {PLAN_EFFECTS.scylla?.undertow}</dd></div>
+        <div><dt>{FIGURES.giant}</dt><dd>{(["rotation", "hunt", "cutoff", "press"] as const).map(d => `${DOCTRINE_LABELS[d]} (${DOCTRINE_ALGORITHMS[d]})`).join("; ")}</dd></div>
+        <div><dt>{TRIAL_LORE.sirens.threat}</dt><dd>Score the patterns they could sing next against your measured misses per lane, novelty and complexity, and write the song one verse ahead.</dd></div>
+        <div><dt>{RIVAL.name}, at the rings</dt><dd>Flies each option 40 times with the hall’s own physics and plays the best-scored one.</dd></div>
+        <div><dt>{FIGURES.alchemist}</dt><dd>{PLAN_EFFECTS.circe?.chain}</dd></div>
+        <div><dt>{FIGURES.leviathan}</dt><dd>{PLAN_EFFECTS.scylla?.pincer} {PLAN_EFFECTS.scylla?.undertow}</dd></div>
         <div><dt>Winds and storm</dt><dd>{PLAN_EFFECTS.aeolus?.undertow} {PLAN_EFFECTS.calypso?.undertow}</dd></div>
-        <div><dt>Lotus guardians</dt><dd>{PLAN_EFFECTS.lotus?.undertow}</dd></div>
+        <div><dt>{TRIAL_LORE.lotus.threat}</dt><dd>{PLAN_EFFECTS.lotus?.undertow}</dd></div>
+        <div><dt>{RIVAL.name}, in the garden</dt><dd>The Rescue Race and Warden Hunt rival: A* over the garden with every square a guardian can reach next treated as a wall, so it walks the safest shortest route; equally safe steps are broken at random in the hunt.</dd></div>
         <div><dt>Adaptive tactic</dt><dd>Before each round the game reads your last two attempts and plays the gentler tactic after two losses, the sharper one otherwise.</dd></div>
       </dl>
       {store.runs.length > 0 && <div className="lab-table-wrap"><table className="lab-table">
@@ -174,63 +122,4 @@ export function LabMetrics({ trial, onTrial, store, memory, model, modelFree, ho
       </table></div>}
     </details>
   </div>;
-}
-
-function LanguageModelCard({ model, modelFree, store, onMeasure }: { model: ModelInfo; modelFree: boolean; store: LabStore; onMeasure: () => Promise<string | null> }) {
-  const [busy, setBusy] = useState(false), [note, setNote] = useState("");
-  const live = model.status === "online";
-  const commentary = percentiles(store.latency.commentary.map(s => s.ms)), oracle = percentiles(store.latency.oracle.map(s => s.ms));
-  const tone = modelFree ? "warn" : live ? "ok" : model.status === "checking" ? "ai" : "err";
-  return <article className="lab-model gl-thin">
-    <header><span className="lab-badge">Language model</span><span className="lab-conn" data-tone={tone}><i className="gl-dot" aria-hidden="true" />{modelFree ? "Playing without AI" : live ? "Connected" : model.status === "checking" ? "Checking" : "Not connected"}</span></header>
-    <h4>The Oracle and the voices</h4>
-    <p className="lab-model-note">Writes the Oracle’s questions, the commentary and Pythia’s words. Never moves a rival.</p>
-    <dl className="lab-facts lab-facts-2">
-      <div><dt>Commentary</dt><dd>{model.commentary ?? "—"}</dd></div>
-      <div><dt>Oracle</dt><dd>{model.oracle ?? model.model ?? "—"}</dd></div>
-      <div><dt>Library search</dt><dd>{model.embedder ? `${model.embedder} + BM25` : live ? "BM25 keywords" : "—"}</dd></div>
-      <div><dt>Rerank</dt><dd>{model.reranker ?? "—"}</dd></div>
-    </dl>
-    <div className="lab-latency">
-      <div><small>Commentary line</small><b>{commentary ? ms(commentary.median) : "—"}</b><em>{commentary ? `median of ${commentary.n}, p95 ${ms(commentary.p95)}` : "not measured yet"}</em></div>
-      <div><small>Oracle question</small><b>{oracle ? ms(oracle.median) : "—"}</b><em>{oracle ? `median of ${oracle.n}, p95 ${ms(oracle.p95)}` : "not measured yet"}</em></div>
-    </div>
-    <div className="lab-model-actions">
-      <GlassButton disabled={!live || busy} onClick={async () => { setBusy(true); setNote(""); const err = await onMeasure(); setNote(err ?? "Measured three commentary lines just now."); setBusy(false); }}>{busy ? <Loader2 size={16} className="gl-spin" /> : <Timer size={16} strokeWidth={1.6} />}{busy ? "Measuring…" : "Measure now"}</GlassButton>
-      <InfoTip text="Times taken from real calls: every commentary line spoken in your rounds, every Oracle question answered, and the three lines Measure now asks for." />
-      {note && <span className="lab-model-msg" role="status">{note}</span>}
-    </div>
-  </article>;
-}
-
-function TrainedModelCard() {
-  const [meta, setMeta] = useState<Meta | null>(null), [metaError, setMetaError] = useState("");
-  const [bench, setBench] = useState<Bench | "running" | null>(null), [benchError, setBenchError] = useState("");
-  useEffect(() => {
-    const c = new AbortController();
-    fetch(LOTUS_MODEL_META_URL, { signal: c.signal }).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then(setMeta).catch(e => { if (!c.signal.aborted) setMetaError(e instanceof Error ? e.message : "unavailable"); });
-    return () => c.abort();
-  }, []);
-  async function run() {
-    setBench("running"); setBenchError("");
-    try { setBench(await benchmark()); } catch (e) { setBench(null); setBenchError(e instanceof Error ? e.message : "The model could not be run."); }
-  }
-  return <article className="lab-model gl-thin">
-    <header><span className="lab-badge" data-kind="trained">Trained</span><span className="lab-conn" data-tone={meta ? "ok" : metaError ? "err" : "ai"}><i className="gl-dot" aria-hidden="true" />{meta ? "Loaded in this browser" : metaError ? "Unavailable" : "Reading…"}</span></header>
-    <h4>Lotus-Eaters rival</h4>
-    <p className="lab-model-note">Reinforcement learning (PPO), exported to ONNX, run in this browser. It plays the Rescue Race and the Lotus Hunt.</p>
-    {meta ? <dl className="lab-facts lab-facts-2">
-      <div><dt>Checkpoint</dt><dd>{meta.label}</dd></div>
-      <div><dt>Training</dt><dd>{meta.steps.toLocaleString()} steps</dd></div>
-      <div><dt>Input → output</dt><dd>{meta.obsSize} values → 5 moves</dd></div>
-      {meta.parity && <div><dt>Browser parity</dt><dd>{meta.parity.mismatches} of {meta.parity.observations} moves differ</dd></div>}
-    </dl> : metaError ? <p className="lab-model-note">Model description unavailable ({metaError}).</p> : null}
-    <div className="lab-latency">
-      <div><small>Per move, this device</small><b>{bench && bench !== "running" ? ms(bench.median) : "—"}</b><em>{bench && bench !== "running" ? `median of ${bench.runs}, p95 ${ms(bench.p95)}` : "press Measure"}</em></div>
-      <div><small>Load</small><b>{bench && bench !== "running" && bench.loadMs !== null ? ms(bench.loadMs) : "—"}</b><em>{bench && bench !== "running" ? bench.device : "cached after the first time"}</em></div>
-    </div>
-    <div className="lab-model-actions"><GlassButton onClick={run} disabled={bench === "running"}>{bench === "running" ? <Loader2 size={16} className="gl-spin" /> : <Gauge size={16} strokeWidth={1.6} />}{bench === "running" ? "Measuring…" : "Measure inference"}</GlassButton>{benchError && <span className="lab-model-msg" role="alert">{benchError}</span>}</div>
-    <h5 className="lab-sub">Full rescues on 120 unseen gardens × 3 difficulties<InfoTip align="end" text="docs/ai-eval/lotus-race.md, generated by training/evaluate_lotus.py: 360 runs per policy, none seen in training." /></h5>
-    <HBars label="Held-out full rescue rate" rows={HELD_OUT.map((r, i) => ({ id: r.policy, label: r.policy, value: r.rate * 100, chosen: i === 0 }))} format={v => `${v.toFixed(1)}%`} />
-  </article>;
 }

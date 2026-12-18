@@ -176,7 +176,7 @@ export function AILabMode({
                     <th scope="col">Decisions</th>
                     <th scope="col">Forecast accuracy</th>
                     <th scope="col">Attacks landed</th>
-                    <th scope="col">Model picks</th>
+                    <th scope="col">Menu picks</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -204,10 +204,10 @@ export function AILabMode({
                       <td>
                         {!run ? (
                           "—"
-                        ) : run.modelPicks + run.gamePicks === 0 ? (
+                        ) : !run.gamePicks ? (
                           <em className="ai-muted">plan chosen before the round</em>
                         ) : (
-                          `${run.modelPicks} by the model${run.agreement === null ? "" : `, ${Math.round(run.agreement * 100)}% agreeing with the game`}${run.gamePicks ? `; ${run.gamePicks} by the game` : ""}`
+                          `${run.gamePicks} from the game's menus`
                         )}
                       </td>
                     </tr>

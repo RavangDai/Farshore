@@ -14,6 +14,7 @@
 import type { TrialId } from "../lib/arcade/arcade.ts";
 import type { CrewId } from "./events.ts";
 import type { ObjectiveDef } from "./objectives.ts";
+import { GAME } from "../lib/lore/names.ts";
 
 export type ChapterId = "prologue" | "chapter-1" | "chapter-2" | "chapter-3" | "chapter-4" | "chapter-5" | "chapter-6" | "chapter-7" | "chapter-8" | "epilogue";
 
@@ -121,7 +122,7 @@ const PROLOGUE_STAGES: readonly StageDef[] = [
   },
   {
     id: "defend",
-    objective: { id: "defend", type: "protect", target: "grove-ambush", label: "Defend Elpenor", hint: "Strangers in violet hoods have him cornered" },
+    objective: { id: "defend", type: "protect", target: "grove-ambush", label: "Defend Pell", hint: "Strangers in violet hoods have him cornered" },
     checkpoint: "grove",
     protects: "elpenor",
     enter: [{ kind: "music", state: "combat" }, { kind: "encounter", id: "grove-ambush", action: "activate" }, { kind: "tutorial", id: "attack" }],
@@ -129,27 +130,27 @@ const PROLOGUE_STAGES: readonly StageDef[] = [
   },
   {
     id: "elpenor",
-    objective: { id: "elpenor", type: "find-crew", target: "elpenor", label: "See to Elpenor" },
+    objective: { id: "elpenor", type: "find-crew", target: "elpenor", label: "See to Pell" },
     enter: [{ kind: "music", state: "discovery" }, { kind: "save" }],
     next: "ruins",
   },
   {
     id: "ruins",
-    objective: { id: "ruins", type: "reach", target: "temple-steps", label: "Find Eurylochus", hint: "Follow the trail of crushed lotus petals to the ruins" },
-    // Elpenor's rescue is saved, as Polites's is (the next checkpoint is the temple).
+    objective: { id: "ruins", type: "reach", target: "temple-steps", label: "Find Harrow", hint: "Follow the trail of crushed dreambloom petals to the ruins" },
+    // Pell's rescue is saved, as Tobin's is (the next checkpoint is the temple).
     enter: [{ kind: "music", state: "mystery" }, { kind: "save" }],
     next: "warden",
   },
   {
     id: "warden",
-    objective: { id: "warden", type: "defeat", target: "warden-of-the-shore", label: "Defeat the Warden of the Shore" },
+    objective: { id: "warden", type: "defeat", target: "warden-of-the-shore", label: "Defeat the Thornwarden of the Shore" },
     checkpoint: "temple",
     enter: [{ kind: "cinematic", id: "warden-intro", once: true }, { kind: "music", state: "boss" }, { kind: "encounter", id: "warden-of-the-shore", action: "activate" }],
     next: "eurylochus",
   },
   {
     id: "eurylochus",
-    objective: { id: "eurylochus", type: "find-crew", target: "eurylochus", label: "Free Eurylochus" },
+    objective: { id: "eurylochus", type: "find-crew", target: "eurylochus", label: "Free Harrow" },
     enter: [{ kind: "music", state: "victory" }, { kind: "save" }],
     next: "regroup",
   },
@@ -164,55 +165,55 @@ const PROLOGUE_STAGES: readonly StageDef[] = [
 
 export const CHAPTERS: readonly ChapterDef[] = [
   {
-    id: "prologue", order: 0, numeral: "Prologue", title: "Against the Tide",
+    id: "prologue", order: 0, numeral: "Prologue", title: "The Shipwreck",
     line: "A storm takes the ship. You wake on a strange shore with your crew scattered.",
     region: "forgotten-shore", status: "playable", focus: ["survival", "exploration", "first combat", "rescue"],
     stages: PROLOGUE_STAGES, next: "chapter-1",
   },
   {
-    id: "chapter-1", order: 1, numeral: "Chapter I", title: "The Flowers of Oblivion",
-    line: "An island of sweet forgetting, its gardens watched by the Lotus Wardens.",
+    id: "chapter-1", order: 1, numeral: "Chapter I", title: "The Hushbloom Garden",
+    line: "An island asleep among its flowers, its gardens watched by the Thornwardens.",
     region: null, status: "planned", focus: ["rescue", "stealth", "boss", "maze escape"], trial: "lotus", stages: [], next: "chapter-2",
   },
   {
-    id: "chapter-2", order: 2, numeral: "Chapter II", title: "The Eye of Polyphemus",
-    line: "A giant's cave, a flock of sheep and a name that is no name.",
+    id: "chapter-2", order: 2, numeral: "Chapter II", title: "The Deepshepherd's Hollow",
+    line: "A chained giant, a stone on a chain, and a long run to daylight.",
     region: null, status: "planned", focus: ["puzzle", "stealth", "escape"], trial: "cyclops", stages: [], next: "chapter-3",
   },
   {
-    id: "chapter-3", order: 3, numeral: "Chapter III", title: "The Winds of Fate",
-    line: "A bag of winds, a sight of home, and a crew that cannot leave well alone.",
+    id: "chapter-3", order: 3, numeral: "Chapter III", title: "The Gale Reaches",
+    line: "Beacons in a line across the reaches, and a great shape in the wind above them.",
     region: null, status: "planned", focus: ["sailing", "navigation"], trial: "aeolus", stages: [], next: "chapter-4",
   },
   {
-    id: "chapter-4", order: 4, numeral: "Chapter IV", title: "The Enchantress",
-    line: "A palace in the woods, and men who come out on four legs.",
+    id: "chapter-4", order: 4, numeral: "Chapter IV", title: "The Glass Conservatory",
+    line: "A greenhouse under a red sun, and an alchemist who listens to the Sleeper.",
     region: null, status: "planned", focus: ["puzzle", "intrigue"], trial: "circe", stages: [], next: "chapter-5",
   },
   {
-    id: "chapter-5", order: 5, numeral: "Chapter V", title: "Beyond the Living",
-    line: "At the edge of the world, the dead have counsel for the living.",
-    region: null, status: "planned", focus: ["exploration", "atmosphere"], stages: [], next: "chapter-6",
+    id: "chapter-5", order: 5, numeral: "Chapter V", title: "The Choir Narrows",
+    line: "Masked singers on the coral spires, and a song that knows your name.",
+    region: null, status: "planned", focus: ["rhythm", "resistance"], trial: "sirens", stages: [], next: "chapter-6",
   },
   {
-    id: "chapter-6", order: 6, numeral: "Chapter VI", title: "The Song of No Return",
-    line: "Wax in the crew's ears, and the captain bound to the mast.",
-    region: null, status: "planned", focus: ["rhythm", "resistance"], trial: "sirens", stages: [], next: "chapter-7",
+    id: "chapter-6", order: 6, numeral: "Chapter VI", title: "The Gullet Strait",
+    line: "A whirlpool on one side, a leviathan in the cliff on the other.",
+    region: null, status: "planned", focus: ["escape", "survival"], trial: "scylla", stages: [], next: "chapter-7",
   },
   {
-    id: "chapter-7", order: 7, numeral: "Chapter VII", title: "Between Two Monsters",
-    line: "A strait with a whirlpool on one side and six heads on the other.",
-    region: null, status: "planned", focus: ["escape", "survival"], trial: "scylla", stages: [], next: "chapter-8",
+    id: "chapter-7", order: 7, numeral: "Chapter VII", title: "The Driftwreck Crossing",
+    line: "A graveyard of drifting hulls, and a storm that will not let you leave.",
+    region: null, status: "planned", focus: ["survival", "storm"], trial: "calypso", stages: [], next: "chapter-8",
   },
   {
-    id: "chapter-8", order: 8, numeral: "Chapter VIII", title: "The Wrath of Poseidon",
-    line: "Alone on a raft, under the eye of the god who wants you drowned.",
-    region: null, status: "planned", focus: ["survival", "storm"], trial: "calypso", stages: [], next: "epilogue",
+    id: "chapter-8", order: 8, numeral: "Chapter VIII", title: "The Hall of Twelve Rings",
+    line: "Saltspire, a rival captain, and one arrow through twelve rings.",
+    region: "ithaca", status: "planned", focus: ["rivalry", "archery"], trial: "bow", stages: [], next: "epilogue",
   },
   {
-    id: "epilogue", order: 9, numeral: "Epilogue", title: "Home at Last",
-    line: "Ithaca, a hall full of suitors, and a bow only one man can string.",
-    region: "ithaca", status: "planned", focus: ["homecoming", "archery"], trial: "bow", stages: [], next: null,
+    id: "epilogue", order: 9, numeral: "Epilogue", title: GAME.subtitle,
+    line: "Eight stones lit, and the Veil parting.",
+    region: null, status: "planned", focus: ["revelation"], stages: [], next: null,
   },
 ];
 

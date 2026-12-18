@@ -1,4 +1,5 @@
 "use client";
+import { GAME, HERO, WORLD } from "../../lib/lore/names";
 import { ArrowRight, Play } from "lucide-react";
 import type { MouseEventHandler, ReactNode, RefObject } from "react";
 import { trials, type ArcadeSave, type TrialId } from "../../lib/arcade/arcade";
@@ -8,7 +9,7 @@ import { ChapterTitle, Cta, Wordmark } from "./chrome";
 import { Constellation, LaurelBranch, Rule } from "./icons";
 import { FarshoreMark } from "./main-menu";
 import { ChapterArt } from "./trial-carousel";
-import { GlassButton, GlassLayers, GlassLink } from "../glass/liquid";
+import { GlassButton, GlassLayers } from "../glass/liquid";
 
 export function Prologue({ slide, still, corner, headingRef, onNext, onSkip, onMenu }: { slide: number; still: boolean; corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onNext: () => void; onSkip: () => void; onMenu: () => void }) {
   const s = prologue[slide];
@@ -50,24 +51,23 @@ export function HowToPlay({ corner, headingRef, onDemo, onMenu }: { corner: Reac
   </main>;
 }
 
-/** `hosted`: the online edition, which runs no language model and no built-in voice. */
-export function Credits({ corner, headingRef, onMenu, hosted = false }: { corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onMenu: () => void; hosted?: boolean }) {
+export function Credits({ corner, headingRef, onMenu }: { corner: ReactNode; headingRef: RefObject<HTMLElement | null>; onMenu: () => void }) {
   return <main className="cn-screen cn-page cn-credits">
     <header className="cn-topbar"><Wordmark onClick={onMenu} back />{corner}</header>
     <section className="cn-page-body cn-center">
       <FarshoreMark tagline="Credits" />
-      <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-page-title cn-small">A story three thousand years in the making.</h1>
-      <p className="cn-editorial">Inspired by Homer’s <em>Odyssey</em>. An independent adaptation with original rules and imagined settings.</p>
+      <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-page-title cn-small">{GAME.tagline}</h1>
+      <p className="cn-editorial">An original story of {WORLD.sea}, with original rules and imagined places.</p>
       <dl className="cn-facts cn-facts-grid">
-        <div><dt>Project</dt><dd>FARSHORE · Bibek Pathak</dd></div>
-        <div><dt>Worlds</dt><dd>Painted environments and voyage map from the FARSHORE asset pack, with live atmosphere</dd></div>
-        <div><dt>AI</dt><dd>{hosted ? "PPO rival in ONNX Runtime Web · rule-based rivals with search" : "PPO rival in ONNX Runtime Web · rule-based rivals with search · your connected language model for the Oracle and commentary · Kokoro-82M voices"}</dd></div>
+        <div><dt>Project</dt><dd>{GAME.title} · Bibek Pathak</dd></div>
+        <div><dt>Worlds</dt><dd>Painted environments and voyage map from the {GAME.title} asset pack, with live atmosphere</dd></div>
+        <div><dt>Rivals</dt><dd>Rule-based rivals with search, forecasts and pathfinding · no AI model is used</dd></div>
         <div><dt>Motion</dt><dd>GSAP and Motion</dd></div>
         <div><dt>Type</dt><dd>Cinzel, Cormorant Garamond and Inter (SIL OFL) · Lucide icons (ISC)</dd></div>
         <div><dt>Built with</dt><dd>React, TypeScript, Next.js</dd></div>
       </dl>
-      <p className="cn-note">Lotus guardians, potion duels, wind gates and repeated contests are fictional game devices.</p>
-      <div className="cn-actions cn-center"><GlassLink variant="smoked" className="cn-ghost" href="/story-sources.md" target="_blank" rel="noreferrer"><span>Story &amp; sources</span></GlassLink><Cta onClick={onMenu}>Main menu</Cta></div>
+      <p className="cn-note">Thornwardens, potion duels, beacon channels and repeated contests are game devices.</p>
+      <div className="cn-actions cn-center"><Cta onClick={onMenu}>Main menu</Cta></div>
     </section>
   </main>;
 }
@@ -77,9 +77,9 @@ export function Ending({ save, corner, headingRef, onMap, onNewVoyage, onMenu }:
   return <main className="cn-screen cn-page cn-ending">
     <header className="cn-topbar"><Wordmark onClick={onMenu} />{corner}</header>
     <section className="cn-page-body cn-center">
-      <span className="cn-ceremonial cn-ceremonial-rule">Ithaca, at last</span>
-      <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-page-title">Home is more than a shore.</h1>
-      <p className="cn-editorial">The long crossing is behind you. Penelope knows the man who returned, and Telemachus stands beside his father. For this moment, the sea can wait.</p>
+      <span className="cn-ceremonial cn-ceremonial-rule">Eight stones, at last</span>
+      <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-page-title">The Veil is parting.</h1>
+      <p className="cn-editorial">Eight {WORLD.stones} burn in the prow of {HERO.ship}. Beyond the parting storm, a lighthouse beam sweeps the water: {WORLD.homeland}'s. Whatever sleeps out there has heard the stones wake. For this moment, the sea can wait.</p>
       <div className="cn-ending-laurels"><LaurelBranch size={34} /><Constellation done={done} className="cn-constellation" /><LaurelBranch size={34} flip /></div>
       <ul className="cn-ending-list">{trials.map(t => { const r = save.records[t.id]; const medal = (["hard", "normal", "easy"] as const).map(d => r.bests[d]?.medal).find(Boolean); return <li key={t.id}><span>{TRIAL_COPY[t.id].short}</span><b data-medal={medal}>{r.cleared === "assisted" ? "Assisted" : medal ?? (r.cleared === "cleared" ? "Cleared" : "—")}</b></li>; })}</ul>
       <Rule className="cn-rule-wide" />

@@ -4,11 +4,12 @@ import type { SoundName } from "../audio/sounds.ts";
  * The mythic cinematics, as plain data and pure functions of time. They film
  * the cinematic asset pack's own paintings (drawn by lib/render/painted-film.ts):
  *
- * - "unlock": after the Oracle's key is won. The camera pushes slowly into the
+ * - "unlock": a trial's gate opening (the settings' preview). The camera pushes slowly into the
  *   trial's painting; the key comes down as a mote of light, a seal of fire
  *   flares where it turns, light pours out, and the film ends on a white-gold
  *   flash into the trial.
- * - "journey": after a trial is won. The cleared trial's painting pulls back,
+ * - "journey": after a trial is won, when the real-time voyage cannot run
+ *   (engine/voyage/voyage-scene.ts, lib/story/voyage.ts). The cleared trial's painting pulls back,
  *   the voyage map takes the frame and the camera sails from the cleared
  *   checkpoint to the next along the route, then the next trial's painting
  *   comes up and the film fades to dark before its briefing.
@@ -29,9 +30,9 @@ export const easeOut = (u: number) => 1 - Math.pow(1 - clamp01(u), 3);
 export const easeIn = (u: number) => Math.pow(clamp01(u), 2);
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 
-// ------------------------------------------------------------------ Odysseus --
+// ---------------------------------------------------------------------- Kael --
 
-/** When Odysseus is on foot (the footsteps follow this): up to the gate and, once it opens, through it; out of the cleared trial before he takes ship. */
+/** When Kael is on foot (the footsteps follow this): up to the gate and, once it opens, through it; out of the cleared trial before he takes ship. */
 export function walkingAt(kind: CinemaKind, t: number): boolean {
   return kind === "unlock" ? t < 2.7 || t > 5.5 : t > 0.2 && t < 2.4;
 }
@@ -147,10 +148,11 @@ export function cuesBetween(cues: readonly CinemaCue[], from: number, to: number
   return cues.filter(c => c.t > from && c.t <= to);
 }
 
-export type Caption = { from: number; to: number; eyebrow: string; title: string; line?: string };
+/** A title card. `story` marks a `line` that is a sentence of the story (set in the display face), not a label. */
+export type Caption = { from: number; to: number; eyebrow: string; title: string; line?: string; story?: boolean };
 
 export function cinemaCaptions(kind: CinemaKind, past: { number: number; title: string } | null, next: { number: number; title: string; kind: string }): Caption[] {
-  if (kind === "unlock") return [{ from: 5.25, to: DURATION.unlock, eyebrow: "The Oracle's key turns", title: next.title, line: `Trial ${next.number} of 8 · ${next.kind}` }];
+  if (kind === "unlock") return [{ from: 5.25, to: DURATION.unlock, eyebrow: "The seal breaks", title: next.title, line: `Trial ${next.number} of 8 · ${next.kind}` }];
   const out: Caption[] = [];
   if (past) out.push({ from: 0.5, to: 2.6, eyebrow: `Trial ${past.number} cleared`, title: past.title });
   out.push({ from: 5.9, to: DURATION.journey, eyebrow: `Trial ${next.number} of 8 · ahead`, title: next.title, line: next.kind });

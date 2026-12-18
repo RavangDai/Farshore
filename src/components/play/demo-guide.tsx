@@ -33,7 +33,7 @@ const HINTS: Record<TrialId, readonly Hint[]> = {
     { control: "side", prompt: "Step along your timber", touch: "Tap a side arrow to step along your timber" },
   ],
   bow: [
-    { control: "aim", prompt: "Aim through the axes", touch: "Drag to aim through the axes" },
+    { control: "aim", prompt: "Aim through the rings", touch: "Drag to aim through the rings" },
     { control: "draw", prompt: "Hold to draw the bow", touch: "Hold Draw to pull the string" },
     { control: "loose", prompt: "Release to shoot", touch: "Let go of Draw to shoot" },
   ],

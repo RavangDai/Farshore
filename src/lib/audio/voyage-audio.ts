@@ -15,16 +15,12 @@ export type AudioSettings = {
   enabled: boolean;
   music: number;
   effects: number;
-  /** A voice is speaking outside the engine (the browser's own speech): duck as if it were inside. */
-  ducked: boolean;
   quiet: boolean;
   mood: MusicMood;
   /** The mixer. Older screens leave these out and keep their original balance. */
   master?: number;
   ambience?: number;
-  /** The live AI voices (the rivals, the bard's commentary, the Pythia). */
-  voice?: number;
-  /** The recorded narration and announcements. */
+  /** The recorded narration and character lines. */
   narration?: number;
   ui?: number;
 };
@@ -37,7 +33,7 @@ export function musicMood(screen: string, encounter: string, finished: boolean, 
 }
 
 /** Every interface sound, one per purpose: a recipe rendered in code, an orchestral stinger, or both. */
-export type UiSound = "hover" | "click" | "back" | "choose" | "toggle" | "open" | "close" | "locked" | "map" | "begin" | "difficulty" | "correct" | "wrong" | "unlock" | "chime" | "oracle" | "thinking";
+export type UiSound = "hover" | "click" | "back" | "choose" | "toggle" | "open" | "close" | "locked" | "map" | "begin" | "difficulty" | "correct" | "wrong" | "unlock" | "chime";
 export const UI_SOUNDS: Record<UiSound, { recipe?: SoundName; stinger?: StingerId; gap: number; gain?: number }> = {
   hover: { recipe: "ui-hover", gap: 0.09 },
   click: { recipe: "ui-click", gap: 0.05 },
@@ -54,13 +50,11 @@ export const UI_SOUNDS: Record<UiSound, { recipe?: SoundName; stinger?: StingerI
   wrong: { stinger: "wrong", gap: 0.5 },
   unlock: { stinger: "unlock", gap: 1 },
   chime: { stinger: "chime", gap: 1 },
-  oracle: { recipe: "celestial-whisper", gap: 0.8 },
-  thinking: { recipe: "celestial-whisper", gap: 2, gain: 0.6 },
 };
 /** The older names the menus used; each now plays the sound for its purpose. */
 const LEGACY_UI: Partial<Record<SampleName, UiSound>> = {
   "ui-hover": "hover", "ui-select": "click", "ui-back": "back", "glass-open": "open", "glass-close": "close",
-  "checkpoint-complete": "chime", "checkpoint-locked": "locked", "oracle-activate": "oracle", "oracle-thinking": "thinking",
+  "checkpoint-complete": "chime", "checkpoint-locked": "locked",
 };
 /** Interface stingers play on the interface channel (they answer the player); the rest are score. */
 const UI_STINGERS = new Set<StingerId>(["correct", "wrong", "unlock", "chime", "begin"]);
@@ -103,24 +97,22 @@ type StemVoice = { source: AudioBufferSourceNode; gain: GainNode };
 /** One cue of the score: its stems, started together and looping in step. */
 type CueVoice = { id: CueId; out: GainNode; bed: GainNode; motion: GainNode; stems: Partial<Record<StemId, StemVoice>>; started: number; length: number };
 export type NarrationResult = "done" | "stopped" | "refused";
-/** Where the AI voices play: the engine's own graph, so the limiter, the master and the ducking all apply. */
-export type VoiceOutput = { context: AudioContext; destination: AudioNode; volume: number; begin: () => number; end: (token: number) => void };
 export type SoundOptions = { gain?: number; pan?: number; rate?: number; delay?: number; distance?: number };
 
 /**
- * Farshore's sound. Seven channels (master, score, ambience, effects,
- * narration, AI voices, interface) on one audio graph:
+ * Farshore's sound. Six channels (master, score, ambience, effects,
+ * narration, interface) on one audio graph:
  *
  *   score, ambience, effects, interface → glue compressor ┐
- *   narration, AI voices → speech leveller ───────────────┴→ master → limiter → safety clipper
+ *   narration → speech leveller ──────────────────────────┴→ master → limiter → safety clipper
  *
  * The compressors' automatic make-up gain is cancelled (mix.ts), so a level
  * set here is the level heard. Whenever anyone speaks, the score dips 15 dB
  * (with a pocket cut where speech lives), the ambience 9 dB and the effects
  * 4 dB, and they return gradually once the voice ends. The score (score.ts)
  * is layered stems that open and close with the game's real tension; the
- * Divine Wrath overlay, the narration underscore, the peril heartbeat and the
- * gods' whispers sit on top. Gameplay effects are rendered in code
+ * Sleeper's Wrath overlay, the narration underscore, the peril heartbeat and the
+ * Sleeper's whispers sit on top. Gameplay effects are rendered in code
  * (sounds.ts); the audio pack's ambience, voice lines and samples load per
  * place, on demand.
  */
@@ -131,7 +123,6 @@ export class VoyageAudio {
   private effects: GainNode | null = null;
   private ambience: GainNode | null = null;
   private narrationBus: GainNode | null = null;
-  private aiVoice: GainNode | null = null;
   private ui: GainNode | null = null;
   private scoreDuck: GainNode | null = null;
   private ambienceDuck: GainNode | null = null;
@@ -159,7 +150,7 @@ export class VoyageAudio {
   private lastUi = new Map<UiSound, number>();
   private uiRecent: number[] = [];
   private disposed = false;
-  private settings: AudioSettings = { enabled: false, music: .35, effects: .55, ducked: false, quiet: false, mood: "title" };
+  private settings: AudioSettings = { enabled: false, music: .35, effects: .55, quiet: false, mood: "title" };
   private wantedScene: SceneName = "sea";
   private scene: SceneName | null = null;
   private beds: Bed[] = [];
@@ -214,7 +205,6 @@ export class VoyageAudio {
     this.master = gain(0);
     this.ambience = gain(0);
     this.narrationBus = gain(0);
-    this.aiVoice = gain(0);
     this.ui = gain(0);
     this.scoreDuck = gain(); this.ambienceDuck = gain(); this.effectsDuck = gain(); this.uiDuck = gain();
     this.hushScore = gain(); this.hushAmbience = gain();
@@ -256,7 +246,6 @@ export class VoyageAudio {
     this.ambience.connect(this.ambienceDuck); this.ambienceDuck.connect(this.hushAmbience); this.hushAmbience.connect(mixBus);
     this.ui.connect(this.uiDuck); this.uiDuck.connect(mixBus);
     this.narrationBus.connect(voiceSum);
-    this.aiVoice.connect(voiceSum);
     // Two reverbs, so a change of scene can crossfade between spaces.
     for (const bus of [this.effects, this.ambience, this.ui]) { const s = gain(0); s.connect(this.send); this.sends.set(bus, s); }
     for (let i = 0; i < 2; i++) {
@@ -278,10 +267,9 @@ export class VoyageAudio {
   get narrating(): string | null { return this.narration?.id ?? null; }
 
   update(settings: AudioSettings) {
-    const was = this.running(), ducked = this.settings.ducked;
+    const was = this.running();
     this.settings = { ...settings, music: volume(settings.music), effects: volume(settings.effects) };
     this.apply();
-    if (ducked !== this.settings.ducked) this.updateDuck();
     if (was !== this.running()) this.stateListener?.(this.running());
   }
 
@@ -341,7 +329,7 @@ export class VoyageAudio {
 
   /**
    * What the score should do: the screen, the trial, how it ended, Divine
-   * Wrath, the Oracle thinking. Tension and peril come from the simulation
+   * Wrath. Tension and peril come from the simulation
    * (setTension, setPeril). The same cue only changes its layers; a new cue
    * crossfades in. `null` returns to the older screens' mood.
    */
@@ -418,8 +406,7 @@ export class VoyageAudio {
       for (const stem of CUES[mix.cue].stems) {
         const gain = playing.stems[stem]?.gain.gain, level = this.stemLevel(stem);
         if (!gain) continue;
-        // The Oracle's thinking pulse gathers slowly while she consults, and gives way quickly to her voice.
-        const rate = mix.cue === "oracle" && stem === "pulse" ? (level > gain.value ? 2.6 : 0.6) : STEM_RATE[stem];
+        const rate = STEM_RATE[stem];
         gain.setTargetAtTime(level, now, rate);
       }
     } else if (this.cueLoading !== mix.cue) this.startCue(mix.cue);
@@ -474,7 +461,7 @@ export class VoyageAudio {
     setTimeout(() => voice.out.disconnect(), 5000);
   }
 
-  /** The Divine Wrath overlay: a tempo-less drone under any cue, rising with tension. */
+  /** The Sleeper's Wrath overlay: a tempo-less drone under any cue, rising with tension. */
   private applyWrath(level: number) {
     const ctx = this.context!, now = ctx.currentTime;
     this.wrathGain!.gain.setTargetAtTime(level, now, level > 0 ? 1.5 : 0.8);
@@ -588,12 +575,6 @@ export class VoyageAudio {
     trace("ui", id);
   }
 
-  /** Where the AI voices should play: on this graph while it is live, so they are mixed, ducked and limited with everything else. */
-  voiceOutput(): VoiceOutput | null {
-    if (!this.running()) return null;
-    return { context: this.context!, destination: this.aiVoice!, volume: 1, begin: () => this.speechBegin(), end: token => this.speechEnd(token) };
-  }
-
   private speechBegin() {
     const token = ++this.speechToken;
     this.speaking.add(token);
@@ -609,7 +590,7 @@ export class VoyageAudio {
   /**
    * Speaks one of the pack's recorded lines through its character's voice
    * chain (EQ, reverb, chorus) on the narration channel. A chapter narration
-   * may cut short an Oracle or a character line; anything else waits its turn
+   * may cut short a character line; anything else waits its turn
    * and is refused. Resolves when the line ends, is stopped, or is refused.
    */
   async narrate(id: LineId, { onStart }: { onStart?: () => void } = {}): Promise<NarrationResult> {
@@ -797,11 +778,11 @@ export class VoyageAudio {
     });
   }
 
-  /** Whether anyone speaks: a recorded line, an AI voice on this graph, or the browser's own speech. */
+  /** Whether a recorded line is speaking. */
   private updateDuck() {
     const ctx = this.context;
     if (!ctx) return;
-    const on = this.speaking.size > 0 || this.settings.ducked;
+    const on = this.speaking.size > 0;
     if (on === this.ducking) return;
     this.ducking = on;
     const now = ctx.currentTime;
@@ -829,8 +810,7 @@ export class VoyageAudio {
     this.music!.gain.setTargetAtTime(active ? s.music * ref.score : 0, now, .16);
     this.effects!.gain.setTargetAtTime(active ? s.effects * ref.effects : 0, now, .03);
     this.ambience!.gain.setTargetAtTime(active ? (s.ambience ?? s.effects * 0.7) * ref.ambience : 0, now, .3);
-    this.narrationBus!.gain.setTargetAtTime(active ? (s.narration ?? s.voice ?? 1) * ref.voice : 0, now, .05);
-    this.aiVoice!.gain.setTargetAtTime(active ? (s.voice ?? 1) * ref.voice : 0, now, .05);
+    this.narrationBus!.gain.setTargetAtTime(active ? (s.narration ?? 1) * ref.voice : 0, now, .05);
     this.ui!.gain.setTargetAtTime(active ? (s.ui ?? s.effects) * ref.ui : 0, now, .03);
     this.send!.gain.setTargetAtTime(active ? 1 : 0, now, .03);
     this.sends.get(this.effects!)?.gain.setTargetAtTime(active ? s.effects * ref.effects : 0, now, .03);
@@ -1021,7 +1001,7 @@ export class VoyageAudio {
   }
 
   /**
-   * Divine Wrath's unpredictability: the gods whisper from somewhere, something
+   * The Sleeper's Wrath's unpredictability: the Sleeper whispers from somewhere, something
    * vast strikes far off, or the world falls silent for a breath before it
    * does. Never over a voice, and never so often that it becomes a pattern.
    */
@@ -1042,7 +1022,7 @@ export class VoyageAudio {
       return;
     }
     if (now < this.wrathDue || this.hushUntil) return;
-    if (this.speaking.size || this.settings.ducked) { this.wrathDue = now + 3; return; }
+    if (this.speaking.size) { this.wrathDue = now + 3; return; }
     const roll = Math.random();
     if (roll < 0.38) this.sample(pick(WRATH_WHISPERS), { pan: between([-0.95, 0.95]), distance: between([0.35, 0.7]), gain: between([0.6, 0.9]) });
     else if (roll < 0.62) this.start("divine-impact", this.effects!, { gain: between([0.45, 0.75]), pan: between([-0.6, 0.6]), distance: between([0.35, 0.75]) });

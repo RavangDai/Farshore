@@ -198,7 +198,7 @@ export function LotusScene({
       {mode === "3d" ? <div ref={host} className="sc-lotus-host" /> : <LotusFallback state={state} paused={paused} still={still} effects={effects} quality={quality} onReady={onReady} />}
       {s.protection > 0 && (
         <div className="sc-ward" role="status">
-          <span className="sc-label">Moly ward</span>
+          <span className="sc-label">Wakeroot ward</span>
           <b>{Math.ceil(s.protection / 1000)}s</b>
           <i style={{ width: `${Math.min(100, (s.protection / (s.molyMs ?? 14000)) * 100)}%` }} />
         </div>

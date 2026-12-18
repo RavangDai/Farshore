@@ -3,7 +3,7 @@
 // The cave has three sections: the narrow passage, the collapsing hall and the
 // run to daylight. The briefing plan sets the first; before each of the others
 // the game lays out the doctrines the difficulty allows, each described by what
-// the player model has actually measured, and a pretrained model picks one.
+// the player model has actually measured, and the top-scored one is played.
 // The doctrine only changes how throws are scored and which hazard type the
 // spawner leans toward: every throw still passes the escape-lane vetoes, every
 // wave still passes `patternIsFair`, and the tier keeps its own warning times.
@@ -35,7 +35,7 @@ export const ZONE_NAMES: Record<CaveZone, string> = { cave: "the narrow passage"
 /** Where each section starts and ends, as a share of the run. Mirrors `zoneFor`. */
 export const ZONE_SPAN: Record<CaveZone, [number, number]> = { cave: [0, 0.4], collapse: [0.4, 0.78], daylight: [0.78, 1] };
 export const NEXT_ZONE: Record<CaveZone, CaveZone | null> = { cave: "collapse", collapse: "daylight", daylight: null };
-/** How far through a section the next one is planned, so the model has the rest of it to answer. */
+/** How far through a section the next one is planned. */
 export const PLAN_AT = 0.7;
 
 export type CaveSectionView = {
@@ -47,7 +47,7 @@ export type CaveSectionView = {
   hits: number;
   sheep: number;
   hazards: HazardRecord;
-  /** The doctrine in force now, which the model may keep. */
+  /** The doctrine in force now, which the plan may keep. */
   current: CaveDoctrine;
 };
 
@@ -88,7 +88,7 @@ export function sectionMenu(view: CaveSectionView, model: PlayerModel, id: strin
     "hits so far": `${view.hits} of 3`,
     "chase gap": `${Math.round(view.gap)} m`,
     "lane dwell": prior.map((p, lane) => `${laneName(lane)} ${pct(p)}`).join(", "),
-    "sheep saved": view.sheep,
+    "mossgoats saved": view.sheep,
   };
-  return openMenu(id, `Polyphemus plans ${ZONE_NAMES[view.zone]}`, facts, options, openedAt);
+  return openMenu(id, `Gorrath plans ${ZONE_NAMES[view.zone]}`, facts, options, openedAt);
 }

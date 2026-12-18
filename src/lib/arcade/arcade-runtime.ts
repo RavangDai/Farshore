@@ -5,7 +5,6 @@ import { newAdventure, adventureAction, tickAdventure, adventureSummary, adventu
 import {
   newCave,
   caveAction,
-  caveChoice,
   tickCave,
   caveSummary,
   caveStage,
@@ -13,7 +12,7 @@ import {
   type CaveState,
 } from "../encounters/cave-runner.ts";
 import type { AIRuntime } from "../ai/types.ts";
-import type { ChoiceAction, DecisionMenu } from "./decisions.ts";
+import type { DecisionMenu } from "./decisions.ts";
 
 export type GameState = MythicState | AdventureState | CaveState;
 export type GameAction = Action | AdventureAction | CaveInput;
@@ -21,7 +20,7 @@ export type GameAction = Action | AdventureAction | CaveInput;
 /** The perspective runner, which carries its own explainable AI runtime. */
 export const isCave = (s: GameState): s is CaveState => s.id === "cyclops" && "cyclops" in s;
 export const isAdventure = (s: GameState): s is AdventureState => "invulnerable" in s && !isCave(s);
-/** The contest of the twelve axes, drawn in the 3D hall. */
+/** The contest of the twelve rings, drawn in the 3D hall. */
 export const isBow = (s: GameState): s is BowState => s.id === "bow";
 export const usesAdventure = (id: TrialId) => ["lotus", "cyclops", "aeolus", "calypso"].includes(id);
 
@@ -32,8 +31,6 @@ export function createGame(
   practice: boolean,
   seed: number,
   originalCave = false,
-  /** A live round, where a pretrained model makes the rival's in-game decisions. */
-  modelDecisions = false,
   /**
    * `adapt`: the player's adaptive pressure, 0-1, from their last five rounds
    * of this trial (adaptive.ts). It moves the stage tables toward harder
@@ -45,10 +42,10 @@ export function createGame(
   // The cave is the perspective runner. Its predecessors stay reachable: the
   // original grid-stealth tactics remain playable from the briefing, and the
   // earlier lane engine is still covered by its own regression tests.
-  if (id === "cyclops" && !originalCave) return newCave(difficulty, plan, practice, seed, { modelDecisions, adapt });
+  if (id === "cyclops" && !originalCave) return newCave(difficulty, plan, practice, seed, { adapt });
   return usesAdventure(id) && !(originalCave && id === "cyclops")
     ? newAdventure(id as AdventureId, difficulty, plan, practice, seed, { ramp: true, adapt })
-    : newMythic(id as LegacyTrialId, difficulty, plan, practice, seed, { modelDecisions, adapt });
+    : newMythic(id as LegacyTrialId, difficulty, plan, practice, seed, { adapt });
 }
 
 export const tickGame = (s: GameState, delta: number): GameState =>
@@ -58,8 +55,7 @@ export function gameAction(s: GameState, action: GameAction): GameState {
   if (isCave(s)) {
     // The cave takes lateral intent, a jump, or a slide. Vertical `move`
     // actions from the shared input layer map onto jump and slide.
-    const a = action as AdventureAction | CaveInput | ChoiceAction;
-    if (a.type === "choose" || a.type === "choose-failed") return caveChoice(s, a);
+    const a = action as AdventureAction | CaveInput;
     if (a.type === "jump" || a.type === "slide") return caveAction(s, a);
     if (a.type === "move") {
       const move = a as { type: "move"; dx: number; dy?: number };
@@ -99,10 +95,10 @@ export function roundStage(s: GameState): Stage {
 }
 export const aiRuntimeOf = (s: GameState): AIRuntime | null => (isCave(s) || isBow(s) || isSong(s) || isStrait(s) ? s.ai : null);
 
-/** The menu an engine is waiting on the model to choose from, if any. */
+/** The menu an engine has opened and will play at its moment, if any. */
 export function pendingMenu(s: GameState): DecisionMenu | null {
   const pending = isBow(s) || isSong(s) || isCave(s) || isStrait(s) ? s.decision : null;
-  return pending && !pending.choice && !pending.failed ? pending.menu : null;
+  return pending ? pending.menu : null;
 }
 
 export function demonstrate(s: GameState): GameState {

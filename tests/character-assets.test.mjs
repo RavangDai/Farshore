@@ -66,7 +66,7 @@ test("every file a trial loads is in the manifest, and the downloads fit the bud
   }
   // The arcade's own characters keep their budget; the Harbor of Ithaca's townspeople
   // (loaded only by the open world, on the way into Ithaca) and The Odyssey's Prologue cast
-  // (loaded only by /odyssey) have theirs. A file a trial also loads stays on the arcade's side.
+  // (loaded only by /journey) have theirs. A file a trial also loads stays on the arcade's side.
   const byId = new Map(manifest.assets.map(a => [a.id, a]));
   const trialUrls = new Set(Object.values(MOTION_ASSETS).flat());
   const town = new Set(PEOPLE_ASSETS);

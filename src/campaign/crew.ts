@@ -31,9 +31,9 @@ export type CrewDef = {
 };
 
 export const CREW: Readonly<Record<CrewId, CrewDef>> = {
-  polites: { id: "polites", name: "Polites", epithet: "your oldest friend", model: "character.polites", startRegion: "forgotten-shore" },
-  elpenor: { id: "elpenor", name: "Elpenor", epithet: "the youngest of the crew", model: "character.elpenor", startRegion: "forgotten-shore" },
-  eurylochus: { id: "eurylochus", name: "Eurylochus", epithet: "your second in command", model: "character.eurylochus", startRegion: "forgotten-shore" },
+  polites: { id: "polites", name: "Tobin", epithet: "the young deckhand", model: "character.polites", startRegion: "forgotten-shore" },
+  elpenor: { id: "elpenor", name: "Pell", epithet: "the clumsy rigger", model: "character.elpenor", startRegion: "forgotten-shore" },
+  eurylochus: { id: "eurylochus", name: "Harrow", epithet: "your doubting first mate", model: "character.eurylochus", startRegion: "forgotten-shore" },
 };
 
 export const CREW_IDS = Object.keys(CREW) as CrewId[];

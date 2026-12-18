@@ -10,11 +10,10 @@
 // section ahead. As each section begins (and the one before it has closed and
 // been learned from) the controller scores the melodies it could sing in the
 // next one from what it has measured of the player (missed lanes, complexity,
-// the plan's lean) and lays the best out as a menu; a connected model may pick
-// from it while the current section plays. When the next section's notes must
-// be placed, a couple of beats before they come into view, its pick is used if
-// it has arrived and the controller's own top choice otherwise: play never
-// waits for the model, and no request is made per note.
+// the plan's lean) and lays the best out as a menu while the current section
+// plays. When the next section's notes must be placed, a couple of beats
+// before they come into view, the menu's top choice is placed: play never
+// waits.
 //
 // Timing: the engine owns the song clock (`clock`, ms). A key press can carry
 // the exact song time it happened at (`at`), measured by the view from the
@@ -23,7 +22,7 @@
 
 import { PROGRESSION, SIRENS, stageOfCount, tuned } from "./progression.ts";
 import type { Difficulty, OpponentPlan } from "../arcade/arcade.ts";
-import { acceptChoice, settle, type ChoiceAction, type PendingDecision } from "../arcade/decisions.ts";
+import { settle, type PendingDecision } from "../arcade/decisions.ts";
 import { newRuntime, type AIRuntime } from "../ai/types.ts";
 import { NOTE_NAMES, commitSirens, evaluateSirens, learnFromEcho, sirensMenu, sirensPolicy, type SirenNote, type SirensEvaluation, type SirensPerception } from "../ai/sirens.ts";
 import { newPlayerModel, type PlayerModel } from "../ai/player-model.ts";
@@ -57,9 +56,9 @@ type Base = {
 
 /**
  * The Sirens' mind: the composition controller's runtime and player model, the
- * melodies it scored for the coming section, and the model's pick from them.
+ * melodies it scored for the coming section, and the menu built from them.
  */
-export type SongMind = { ai: AIRuntime; model: PlayerModel; composition: SirensEvaluation | null; decision: PendingDecision | null; modelDecisions: boolean; melodyDecision: string; replyMs: number };
+export type SongMind = { ai: AIRuntime; model: PlayerModel; composition: SirensEvaluation | null; decision: PendingDecision | null; melodyDecision: string; replyMs: number };
 
 export type SongState = Base & {
   phase: "tutorial" | "song" | "finale";
@@ -137,7 +136,7 @@ function roll(s: { seed: number }) {
   return s.seed / 4294967296;
 }
 
-export function newSong(base: Base, options: { modelDecisions?: boolean }): SongState {
+export function newSong(base: Base): SongState {
   const t = rhythmTuning(base.difficulty, base.practice);
   const songStart = TUTORIAL_FIRST + TUTORIAL_GAP * 3 + 2 * t.beat + 400;
   const s: SongState = {
@@ -169,11 +168,10 @@ export function newSong(base: Base, options: { modelDecisions?: boolean }): Song
     offsets: [],
     feedback: "Press the matching key when a note reaches the golden line.",
     rivalLine: "Come closer. Sing with us.",
-    ai: newRuntime("sirens", "The Sirens", sirensPolicy(base.difficulty, base.plan.source === "ai").algorithm),
+    ai: newRuntime("sirens", "The Hollow Choir", sirensPolicy(base.difficulty, base.plan.source === "ai").algorithm),
     model: newPlayerModel(4),
     composition: null,
     decision: null,
-    modelDecisions: !!options.modelDecisions,
     melodyDecision: "",
     replyMs: 0,
   };
@@ -205,7 +203,7 @@ const view = (s: SongState, section: number): SirensPerception => ({
   combo: s.combo,
 });
 
-/** Score the melodies the Sirens could sing in `section` and open the model's menu on them. */
+/** Score the melodies the Choir could sing in `section` and open the verse's menu on them. */
 function openSectionMenu(s: SongState, section: number) {
   if (section > s.sections) return;
   const evaluation = evaluateSirens(s.ai, s.model, view(s, section), s.difficulty, s.plan.source === "ai", section, () => roll(s));
@@ -218,7 +216,7 @@ function openSectionMenu(s: SongState, section: number) {
   }
   const menu = sirensMenu(evaluation, s.model, `sirens-${section}`, s.elapsed);
   s.composition = { ...evaluation, round: section };
-  s.decision = menu ? { menu, choice: null, failed: null } : null;
+  s.decision = menu ? { menu } : null;
 }
 
 /** Lay `notes` out as a section of the chart starting at `start`. */
@@ -261,7 +259,7 @@ export function chartSection(notes: SongNote[], section: number, start: number, 
   return out.sort((a, b) => a.at - b.at);
 }
 
-/** Place the next section: the model's pick if it has arrived, the controller's own otherwise. */
+/** Place the next section: the menu's top choice, or the controller's own winner without a menu. */
 function placeNext(s: SongState) {
   const section = s.placed + 1;
   if (section > s.sections) return;
@@ -269,7 +267,6 @@ function placeNext(s: SongState) {
   const evaluation = s.composition;
   const start = sectionStart(s, section);
   const lead = Math.max(0, start - s.clock);
-  let spoken = "";
   let notes: SongNote[] = [{ lane: 0, rest: false }, { lane: 1, rest: false }, { lane: 2, rest: false }, { lane: 3, rest: false }];
   let label = "staircase";
   let decisionId = "";
@@ -290,9 +287,8 @@ function placeNext(s: SongState) {
     };
     const action = pending
       ? (() => {
-          const { option, chooser, reason, line } = settle(pending, s.modelDecisions);
-          spoken = line;
-          return commitSirens(s.ai, s.model, evaluation, view(s, section), { optionId: option.id, chooser, ...(chooser.by === "model" ? { reason, summary: line || reason } : {}) }, rhythm);
+          const { option, chooser } = settle(pending);
+          return commitSirens(s.ai, s.model, evaluation, view(s, section), { optionId: option.id, chooser }, rhythm);
         })()
       : commitSirens(s.ai, s.model, evaluation, view(s, section), undefined, rhythm);
     if (action.kind !== "hold") {
@@ -309,7 +305,6 @@ function placeNext(s: SongState) {
   s.chart.push(...placed);
   s.written[section] = { notes, label, decisionId };
   s.placed = section;
-  if (spoken) s.rivalLine = spoken;
 }
 
 // ---------------------------------------------------------------------------
@@ -322,13 +317,9 @@ function judge(s: SongState, note: ChartNote | null, lane: number, grade: SongJu
 }
 
 /** Strike a string. `at` is the song time of the press, when the view measured it. */
-export function songAction(state: SongState, action: { type: "note"; lane: number; at?: number } | ChoiceAction): SongState {
+export function songAction(state: SongState, action: { type: "note"; lane: number; at?: number }): SongState {
   if (state.done) return state;
   const s = structuredClone(state);
-  if (action.type === "choose" || action.type === "choose-failed") {
-    s.decision = acceptChoice(s.decision, action);
-    return s;
-  }
   if (action.type !== "note" || !Number.isInteger(action.lane) || action.lane < 0 || action.lane > 3) return state;
   const t = rhythmTuning(s.difficulty, s.practice);
   const at = Number.isFinite(action.at) ? Math.max(s.clock - 250, Math.min(s.clock + 120, action.at as number)) : s.clock;
@@ -422,8 +413,8 @@ export function songTick(state: SongState, delta: number): SongState {
     if (s.section >= 1) closeSection(s, s.section);
     s.section = section;
     s.round = section;
-    // The verse after next is weighed as soon as the last one closes, with everything it showed;
-    // the model has until that verse must be placed, most of a verse away.
+    // The verse after next is weighed as soon as the last one closes, with everything it showed,
+    // and placed most of a verse later.
     if (section >= 1 && s.placed < section + 1) openSectionMenu(s, section + 1);
     if (section >= 1) {
       s.phase = "song";

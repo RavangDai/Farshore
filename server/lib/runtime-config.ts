@@ -1,23 +1,18 @@
 import { deploymentMode } from "./deployment.ts";
-import { isOffline, offlineConnection } from "./offline.ts";
 
 export function runtimeConfig() {
   const env = process.env;
-  // The online edition (lib/deployment.ts) is a hosted server with no AI, even when previewed with `npm run dev`:
-  // no model connection is read from the environment, whatever it holds.
+  // A hosted edition (lib/deployment.ts) is never "local", even when previewed with `npm run dev`.
   const deployment = deploymentMode(env), hosted = deployment !== "local";
-  // No-internet mode is a server on the player's own computer, whatever its build (lib/offline.ts).
-  const offline = isOffline(env), local = !hosted && (env.NODE_ENV !== "production" || offline);
+  const local = !hosted && env.NODE_ENV !== "production";
   // FARSHORE ARCADE is for guests: no database, sign-in or mail is read, whatever the environment holds.
   const acc: Record<string, string | undefined> = deployment === "arcade" ? {} : env;
   return {
-    // The player's own database, in every mode: the no-internet modes keep AI services off this
-    // computer, but accounts and the last five rounds still use it (an unreachable one just waits).
+    // The player's own database: accounts and the last five rounds (an unreachable one just waits).
     mongoUri: acc.MONGODB_URI,
     mongoDatabase: acc.MONGODB_DATABASE || "farshore",
     authSecret: acc.BETTER_AUTH_SECRET,
     appUrl: acc.BETTER_AUTH_URL,
-    encryptionKey: acc.FARSHORE_ENCRYPTION_KEY,
     smtpHost: acc.SMTP_HOST,
     smtpPort: Number(acc.SMTP_PORT || 587),
     smtpSecure: acc.SMTP_SECURE === "true",
@@ -28,11 +23,7 @@ export function runtimeConfig() {
     googleClientSecret: acc.GOOGLE_CLIENT_SECRET,
     // `npm run dev` sends account email to Mailpit on this PC when no mail provider is set (scripts/local-inbox.mjs).
     localInbox: local || (hosted && env.NODE_ENV !== "production") ? env.FARSHORE_LOCAL_INBOX?.match(/^http:\/\/(127\.0\.0\.1|localhost):\d+$/)?.[0] : undefined,
-    localModelUrl: offline ? offlineConnection(env).url : local ? env.FARSHORE_MODEL_URL : undefined,
-    localModelName: offline ? offlineConnection(env).model : local ? env.FARSHORE_MODEL_NAME : undefined,
-    localModelKey: offline ? "" : local ? env.FARSHORE_API_KEY : undefined,
     local,
-    offline,
     deployment,
   };
 }

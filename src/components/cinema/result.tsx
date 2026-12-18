@@ -1,13 +1,14 @@
 "use client";
 import gsap from "gsap";
-import { ArrowRight, RotateCcw, Volume2 } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEventHandler, type ReactNode, type RefObject } from "react";
 import { difficultyNames, trials, type Medal, type TrialId } from "../../lib/arcade/arcade";
 import type { GameState } from "../../lib/arcade/arcade-runtime";
 import { TRIAL_COPY, TRIAL_LOOKS, chapterOf } from "../../lib/cinema/scenes";
-import { Cta, Drawer, RetryCall, Subtitle, Wordmark } from "./chrome";
+import { Cta, Drawer, Wordmark } from "./chrome";
 import { LaurelWreath } from "./icons";
 import { GlassLayers } from "../glass/liquid";
+import { GAME } from "../../lib/lore/names";
 
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
@@ -21,13 +22,8 @@ type Props = {
   next: { title: string } | null;
   finale: boolean;
   canRetry: boolean;
-  retryNote?: string;
   best: number | null;
-  recap: { speaker: string; text: string } | "pending" | null;
-  /** Why the closing recap did not come; "" when it came or was not asked for. */
-  recapError: string;
   narration?: ReactNode;
-  onRetryRecap: () => void;
   details: ReactNode;
   scoreLabel: string;
   rivalScore?: string;
@@ -36,10 +32,7 @@ type Props = {
   onBrief: () => void;
   onMap: () => void;
   onMenu: () => void;
-  /** To the Oracle of Delphi, who has just watched this round. */
-  onOracle?: () => void;
   onAssist?: MouseEventHandler<HTMLButtonElement>;
-  onHear: () => void;
 };
 
 /** Counts a figure up once (GSAP), or shows it at once in still mode. */
@@ -80,7 +73,6 @@ export function ResultScreen(p: Props) {
     }, root);
     return () => ctx.revert();
   }, [still, tone]);
-  const recap = p.recap && p.recap !== "pending" ? p.recap : null;
   return <main ref={root} className="cn-screen cn-result" data-tone={tone} style={{ "--cn-accent": TRIAL_LOOKS[id].accent } as CSSProperties}>
     <header className="cn-topbar"><Wordmark onClick={p.onMenu} />{p.corner}</header>
     <section className="cn-result-core cn-glass" data-lg="frosted">
@@ -97,22 +89,18 @@ export function ResultScreen(p: Props) {
         {p.best !== null && !practice && <div><dt>Best</dt><dd><strong>{p.best.toLocaleString()}</strong></dd></div>}
       </dl>
       <div className="cn-result-actions">
-        {!practice && won && <Cta laurels onClick={p.onContinue} sub={p.finale ? undefined : p.next?.title}>{p.finale ? "Return to Ithaca" : "Continue Voyage"}</Cta>}
-        {(!won || practice) && <Cta onClick={p.onRetry} disabled={!p.canRetry} sub={p.canRetry ? undefined : p.retryNote} icon={<RotateCcw size={18} strokeWidth={1.6} />}>{practice ? "Again" : "Retry"}</Cta>}
+        {!practice && won && <Cta laurels onClick={p.onContinue} sub={p.finale ? undefined : p.next?.title}>{p.finale ? GAME.subtitle : "Continue Voyage"}</Cta>}
+        {(!won || practice) && <Cta onClick={p.onRetry} disabled={!p.canRetry} icon={<RotateCcw size={18} strokeWidth={1.6} />}>{practice ? "Again" : "Retry"}</Cta>}
         <div className="cn-result-links">
           {won && !practice && <button type="button" onClick={p.onRetry} disabled={!p.canRetry}>Replay</button>}
           <button type="button" onClick={p.onBrief}>Briefing</button>
           <button type="button" onClick={p.onMap}>Voyage map</button>
-          {p.onOracle && <button type="button" onClick={p.onOracle}>Ask the Oracle</button>}
           <button type="button" onClick={() => setDetails(true)}>{won ? "Details" : "Insights"}<ArrowRight size={14} /></button>
-          {p.onAssist && <button type="button" onClick={p.onAssist}>Request Athena’s help</button>}
+          {p.onAssist && <button type="button" onClick={p.onAssist}>Ask the Wayglass for help</button>}
         </div>
       </div>
     </section>
-    <div className="cn-result-narration">{p.narration}
-    {p.recap === "pending" ? <Subtitle speaker="The bard" text={null} />
-      : recap ? <Subtitle speaker={recap.speaker} text={recap.text} action={<button type="button" className="cn-hear" onClick={p.onHear} aria-label="Hear it again"><Volume2 size={16} strokeWidth={1.5} /></button>} />
-      : p.recapError && <Subtitle notice speaker="Commentary" text={`The round’s closing line did not arrive. ${p.recapError}`} action={<RetryCall onClick={p.onRetryRecap} label="Ask the model for the closing line again" />} />}</div>
+    <div className="cn-result-narration">{p.narration}</div>
     <Drawer open={details} title={won ? "How the round went" : "What happened"} onClose={() => setDetails(false)} wide>{p.details}</Drawer>
   </main>;
 }

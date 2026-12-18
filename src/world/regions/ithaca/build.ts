@@ -71,7 +71,7 @@ export function buildIthaca(input: BuildInputs): IthacaBuild {
   const random = rng(input.region.terrain.seed * 13 + 5);
   const g = (x: number, z: number) => field.heightAt(x, z);
   const pack = input.libraries?.["model.ithaca-props"];
-  if (!pack) throw new Error("The Ithaca prop pack was not loaded");
+  if (!pack) throw new Error("The Saltspire prop pack was not loaded");
   // No sea cave here: the shared shading must not darken anything.
   shading.cave = { centre: [0, -100, 0], half: [1, 1, 1], yaw: 0, strength: 0 };
   const set = (name: string) => {
@@ -1019,7 +1019,7 @@ export function buildIthaca(input: BuildInputs): IthacaBuild {
     }
     // Entablature: architrave with an inscription, frieze, cornice.
     const ent = floor + colH;
-    const insc = paintedTexture("temple-inscription", scene, 1024, 128, (ctx, w, h) => carveText(ctx, w, h, ["TO ATHENA · WHO BRINGS THE WANDERER HOME"], "#ece6d9"));
+    const insc = paintedTexture("temple-inscription", scene, 1024, 128, (ctx, w, h) => carveText(ctx, w, h, ["TO THE KEEPERS · WHO BRING THE WANDERER HOME"], "#ece6d9"));
     const inscMat = plainMaterial("temple-inscription", scene, "#ffffff", 0.55);
     inscMat.albedoTexture = insc;
     owned.push(insc, inscMat);

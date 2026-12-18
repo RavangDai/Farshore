@@ -1,7 +1,6 @@
 "use client";
 import { Brain, ChevronsLeft, ChevronsRight, X } from "lucide-react";
 import { planLabel, trialFor, type OpponentPlan, type TrialId } from "../../lib/arcade/arcade";
-import type { CommentaryLine } from "../../lib/arcade/commentary";
 import type { AIDecision, DecisionOutcome } from "../../lib/ai/types";
 import { AIInsights, AILab, type InspectorFeed, type InspectorMode } from "./ai-inspector";
 import { SigilGlyph } from "../cinema/icons";
@@ -26,7 +25,6 @@ export function InsightsDrawer({
   plan,
   strategy,
   intent,
-  log,
   note,
 }: {
   id: TrialId;
@@ -36,7 +34,6 @@ export function InsightsDrawer({
   plan: OpponentPlan;
   strategy: string;
   intent: string;
-  log: CommentaryLine[];
   note: string;
 }) {
   const open = mode !== "immersive";
@@ -100,19 +97,6 @@ export function InsightsDrawer({
             </section>
           )}
           <AIInsights feed={feed} onExpand={() => onMode("lab")} />
-          {log.length > 0 && (
-            <section className="ins-log">
-              <span className="ins-label">Said in this round</span>
-              <ol>
-                {log.slice(-3).reverse().map(line => (
-                  <li key={line.id} data-speaker={line.speaker}>
-                    <b>{line.speaker === "bard" ? "Bard" : trial.character}</b>
-                    <p>{line.text}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
         </>
       )}
     </aside>
@@ -128,7 +112,7 @@ function RecentDecision({ decision: d }: { decision: AIDecision }) {
         <small>
           {d.outcome ? OUTCOME_LABEL[d.outcome] : "In play"}
           {d.confidence !== undefined && ` · forecast ${Math.round(d.confidence * 100)}%`}
-          {d.chooser ? ` · ${d.chooser.by === "model" ? "model's pick" : "game's pick"}` : ""}
+          {d.chooser ? " · game's pick" : ""}
         </small>
       </div>
     </li>

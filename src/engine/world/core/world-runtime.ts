@@ -964,7 +964,7 @@ export class WorldRuntime {
     if (completed) {
       this.build?.onProgress?.(true);
       this.audio?.cue("complete");
-      this.store.toast("complete", `${now.title}: complete`, this.region.id === "forgotten-shore" ? "The shore has told you everything it remembers. A boat waits on the beach." : "Ithaca knows your name now.", 8000);
+      this.store.toast("complete", `${now.title}: complete`, this.region.id === "forgotten-shore" ? "The shore has told you everything it remembers. A boat waits on the beach." : "Saltspire knows your name now.", 8000);
     }
     this.requestSave();
   }
@@ -1112,7 +1112,7 @@ export class WorldRuntime {
     this.input?.setContext("film");
     this.input?.releaseLock();
     this.audio?.cue("open", 0.6);
-    const names: Record<string, string> = { ithaca: "The Harbor of Ithaca", "forgotten-shore": "The Forgotten Shore" };
+    const names: Record<string, string> = { ithaca: "Saltspire, the Last Harbor", "forgotten-shore": "The Forgotten Shore" };
     this.store.set({ prompt: null, travel: { from: this.region.id, to: region, toName: names[region] ?? region, line: region === "ithaca" ? "A fishing boat, a fair wind, and the smoke of a town on the horizon." : "Back across the water to the shore that found you." } });
     this.leaving = false;
     await this.saveAndWait();

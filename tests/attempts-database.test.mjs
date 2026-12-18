@@ -86,7 +86,9 @@ test("the API saves and returns rounds, refuses what the game would not record, 
   assert.equal((await api(foreign)).status, 403);
   // Over budget, nothing is read or written.
   assert.equal((await createAttemptsApi(repo("user:charlie", false), "account")(new Request(origin + "/api/attempts"))).status, 429);
-  const budget = Array.from({ length: 4 }, () => consumeLimit(db, "attempts:test", 3));
+  // A fixed clock: the buckets are wall-clock minutes, and a burst across a boundary would split.
+  const now = Date.now();
+  const budget = Array.from({ length: 4 }, () => consumeLimit(db, "attempts:test", 3, 60, now));
   assert.deepEqual(await Promise.all(budget).then(r => r.filter(Boolean).length), 3);
   // DELETE forgets one trial.
   assert.equal((await api(post({ trial: "bow" }, "DELETE"))).status, 200);

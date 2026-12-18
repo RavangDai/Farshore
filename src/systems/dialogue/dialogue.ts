@@ -32,7 +32,7 @@ export type DialogueAction =
   | { do: "map" }
   | { do: "controls" }
   | { do: "training"; challenge: string }
-  | { do: "arcade"; view: "trials" | "oracle" };
+  | { do: "arcade"; view: "trials" };
 
 export type Line = { text: string; when?: Condition };
 

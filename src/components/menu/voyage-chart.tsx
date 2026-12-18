@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { clearedCount, trials, unlocked, type ArcadeSave, type TrialId } from "../../lib/arcade/arcade";
 import { FARSHORE_ATLAS } from "../farshore-art";
 import { shortNames } from "./trial-panel";
+import { WORLD } from "../../lib/lore/names";
 
 /**
  * The voyage chart.
@@ -280,7 +281,7 @@ export function VoyageChart({ save, selected, still, onSelect, onOpen, onHover }
 
   return (
     <div className={`fs-chart-frame${still ? " fs-chart-still" : ""}`}>
-      <svg className="fs-chart" viewBox="0 0 1000 620" role="group" aria-label="The voyage from Troy to Ithaca">
+      <svg className="fs-chart" viewBox="0 0 1000 620" role="group" aria-label={`The voyage across ${WORLD.sea}`}>
         <ChartDefs />
         <ChartSea />
 

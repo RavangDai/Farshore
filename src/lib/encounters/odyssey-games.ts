@@ -1,12 +1,13 @@
 import { validPlan, type AttemptSummary, type Difficulty, type OpponentPlan } from "../arcade/arcade.ts";
 import { AEOLUS, CALYPSO, LOTUS, LOTUS_TRAINED, PROGRESSION, stageOfCount, stageOfShare, tuned, type Stage } from "./progression.ts";
 import { FIELD_H, HULL, LOOK_COUNT, PASS_X, REACH, SHIP_X, SPAWN_X, channelAtShip, struck } from "./aeolus-course.ts";
+import { HERO } from "../lore/names.ts";
 
 export type AdventureId = "lotus" | "cyclops" | "aeolus" | "calypso";
 export type Point = { x: number; y: number };
 /**
  * A Lotus-Eaters garden: its walls and where everything starts. The classic
- * garden is the original encounter; the race and the trained rival also use
+ * garden is the original encounter; the race and the hunt also use
  * generated gardens (see lotus-layouts.ts), which follow the same rules.
  */
 export type LotusLayout = {
@@ -91,7 +92,7 @@ export const LOTUS_MAZE = [
 export const LOTUS_SHIP = { x: 1, y: 9 };
 export const LOTUS_CLASSIC: LotusLayout = {
   id: "classic",
-  name: "The lotus garden",
+  name: "The Hushbloom Garden",
   maze: LOTUS_MAZE,
   ship: LOTUS_SHIP,
   sailors: [{ x: 1, y: 1 }, { x: 13, y: 1 }, { x: 13, y: 9 }],
@@ -128,7 +129,7 @@ export function newAdventure(id: AdventureId, difficulty: Difficulty, plan: Oppo
   if (id === "lotus") {
     const layout = options.layout ?? LOTUS_CLASSIC, copy = (points: Point[]) => points.map(p => ({ ...p }));
     const where = layout.ship.x < layout.maze[0].length / 2 ? (layout.ship.y > layout.maze.length / 2 ? "bottom left" : "top left") : layout.ship.y > layout.maze.length / 2 ? "bottom right" : "top right";
-    const s: LotusState = { ...b, id, layout, relics: copy(layout.relics), relicsFound: 0, duration: practice ? 60000 : [180000, 150000, 120000][tier(b)], player: { ...layout.ship }, previous: { ...layout.ship }, sailors: copy(layout.sailors), carrying: false, rescued: 0, guardians: copy(layout.guardians), guardClock: 0, moveClock: 0, protection: 0, pickups: copy(layout.pickups), patrol: 0, feedback: `Find a sailor, then return to the ship at the ${where}.`, rivalLine: "Patrol · the guardians keep watch over the lotus garden." };
+    const s: LotusState = { ...b, id, layout, relics: copy(layout.relics), relicsFound: 0, duration: practice ? 60000 : [180000, 150000, 120000][tier(b)], player: { ...layout.ship }, previous: { ...layout.ship }, sailors: copy(layout.sailors), carrying: false, rescued: 0, guardians: copy(layout.guardians), guardClock: 0, moveClock: 0, protection: 0, pickups: copy(layout.pickups), patrol: 0, feedback: `Find a sailor, then return to the ship at the ${where}.`, rivalLine: "Patrol · the guardians keep watch over the Hushbloom Garden." };
     if (b.ramp) {
       // The campaign garden: the seed staggers the patrols so no two rounds play alike.
       s.patrol = (seed % 5) * 9;
@@ -139,7 +140,7 @@ export function newAdventure(id: AdventureId, difficulty: Difficulty, plan: Oppo
     }
     return s;
   }
-  if (id === "cyclops") return { ...b, id, coins: 0, precision: 0, lane: 1, history: [1], jump: 0, slide: 0, gap: 70, obstacles: [], spawn: 1700, wave: 0, feedback: "Watch the horizon. Change lanes, jump crates, and slide under beams.", rivalLine: "Polyphemus is closing in. Every attack is warned before it reaches you." };
+  if (id === "cyclops") return { ...b, id, coins: 0, precision: 0, lane: 1, history: [1], jump: 0, slide: 0, gap: 70, obstacles: [], spawn: 1700, wave: 0, feedback: "Watch the horizon. Change lanes, jump crates, and slide under beams.", rivalLine: "Gorrath is closing in. Every attack is warned before it reaches you." };
   if (id === "aeolus") return newWind(b);
   return { ...b, id: "calypso", duration: practice ? 60000 : 150000, x: 3.5, row: 0, progress: 0, rows: newRows(b), moveClock: 0, crossing: 1, stormClock: 5000, lightning: null, wood: 0, gatheredRows: [], feedback: "Hop onto a timber. Cross seven currents, then rest on the far shore.", rivalLine: "The current carries every timber. Choose your landing before you jump." };
 }
@@ -161,7 +162,7 @@ export function lotusCheckInPlace(s: LotusState) {
   if (!s.ramp) collectMoly(s);
   if (s.carrying && same(s.player, s.layout.ship)) {
     s.carrying = false; s.rescued++; reward(s, 500); s.feedback = `${s.rescued} of ${s.practice ? 1 : 3} sailors safe aboard.`;
-    if (s.rescued >= (s.practice ? 1 : 3)) end(s, true, "Your companions remember Ithaca. The ship leaves the lotus shore.");
+    if (s.rescued >= (s.practice ? 1 : 3)) end(s, true, "Your companions wake from the dreambloom. The ship leaves the garden shore.");
     else if (s.ramp && !s.practice && s.rescued <= 2) s.feedback += ` ${PROGRESSION.lotus.announce[s.rescued - 1]}`;
   }
   if (!s.ramp) lotusCatch(s);
@@ -174,7 +175,7 @@ function collectMoly(s: LotusState) {
   s.pickups.splice(pickup, 1);
   s.protection = ward;
   s.score += 75;
-  s.feedback = `Moly protects you for ${Number((ward / 1000).toFixed(1))} seconds. Slip past the wardens!`;
+  s.feedback = `Wakeroot protects you for ${Number((ward / 1000).toFixed(1))} seconds. Slip past the wardens!`;
 }
 
 function lotusCatch(s: LotusState): boolean {
@@ -212,7 +213,7 @@ export function lotusTickInPlace(s: LotusState, dt: number, held?: ReadonlySet<n
   if (s.done) return;
   if (s.ramp && !held?.size) { lotusCampaignTick(s, dt); return; }
   const t = tier(s), maze = s.layout.maze;
-  // The garden the PPO rival was trained in: fixed pace and range, never ramped.
+  // The exhibition garden: fixed pace and range, never ramped.
   const step = LOTUS_TRAINED.guardStepMs[t];
   const range = LOTUS_TRAINED.chaseRange[t];
   s.elapsed += dt; s.invulnerable = Math.max(0, s.invulnerable - dt);
@@ -457,7 +458,7 @@ export function adventureAction(state: AdventureState, action: AdventureAction):
     else if (s.row === 8) {
       reward(s, 600); s.progress++; s.feedback = "A safe shore! Catch your breath before the next crossing.";
       if (s.wood >= 3 && s.hits > 0) { s.wood -= 3; s.hits--; s.feedback = "Three driftwood pieces repair the raft. One life restored at the safe shore."; }
-      if (s.progress >= (s.practice ? 1 : 5)) end(s, true, "The storm breaks. Odysseus reaches the shore of Scheria.");
+      if (s.progress >= (s.practice ? 1 : 5)) end(s, true, `The storm breaks. ${HERO.first} reaches the far shore.`);
       else {
         const before = adventureStage(s);
         s.crossing++; s.row = 0; s.rows = newRows(s, adventureStage(s)); s.gatheredRows = []; s.invulnerable = 0; s.lightning = null;
@@ -485,14 +486,14 @@ export function tickAdventure(state: AdventureState, delta: number): AdventureSt
       const kind = (["rock", "crate", "beam", "gap", "sheep"] as const)[s.wave % 5];
       s.obstacles.push({ lane, kind, remaining: 3100, warning: 3100 }); s.wave++; s.spawn = [2400, 2100, 1800][t];
       if (s.wave % 2 === 0) s.obstacles.push({ lane: (lane + 1) % 3, kind: "coin", remaining: 3100, warning: 3100 });
-      s.rivalLine = kind === "sheep" ? "A sheep leads the way. Catch it to recover one life." : `${adaptive ? t === 2 ? "Prediction" : "Lane pursuit" : "Pattern patrol"} · ${kind} in lane ${lane + 1}. The attack is now locked.`;
+      s.rivalLine = kind === "sheep" ? "A mossgoat leads the way. Catch it to recover one life." : `${adaptive ? t === 2 ? "Prediction" : "Lane pursuit" : "Pattern patrol"} · ${kind} in lane ${lane + 1}. The attack is now locked.`;
       s.debug = { algorithm: t === 2 ? "Lane history prediction" : adaptive ? "Current-lane targeting" : "Patrol sequence", state: "Attack locked", target: `Lane ${lane + 1}`, prediction: `Lane ${likely + 1}`, confidence: s.history.filter(n => n === likely).length / s.history.length, pathLength: 0, decision: `${kind}; two lanes remain clear; 3100 ms warning` };
     }
     for (const obstacle of s.obstacles) {
       obstacle.remaining -= dt;
       if (obstacle.remaining > 0) continue;
       if (obstacle.kind === "coin") { if (s.lane === obstacle.lane) { s.coins++; reward(s, 50); s.feedback = "Laurel coin collected. +50 points. Watch the next warning."; } }
-      else if (obstacle.kind === "sheep") { if (s.lane === obstacle.lane) { s.hits = Math.max(0, s.hits - 1); s.gap = Math.min(100, s.gap + 12); reward(s, 75); s.feedback = "The sheep finds a safe path. One life restored."; } }
+      else if (obstacle.kind === "sheep") { if (s.lane === obstacle.lane) { s.hits = Math.max(0, s.hits - 1); s.gap = Math.min(100, s.gap + 12); reward(s, 75); s.feedback = "The mossgoat finds a safe path. One life restored."; } }
       else {
         const safe = s.lane !== obstacle.lane || (obstacle.kind === "crate" || obstacle.kind === "gap") && s.jump > 0 || obstacle.kind === "beam" && s.slide > 0;
         if (safe) { const precise = s.lane === obstacle.lane; reward(s, precise ? 200 : 100); if (precise) { s.precision++; s.feedback = "Precision escape! +200 points for a timed jump or slide."; } }
@@ -500,7 +501,7 @@ export function tickAdventure(state: AdventureState, delta: number): AdventureSt
       }
     }
     s.obstacles = s.obstacles.filter(o => o.remaining > 0);
-    if (s.gap <= 0) end(s, false, "Polyphemus catches up. Dodge early to keep your lead.");
+    if (s.gap <= 0) end(s, false, "Gorrath catches up. Dodge early to keep your lead.");
   } else {
     s.moveClock = Math.max(0, s.moveClock - dt);
     s.rows.forEach(r => { r.offset += r.speed * dt / 1000; });
@@ -587,7 +588,7 @@ function newWind(b: Base): WindState {
     ...b, id: "aeolus", perfectPasses: 0, y: 200, vy: 0, gates: [], spawn: 0, wave: 0, blessings: 0, gust: 0, gustClock: 0, liftHistory: [], lastCenter: 200,
     steer: 0, sail: false, distance: 0, course: 1, nextGateAt: 0, gatesTotal: 0, gatesPassed: 0, speed: 0, boost: 0, winds: [], crossClock: 0, mood: "watch", moodAt: 0, windCount: 0,
     feedback: "Steer with Up and Down. Hold Space for full sail. Sail between the golden buoys.",
-    rivalLine: "Aeolus watches from his cloud. The breeze is gentle, for now.",
+    rivalLine: "Saevra circles overhead. The breeze is gentle, for now.",
   };
   // The harbour lies where the table's pace, stage by stage, arrives in `duration`: each stage is a third of the way.
   const pace = [1, 2, 3].map(st => tuned(AEOLUS.speed, b.difficulty, (b.ramp && !b.practice ? st : 1) as Stage, b.adapt));
@@ -652,7 +653,7 @@ function sendCrosswind(s: WindState, stage: Stage): boolean {
   const push = Math.min(400, tuned(AEOLUS.crossPush, s.difficulty, stage, s.adapt) * (pincer ? 1.1 : 1));
   s.windCount++;
   s.winds.push({ x, len: CROSS_LEN, dir, push, warn: WIND_WARN_MS, id: s.windCount });
-  s.rivalLine = `Aeolus draws breath · a crosswind will shove you ${dir < 0 ? "north" : "south"}${pincer && after ? " just before the next gate" : ""}.`;
+  s.rivalLine = `Saevra draws breath · a crosswind will shove you ${dir < 0 ? "north" : "south"}${pincer && after ? " just before the next gate" : ""}.`;
   s.debug = { algorithm: t === 0 ? "Telegraphed crosswinds" : t === 1 ? "Variable wind field" : "Adaptive counter-gust + predicted crosswinds", state: "Inhale", target: `Shove ${dir < 0 ? "north" : "south"} at ${Math.round(x - SHIP_X)} ahead`, prediction: after ? `Next gate centre ${Math.round(after.center)}` : "No gate ahead", confidence: t === 2 || ai ? 0.8 : 0.4, pathLength: 0, decision: `${how}; force ${Math.round(push)}; warned ${WIND_WARN_MS} ms` };
   return true;
 }
@@ -751,9 +752,9 @@ function windTick(s: WindState, dt: number) {
   const mood: AeolusMood = s.winds.some(w => w.warn > 0) ? "inhale" : s.winds.some(w => w.x < SHIP_X + 700 && w.x + w.len > SHIP_X - HULL) ? "blow" : "watch";
   if (mood !== s.mood) {
     s.mood = mood; s.moodAt = s.elapsed;
-    if (mood === "blow") { const w = s.winds.find(q => q.warn <= 0 && q.x + q.len > SHIP_X - HULL); if (w) s.rivalLine = `Aeolus blows · the crosswind shoves ${w.dir < 0 ? "north" : "south"}. Reef and steer against it.`; }
-    if (mood === "watch") s.rivalLine = "Aeolus watches from his cloud, choosing his next wind.";
+    if (mood === "blow") { const w = s.winds.find(q => q.warn <= 0 && q.x + q.len > SHIP_X - HULL); if (w) s.rivalLine = `Saevra blows · the crosswind shoves ${w.dir < 0 ? "north" : "south"}. Reef and steer against it.`; }
+    if (mood === "watch") s.rivalLine = "Saevra circles overhead, choosing her next wind.";
   }
 
-  if (!s.done && s.distance >= s.course) end(s, true, "Safe harbour! Aeolus's winds fall behind you.");
+  if (!s.done && s.distance >= s.course) end(s, true, "Safe harbour! Saevra's winds fall behind you.");
 }

@@ -1,6 +1,6 @@
 // Development and the browser checks: reach a stage of the Prologue the way a
 // player does, by feeding the CampaignDirector the events play produces, in
-// order (the same rules, no shortcut through them). Used by /odyssey?stage=
+// order (the same rules, no shortcut through them). Used by /journey?stage=
 // in development only; such a run is never saved.
 
 import type { CampaignDirector } from "../director.ts";

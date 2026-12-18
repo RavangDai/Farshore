@@ -142,7 +142,7 @@ export function evaluateScylla(model: PlayerModel, view: ScyllaView, difficulty:
         lanes: describeWeights(weights),
         order: s.order === "ladder" ? "high, middle, low, middle, in turn" : s.order === "alternate" ? "alternating between the two outer lanes" : "the lane furthest behind its share next",
         combinations: s.comboEvery ? `${s.comboSize} strikes together, every ${s.comboEvery === 1 ? "attack" : `${s.comboEvery === 2 ? "second" : "third"} attack`}` : "single strikes",
-        undertow: s.surge ? "Charybdis surges while a strike is warned" : "Charybdis pulls steadily",
+        undertow: s.surge ? "The Gullet surges while a strike is warned" : "The Gullet pulls steadily",
         forecast: totalJudged ? `about ${pct(forecast)} of strikes land, from ${totalJudged} judged` : "no strikes judged yet",
         ...extra,
       },
@@ -211,7 +211,7 @@ export function evaluateScylla(model: PlayerModel, view: ScyllaView, difficulty:
     if (phase >= 2 || planId === "undertow") {
       const still = rowWarned !== null ? 1 - rowWarned : 0.5;
       proposals.push(make(
-        { id: "surge", label: "Charybdis surges with every warning", weights: even, order: "deficit", comboEvery: phase >= 3 ? 2 : 0, comboSize, surge: true },
+        { id: "surge", label: "The Gullet surges with every warning", weights: even, order: "deficit", comboEvery: phase >= 3 ? 2 : 0, comboSize, surge: true },
         30 + 30 * still,
         { evidence: rowWarned !== null ? `you row through ${pct(rowWarned)} of a warning` : "rowing during warnings not measured yet" },
         tier === 0 && phase === 1 ? "no surges in the first phase on Easy" : undefined,
@@ -240,7 +240,7 @@ export function scyllaMenu(evaluation: ScyllaEvaluation, id: string, at: number)
   if (open.length < 1) return null;
   return openMenu(
     id,
-    `Scylla's plan for phase ${evaluation.phase}`,
+    `Vhorrak's plan for phase ${evaluation.phase}`,
     { phase: evaluation.phase, ...Object.fromEntries(evaluation.observations.map(o => [o.label.toLowerCase(), o.value])) },
     open.map(p => ({ id: p.id, label: p.label, features: p.features, score: p.score })),
     at,
@@ -252,14 +252,14 @@ export function proposalOf(evaluation: ScyllaEvaluation | null, id: string) {
 }
 
 /**
- * Commit the plan for a phase: the pick (the model's, or the game's own top
- * option) is recorded with every candidate and the evidence behind it.
+ * Commit the plan for a phase: the pick (the menu's top option) is recorded
+ * with every candidate and the evidence behind it.
  */
 export function commitScylla(
   ai: AIRuntime,
   evaluation: ScyllaEvaluation,
   at: number,
-  pick?: { optionId: string; chooser: Chooser; reason?: string; summary?: string },
+  pick?: { optionId: string; chooser: Chooser },
 ): ScyllaStrategy & { decisionId: string } {
   const open = evaluation.proposals.filter(p => !p.withheld);
   const best = open.reduce((a, b) => (b.score > a.score ? b : a), open[0]);
@@ -274,8 +274,8 @@ export function commitScylla(
     candidates: evaluation.candidates.map(c => ({ ...c })),
     selectedAction: `Phase ${evaluation.phase}: ${chosen.label}`,
     selectedCandidate: `plan:${chosen.id}`,
-    reason: pick?.reason ? `${pick.reason} ${account}` : account,
-    summary: pick?.summary ?? `${chosen.label}${evidence}`,
+    reason: account,
+    summary: `${chosen.label}${evidence}`,
     ...(pick ? { chooser: pick.chooser } : {}),
   });
   logEvent(ai, at, "telegraph", `Phase ${evaluation.phase} plan: ${chosen.label}`, decision.id);

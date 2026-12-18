@@ -12,7 +12,7 @@ import { hunterDistances, huntDemoDone, huntDemoStep, raceDemoDone, raceDemoStep
 import { EXHIBITION_CONTROLS } from "../src/lib/arcade/how-to.ts";
 import { EXHIBITION_TUTORIAL, TUTORIAL, VERB, shownControls, teaches, shotFor } from "../src/lib/arcade/tutorial.ts";
 
-// The trained policy runs in the browser; here the A* rescuer stands in for it, as in lotus-race.test.mjs.
+// The rival is the guardian-aware route search; here the plain A* rescuer stands in for it, as in lotus-race.test.mjs.
 const plan = standardPlan("lotus");
 const gardens = [LOTUS_CLASSIC, LOTUS_SHOWCASE, generateLotusLayout(11), generateLotusLayout(402), generateLotusLayout(9177)];
 

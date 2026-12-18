@@ -534,19 +534,8 @@ export const sounds = {
       return layer(sr, 2, [bronze, 0.8], [burst(sr, r, 1.2, { type: "highpass", freq: 4500, q: 0.7, attack: 0.002, decay: 0.7 }), 0.12], [thud(sr, r, 0.5, 230, 0.3, 0.7), 0.7]);
     },
   },
-  /** The Oracle speaks or wakes: a whisper of breath and a shimmer of high glass, rising. */
-  "celestial-whisper": {
-    seconds: 1.8, variants: 2, gain: 0.157,
-    render: (sr, r) => {
-      const n = length(1.8, sr), shape = env(n, sr, 0.55, 1.2, 0.1);
-      const breath = mul(mix(filtered(white(n, r), "bandpass", t => 900 + 600 * Math.min(1, t / 0.8), 4, sr), filtered(white(n, r), "bandpass", t => 2300 + 500 * Math.min(1, t / 0.8), 5, sr), 0.7), shape);
-      const shimmer = new Float32Array(n);
-      [2349, 2794, 3520, 4699].forEach((hzv, i) => mix(shimmer, mul(tone(n, sr, t => hzv * (1 + 0.004 * Math.sin(2 * Math.PI * (3 + i) * t))), env(n, sr, 0.4 + i * 0.1, 1.3)), 0.25 / (i + 1)));
-      return layer(sr, 1.8, [breath, 1], [shimmer, 0.35]);
-    },
-  },
 
-  // --- Trial design: Polyphemus, the lotus, the gods ------------------------
+  // --- Trial design: Gorrath, the dreambloom, the Sleeper -------------------
   /** The Cyclops breathing in the dark: a slow, rough inhale and a growling exhale from a vast chest. */
   "giant-breath": {
     seconds: 3.8, variants: 3, gain: 0.8, rate: 24000,
@@ -602,7 +591,7 @@ export const sounds = {
       return layer(sr, 0.7, [beat(72, 44, 0.16), 1], [beat(88, 54, 0.12), 0.62, 0.27]);
     },
   },
-  /** Divine Wrath: the air draws in, then a blow from somewhere vast, with bronze ringing under it. */
+  /** The Sleeper's Wrath: the air draws in, then a blow from somewhere vast, with bronze ringing under it. */
   "divine-impact": {
     seconds: 4.2, variants: 2, gain: 0.505, rate: 24000,
     render: (sr, r) => {

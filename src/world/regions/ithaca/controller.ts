@@ -243,11 +243,6 @@ export class IthacaController implements RegionController {
     this.people.gesture(def.id, view.gesture === "yes" ? "yes" : view.gesture === "call" ? "call" : "talk");
   }
 
-  /** How a person's lines sound with the optional browser voice. */
-  voiceOf(id: string) {
-    return this.defs.get(id)?.voice;
-  }
-
   /** The player chose a reply (click, number key). */
   choose(replyId: string) {
     const talk = this.talk;
@@ -353,8 +348,8 @@ export class IthacaController implements RegionController {
     }
   }
 
-  private async leaveForArcade(view: "trials" | "oracle") {
-    this.rt.store.toast("notice", view === "oracle" ? "To Delphi" : "To the trials", "Saving your journey first.");
+  private async leaveForArcade(view: "trials") {
+    this.rt.store.toast("notice", "To the trials", "Saving your journey first.");
     await this.rt.saveAndWait();
     await this.rt.session.flush();
     window.location.assign(`/?screen=${view}`);

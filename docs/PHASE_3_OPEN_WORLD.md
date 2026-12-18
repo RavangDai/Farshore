@@ -1,5 +1,7 @@
 # Farshore 2.0 Phase 3: the open world
 
+> **Development record.** Written before 2026-12-17, when the game became *FARSHORE: Beyond the Veil* and every AI model was removed. Old names (Ithaca, Odysseus, the Oracle) and model features below are historical; the code now uses the names in `src/lib/lore/names.ts`.
+
 Phase 3 adds an open-world mode with one island, **The Forgotten Shore**. It runs on
 Babylon.js at `/open-world`; the Main Menu's **Open World** entry goes there. The
 eight trials and their engines are unchanged. The checkpoint before this work is

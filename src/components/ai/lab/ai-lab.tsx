@@ -6,10 +6,10 @@
  * every decision the rival made, the scores it gave each option, what
  * happened, and where you spent the run. Your last 5: every trial's five
  * most recent rounds (kept in MongoDB) and the adaptive pressure they set for
- * the next round. Models & metrics: the models the
- * game uses, their connection and measured speed, and charts drawn from
- * recorded rounds. Nothing on either page is estimated or invented: where
- * nothing has been measured yet, it says so.
+ * the next round. Metrics: charts drawn from recorded rounds, and how every
+ * rival decides. Every rival plays by the game's own rules; no AI model is
+ * used. Nothing on any page is estimated or invented: where nothing has been
+ * measured yet, it says so.
  */
 import { ArrowLeft, ChevronLeft, ChevronRight, Crosshair, FlaskConical, History, ListOrdered, Play, Shield, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -20,11 +20,12 @@ import { DIFFICULTIES, type LabSettings } from "../../../lib/ai/lab";
 import type { LabStore } from "../../../lib/ai/lab-store";
 import type { RunTrace } from "../../../lib/ai/lab-trace";
 import { envSrc } from "../../../lib/cinema/art";
-import type { OracleMemory } from "../../../lib/delphi/memory";
+import type { RoundMemory } from "../../../lib/telemetry/memory";
+import { TRIAL_LORE, GAME } from "../../../lib/lore/names";
 import { TrialArtwork } from "../../farshore-art";
 import { InfoTip, Segmented, Switch } from "../../glass/glass";
 import { HBars, Heatmap, Timeline, outcomeTone } from "./charts";
-import { LabMetrics, type ModelInfo } from "./lab-metrics";
+import { LabMetrics } from "./lab-metrics";
 import { LabDifficulty } from "./lab-difficulty";
 import { LabHistory } from "./lab-history";
 import type { AttemptStore } from "../../../lib/arcade/attempt-store";
@@ -32,7 +33,7 @@ import { GlassButton, GlassLayers } from "../../glass/liquid";
 
 export type LabTab = "live" | "curve" | "history" | "models";
 
-const SHORT: Record<TrialId, string> = { lotus: "Lotus-Eaters", cyclops: "Cyclops' Cave", aeolus: "Aeolus", circe: "Circe", sirens: "Sirens", scylla: "Scylla", calypso: "Calypso", bow: "Ithaca" };
+const SHORT = Object.fromEntries(Object.entries(TRIAL_LORE).map(([id, lore]) => [id, lore.short])) as Record<TrialId, string>;
 const OUTCOME_WORDS: Record<string, string> = { hit: "Landed", dodged: "Dodged", blocked: "Blocked", correct: "Forecast right", wrong: "Forecast wrong", expired: "Expired", scored: "Scored" };
 const secs = (ms: number) => `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
 const clock = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -83,7 +84,7 @@ function DecisionInspector({ trace, index, onIndex, trial, rival, algo, difficul
     <div className="lab-tags">
       {d.outcome ? <span className="lab-tag" data-tone={outcomeTone(d.outcome)}><i />{OUTCOME_WORDS[d.outcome] ?? d.outcome}{d.outcomeNote ? `: ${d.outcomeNote}` : ""}</span> : <span className="lab-tag" data-tone="pending"><i />No outcome recorded</span>}
       {typeof d.confidence === "number" && <span className="lab-tag" data-tone="ai"><i />Forecast {Math.round(d.confidence * 100)}%</span>}
-      {d.chooser && <span className="lab-tag">{d.chooser === "game" ? "Game’s rules chose" : "Model chose"}</span>}
+      {d.chooser && <span className="lab-tag">Game’s rules chose</span>}
     </div>
     <h4>Options it scored{withheld ? <small> · {withheld} withheld as unfair</small> : null}</h4>
     <HBars label="Candidate scores" rows={d.candidates.map((c, i) => ({ id: `${i}-${c.action}`, label: nice(c.action), value: c.score, chosen: c.chosen, muted: unfair(c), note: c.note }))} format={v => v.toFixed(1)} />
@@ -153,50 +154,42 @@ function LiveDemo({ settings, onSettings, store, locked, onLaunch, onClear }: { 
   </div>;
 }
 
-export function AILab({ tab, onTab, settings, onSettings, store, memory, attempts, difficulty, model, modelFree, hosted = false, locked, onLaunch, onClear, onMeasure, corner, headingRef, onBack }: {
+export function AILab({ tab, onTab, settings, onSettings, store, memory, attempts, difficulty, locked, onLaunch, onClear, corner, headingRef, onBack }: {
   tab: LabTab;
   onTab: (t: LabTab) => void;
   settings: LabSettings;
   onSettings: (s: LabSettings) => void;
   store: LabStore;
-  memory: OracleMemory;
+  memory: RoundMemory;
   /** The player's last five rounds of every trial. */
   attempts: AttemptStore;
   /** The player's chosen difficulty: the pressure shown first. */
   difficulty: Difficulty;
-  model: ModelInfo;
-  modelFree: boolean;
-  /** The online edition: no language model, so no model status and no model card; the game's own AI is all here. */
-  hosted?: boolean;
   locked?: string;
   onLaunch: (d: Difficulty) => void;
   onClear: (trial: TrialId) => void;
-  onMeasure: () => Promise<string | null>;
   corner: ReactNode;
   headingRef: RefObject<HTMLElement | null>;
   onBack: () => void;
 }) {
   const [historyDifficulty, setHistoryDifficulty] = useState<Difficulty>(difficulty);
-  const tone = modelFree ? "warn" : model.status === "online" ? "ok" : model.status === "checking" ? "ai" : "err";
-  const word = modelFree ? "Playing without AI" : model.status === "online" ? "Model online" : model.status === "checking" ? "Checking the model" : "Model offline";
   return <main className="cn-screen lab-screen">
     <header className="cn-topbar lab-top">
-      <button type="button" className="cn-wordmark" onClick={onBack} aria-label="Back"><ArrowLeft size={20} strokeWidth={1.4} /><i aria-hidden="true" /><span>Farshore</span></button>
+      <button type="button" className="cn-wordmark" onClick={onBack} aria-label="Back"><ArrowLeft size={20} strokeWidth={1.4} /><i aria-hidden="true" /><span>{GAME.name}</span></button>
       {corner}
     </header>
     <div className="lab-title">
       <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1}><FlaskConical size={26} strokeWidth={1.3} aria-hidden="true" />AI Lab</h1>
-      {!hosted && <span className="lab-status" data-tone={tone}><i className="gl-dot" aria-hidden="true" />{word}{model.status === "online" && model.commentary ? <small>{model.commentary}</small> : null}</span>}
-      <Segmented label="AI Lab sections" value={tab} onChange={onTab} options={[{ id: "live", label: <><Sparkles size={15} strokeWidth={1.6} />Live demo</> }, { id: "curve", label: <><TrendingUp size={15} strokeWidth={1.6} />Difficulty</> }, { id: "history", label: <><ListOrdered size={15} strokeWidth={1.6} />Your last 5</> }, { id: "models", label: <><Shield size={15} strokeWidth={1.6} />Models & metrics</> }]} className="lab-tabs" />
+      <Segmented label="AI Lab sections" value={tab} onChange={onTab} options={[{ id: "live", label: <><Sparkles size={15} strokeWidth={1.6} />Live demo</> }, { id: "curve", label: <><TrendingUp size={15} strokeWidth={1.6} />Difficulty</> }, { id: "history", label: <><ListOrdered size={15} strokeWidth={1.6} />Your last 5</> }, { id: "models", label: <><Shield size={15} strokeWidth={1.6} />Metrics</> }]} className="lab-tabs" />
     </div>
-    <section className="gl lab-panel" data-glass="readable" data-lg="readable" aria-label={tab === "live" ? "Live demonstration" : tab === "curve" ? "Difficulty by stage" : tab === "history" ? "Your last five rounds" : "Models and metrics"}>
+    <section className="gl lab-panel" data-glass="readable" data-lg="readable" aria-label={tab === "live" ? "Live demonstration" : tab === "curve" ? "Difficulty by stage" : tab === "history" ? "Your last five rounds" : "Metrics"}>
       {/* READABLE glass: charts and recorded data sit on the calmest field. */}
       <GlassLayers preset="readable" />
       {tab === "live"
         ? <LiveDemo settings={settings} onSettings={onSettings} store={store} locked={locked} onLaunch={onLaunch} onClear={onClear} />
         : tab === "curve" ? <LabDifficulty trial={settings.trial} onTrial={t => onSettings({ ...settings, trial: t })} memory={memory} />
         : tab === "history" ? <LabHistory trial={settings.trial} onTrial={t => onSettings({ ...settings, trial: t })} attempts={attempts} difficulty={historyDifficulty} onDifficulty={setHistoryDifficulty} />
-        : <LabMetrics trial={settings.trial} onTrial={t => onSettings({ ...settings, trial: t })} store={store} memory={memory} model={model} modelFree={modelFree} hosted={hosted} onMeasure={onMeasure} />}
+        : <LabMetrics trial={settings.trial} onTrial={t => onSettings({ ...settings, trial: t })} store={store} memory={memory} />}
     </section>
   </main>;
 }

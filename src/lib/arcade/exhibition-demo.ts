@@ -1,6 +1,6 @@
 // The demonstrations behind the Rescue Race's and the Lotus Hunt's narrated
 // "How to play" (tutorial.ts EXHIBITION_TUTORIAL). Both play the real engines
-// against the real trained policy, which the round asks as it always does;
+// against the real rival route search, which the round asks as it always does;
 // these supply only the human side, one key at a time, so the film can press
 // each key on screen. Pure TypeScript, testable with `--experimental-strip-types`.
 //

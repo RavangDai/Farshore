@@ -8,7 +8,7 @@
 
 import type { MotionInput } from "./types.ts";
 
-/** Errands as the engine names them (`WardenMode`), plus the trained garden's debug labels. */
+/** Errands as the engine names them (`WardenMode`), plus the race garden's debug labels. */
 export type WardenErrand = "patrol" | "pursuit" | "intercept" | "guard" | "search";
 
 export type WardenActivity = "idle" | "patrolling" | "investigating" | "searching" | "chasing" | "guarding" | "returning";
@@ -44,7 +44,7 @@ export const ACTIVITY_STYLE: Record<WardenActivity, { idle: string; scan: number
   returning: { idle: "idle", scan: 0.4, urgency: 0 },
 };
 
-/** Map the trained garden's shared debug label (`"Patrol" | "Pursuit" | "Intercept"`) to an errand. */
+/** Map the race garden's shared debug label (`"Patrol" | "Pursuit" | "Intercept"`) to an errand. */
 export function errandFromLabel(label: string | undefined): WardenErrand {
   const l = (label ?? "").toLowerCase();
   if (l.startsWith("pursu")) return "pursuit";

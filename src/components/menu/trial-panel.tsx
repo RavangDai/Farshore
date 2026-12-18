@@ -1,10 +1,11 @@
 import { ArrowRight, Compass, LockKeyhole, Trophy } from "lucide-react";
 import { difficultyNames, trials, unlocked, type ArcadeSave, type Difficulty, type TrialId } from "../../lib/arcade/arcade";
 import { fieldNotes } from "../../lib/story/field-notes";
+import { TRIAL_LORE } from "../../lib/lore/names";
 import { TrialArtwork } from "../farshore-art";
 
 /** Short names for the chart's plaques and the gallery cards. */
-export const shortNames: Record<TrialId, string> = { lotus: "Lotus-Eaters", cyclops: "Cyclops’ Cave", aeolus: "Aeolus", circe: "Circe’s Palace", sirens: "Sirens’ Passage", scylla: "Scylla & Charybdis", calypso: "Calypso’s Raft", bow: "Palace of Ithaca" };
+export const shortNames: Record<TrialId, string> = Object.fromEntries(Object.entries(TRIAL_LORE).map(([id, lore]) => [id, lore.short])) as Record<TrialId, string>;
 
 type Props = {
   /** The trial to describe: the selected one, or the island under the pointer on the chart. */

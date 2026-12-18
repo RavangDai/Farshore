@@ -11,6 +11,7 @@
 // +x east, +z north (the sea is south), metres; sea level is 0.
 
 import type { Checkpoint, InteractableDef, Landmark, ObjectiveDef, RegionDefinition, TerrainFeature, TerrainPath, Vec2 } from "../../types.ts";
+import { WORLD } from "../../../lib/lore/names.ts";
 
 /** A level rectangle: centre, half extents, floor height. */
 export type Terrace = { id: string; at: Vec2; half: Vec2; y: number };
@@ -112,11 +113,11 @@ export const ITHACA_TERRAIN = {
 };
 
 const landmarks: Landmark[] = [
-  { id: "harbor", name: "The Grand Harbor", epithet: "Every road on Ithaca ends at the water.", at: [-10, -98], radius: 30, ambience: "harbor", icon: "harbor" },
+  { id: "harbor", name: "The Grand Harbor", epithet: "Every road on Saltspire ends at the water.", at: [-10, -98], radius: 30, ambience: "harbor", icon: "harbor" },
   { id: "agora", name: "The Central Agora", epithet: "Bread, oil, gossip and coin.", at: [-6, -58], radius: 24, ambience: "market", icon: "agora" },
   { id: "shipyard", name: "Nestor's Shipyard", epithet: "Cedar, pitch and patience.", at: [62, -82], radius: 22, ambience: "shipyard", icon: "shipyard" },
   { id: "residential", name: "The Terraced Houses", epithet: "Whitewashed walls, blue shutters, washing in the wind.", at: [-56, -22], radius: 30, ambience: "residential", icon: "house" },
-  { id: "temple", name: "The Temple of Athena", epithet: "Grey-eyed and watchful over the bay.", at: [5, 33], radius: 24, ambience: "temple", icon: "temple" },
+  { id: "temple", name: "The Veilkeeper Shrine", epithet: "Grey-eyed and watchful over the bay.", at: [5, 33], radius: 24, ambience: "temple", icon: "temple" },
   { id: "training", name: "The Training Grounds", epithet: "Sweat, sand and Leon's voice.", at: [53, -33], radius: 20, ambience: "training", icon: "training" },
   { id: "tavern", name: "The Wandering Sailor", epithet: "Warm wine and taller stories.", at: [-52, -71], radius: 11, ambience: "tavern", icon: "tavern" },
   { id: "ship", name: "Your Ship", epithet: "She waits at the Long Pier.", at: [30, -116], radius: 13, ambience: "harbor", icon: "ship" },
@@ -131,16 +132,16 @@ const interactables: InteractableDef[] = [
   { id: "ithaca.passage", kind: "travel", destination: "forgotten-shore", label: "Sail to the Forgotten Shore", at: [-8, 2.4, -121.5], radius: 2.6, landmark: "harbor", repeatable: true, title: "The passage boat", text: "A fishing boat that makes the crossing whenever the wind allows." },
   // Environmental storytelling: short, found in the world, never floating text.
   read("story.damaged-boat", "Examine the damaged boat", "harbor", [-74, 1.2, -80], "A boat that came home", "Her strakes are stove in along one side and her nets are still tangled with weed from somewhere far out. Someone has chalked a date on the transom and a single word: Waiting.", "examine"),
-  read("story.memorial", "Read the memorial", "harbor", [-17, 3.0, -86.4], "To those the sea kept", "Forty-one names cut in a stone slab, some of them recent, the letters still sharp. Below them: \"They sailed for Troy with the king. The harbour keeps a lamp for each of them.\""),
-  read("story.cargo", "Examine the crates", "harbor", [14, 2.6, -90], "Cargo for Scheria", "Sealed amphorae of oil, each stamped with an owl and addressed in red paint: For the palace of Alcinous, Scheria. Paid in advance. Handle gently."),
-  read("story.cyclops", "Examine the charm on the post", "harbor", [-41, 2.6, -112], "A fisherman's warning", "An eye painted on a scrap of hide, nailed to the mooring post and crossed out with three knife cuts. Scratched beneath: \"West of the Goat Isles a giant counts his sheep. Do not land.\""),
-  read("story.mural", "Look at the mural", "agora", [-26, 7.2, -48.6], "The voyage of the Ithacan fleet", "Painted along the stoa wall: twelve black ships leaving the harbour, a horse on a beach, a storm, an island of lotus flowers, a single eye in a cave. The last panel is unfinished: a ship coming home, its sail left blank."),
-  read("story.statue", "Examine the broken statue", "agora", [15, 6.6, -73], "A king without a face", "A marble figure in a sea-captain's cloak, its head broken off at the neck. Fresh flowers lie at its feet anyway. The inscription reads only: \"Lord of Ithaca. He will return.\"", "examine"),
-  read("story.lotus", "Read the words on the wall", "tavern", [-45.3, 4.0, -68.2], "Scratched by the hearth", "\"Ate the flowers on the south island. Forgot my wife's name for a month. Worth it.\" Under it, in another hand: \"It was not.\""),
-  // The Temple of Athena: three things to learn.
-  read("temple.owl", "Read the statue's inscription", "temple", [5, TEMPLE_Y + 1.3, 37.6], "The Owl and the Olive", "Athena sees in the dark as the owl does, and gave Athens the olive: food, light and oil, a gift that keeps giving where a spring of salt water would not. Ithacans leave olive sprigs here before a voyage."),
-  read("temple.frieze", "Study the frieze", "temple", [-8, TEMPLE_Y + 2.2, 23.4], "The Contest of the Gods", "Carved along the porch: Poseidon striking a rock with his trident, a salt spring bursting out; Athena kneeling to plant an olive tree. The judges choose the tree. The sea god, the carving notes, has never quite forgiven any city since."),
-  read("temple.shrine", "Look at the votive shrine", "temple", [18, TEMPLE_Y + 0.9, 30], "Athena and the Wanderer", "Small offerings crowd the niche: a clay ship, a bronze owl, a lock of hair. A tablet reads: \"Grey-eyed one, you guided the cleverest of men through every danger. Guide him home.\""),
+  read("story.memorial", "Read the memorial", "harbor", [-17, 3.0, -86.4], "To those the sea kept", `Forty-one names cut in a stone slab, some of them recent, the letters still sharp. Below them: \"They sailed out the night of ${WORLD.catastrophe}. The harbour keeps a lamp for each of them.\"`),
+  read("story.cargo", "Examine the crates", "harbor", [14, 2.6, -90], "Cargo for Vitrine", "Sealed amphorae of oil, each stamped with a closed eye and addressed in red paint: For the glasshouses of Vitrine. Paid in advance. Handle gently."),
+  read("story.cyclops", "Examine the charm on the post", "harbor", [-41, 2.6, -112], "A fisherman's warning", "A handprint pressed in tar on a scrap of hide, nailed to the mooring post and crossed out with three knife cuts. Scratched beneath: \"On Grael something in the dark counts its mossgoats. Do not land.\""),
+  read("story.mural", "Look at the mural", "agora", [-26, 7.2, -48.6], "The voyage of the Saltspire fleet", "Painted along the stoa wall: twelve black ships leaving the harbour, the sky splitting over the sea, a wall of pale storm, an island of violet flowers, a giant asleep in chains. The last panel is unfinished: a ship coming home, its sail left blank."),
+  read("story.statue", "Examine the broken statue", "agora", [15, 6.6, -73], "A king without a face", "A marble figure in a sea-captain's cloak, its head broken off at the neck. Fresh flowers lie at its feet anyway. The inscription reads only: \"Lord of Saltspire. He will return.\"", "examine"),
+  read("story.lotus", "Read the words on the wall", "tavern", [-45.3, 4.0, -68.2], "Scratched by the hearth", "\"Slept in the flowers on Somnar. Forgot my wife's name for a month. Worth it.\" Under it, in another hand: \"It was not.\""),
+  // The Veilkeeper Shrine: three things to learn.
+  read("temple.owl", "Read the statue's inscription", "temple", [5, TEMPLE_Y + 1.3, 37.6], "The Closed Eye", "The Veilkeepers carved their sign above the statue: a horizon line over a closed eye. The fishermen say it means \"what sleeps beyond the edge, let it sleep.\" Saltspire captains leave olive sprigs here before a voyage."),
+  read("temple.frieze", "Study the frieze", "temple", [-8, TEMPLE_Y + 2.2, 23.4], `The Night of ${WORLD.catastrophe}`, "Carved along the porch: one land, then a crack of light running through it, then eight islands drifting apart inside a ring of storm. Robed figures stand at the ring's edge with their hands raised. Whether they hold the storm back or call it in, the carving does not say."),
+  read("temple.shrine", "Look at the votive shrine", "temple", [18, TEMPLE_Y + 0.9, 30], "The Wanderer's Niche", "Small offerings crowd the niche: a clay ship, a brass compass, a lock of hair. A tablet reads: \"You who keep the edge of the world, guide the wanderers home.\""),
   // The ship (moored, steady, boardable).
   { id: "ship.cargo", kind: "inspect", label: "Inspect the cargo", at: [30.6, 2.3, -113.6], radius: 2.4, facing: 80, landmark: "ship", repeatable: true, title: "The hold", text: "" },
   { id: "ship.helm", kind: "inspect", label: "Take the captain's place", at: [30.6, 2.9, -108.4], radius: 2.4, facing: 85, landmark: "ship", repeatable: true, title: "The captain's place", text: "" },
@@ -148,7 +149,7 @@ const interactables: InteractableDef[] = [
 
 const objective: ObjectiveDef = {
   id: "welcome-to-ithaca",
-  title: "Welcome to Ithaca",
+  title: "Welcome to Saltspire",
   steps: [
     { id: "arrive", label: "Arrive at the Grand Harbor", when: { discovered: "harbor" } },
     { id: "doros", label: "Speak with Doros the fisherman", when: { flag: "met:doros" } },
@@ -158,7 +159,7 @@ const objective: ObjectiveDef = {
     { id: "buy", label: "Buy a supply at the market", when: { flag: "bought:any" } },
     { id: "nestor", label: "Meet Nestor at the shipyard", when: { flag: "met:nestor" } },
     { id: "ship", label: "Inspect your ship", when: { flag: "ship:inspected" } },
-    { id: "temple", label: "Climb to the Temple of Athena", when: { discovered: "temple" } },
+    { id: "temple", label: "Climb to the Veilkeeper Shrine", when: { discovered: "temple" } },
   ],
 };
 
@@ -175,7 +176,7 @@ const checkpoints: Checkpoint[] = [
 
 export const ITHACA: RegionDefinition = {
   id: "ithaca",
-  name: "The Harbor of Ithaca",
+  name: "Saltspire, the Last Harbor",
   terrain: ITHACA_TERRAIN,
   landmarks,
   interactables,
@@ -190,5 +191,5 @@ export const ITHACA: RegionDefinition = {
     tile: [5, 4, 3.2, 7],
     grade: [[1.5, 1.35, 1.06, 0.7], [1.08, 1.02, 0.7, 1.05], [1.05, 1.0, 0.92, 0.85], [1.12, 1.06, 0.95, 0.45]],
   },
-  opening: { title: "The Harbor of Ithaca", line: "Smoke from the hearths. Gulls over the quays. A town that never stopped waiting.", pose: "stand", film: "harbor" },
+  opening: { title: "Saltspire, the Last Harbor", line: "Smoke from the hearths. Gulls over the quays. A town that never stopped waiting.", pose: "stand", film: "harbor" },
 };

@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { standardPlan, trials } from "../src/lib/arcade/arcade.ts";
 import { createGame, demonstrate, gameAction, tickGame } from "../src/lib/arcade/arcade-runtime.ts";
-import { TrialRecorder, huntDraft, raceDraft } from "../src/lib/delphi/telemetry.ts";
-import { attemptSchema } from "../src/lib/delphi/memory.ts";
+import { TrialRecorder, huntDraft, raceDraft } from "../src/lib/telemetry/telemetry.ts";
+import { attemptSchema } from "../src/lib/telemetry/memory.ts";
 import { mazePath } from "../src/lib/encounters/odyssey-games.ts";
 
 const start = (id, difficulty = "normal", seed = 7, practice = false, original = false) => createGame(id, difficulty, standardPlan(id), practice, seed, original);

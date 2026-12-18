@@ -6,6 +6,7 @@ import { accountsConfigured, authMethods, runtimeConfig } from "./runtime-config
 import { database } from "./mongodb.ts";
 import { consumeLimit } from "./rate-limit.ts";
 import type { OnlinePlayer } from "../../src/lib/online/online.ts";
+import { GAME } from "../../src/lib/lore/names.ts";
 
 type Mail = { to: string; subject: string; text: string };
 type AuthConfig = { db: Db; client: MongoClient; secret: string; baseURL: string; sendMail?: (mail: Mail) => Promise<void>; google?: { clientId: string; clientSecret: string } };
@@ -28,13 +29,13 @@ export function createAuth({ db, client, secret, baseURL, sendMail, google }: Au
       enabled: true, minPasswordLength: 12, maxPasswordLength: 128,
       requireEmailVerification: true, autoSignIn: false, revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
-        await sendMail({ to: user.email, subject: "Reset your Farshore password", text: `Choose a new password: ${url}\n\nIf you didn't request this, ignore this email.` });
+        await sendMail({ to: user.email, subject: `Reset your ${GAME.name} password`, text: `Choose a new password: ${url}\n\nIf you didn't request this, ignore this email.` });
       },
     },
     emailVerification: !sendMail ? undefined : {
       sendOnSignUp: true, sendOnSignIn: true, autoSignInAfterVerification: false, expiresIn: 3600,
       sendVerificationEmail: async ({ user, url }) => {
-        await sendMail({ to: user.email, subject: "Confirm your Farshore account", text: `Confirm your email to sign in to Farshore: ${url}\n\nThis link expires in one hour.` });
+        await sendMail({ to: user.email, subject: `Confirm your ${GAME.name} account`, text: `Confirm your email to sign in to ${GAME.name}: ${url}\n\nThis link expires in one hour.` });
       },
     },
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24, cookieCache: { enabled: false } },
@@ -81,7 +82,7 @@ export async function getAuth() {
     cached = createAuth({ ...connection, secret: config.authSecret!, baseURL: config.appUrl!,
       sendMail: transport ? async mail => {
         // The Node process completes delivery without exposing SMTP timing to signup/reset callers.
-        void transport.sendMail({ ...mail, from: config.mailFrom }).catch(() => console.error("Farshore account email delivery failed."));
+        void transport.sendMail({ ...mail, from: config.mailFrom }).catch(() => console.error(`${GAME.name} account email delivery failed.`));
       } : undefined,
       google: methods.google ? { clientId: config.googleClientId!, clientSecret: config.googleClientSecret! } : undefined });
   }

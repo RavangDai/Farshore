@@ -1,5 +1,7 @@
 # FARSHORE art credits
 
+Some entries below name the characters and places of the game's earlier Odyssey-based story (Odysseus, Polyphemus, Scylla and others); those images now stand for FARSHORE's own characters, as `src/lib/lore/names.ts` names them.
+
 ## Illustrated arcade edition
 
 The 2026 illustrated FARSHORE assets are original images generated with the built-in Image Generation tool using the user-provided FARSHORE UI concept as a style reference. `public/art/farshore/` contains the moonlit sea backdrop, eight-trial/four-character atlas, and transparent Odysseus/ship sprites. Saved paths and the production prompt set are documented in [FARSHORE-VISUAL-DESIGN.md](FARSHORE-VISUAL-DESIGN.md). The reference screenshot is not used as the interface.
@@ -14,7 +16,6 @@ The rigged Odysseus, Ithacan sailor and Lotus Warden in the Cyclops' Cave and th
 
 ## Voyage map
 
-The Mediterranean chart uses Natural Earth’s public-domain [1:50m land polygons](https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/), clipped and simplified into `src/lib/story/map-land.ts`. See the [terms of use](https://www.naturalearthdata.com/about/terms-of-use/). The chart styling, labels, markers, and route lines were made for Farshore. Coordinates for legendary locations are illustrative, not evidence of their historical position. Oceanus is shown symbolically. The coastline is modern and is not a Bronze Age reconstruction.
 
 Original generated game assets, made for this project with OpenAI image generation:
 
@@ -32,15 +33,9 @@ The pixel art in `public/art/farshore/px/` is derived from the painted FARSHORE 
 
 The original version used a moonlit image from the supplied presentation. The laptop edition uses the new pixel assets listed above.
 
-The mystery case uses `public/art/mystery-rooms.png`, a three-scene backdrop atlas for the entrance hall, workshop, and harbor gate. It reuses the existing character portraits. The room objects, mechanisms, and their placement are game fiction.
+## The voyage between islands (real time)
 
-## Mystery room generation record
-
-Generated October 1, 2026 with the built-in OpenAI image generation tool, image_gen__imagegen. The final asset is [public/art/mystery-rooms.png](../public/art/mystery-rooms.png). The original generated file was exec-dd57b359-81e0-413e-80a5-cd65e311cdd0.png in the 01a0f88f-760f-78f2-bc74-d47909f73357 generated-images directory. It was copied into the project without editing. The atlas has three vertically stacked scenes.
-
-Prompt:
-
-> Create a pixel-art game background atlas for Farshore, an Odyssey mystery escape game. EXACT layout: three equal-width, equal-height 16:9 landscape room scenes STACKED VERTICALLY, no borders or gaps between the panels; entire image portrait aspect ratio about 16:27. Match rich detailed SNES adventure pixel art: crisp visible square pixels, deep midnight navy shadows, warm amber lamps, teal sea, weathered cream Greek stone, restrained purple magic. No text, letters, UI, labels, characters or people. TOP panel: Circe's palace entrance hall at night, symmetrical columns, a broken circular seal on a low pedestal near the left foreground, a carved stone inscription on the right wall, a closed bronze workshop door in the center back wall, small ship's red cord beside pedestal. MIDDLE panel: cozy ancient alchemical workshop, amber lighting, central broad wooden workbench with three separate pale stone seal fragments bearing abstract sun, wave, moon emblems, carving on left wall, wooden drawers and blue bottles on right, ivy. BOTTOM panel: atmospheric harbor gate at blue dawn, Greek stone terrace, central closed bronze gate with circular socket, turning lever to left, a small rolled scroll on right near a lantern, ocean and an ancient Greek sailing ship visible beyond. Each scene composed as readable side-on point-and-click adventure room, wide shot, with distinct foreground interaction objects, consistent art style across all three panels. Beautiful cinematic lighting rendered with pixel clusters, no smooth painted gradients.
+Everything in the voyage (`src/engine/voyage/`) is original and made in code at run time, with no image, model or texture files: the painted sky panorama and the Veil's light (canvas), the eight islands (lathed and boxed rock, glass, lights), the lightning bolts, and the Farshore herself from the shared ship model (`src/world/regions/ithaca/ship-model.ts`), including Kael's compass sail, the prow lantern with its Veilstones and the marks each island leaves on her. The sea is the open world's own ocean shader. The rain is the campaign's particle rain (`src/campaign/fx.ts`).
 
 ## Arcade scenes
 
@@ -50,19 +45,17 @@ The October 8 arcade revision drew its encounters as original code-native SVG sc
 
 The October 19 encounter detail pass adds the original transparent sprite atlas `public/art/farshore/trial-items-v2.png`, produced with the built-in Image Generation tool. Its full prompt, contents, and engine integration are recorded in [FARSHORE-DETAIL-PASS.md](FARSHORE-DETAIL-PASS.md).
 
-## The Oracle of Delphi
-
-The temple painting, the interface reference and the experience board (with the Cyclops engraving and the oil lamp) were supplied for FARSHORE in November 2026. `scripts/oracle/build_assets.py` derives the layers, fog, leather and prophecy plates from them and from the cinematic asset pack's trial paintings. The Greek letterforms, rings and card borders are original vector work in `src/components/delphi/ornaments.tsx`.
-
 ## Music and sound
 
-The menus' music and ambience loops and the sampled interface, Oracle and stinger effects come from the FARSHORE audio asset pack (`docs/ai-eval/Farshore-Audio-Assets`): original procedural starters made by its `tools/generate_starter.py`, with no commercial samples. They are mastered for the game (loudness, loop seams, fades) by `scripts/audio/master_audio.py`; `public/audio/farshore/generation-status.json` records each file's origin. The pack's voice lines were rendered again with Kokoro-82M (below) in place of its Flite starters. The four original procedural voyage themes in `src/lib/audio/voyage-audio.ts` still score the earlier modes.
+The menus' music and ambience loops and the sampled interface and stinger effects come from the FARSHORE audio asset pack (`docs/ai-eval/Farshore-Audio-Assets`): original procedural starters made by its `tools/generate_starter.py`, with no commercial samples. They are mastered for the game (loudness, loop seams, fades) by `scripts/audio/master_audio.py`; `public/audio/farshore/generation-status.json` records each file's origin. The pack's voice lines were rendered again with Kokoro-82M (below) in place of its Flite starters. The four original procedural voyage themes in `src/lib/audio/voyage-audio.ts` still score the earlier modes.
 
 Every gameplay sound effect and the ambience beds under the loops are original and rendered in code (`src/lib/audio/sounds.ts`), from physical models rather than recordings: plucked strings built from their partials for the lyre, struck bronze, stone, wood and glass bodies, glottal-pulse throats for Polyphemus, a sung vowel ensemble for the Sirens, scattered grains for gravel, rain and fire, and shaped noise for wind, surf and thunder. Reverbs are generated impulse responses. During development an AudioSet classifier (Xenova/ast-finetuned-audioset-10-10-0.4593) was used only as a listening check, to confirm that each sound is heard as what it represents; it is not part of the game.
 
 ## Voices
 
-Spoken lines use [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache-2.0), in the [ONNX export](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) published by onnx-community, run with [kokoro-js](https://github.com/hexgrad/kokoro) (Apache-2.0) and [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0). Text is converted to phonemes by eSpeak NG (GPL-3.0) through the `phonemizer` package. The model is downloaded on first use and is not stored in this repository. When it is unavailable, the browser's own speech voices read the lines.
+The recorded voice lines in `public/audio/farshore/voice` and `public/audio/farshore/tutorial` were rendered offline with the speech model [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad (Apache-2.0), using kokoro-js and Transformers.js (Apache-2.0) and eSpeak NG (GPL-3.0) for phonemes. They are AI-generated audio. The game ships only the rendered files: it runs no speech model, and none of those tools is a dependency of the game (removed 2026-12-17). The lines that name the new world's people and places were rendered again on 2026-12-17 with `scripts/audio/render-*.mjs`, which use the tools from a folder outside the project. [AUDIO-DESIGN.md](AUDIO-DESIGN.md#voice-lines) explains how, and how a human recording can replace any line.
+
+Several of the painted images listed on this page were made with image generation tools, as each entry says. A store page that asks about AI-generated content should declare both.
 
 ## Gameplay sprites and the Lotus-Eaters ruin
 

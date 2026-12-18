@@ -24,11 +24,9 @@ import type { CampaignAudio } from "../audio.ts";
 import type { HelmGauge } from "../campaign-store.ts";
 import { PROLOGUE } from "./layout.ts";
 
-/** The ocean shader's swell (owSwell), on the CPU: the ship rides the same waves the sea draws. */
-export function swell(x: number, z: number, t: number, storm: number) {
-  const base = Math.sin(x * 0.11 + z * 0.07 + t * 0.9) * 0.22 + Math.sin(x * -0.05 + z * 0.16 + t * 1.3) * 0.13 + Math.sin(x * 0.27 + z * -0.19 + t * 2.1) * 0.05;
-  return base * (1 + storm * 3.2);
-}
+/** The ocean shader's swell, on the CPU: the ship rides the same waves the sea draws. */
+export { swell } from "../../engine/world/environment/swell.ts";
+import { swell } from "../../engine/world/environment/swell.ts";
 
 type Saved = {
   sun: number;

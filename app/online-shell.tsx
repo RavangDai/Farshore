@@ -5,19 +5,17 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from "re
 import { z } from "zod/v3";
 import { ARCADE_PREFS, ARCADE_SAVE, readArcade } from "../src/lib/arcade/arcade";
 import { mutationSchema, preferencesSchema, type AccountChip, type OnlineGame, type OnlinePlayer, type OnlineRecord, type ProgressCommand } from "../src/lib/online/online";
-import { type ModelProvider, type ModelSettings } from "../src/lib/online/ai-account";
 import { AccountDialog, type Tone } from "../src/components/account/account-dialog";
+import { GAME } from "../src/lib/lore/names";
 
 type Pending = z.infer<typeof mutationSchema>;
 type Status = "device" | "loading" | "saved" | "saving" | "pending" | "conflict" | "expired";
 type AuthView = "login" | "signup" | "recover";
 type Game = ComponentType<{ online?: OnlineGame; account?: AccountChip; hosted?: boolean; arcadeOnly?: boolean }>;
 function FarshoreLoading() {
-  return <main className="o-loading"><h1><FarshoreLogo/></h1><span className="fs-loading-tagline">Eight Trials. One Journey Home.</span><span className="fs-loading-track" aria-hidden="true"><i/></span><p>Preparing your journey...</p></main>;
+  return <main className="o-loading"><h1><FarshoreLogo/></h1><span className="fs-loading-tagline">{GAME.tagline}</span><span className="fs-loading-track" aria-hidden="true"><i/></span><p>Preparing your journey...</p></main>;
 }
 const ArcadeGame = dynamic(() => import("../src/ArcadeApp"), { ssr: false, loading: FarshoreLoading });
-const AdviceGame = dynamic(() => import("../src/VoyageApp"), { ssr: false, loading: FarshoreLoading });
-const MysteryGame = dynamic(() => import("../src/MysteryApp"), { ssr: false, loading: FarshoreLoading });
 async function api(path: string, method = "GET", body?: unknown, signal?: AbortSignal) {
   const response = await fetch(path, { method, credentials: "same-origin", ...(body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}), signal: signal || AbortSignal.timeout(18000) });
   const data = await response.json();
@@ -28,17 +26,16 @@ function storedQueue(key: string): Pending[] {
 }
 
 /**
- * `hosted`: the online edition (FARSHORE_DEPLOYMENT_MODE=online), which has no AI features: only the arcade, and no AI connection.
- * `arcadeOnly`: FARSHORE ARCADE (=arcade), hosted as well, and for guests: no sign-in, so the voyage stays on this device.
+ * `hosted`: a hosted edition (FARSHORE_DEPLOYMENT_MODE=online or =arcade): the 3D campaign links stay out of the menu.
+ * `arcadeOnly`: FARSHORE ARCADE (=arcade), for guests: no sign-in, so the voyage stays on this device.
  */
 export function OnlineShell({ hosted = false, arcadeOnly = false }: { hosted?: boolean; arcadeOnly?: boolean }) {
   const [player, setPlayer] = useState<OnlinePlayer | null>(null), [sessionReady, setSessionReady] = useState(false), [configured, setConfigured] = useState(false), [local, setLocal] = useState(false), [inbox, setInbox] = useState<string | undefined>(), [methods, setMethods] = useState({ email: true, google: false });
-  const [GameComponent, setGameComponent] = useState<Game | null>(null), [mode, setMode] = useState("arcade");
+  const [GameComponent, setGameComponent] = useState<Game | null>(null);
   const [initial, setInitial] = useState<OnlineRecord | null>(null), [gameReady, setGameReady] = useState(false), [gameKey, setGameKey] = useState(0);
   const [status, setStatus] = useState<Status>("loading"), [saveError, setSaveError] = useState(""), [cacheError, setCacheError] = useState("");
-  const [accountOpen, setAccountOpen] = useState(false), [accountTab, setAccountTab] = useState<"account" | "ai">("account"), [authView, setAuthView] = useState<AuthView>("login");
+  const [accountOpen, setAccountOpen] = useState(false), [authView, setAuthView] = useState<AuthView>("login");
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [displayName, setDisplayName] = useState(""), [authBusy, setAuthBusy] = useState(false), [authMessage, setAuthMessage] = useState(""), [authTone, setAuthTone] = useState<Tone>("warn");
-  const [settings, setSettings] = useState<ModelSettings | null>(null), [provider, setProvider] = useState<ModelProvider>("openai"), [model, setModel] = useState(""), [apiKey, setApiKey] = useState(""), [enabled, setEnabled] = useState(true), [aiBusy, setAiBusy] = useState(false), [aiMessage, setAiMessage] = useState("");
   const record = useRef<OnlineRecord | null>(null), queue = useRef<Pending[]>([]), flushing = useRef(false), generation = useRef(0), active = useRef<AbortController | null>(null);
   const storageKey = player ? `farshore-online:${player.id}` : "farshore-guest", pendingKey = `${storageKey}:pending`;
   const persist = useCallback(() => { try { localStorage.setItem(pendingKey, JSON.stringify(queue.current)); setCacheError(""); } catch { setCacheError("This device cannot keep pending saves after reload. Keep this tab open until the voyage is saved."); } }, [pendingKey]);
@@ -76,14 +73,12 @@ export function OnlineShell({ hosted = false, arcadeOnly = false }: { hosted?: b
 
   useEffect(() => {
     let alive = true;
-    // The earlier modes are played against a language model, so the online edition has the arcade alone.
-    const params = new URLSearchParams(window.location.search), selected = hosted ? "arcade" : params.has("voyage") ? "voyage" : params.has("mystery") ? "mystery" : "arcade";
-    setMode(selected);
-    setGameComponent(() => (selected === "voyage" ? AdviceGame : selected === "mystery" ? MysteryGame : ArcadeGame) as Game);
+    const params = new URLSearchParams(window.location.search);
+    setGameComponent(() => ArcadeGame as Game);
     // FARSHORE ARCADE has no accounts: nothing to ask the server, and the guest's voyage is on this device.
     if (arcadeOnly) { setSessionReady(true); return () => { generation.current++; active.current?.abort(); }; }
     const note = params.get("auth"), linkError = params.get("error");
-    const googleNotes: Record<string, string> = { access_denied: "Google sign-in was cancelled.", account_not_linked: "This email has a Farshore account that isn't confirmed yet. Confirm it from your email, then continue with Google." };
+    const googleNotes: Record<string, string> = { access_denied: "Google sign-in was cancelled.", account_not_linked: `This email has a ${GAME.name} account that isn't confirmed yet. Confirm it from your email, then continue with Google.` };
     if (note || linkError) { setAccountOpen(true); setAuthTone(note === "confirmed" && !linkError ? "ok" : "err"); setAuthMessage(note === "google" ? googleNotes[linkError || ""] || "Google sign-in didn't finish. Try again." : note === "confirmed" && !linkError ? "Email confirmed. You can sign in." : "That link is unavailable or expired. Sign in or request a new reset link."); }
     void api("/api/auth/session").then(({ response, data }) => {
       if (!alive) return;
@@ -126,10 +121,10 @@ export function OnlineShell({ hosted = false, arcadeOnly = false }: { hosted?: b
     return () => window.removeEventListener("online", retry);
   }, [player, status, flush]);
 
-  function openAccount(tab: "account" | "ai" = "account") {
-    window.dispatchEvent(new Event("farshore:account-open")); setAccountTab(hosted ? "account" : tab); setAccountOpen(true);
+  function openAccount() {
+    window.dispatchEvent(new Event("farshore:account-open")); setAccountOpen(true);
   }
-  function closeAccount() { setAccountOpen(false); setPassword(""); setApiKey(""); }
+  function closeAccount() { setAccountOpen(false); setPassword(""); }
   async function authenticate(event: React.FormEvent) {
     event.preventDefault(); setAuthBusy(true); setAuthMessage("");
     try {
@@ -171,50 +166,22 @@ export function OnlineShell({ hosted = false, arcadeOnly = false }: { hosted?: b
     enqueue({ type: "import", save, preferences }); await flush();
     if (!queue.current.length) { setGameKey(k => k + 1); setAuthTone("ok"); setAuthMessage("Your device voyage is saved to this account."); }
   }
-  useEffect(() => {
-    if (!accountOpen || accountTab !== "ai" || !player || hosted) return;
-    let alive = true; setAiBusy(true); setAiMessage(""); setApiKey("");
-    void api("/api/ai-settings").then(({ response, data }) => {
-      if (!alive) return;
-      if (!response.ok) { setAiMessage(data.error); return; }
-      const next: ModelSettings | null = data.settings; setSettings(next); setProvider(next?.provider || "openai"); setModel(next?.model || ""); setEnabled(next?.enabled ?? true);
-    }).catch(() => { if (alive) setAiMessage("The connection settings could not be loaded."); }).finally(() => { if (alive) setAiBusy(false); });
-    return () => { alive = false; };
-  }, [accountOpen, accountTab, player]);
-  async function saveAi(event: React.FormEvent) {
-    event.preventDefault(); setAiBusy(true); setAiMessage("");
-    try { const result = await api("/api/ai-settings", "POST", { provider, model, apiKey, enabled }); if (!result.response.ok) setAiMessage(result.data.error); else { setSettings(result.data.settings); setApiKey(""); setAiMessage("Connection saved. Check it before preparing a rival."); } }
-    catch { setAiMessage("The settings could not be saved. Try again."); } finally { setAiBusy(false); }
-  }
-  async function checkAi() {
-    setAiBusy(true); setAiMessage("");
-    try { const result = await api("/api/arcade"); setAiMessage(result.data.message || result.data.error || "The connection could not be checked."); }
-    catch { setAiMessage("The provider could not be reached."); } finally { setAiBusy(false); }
-  }
-  async function removeAi() {
-    if (!window.confirm("Remove your saved AI connection and API key?")) return;
-    setAiBusy(true);
-    try { const result = await api("/api/ai-settings", "DELETE", {}); if (!result.response.ok) setAiMessage(result.data.error); else { setSettings(null); setApiKey(""); setModel(""); setAiMessage("The connection has been removed."); } }
-    catch { setAiMessage("The connection could not be removed."); } finally { setAiBusy(false); }
-  }
-  const gameOnline: OnlineGame | undefined = player && initial && mode === "arcade" ? { initialSave: initial.save, initialPreferences: initial.preferences, storageKey, playerId: player.id, command: enqueue } : undefined;
-  const label = mode !== "arcade" ? "Earlier mode · saved on this device" : ({ device: "Saved on this device", loading: "Loading your voyage", saved: "Saved to your account", saving: "Saving your voyage...", pending: "Online save pending", conflict: "Another device changed this voyage", expired: "Sign in again to save" } as const)[status];
+  const gameOnline: OnlineGame | undefined = player && initial ? { initialSave: initial.save, initialPreferences: initial.preferences, storageKey, playerId: player.id, command: enqueue } : undefined;
+  const label = ({ device: "Saved on this device", loading: "Loading your voyage", saved: "Saved to your account", saving: "Saving your voyage...", pending: "Online save pending", conflict: "Another device changed this voyage", expired: "Sign in again to save" } as const)[status];
   // The arcade shows the account as a chip in its own chrome, so it fills the
-  // window like a game. Earlier modes keep the bar. Wrapped, so the click event
-  // is never passed as openAccount's tab.
-  const account: AccountChip | undefined = mode === "arcade" && !arcadeOnly ? { name: player?.displayName ?? null, status, label, open: () => openAccount() } : undefined;
-  const showBar = mode !== "arcade" || !gameReady;
+  // window like a game.
+  const account: AccountChip | undefined = !arcadeOnly ? { name: player?.displayName ?? null, status, label, open: () => openAccount() } : undefined;
+  const showBar = !gameReady;
 
-  return <div className={"o-shell" + (mode === "arcade" ? " o-shell-fixed" : "")} data-skin={mode === "arcade" ? "cinema" : undefined}>
-    {showBar && <header className="o-account-bar"><span className="o-wordmark">FARSHORE <small>{arcadeOnly ? "ARCADE" : "ONLINE"}</small></span><span className={`o-save-status o-${status}`} role="status"><i/>{label}</span>{!arcadeOnly && <button className="o-account-button" onClick={() => openAccount()}>{player ? player.displayName : "Sign in"}<span aria-hidden="true">↗</span></button>}</header>}
-    <div className="o-game" inert={accountOpen}>{gameReady && GameComponent ? <GameComponent key={`${player?.id || "guest"}:${gameKey}:${mode}`} online={gameOnline} account={account} hosted={hosted} arcadeOnly={arcadeOnly}/> :<main className="o-loading"><h1><FarshoreLogo/></h1><span className="fs-loading-tagline">Eight Trials. One Journey Home.</span><span className="fs-loading-track" aria-hidden="true"><i/></span><p>{saveError || "Loading your voyage..."}</p>{saveError && <button className="a-btn" onClick={() => setGameKey(k => k + 1)}>Try again</button>}</main>}</div>
+  return <div className="o-shell o-shell-fixed" data-skin="cinema">
+    {showBar && <header className="o-account-bar"><span className="o-wordmark">{GAME.title} <small>{arcadeOnly ? "ARCADE" : "ONLINE"}</small></span><span className={`o-save-status o-${status}`} role="status"><i/>{label}</span>{!arcadeOnly && <button className="o-account-button" onClick={() => openAccount()}>{player ? player.displayName : "Sign in"}<span aria-hidden="true">↗</span></button>}</header>}
+    <div className="o-game" inert={accountOpen}>{gameReady && GameComponent ? <GameComponent key={`${player?.id || "guest"}:${gameKey}`} online={gameOnline} account={account} hosted={hosted} arcadeOnly={arcadeOnly}/> :<main className="o-loading"><h1><FarshoreLogo/></h1><span className="fs-loading-tagline">{GAME.tagline}</span><span className="fs-loading-track" aria-hidden="true"><i/></span><p>{saveError || "Loading your voyage..."}</p>{saveError && <button className="a-btn" onClick={() => setGameKey(k => k + 1)}>Try again</button>}</main>}</div>
     {(saveError || cacheError) && <aside className="o-save-notice" role="status"><p>{saveError || cacheError}</p>{status === "conflict" ? <button onClick={() => void reloadVoyage()}>Load latest online voyage</button> : status === "expired" ? <button onClick={() => openAccount()}>Sign in again</button> : player ? <button onClick={() => void retrySaving()}>Retry save</button> : null}</aside>}
     {!arcadeOnly && <AccountDialog open={accountOpen} onClose={closeAccount} player={player} configured={configured || !sessionReady} local={local} inbox={inbox} methods={methods}
       view={authView} onView={v => { setAuthView(v); setPassword(""); setAuthMessage(""); }} email={email} setEmail={setEmail} password={password} setPassword={setPassword} displayName={displayName} setDisplayName={setDisplayName}
       busy={authBusy} message={authMessage} tone={authTone} onSubmit={e => void authenticate(e)} onGoogle={() => void signInWithGoogle()}
-      tab={accountTab} onTab={setAccountTab} saveLabel={label} saveTone={status === "saved" ? "ok" : status === "pending" || status === "conflict" || status === "expired" ? "warn" : "ok"} status={status}
+      saveLabel={label} saveTone={status === "saved" ? "ok" : status === "pending" || status === "conflict" || status === "expired" ? "warn" : "ok"} status={status}
       canImport={!!initial && !initial.save.started} onImport={() => void importDeviceVoyage()} onRetry={() => void retrySaving()} onReload={() => void reloadVoyage()} onSignOut={() => void signOut()}
-      aiConnection={!hosted} settings={settings} provider={provider} setProvider={setProvider} model={model} setModel={setModel} apiKey={apiKey} setApiKey={setApiKey} enabled={enabled} setEnabled={setEnabled}
-      aiBusy={aiBusy} aiMessage={aiMessage} onSaveAi={e => void saveAi(e)} onCheckAi={() => void checkAi()} onRemoveAi={() => void removeAi()} />}
+      />}
   </div>;
 }

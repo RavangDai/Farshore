@@ -48,7 +48,8 @@ import {
 } from "../ai/cyclops.ts";
 import { NEXT_ZONE, PLAN_AT, ZONE_NAMES, ZONE_SPAN, newHazardRecord, sectionMenu, weakestHazard, type HazardKind, type HazardRecord } from "../ai/polyphemus.ts";
 import { CAVE, PROGRESSION, tuned, type Stage } from "./progression.ts";
-import { acceptChoice, settle, type ChoiceAction, type PendingDecision } from "../arcade/decisions.ts";
+import { settle, type PendingDecision } from "../arcade/decisions.ts";
+import { FIGURES } from "../lore/names.ts";
 import type { AttemptSummary, OpponentPlan } from "../arcade/arcade.ts";
 
 // ---------------------------------------------------------------------------
@@ -258,18 +259,19 @@ export type CaveState = {
   /** Odysseus' lane at the last decision cycle: staying put is evidence too. */
   thinkLane: number;
 
-  // Section plans. In a live round a pretrained model picks how Polyphemus
-  // hunts each section from the doctrines the difficulty allows; the engine on
-  // its own (no model) keeps the tier's fixed policy and leaves these null.
+  // Section plans (`sectionPlans`): the giant re-plans how he hunts each
+  // section from the doctrines the difficulty allows, playing the top-scored
+  // one. Off in play, where the tier keeps its fixed policy and these stay
+  // null; the engine tests turn it on.
   doctrine: CaveDoctrine | null;
-  modelDecisions: boolean;
+  sectionPlans: boolean;
   decision: PendingDecision | null;
   /** The section the open menu is for. */
   menuZone: CaveZone | null;
   /** The adopted section plan, and the throw counters when it began. */
   section: { decisionId: string; zone: CaveZone; attacks: number; landed: number } | null;
   /** Every section plan adopted this run, kept apart from the runtime's capped ring buffer. */
-  plans: { zone: CaveZone; label: string; by: "model" | "game"; outcome: string }[];
+  plans: { zone: CaveZone; label: string; by: "game"; outcome: string }[];
   /** Hazards met and failed by how they are answered. */
   hazards: HazardRecord;
   /** Undecayed ms in each lane, for the attempt summary. */
@@ -299,12 +301,12 @@ export function newCave(
   plan: OpponentPlan,
   practice = false,
   seed = 4200,
-  options: { modelDecisions?: boolean; adapt?: number } = {},
+  options: { sectionPlans?: boolean; adapt?: number } = {},
 ): CaveState {
   if (!["easy", "normal", "hard"].includes(difficulty)) throw new Error("Unsupported encounter difficulty");
   const tier = tierOf(difficulty);
-  // The briefing plan sets the first section's doctrine in a live round.
-  const doctrine = options.modelDecisions ? doctrineOfPlan(plan.planId, difficulty) : null;
+  // With section plans on, the briefing plan sets the first section's doctrine.
+  const doctrine = options.sectionPlans ? doctrineOfPlan(plan.planId, difficulty) : null;
   return {
     id: "cyclops",
     difficulty,
@@ -316,7 +318,7 @@ export function newCave(
     done: false,
     won: false,
     feedback: "Run for the daylight. Change lanes, jump the crates, slide under the beams.",
-    rivalLine: "Polyphemus hears you. Every throw is announced before it lands.",
+    rivalLine: "Gorrath hears you. Every throw is announced before it lands.",
     score: 0,
     rivalScore: 0,
     hits: 0,
@@ -371,7 +373,7 @@ export function newCave(
     pickupAt: -9999,
     struckAt: -9999,
     pops: [],
-    ai: newRuntime("polyphemus", "Polyphemus", doctrine ? DOCTRINE_ALGORITHMS[doctrine] : tier === 2 ? "Markov lane forecast + utility choice" : tier === 1 ? "Lane tracking (current position)" : "Reactive rotation (fixed sequence)"),
+    ai: newRuntime("polyphemus", "Gorrath", doctrine ? DOCTRINE_ALGORITHMS[doctrine] : tier === 2 ? "Markov lane forecast + utility choice" : tier === 1 ? "Lane tracking (current position)" : "Reactive rotation (fixed sequence)"),
     model: newPlayerModel(3, 1),
     // Nothing is thrown until the runner has met a hazard or two. The grace is
     // longer on the gentler difficulties.
@@ -380,7 +382,7 @@ export function newCave(
     answered: true,
     thinkLane: 1,
     doctrine,
-    modelDecisions: !!options.modelDecisions,
+    sectionPlans: !!options.sectionPlans,
     decision: null,
     menuZone: null,
     section: null,
@@ -388,14 +390,6 @@ export function newCave(
     hazards: newHazardRecord(),
     laneMs: [0, 0, 0],
   };
-}
-
-/** Accept a model's pick for the section menu that is open. */
-export function caveChoice(state: CaveState, action: ChoiceAction): CaveState {
-  if (state.done || !state.decision) return state;
-  const s = structuredClone(state);
-  s.decision = acceptChoice(s.decision, action);
-  return s;
 }
 
 const readingsOf = (facts: Record<string, string | number>) => Object.entries(facts).map(([key, value]) => ({ key, label: key.replace(/^./, c => c.toUpperCase()), value: String(value) }));
@@ -414,22 +408,21 @@ function closeSection(s: CaveState) {
 
 /**
  * Section planning. Most of the way through a section the next one's menu
- * opens, so the model has the rest of the section to answer; at the boundary
- * the pick (or, without an answer, the game's own) takes over. The runner
- * never waits for the model: the cave keeps moving.
+ * opens, where the AI Lab can show it; at the boundary its top-scored doctrine
+ * takes over. The cave never pauses for it.
  */
 function planSections(s: CaveState, progress: number, previous: CaveZone) {
   const next = NEXT_ZONE[s.zone];
   const [from, to] = ZONE_SPAN[s.zone];
   if (next && !s.decision && s.menuZone !== next && progress >= from + (to - from) * PLAN_AT) {
     const menu = sectionMenu({ difficulty: s.difficulty, zone: next, lane: s.lane, gap: s.cyclops.gap, hits: s.hits, sheep: s.sheepSaved, hazards: s.hazards, current: s.doctrine ?? "hunt" }, s.model, `cave-${next}`, s.elapsed);
-    s.decision = { menu, choice: null, failed: null };
+    s.decision = { menu };
     s.menuZone = next;
     logEvent(s.ai, s.elapsed, "evaluate", `Planning ${ZONE_NAMES[next]}: ${menu.options.map(o => o.label).join(", ")}`);
   }
   if (s.zone === previous || !s.decision || s.menuZone !== s.zone) return;
   closeSection(s);
-  const pending = s.decision, { option, chooser, reason, line } = settle(pending, s.modelDecisions);
+  const pending = s.decision, { option, chooser, reason } = settle(pending);
   s.doctrine = option.id as CaveDoctrine;
   const decision = commitDecision(s.ai, s.elapsed, {
     algorithm: DOCTRINE_ALGORITHMS[s.doctrine],
@@ -440,12 +433,12 @@ function planSections(s: CaveState, progress: number, previous: CaveZone) {
     selectedAction: `Plan for ${ZONE_NAMES[s.zone]}: ${option.label}`,
     selectedCandidate: option.label,
     reason,
-    summary: chooser.by === "model" ? (line || reason) : `Game's pick: ${option.label}`,
+    summary: `Game's pick: ${option.label}`,
     chooser,
   });
   s.section = { decisionId: decision.id, zone: s.zone, attacks: s.ai.stats.attacks, landed: s.ai.stats.attacksLanded };
   s.plans.push({ zone: s.zone, label: option.label, by: chooser.by, outcome: "in progress" });
-  s.rivalLine = line || `Polyphemus changes his hunt: ${DOCTRINE_LABELS[s.doctrine].toLowerCase()}.`;
+  s.rivalLine = `${FIGURES.giant} changes his hunt: ${DOCTRINE_LABELS[s.doctrine].toLowerCase()}.`;
   s.decision = null;
 }
 
@@ -478,7 +471,7 @@ function damage(s: CaveState, message: string, by: CaveHit) {
   s.struckBy = by;
   s.cyclops.gap = Math.max(0, s.cyclops.gap - 16);
   pop(s, "HIT", false);
-  if (s.hits >= 3) finish(s, false, "Polyphemus closes his hand around the dark. Watch the locked lane and move early.");
+  if (s.hits >= 3) finish(s, false, "Gorrath closes his hand around the dark. Watch the locked lane and move early.");
   return true;
 }
 
@@ -762,8 +755,8 @@ function applyAction(s: CaveState, action: CaveAction) {
     s.lockedAt = c.locked ? s.elapsed : -1;
     s.answered = false;
     s.rivalLine = action.tracking
-      ? "Polyphemus hefts a boulder and follows you with his eye. Move when he locks on."
-      : `Polyphemus hefts a boulder toward the ${laneName(action.lane).toLowerCase()} lane.`;
+      ? "Gorrath hefts a boulder and follows your footsteps. Move when he locks on."
+      : `Gorrath hefts a boulder toward the ${laneName(action.lane).toLowerCase()} lane.`;
   } else if (action.kind === "roar") {
     c.state = "roaring";
     c.timer = action.commitMs;
@@ -777,7 +770,7 @@ function applyAction(s: CaveState, action: CaveAction) {
   } else {
     c.state = "chasing";
     c.timer = 400;
-    s.rivalLine = "Polyphemus listens, waiting for a fair opening.";
+    s.rivalLine = "Gorrath listens, waiting for a fair opening.";
   }
 }
 
@@ -818,7 +811,7 @@ function lockAim(s: CaveState) {
       s.ai.state = "recovering";
       s.ai.committed = null;
       s.ai.commitRemaining = 0;
-      s.rivalLine = "Polyphemus lowers the boulder. No fair throw.";
+      s.rivalLine = "Gorrath lowers the boulder. No fair throw.";
       return;
     }
     c.windLane = fair[0];
@@ -827,7 +820,7 @@ function lockAim(s: CaveState) {
   s.lockedAt = s.elapsed;
   s.answered = false;
   if (policy.predictive) c.forecast = predictAfter(s.model, s.lane, horizon).option;
-  s.rivalLine = `Polyphemus locks onto the ${laneName(c.windLane).toLowerCase()} lane. Move!`;
+  s.rivalLine = `Gorrath locks onto the ${laneName(c.windLane).toLowerCase()} lane. Move!`;
 }
 
 function resolveBoulder(s: CaveState, b: Boulder) {
@@ -894,7 +887,7 @@ export function tickCave(state: CaveState, delta: number): CaveState {
   const progress = caveProgress(s);
   s.zone = zoneFor(progress);
   if (s.zone !== state.zone && !s.practice) s.feedback = PROGRESSION.cyclops.announce[caveStage(s) - 2];
-  if (s.modelDecisions) planSections(s, progress, state.zone);
+  if (s.sectionPlans) planSections(s, progress, state.zone);
 
   // Speed ramps across the escape so the final stretch feels desperate.
   const topSpeed = byTier(s.difficulty, 22, 25.5, 28.5);
@@ -958,7 +951,7 @@ export function tickCave(state: CaveState, delta: number): CaveState {
       s.cyclops.gap = Math.min(MAX_GAP, s.cyclops.gap + 10);
       s.pickupAt = s.elapsed;
       reward(s, 150, "+HEALTH");
-      s.feedback = "A sheep of Polyphemus falls in beside you. One life restored.";
+      s.feedback = "One of Gorrath's mossgoats falls in beside you. One life restored.";
     } else if (sheepEntity.z < -2) {
       sheepEntity.taken = true;
     }
@@ -1059,7 +1052,7 @@ export function tickCave(state: CaveState, delta: number): CaveState {
   }
 
   // --- Conclusion -------------------------------------------------------
-  if (!s.done && c.gap <= 0) finish(s, false, "Polyphemus catches you in the dark. Keep your lead by dodging early.");
+  if (!s.done && c.gap <= 0) finish(s, false, "Gorrath catches you in the dark. Keep your lead by dodging early.");
   if (!s.done && s.elapsed >= s.duration) {
     finish(s, true, "Daylight. The cave mouth opens and the sea air takes you.");
   }
@@ -1068,7 +1061,7 @@ export function tickCave(state: CaveState, delta: number): CaveState {
 }
 
 export function caveStatus(s: CaveState) {
-  return `${Math.round(caveProgress(s) * 100)}% to daylight · Chase gap ${Math.round(s.cyclops.gap)} m · ${s.sheepSaved} sheep`;
+  return `${Math.round(caveProgress(s) * 100)}% to daylight · Chase gap ${Math.round(s.cyclops.gap)} m · ${s.sheepSaved} mossgoats`;
 }
 
 /** Project the run onto the arcade's shared attempt record. */

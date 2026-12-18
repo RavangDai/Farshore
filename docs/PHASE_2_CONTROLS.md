@@ -1,5 +1,7 @@
 # Farshore 2.0 Phase 2
 
+> **Development record.** Written before 2026-12-17, when the game became *FARSHORE: Beyond the Veil* and every AI model was removed. Old names (Ithaca, Odysseus, the Oracle) and model features below are historical; the code now uses the names in `src/lib/lore/names.ts`.
+
 Phase 1 checkpoint `b5d02ab165fa8c2533b68ffb2bbde4154a820e02`. The gameplay entry point is `app/page.tsx` → `ArcadeApp` → `GameStage`. The main trial and interactive demo share `ArcadeRound`. Lotus Rescue Race and Lotus Hunt have their own round components. The original Cyclops grid remains available through the existing Lab route.
 
 ## Default controls

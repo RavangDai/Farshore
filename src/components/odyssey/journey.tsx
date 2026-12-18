@@ -15,6 +15,7 @@ import { profiles } from "../../systems/input/profiles";
 import type { Difficulty } from "../../systems/combat/enemy-brain";
 import { GlassMaterialFields, WorldSettingsFields } from "../open-world/pause-menu";
 import { OdysseyKey } from "./campaign-hud";
+import { WORLD } from "../../lib/lore/names";
 
 /** The prologue's stages as the player sees them (objective labels, in order, without repeats). */
 function milestones(c: ChapterDef) {
@@ -112,8 +113,8 @@ export function NewJourney({ save, onBegin, onBack }: { save: CampaignSave | nul
     <section className="od-screen od-new ow-glass" aria-labelledby="od-new-title">
       <header className="od-screen-head">
         <button type="button" className="ow-text-button" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Back</button>
-        <h1 id="od-new-title">The Odyssey</h1>
-        <p>Ten years at Troy, and now the sea between you and home. Choose how hard the way is.</p>
+        <h1 id="od-new-title">The Journey</h1>
+        <p>A storm, a wreck, and {WORLD.sea} between you and {WORLD.veil}. Choose how hard the way is.</p>
       </header>
       <div className="od-difficulty" role="radiogroup" aria-label="Difficulty">
         {DIFFICULTIES.map(d => (
@@ -196,7 +197,7 @@ export function CampaignPauseMenu({ c, w, save, replay, input, dev, onResume, on
       <section className="ow-pause ow-glass od-pause" role="dialog" aria-modal="true" data-input-pause aria-labelledby="od-pause-title">
         <div className="ow-pause-main">
           <p className="ow-pause-kicker">{replay ? "Paused · Chapter replay" : "Paused"}</p>
-          <h2 id="od-pause-title">{chapter ? `${chapter.numeral}: ${chapter.title}` : "The Odyssey"}</h2>
+          <h2 id="od-pause-title">{chapter ? `${chapter.numeral}: ${chapter.title}` : "The Journey"}</h2>
           {c.objective && <p className="ow-pause-progress">{c.objective.label} · Crew {c.crew.rescued} / {c.crew.total}</p>}
           <nav className="ow-pause-actions" aria-label="Pause menu">
             <button type="button" className="ow-button" onClick={onResume} autoFocus>

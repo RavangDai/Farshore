@@ -6,6 +6,7 @@
 import { useEffect } from "react";
 import { ArrowLeft, RotateCcw, TriangleAlert } from "lucide-react";
 import type { WorldSnapshot } from "../../engine/world/core/world-store";
+import { GAME, WORLD, cap } from "../../lib/lore/names";
 
 const mib = (n: number) => (n / 1048576).toFixed(1);
 
@@ -75,7 +76,7 @@ export function LoadingScreen({ snapshot, onExit, still = false }: { snapshot: W
   const fraction = download && download.total > 0
     ? 0.75 * (download.done / download.total) + (build && build.total > 0 ? 0.25 * (build.done / build.total) : 0)
     : 0;
-  const title = travel ? travel.toName : snapshot.regionName || "The Living Odyssey";
+  const title = travel ? travel.toName : snapshot.regionName || cap(WORLD.sea);
   return (
     <div className="ow-loading" data-travel={travel ? true : undefined} data-still={still || undefined} role="status" aria-live="polite">
       {travel && (
@@ -89,7 +90,7 @@ export function LoadingScreen({ snapshot, onExit, still = false }: { snapshot: W
           </svg>
         </div>
       )}
-      <p className="ow-loading-kicker">{travel ? "Setting sail" : "Farshore · Open World"}</p>
+      <p className="ow-loading-kicker">{travel ? "Setting sail" : `${GAME.name} · Open World`}</p>
       <h1 className="ow-loading-title">{title}</h1>
       {travel && <p className="ow-loading-line">{travel.line}</p>}
       <div className="ow-loading-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)} aria-label="Loading progress">

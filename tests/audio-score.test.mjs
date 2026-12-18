@@ -10,7 +10,7 @@ import { UI_SOUNDS } from "../src/lib/audio/voyage-audio.ts";
 import { sounds } from "../src/lib/audio/sounds.ts";
 import { trials } from "../src/lib/arcade/arcade.ts";
 
-test("every trial has its own cue of three layers; the menu, map and Oracle have theirs", () => {
+test("every trial has its own cue of three layers; the menu and map have theirs", () => {
   for (const t of trials) {
     const cue = CUES[TRIAL_CUE[t.id]];
     assert.deepEqual(cue.stems, ["bed", "pulse", "drive"], t.id);
@@ -21,7 +21,8 @@ test("every trial has its own cue of three layers; the menu, map and Oracle have
     assert.ok(seconds >= 30 && seconds <= 50, `${id} loops long enough not to tire, short enough to load: ${seconds}`);
   }
   for (const id of Object.keys(MOOD_CUE)) assert.ok(MOOD_CUE[id].cue in CUES);
-  assert.ok(Object.keys(STINGERS).length >= 8);
+  assert.ok(Object.keys(STINGERS).length >= 7);
+  assert.ok(!("oracle" in CUES) && !("prophecy" in STINGERS), "the Oracle's music went with it");
 });
 
 test("the mastered stems are as long as the score says, so the layers stay in step", () => {
@@ -33,7 +34,7 @@ test("the mastered stems are as long as the score says, so the layers stay in st
   assert.ok(fs.existsSync(plan));
 });
 
-test("the score follows the screen: mysterious menu, expansive map, atmospheric briefing, sacred Oracle", () => {
+test("the score follows the screen: mysterious menu, expansive map, atmospheric briefing", () => {
   assert.equal(scoreMix({ screen: "title", trial: "lotus" }).cue, "menu");
   const map = scoreMix({ screen: "map", trial: "lotus" });
   assert.equal(map.cue, "voyage");
@@ -42,8 +43,7 @@ test("the score follows the screen: mysterious menu, expansive map, atmospheric 
   assert.equal(brief.cue, "circe");
   assert.equal(brief.stems.drive, 0, "the briefing is atmosphere, not danger");
   assert.ok(brief.stems.pulse < 0.5);
-  assert.equal(scoreMix({ screen: "oracle", trial: "lotus" }).stems.pulse, 0);
-  assert.equal(scoreMix({ screen: "oracle", trial: "lotus", thinking: true }).stems.pulse, 1, "her thinking gathers a pulse");
+  assert.equal(scoreMix({ screen: "oracle", trial: "lotus" }).cue, "menu", "an unknown screen falls back to the menu");
 });
 
 test("in play the drive opens with tension; near defeat the score thins and muffles; a chase is the drive at full", () => {
@@ -55,7 +55,7 @@ test("in play the drive opens with tension; near defeat the score thins and muff
   const peril = scoreMix({ screen: "play", trial: "cyclops", tension: 1, peril: 1 });
   assert.ok(peril.muffle > 0.8 && peril.stems.drive < chase.stems.drive && peril.stems.bed === 1);
   assert.equal(calm.wrath, 0);
-  assert.ok(scoreMix({ screen: "play", trial: "cyclops", wrath: true }).wrath >= 0.5, "Divine Wrath lays its overlay under the cue");
+  assert.ok(scoreMix({ screen: "play", trial: "cyclops", wrath: true }).wrath >= 0.5, "The Sleeper's Wrath lays its overlay under the cue");
   assert.equal(scoreMix({ screen: "brief", trial: "cyclops", wrath: true }).wrath, 0, "but only in play");
   const won = scoreMix({ screen: "result", trial: "scylla", outcome: "victory" }), lost = scoreMix({ screen: "result", trial: "scylla", outcome: "defeat" });
   assert.equal(won.cue, "voyage");

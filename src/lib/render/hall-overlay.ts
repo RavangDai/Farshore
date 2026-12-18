@@ -6,6 +6,7 @@
 
 import { BOW, archeryShot, arrowTime, axeZ, bowScoreShown, bowSway, draughtAllowance, openingOf, shotAdvice, strikeZ, tierOf, type BowState, type Shot } from "../encounters/mythic.ts";
 import { LINE_Y, arrowPoint, axeAt, flightOf, onLine, projector, sightPoint, type HallCamera, type ScreenPoint, type Vec3 } from "./hall-view.ts";
+import { HERO, RIVAL } from "../lore/names.ts";
 import { EventStamp, Particles, VIEW_H, VIEW_W, clamp01, roundedRect, type StageFrame } from "./stage.ts";
 
 const SERIF = `"Cormorant Garamond Variable", Georgia, serif`;
@@ -293,7 +294,7 @@ export class HallOverlay {
     c.fillStyle = colour;
     c.beginPath(); c.arc(land.x, land.y, 3, 0, Math.PI * 2); c.fill();
     c.restore();
-    if (reach === "full") shadowed(c, clean ? "THROUGH ALL 12" : `STRIKES AXE ${preview.rings + 1}`, land.x, land.y - 22, `600 14px ${PIXEL}`, colour);
+    if (reach === "full") shadowed(c, clean ? "THROUGH ALL 12" : `STRIKES RING ${preview.rings + 1}`, land.x, land.y - 22, `600 14px ${PIXEL}`, colour);
   }
 
   private path(c: CanvasRenderingContext2D, shot: Pick<Shot, "aim" | "wind">, from: number, to: number, project: Project) {
@@ -357,7 +358,7 @@ export class HallOverlay {
     const gap = 42 * L.type, r = 14 * L.type, w = gap * 11 + r * 2 + 36, h = (L.compact ? 44 : 76) * L.type;
     const x = (VIEW_W - w) / 2, y = L.top, first = x + (w - gap * 11) / 2, cy = y + h - (L.compact ? h / 2 : 26 * L.type);
     panel(c, x, y, w, h);
-    if (!L.compact) text(c, "THREAD ALL 12 AXE HEADS  ·  1 POINT EACH", VIEW_W / 2, y + 18, `600 16px ${PIXEL}`, GOLD, "center");
+    if (!L.compact) text(c, "THREAD ALL 12 RINGS  ·  1 POINT EACH", VIEW_W / 2, y + 18, `600 16px ${PIXEL}`, GOLD, "center");
     const f = flightOf(s);
     const shown: Shot | null = f ? f.shot : s.phase === "player" ? null : s.shot;
     const blocked = s.phase === "player" ? s.blocked : f?.shot.block ?? 0;
@@ -395,8 +396,8 @@ export class HallOverlay {
   private scoreboard(c: CanvasRenderingContext2D, s: BowState, now: number, L: Layout) {
     const turns = s.practice ? 1 : BOW.turns, shown = bowScoreShown(s);
     const rows: [string, number[], number, string, boolean][] = [
-      ["ODYSSEUS", shown.shots, shown.score, GOLD, s.phase === "player" || s.phase === "rival" && shown.shots.length < s.shots.length],
-      ["ANTINOUS", shown.rivalShots, shown.rivalScore, COPPER, s.phase !== "player" && shown.shots.length === s.shots.length],
+      [HERO.first.toUpperCase(), shown.shots, shown.score, GOLD, s.phase === "player" || s.phase === "rival" && shown.shots.length < s.shots.length],
+      [RIVAL.first.toUpperCase(), shown.rivalShots, shown.rivalScore, COPPER, s.phase !== "player" && shown.shots.length === s.shots.length],
     ];
     if (L.compact) {
       // Totals only: the per-arrow cells are too small to read on a phone.
@@ -412,7 +413,7 @@ export class HallOverlay {
     }
     const x = 32, y = L.top, w = 392, h = 112;
     panel(c, x, y, w, h);
-    text(c, `ARROW ${Math.min(s.turn, turns)} OF ${turns}  ·  TIES GO TO ANTINOUS`, x + 16, y + 17, `600 14px ${PIXEL}`, "rgba(246,234,203,0.75)");
+    text(c, `ARROW ${Math.min(s.turn, turns)} OF ${turns}  ·  TIES GO TO ${RIVAL.first.toUpperCase()}`, x + 16, y + 17, `600 14px ${PIXEL}`, "rgba(246,234,203,0.75)");
     rows.forEach(([name, shots, total, colour, active], r) => {
       const ry = y + 46 + r * 38;
       text(c, name, x + 16, ry, `600 16px ${PIXEL}`, colour);
@@ -475,7 +476,7 @@ export class HallOverlay {
       const a = fade(s.timer, 1500);
       band(c, y - 36 * t, 124 * t, a);
       shadowed(c, `ARROW ${s.turn} OF ${turns}`, VIEW_W / 2, y + 10 * t, `bold ${Math.round(54 * t)}px ${SERIF}`, GOLD, "center", a);
-      shadowed(c, s.blocked ? `AXE ${s.blocked} IS NARROWED BY ANTINOUS' ARROW` : "YOUR SHOT", VIEW_W / 2, y + 62 * t, `600 ${Math.round((Math.round(13 * t)) * 1.55)}px ${PIXEL}`, s.blocked ? DANGER : CREAM, "center", a);
+      shadowed(c, s.blocked ? `RING ${s.blocked} IS NARROWED BY ${RIVAL.first.toUpperCase()}'S ARROW` : "YOUR SHOT", VIEW_W / 2, y + 62 * t, `600 ${Math.round((Math.round(13 * t)) * 1.55)}px ${PIXEL}`, s.blocked ? DANGER : CREAM, "center", a);
       return;
     }
     // Once your arrow's result has had its moment, the hall turns to Antinous.
@@ -483,18 +484,19 @@ export class HallOverlay {
     if (f && f.landed && !watching) {
       const a = fade(f.since, Math.max(600, BOW.flightMs + BOW.resultMs - arrowTime(f.end)));
       const rings = f.shot.rings, mine = f.shot.owner === "player";
-      const headline = rings >= BOW.axes ? (mine ? "ALL TWELVE!" : "ANTINOUS: ALL TWELVE") : `${mine ? "" : "ANTINOUS: "}${rings} AXE${rings === 1 ? "" : "S"}`;
+      const rival = `${RIVAL.first.toUpperCase()}: `;
+      const headline = rings >= BOW.axes ? (mine ? "ALL TWELVE!" : `${rival}ALL TWELVE`) : `${mine ? "" : rival}${rings} RING${rings === 1 ? "" : "S"}`;
       band(c, y - 50 * t, 136 * t, a);
       shadowed(c, headline, VIEW_W / 2, y, `bold ${Math.round((mine ? 60 : 46) * t)}px ${SERIF}`, mine ? GOLD : COPPER, "center", a);
       shadowed(c, mine ? shotAdvice(f.shot) : s.rivalLine, VIEW_W / 2, y + 58 * t, `${Math.round(22 * t)}px ${SANS}`, CREAM, "center", a);
       return;
     }
     if (watching) {
-      // He holds the aim while the model decides, so the banner stays until he looses.
+      // He holds his aim for a moment before he looses; the banner stays until he does.
       const since = s.timer - BOW.flightMs - BOW.resultMs, a = clamp01(since / 250);
-      const deciding = !!s.decision && !s.decision.choice && !s.decision.failed;
+      const deciding = !!s.decision;
       band(c, y - 46 * t, 128 * t, a);
-      shadowed(c, deciding ? "ANTINOUS STUDIES THE DRAUGHT" : "ANTINOUS DRAWS", VIEW_W / 2, y, `bold ${Math.round((deciding ? 38 : 46) * t)}px ${SERIF}`, COPPER, "center", a);
+      shadowed(c, deciding ? `${RIVAL.first.toUpperCase()} STUDIES THE DRAUGHT` : `${RIVAL.first.toUpperCase()} DRAWS`, VIEW_W / 2, y, `bold ${Math.round((deciding ? 38 : 46) * t)}px ${SERIF}`, COPPER, "center", a);
       shadowed(c, deciding ? "He weighs his shots. Watch where his arrow strikes." : s.rivalLine || "His arrow flies down the same line. Watch where it strikes.", VIEW_W / 2, y + 54 * t, `${Math.round(21 * t)}px ${SANS}`, CREAM, "center", a);
     }
   }

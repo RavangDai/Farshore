@@ -8,13 +8,11 @@ Every MongoDB account query includes the user ID derived from the validated sess
 
 Writes require an exact same-origin Origin header and JSON content, reject cross-site and same-site fetches, and bound body sizes. Strict schemas allow only supported account and game commands. Better Auth also checks trusted origins for verification and recovery redirects. Authentication and application rate limits use atomic MongoDB counters, with TTL cleanup. The public host must supply trusted client IP headers through its reverse proxy.
 
-Provider keys are encrypted server-side with AES-256-GCM, a fresh IV, and the account ID as authenticated context. Only ciphertext and a suffix are stored; responses contain safe metadata. The encryption master key remains a stable server secret. Error responses do not contain credentials.
-
-Model endpoints are fixed provider URLs. The player cannot choose an arbitrary server-fetch target. Loopback Ollama and the existing machine-wide local model configuration are allowed only in development. Each model request receives its own connection object so simultaneous players cannot exchange credentials through process-wide settings.
+The game calls no AI model or other outside service: the server makes no outbound request except email delivery and Google sign-in. Error responses do not contain credentials.
 
 Responses use a nonce-based script CSP, nosniff, no-referrer, restricted browser permissions, and production HSTS. Private/API responses are not cached. The existing game uses inline styles; inline scripts require the per-request nonce.
 
-Progress uses optimistic revisions and durable request receipts. MongoDB transactions commit each save and receipt together. Retries are idempotent and stale updates are rejected. Pending browser commands are scoped to the account and contain no provider keys or passwords.
+Progress uses optimistic revisions and durable request receipts. MongoDB transactions commit each save and receipt together. Retries are idempotent and stale updates are rejected. Pending browser commands are scoped to the account and contain no passwords.
 
 Personal progress is client-reported. Competitive rankings and multiplayer need server-verified game results. The app has no such leaderboard or multiplayer system yet.
 

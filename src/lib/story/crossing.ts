@@ -1,19 +1,21 @@
 import type { TrialId } from "../arcade/arcade";
 
 /**
- * The voyage crossing: the cinematic between one encounter and the next.
+ * The 2D voyage crossing (voyage-crossing.tsx): the last fallback between one
+ * encounter and the next, when neither the real-time voyage nor the painted
+ * film can run.
  *
- * The gods look down on the chart from Olympus, the camera dives to the island
- * Odysseus has just left, he walks to the shore and boards his ship, the ship
- * sails the route to the next island, and he walks up onto it. These are the
- * seconds at which each beat starts; the component interpolates between them.
+ * The chart is seen from high above, the camera dives to the island Kael has
+ * just left, he walks to the shore and boards the Farshore, she sails the route
+ * to the next island, and he walks up onto it. These are the seconds at which
+ * each beat starts; the component interpolates between them.
  */
 export type CrossingBeats = {
-  /** The gods' view of the whole chart, through parting cloud. */
+  /** The view of the whole chart from high above, through parting cloud. */
   overview: number;
   /** The camera descends to the island just left behind. */
   dive: number;
-  /** Odysseus appears on that island in a column of light. */
+  /** Kael appears on that island in a column of light. */
   appear: number;
   /** He walks down to the shore. */
   walkOut: number;
@@ -25,7 +27,7 @@ export type CrossingBeats = {
   land: number;
   /** He walks up onto the next island. */
   walkIn: number;
-  /** The gods' light falls on the new island. */
+  /** Light falls on the new island. */
   arrive: number;
   /** The encounter's title card. */
   card: number;
@@ -43,19 +45,19 @@ export function crossingBeats(legs: number): CrossingBeats {
 }
 
 /**
- * What the bard says as the ship sets out. Each line looks ahead to the
+ * What the narrator says as the ship sets out. Each line looks ahead to the
  * destination only, because the next unfinished island can lie in either
  * direction along the route.
  */
 export const crossingLines: Record<TrialId, string> = {
-  lotus: "Ahead lies the land of the Lotus-Eaters, where one sweet taste makes a sailor forget his way home.",
-  cyclops: "Ahead, smoke rises from a giant's cave. Polyphemus counts his sheep, and waits.",
-  aeolus: "Ahead floats the island of Aeolus, keeper of the winds, and a bag that must stay sealed.",
-  circe: "Ahead lies Aeaea, where the sorceress Circe is already brewing.",
-  sirens: "Ahead, a sweet song drifts across the water. Stop your ears, and keep the oars moving.",
-  scylla: "Ahead, the strait narrows between the cliffs. Scylla watches from above, and Charybdis turns below.",
-  calypso: "Ahead, open sea and a fragile raft. Poseidon is gathering a storm.",
-  bow: "Ahead, at last, the shores of Ithaca. In his own hall, the suitors wait with a bow.",
+  lotus: "Ahead lies Somnar and its Hushbloom Garden, where one breath of dreambloom makes a sailor forget his way home.",
+  cyclops: "Ahead, a cave mouth on the Isle of Grael. Something in the dark is chained, and listening.",
+  aeolus: "Ahead, the Gale Reaches, where a line of old beacons marks the only safe channel.",
+  circe: "Ahead lies Vitrine, where Vessaline is already brewing behind the glass.",
+  sirens: "Ahead, a sweet song drifts across the water. Answer it, and keep the oars moving.",
+  scylla: "Ahead, the strait narrows between the cliffs. Vhorrak waits in the rock, and the Gullet turns below.",
+  calypso: "Ahead, a graveyard of drifting hulls, and the Veilstorm gathering behind it.",
+  bow: "Ahead, at last, Saltspire, the last harbor. In the hall of twelve rings, Corvane waits with a bow.",
 };
 
 export const clamp01 = (value: number) => Math.max(0, Math.min(1, value));

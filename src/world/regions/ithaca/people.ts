@@ -31,8 +31,6 @@ export type NpcDef = {
   barks?: readonly string[];
   /** The prompt's verb. */
   verb?: string;
-  /** Voice for the optional spoken lines: pitch and rate for the browser's speech. */
-  voice?: { pitch: number; rate: number; female: boolean };
 };
 
 const stay = (a: number, b: number) => [a, b] as const;
@@ -74,7 +72,6 @@ export const PEOPLE: readonly NpcDef[] = [
       { spot: "doros-cast", activity: "throw", stay: stay(20, 30) },
       { spot: "doros-pier", activity: "fold_arms", stay: stay(20, 30) },
     ],
-    voice: { pitch: 0.8, rate: 0.95, female: false },
   },
   {
     id: "thalia", name: "Thalia", role: "Merchant", kind: "named", model: "character.thalia", talk: "thalia", verb: "Speak with",
@@ -83,7 +80,6 @@ export const PEOPLE: readonly NpcDef[] = [
       { spot: "stall-thalia", activity: "fold_arms", stay: stay(15, 25) },
       { spot: "stall-thalia", activity: "talk", stay: stay(10, 15) },
     ],
-    voice: { pitch: 1.15, rate: 1.02, female: true },
   },
   {
     id: "nestor", name: "Nestor", role: "Shipwright", kind: "named", model: "character.nestor", talk: "nestor", verb: "Speak with",
@@ -95,10 +91,9 @@ export const PEOPLE: readonly NpcDef[] = [
     ],
     walk: "walk_formal",
     speed: 1.2,
-    voice: { pitch: 0.7, rate: 0.9, female: false },
   },
   {
-    id: "kallista", name: "Kallista", role: "Priestess of Athena", kind: "named", model: "character.kallista", talk: "kallista", verb: "Speak with",
+    id: "kallista", name: "Kallista", role: "Keeper of the shrine", kind: "named", model: "character.kallista", talk: "kallista", verb: "Speak with",
     routine: [
       { spot: "kallista", activity: "idle", stay: stay(30, 45) },
       { spot: "kallista-brazier-w", activity: "interact", stay: stay(8, 12) },
@@ -106,7 +101,6 @@ export const PEOPLE: readonly NpcDef[] = [
     ],
     walk: "walk_formal",
     speed: 1.1,
-    voice: { pitch: 1.05, rate: 0.92, female: true },
   },
   {
     id: "leon", name: "Leon", role: "Training master", kind: "named", model: "character.leon", talk: "leon", verb: "Speak with",
@@ -114,7 +108,6 @@ export const PEOPLE: readonly NpcDef[] = [
       { spot: "leon", activity: "fold_arms", stay: stay(25, 35) },
       { spot: "leon-hurdle", activity: "call", stay: stay(10, 15) },
     ],
-    voice: { pitch: 0.9, rate: 1.05, female: false },
   },
   {
     id: "andros", name: "Andros", role: "Innkeeper", kind: "named", model: "character.andros", talk: "andros", verb: "Speak with",
@@ -123,7 +116,6 @@ export const PEOPLE: readonly NpcDef[] = [
       { spot: "tavern-hearth", activity: "idle", stay: stay(8, 14) },
       { spot: "andros-counter", activity: "fold_arms", stay: stay(20, 30) },
     ],
-    voice: { pitch: 1.0, rate: 1.08, female: false },
   },
   // ------------------------------------------------------------- merchants
   {
@@ -132,7 +124,6 @@ export const PEOPLE: readonly NpcDef[] = [
       { spot: "stall-phaedra", activity: "interact", stay: stay(20, 30) },
       { spot: "stall-phaedra", activity: "idle", stay: stay(15, 25) },
     ],
-    voice: { pitch: 1.2, rate: 1, female: true },
   },
   {
     id: "kastor", name: "Kastor", role: "Chandler", kind: "merchant", model: "character.citizen-a-lod1", talk: "kastor", verb: "Trade with",
@@ -140,7 +131,6 @@ export const PEOPLE: readonly NpcDef[] = [
       { spot: "stall-kastor", activity: "fold_arms", stay: stay(20, 30) },
       { spot: "stall-kastor", activity: "interact", stay: stay(15, 20) },
     ],
-    voice: { pitch: 0.85, rate: 1.05, female: false },
   },
   // ------------------------------------------------------------- townsfolk
   {
@@ -161,7 +151,7 @@ export const PEOPLE: readonly NpcDef[] = [
   {
     id: "guard-quay", name: "Harbour guard", role: "Guard", kind: "citizen", model: "character.guard-lod1", walk: "walk_formal", speed: 1.15,
     routine: [{ spot: "guard-harbour", activity: "shield", stay: stay(18, 26) }, { spot: "quay-east", activity: "shield", stay: stay(14, 20) }, { spot: "quay-west", activity: "shield", stay: stay(14, 20) }],
-    barks: ["Keep to the quay, stranger. The water's deep off the edge.", "Cargo for Scheria stays where it is. Orders."],
+    barks: ["Keep to the quay, stranger. The water's deep off the edge.", "Cargo for Vitrine stays where it is. Orders."],
   },
   {
     id: "guard-agora", name: "Agora guard", role: "Guard", kind: "citizen", model: "character.guard-lod1", walk: "walk_formal", speed: 1.15,

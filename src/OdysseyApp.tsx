@@ -8,12 +8,12 @@
 // shows it and writes its checkpoint save.
 //
 // The URL says what to open:
-//   /odyssey                     the journey (Continue), or New Journey if there is none
-//   /odyssey?new=1               New Journey (asks before replacing one)
-//   /odyssey?view=chapters       Chapter Select (replays keep their own slot)
-//   /odyssey?replay=prologue     replay a finished chapter
-//   /odyssey?encounter=<token>   back from an arcade trial played as a story encounter
-//   /odyssey?stage=<id>          development only: reach a stage through the real rules (never saved)
+//   /journey                     the journey (Continue), or New Journey if there is none
+//   /journey?new=1               New Journey (asks before replacing one)
+//   /journey?view=chapters       Chapter Select (replays keep their own slot)
+//   /journey?replay=prologue     replay a finished chapter
+//   /journey?encounter=<token>   back from an arcade trial played as a story encounter
+//   /journey?stage=<id>          development only: reach a stage through the real rules (never saved)
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./styles/liquid-glass.css";
@@ -119,13 +119,13 @@ export default function OdysseyApp() {
     // A new journey replaces only the main slot (replays, the arcade and the open world are untouched).
     await clearCampaign("main");
     setJourney(null);
-    window.history.replaceState(null, "", "/odyssey");
+    window.history.replaceState(null, "", "/journey");
     setLobby(null);
     setRun({ slot: "main", replayOf: null, save: null, resumed: false, difficulty, dev: null });
   }, []);
 
   const replayChapter = useCallback((id: ChapterId) => {
-    window.history.replaceState(null, "", `/odyssey?replay=${id}`);
+    window.history.replaceState(null, "", `/journey?replay=${id}`);
     setLobby(null);
     setRun({ slot: "replay", replayOf: id, save: null, resumed: false, difficulty: journey ? difficultyOf(journey.flags) : "normal", dev: null });
   }, [journey]);
@@ -165,7 +165,7 @@ export default function OdysseyApp() {
           const ticket = adapter.ticket(token);
           const event = ticket && ticket.chapter === d.chapter.id ? adapter.collect(token) : null;
           if (event) d.dispatch(event);
-          window.history.replaceState(null, "", "/odyssey");
+          window.history.replaceState(null, "", "/journey");
         }
         director.current = d;
         const chapter = d.chapter;
@@ -231,7 +231,7 @@ export default function OdysseyApp() {
     world.set({ ...initialSnapshot() });
     setAttempt(a => a + 1);
   }, [world]);
-  const toChapters = useCallback(() => window.location.assign("/odyssey?view=chapters"), []);
+  const toChapters = useCallback(() => window.location.assign("/journey?view=chapters"), []);
 
   const rt = runtime.current;
   const input = rt?.input?.manager;

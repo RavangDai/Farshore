@@ -165,7 +165,7 @@ export function CaveGame({
           height={VIEW_H}
           className="fs-cave-canvas fs-cave-overlay"
           role="img"
-          aria-label={`Cyclops' Cave escape. ${caveStatus(state)}. ${state.feedback}`}
+          aria-label={`Deepshepherd’s Hollow escape. ${caveStatus(state)}. ${state.feedback}`}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerCancel={() => {

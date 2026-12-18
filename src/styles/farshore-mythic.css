@@ -135,3 +135,11 @@
 }
 .fs-app[data-screen="brief"] .a-brief-scene { animation: fs-ride-scene 1.4s cubic-bezier(0.16, 0.84, 0.24, 1) both; }
 @keyframes fs-ride-scene { from { transform: scale(1.12) translate3d(0, -2%, 0); filter: brightness(0.6); } to { transform: none; filter: none; } }
+
+/* The voyage (voyage-film.tsx): the real-time crossing under the same letterbox, captions and skip. */
+.fs-voyage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+.fs-mythic-caption p.fs-mythic-story {
+  max-width: 640px; text-transform: none; letter-spacing: 0.01em; color: #f1e6cb;
+  font: italic clamp(15px, 1.45vw, 20px)/1.45 var(--fs-font-display);
+  text-shadow: 0 1px 2px #000, 0 0 16px #000d;
+}

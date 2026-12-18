@@ -88,9 +88,9 @@ export type AIDecision = {
    */
   safety?: { escapes: number; actionFree: number };
   /**
-   * Set when a pretrained model picked this action from the game's checked
-   * menu (or the game picked because the model could not). The candidates are
-   * then the menu, scored by the game, and `chosen` marks the executed option.
+   * Set when the action came from one of the game's checked menus. The
+   * candidates are then the menu, scored by the game, and `chosen` marks the
+   * executed option.
    */
   chooser?: Chooser;
   /** Filled in by the learn stage once the action resolves. */
@@ -116,10 +116,7 @@ export type AIStats = {
   /** Search effort, for controllers that search (A*, trajectory sweeps, lookahead). */
   nodesExplored: number;
   coordinationEvents: number;
-  /** Menu decisions a pretrained model picked, and how many matched the game's own top option. */
-  modelPicks: number;
-  modelAgreed: number;
-  /** Menu decisions the game had to pick because the model did not answer usably. */
+  /** Decisions taken from one of the game's checked menus. */
   gamePicks: number;
 };
 
@@ -167,8 +164,6 @@ export function newRuntime(agentId: string, agentName: string, algorithm: string
       lastDecisionAt: 0,
       nodesExplored: 0,
       coordinationEvents: 0,
-      modelPicks: 0,
-      modelAgreed: 0,
       gamePicks: 0,
     },
     perception: [],
@@ -206,12 +201,7 @@ export function commitDecision(
     ai.stats.intervalCount++;
   }
   ai.stats.lastDecisionAt = at;
-  if (stored.chooser) {
-    if (stored.chooser.by === "model") {
-      ai.stats.modelPicks++;
-      if (stored.chooser.agreed) ai.stats.modelAgreed++;
-    } else ai.stats.gamePicks++;
-  }
+  if (stored.chooser) ai.stats.gamePicks++;
   const winner = stored.selectedCandidate ?? stored.selectedAction;
   for (const candidate of stored.candidates) candidate.chosen = candidate.action === winner;
   logEvent(ai, at, "decide", `${stored.selectedAction}${stored.target ? ` → ${stored.target}` : ""}`, stored.id);
@@ -240,10 +230,6 @@ export const averageInterval = (ai: AIRuntime) =>
 
 export const predictionAccuracy = (ai: AIRuntime) =>
   ai.stats.predictions > 0 ? ai.stats.predictionsCorrect / ai.stats.predictions : null;
-
-/** Share of model picks that matched the game's own top option; null before the model has chosen. */
-export const modelAgreement = (ai: AIRuntime) =>
-  ai.stats.modelPicks > 0 ? ai.stats.modelAgreed / ai.stats.modelPicks : null;
 
 export const attackSuccessRate = (ai: AIRuntime) =>
   ai.stats.attacks > 0 ? ai.stats.attacksLanded / ai.stats.attacks : null;

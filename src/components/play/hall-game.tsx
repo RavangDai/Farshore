@@ -189,7 +189,7 @@ export function HallGame({
           height={VIEW_H}
           className="fs-cave-canvas fs-cave-overlay fs-hall-canvas"
           role="img"
-          aria-label={`Twelve axe heads stand in a line down the hall. ${statusLabel(state)}. ${state.feedback}`}
+          aria-label={`Twelve bronze rings stand in a line down the hall. ${statusLabel(state)}. ${state.feedback}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}

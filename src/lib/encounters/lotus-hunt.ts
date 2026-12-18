@@ -1,29 +1,30 @@
 import type { Difficulty, OpponentPlan } from "../arcade/arcade.ts";
+import { RIVAL } from "../lore/names.ts";
 import { newAdventure, lotusTickInPlace, lotusCheckInPlace, walkable, type LotusLayout, type LotusState, type Point } from "./odyssey-games.ts";
 import { applyAgentAction, cell, MOVE_TICKS, TICK_MS, safeDistances } from "../ai/lotus-agent.ts";
 import { openTiles, pathDistances, seededRandom } from "./lotus-layouts.ts";
 
 /**
- * The Lotus Hunt: the trained Odysseus plays the garden and you play the
+ * The Warden Hunt: the rival captain plays the garden and you play the
  * guardians.
  *
- * One ordinary Lotus board holds everything. Odysseus is moved by the PPO
- * policy once per movement opportunity (every MOVE_TICKS), exactly as in the
- * Rescue Race. You possess one hunter at a time and step it with the arrow
+ * One ordinary garden board holds everything. The captain is moved by
+ * `rivalAction` (the guardian-aware route search) once per movement
+ * opportunity (every MOVE_TICKS), as in the Rescue Race. You possess one hunter at a time and step it with the arrow
  * keys; the hunters you are not possessing keep the game's own patrol and
  * pursuit, which `lotusTickInPlace` runs with the possessed index held still.
  *
- * He has two powers. Hermes' sandals are always his: when a hunter comes
- * within two steps he sprints for a moment, then must wait for them to
- * recharge. The leap is the price of your third hunter: while it is in the
- * garden, Odysseus may leap one hedge when cornered.
+ * He has two powers. The Tidestep is always his: when a hunter comes within
+ * two steps he sprints for a moment, then must wait for it to recharge. The
+ * Vault is the price of your third hunter: while it is in the garden, the
+ * captain may leap one hedge when cornered.
  *
  * He must bring the whole crew home, six sailors, three waiting in the garden
  * at a time: each one he brings aboard is replaced by another wandering out of
  * the lotus fields far from the ship. You must catch him three times. At the
  * clock, the larger share of its goal wins, so a villain who camps cannot win.
- * The board the policy sees never shows more than three waiting sailors, and
- * its count aboard only rises for the last three, as in training.
+ * The board the rival reads never shows more than three waiting sailors, and
+ * its count aboard only rises for the last three.
  *
  * Everything here is plain data and plain functions, shared by the screen and
  * the tests.
@@ -90,8 +91,7 @@ export const HUNT = {
   cornerRange: 2,
   /** The third hunter rises farther than this many tiles from Odysseus. */
   summonKeepAway: 3,
-  /** Actions at least this share of the best action's probability share a tie-break. */
-  tieShare: 0.35,
+  /** Your hunter's step, by difficulty. */
   stepMs: { easy: 140, normal: 150, hard: 160 } as Record<Difficulty, number>,
   /** Odysseus's walking pace in ticks per step: the race's MOVE_TICKS (170 ms), a little slower on Easy. */
   moveTicks: { easy: 19, normal: MOVE_TICKS, hard: MOVE_TICKS } as Record<Difficulty, number>,
@@ -336,39 +336,19 @@ export function trySprint(h: LotusHunt): boolean {
   return true;
 }
 
-/**
- * Breaks the policy's close calls softly: every action whose probability is
- * at least `share` of the best one's shares the draw, in proportion to
- * probability, from a single `random()` call. A clear favourite is always
- * taken, so the hunt keeps the trained rival's strengths while a human cannot
- * learn one fixed trap. The race stays arg-max for parity with the evaluation.
- */
-export function pickAction(logits: ArrayLike<number>, random: () => number = Math.random, share = HUNT.tieShare): number {
-  const n = logits.length;
-  let max = -Infinity;
-  for (let i = 0; i < n; i++) max = Math.max(max, logits[i]);
-  const weights = Array.from({ length: n }, (_, i) => Math.exp(logits[i] - max));
-  const sum = weights.reduce((a, w) => a + w, 0);
-  const best = Math.max(...weights) / sum;
-  const kept = weights.map((w, i) => ({ i, p: w / sum })).filter(a => a.p >= share * best);
-  let r = random() * kept.reduce((a, k) => a + k.p, 0);
-  for (const k of kept) { r -= k.p; if (r < 0) return k.i; }
-  return kept[kept.length - 1].i;
-}
-
 /** Plain-language result lines for the hunt's results panel, from the hunters' side. */
 export function describeHunt(result: HuntResult): { headline: string; why: string } {
   const { winner, reason, rescued, catches } = result;
   const tally = `${rescued} of ${HUNT.crew} sailors aboard, ${catches} of ${HUNT.catches} catches`;
   if (winner === "hunters") {
     return reason === "caught"
-      ? { headline: "You caught Odysseus", why: `Three catches, with ${rescued} of ${HUNT.crew} sailors aboard. The lotus garden keeps him.` }
+      ? { headline: `You caught ${RIVAL.first}`, why: `Three catches, with ${rescued} of ${HUNT.crew} sailors aboard. The garden keeps him.` }
       : { headline: "The storm beat him to it", why: `Time ran out with you ahead: ${tally}.` };
   }
   if (winner === "odysseus") {
     return reason === "rescued"
-      ? { headline: "Odysseus escaped with the crew", why: `All ${HUNT.crew} sailors came aboard${catches ? ` despite ${catches} catch${catches === 1 ? "" : "es"}` : " and you never caught him"}.` }
-      : { headline: "Odysseus slipped through", why: `Time ran out with him ahead: ${tally}.` };
+      ? { headline: `${RIVAL.first} escaped with the crew`, why: `All ${HUNT.crew} sailors came aboard${catches ? ` despite ${catches} catch${catches === 1 ? "" : "es"}` : " and you never caught him"}.` }
+      : { headline: `${RIVAL.first} slipped through`, why: `Time ran out with him ahead: ${tally}.` };
   }
   return { headline: "The storm calls it a draw", why: `Time ran out level: ${tally}.` };
 }
@@ -390,15 +370,15 @@ function settle(h: LotusHunt) {
  * Advances the hunt by one tick, in place. `move` is the direction the human
  * holds this tick, if any; it steps the possessed hunter only when its step is
  * ready. `aiAction` must be given whenever `huntAwaitingDecision` is true; the
- * caller waits for the model rather than skipping his turn.
+ * caller supplies the rival's move rather than skipping his turn.
  */
 export function huntTick(h: LotusHunt, move: { dx: number; dy: number } | null, aiAction: number | null) {
   if (h.result) return;
-  if (huntAwaitingDecision(h) && aiAction === null) throw new Error("Odysseus has not chosen his move for this tick.");
+  if (huntAwaitingDecision(h) && aiAction === null) throw new Error("The rival has not chosen his move for this tick.");
   const b = h.board;
   const before = { hits: b.hits, rescued: b.rescued };
   if (huntAwaitingDecision(h)) {
-    // The leap comes first: when it fires, the model's move for this opportunity is discarded.
+    // The leap comes first: when it fires, the rival's chosen move for this opportunity is discarded.
     const leapt = tryLeap(h);
     if (!leapt) {
       trySprint(h);

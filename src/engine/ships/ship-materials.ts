@@ -96,8 +96,9 @@ const FRAGMENT_SURFACE = `
   vec3 p = vFsLocal;
   float lum = dot(surfaceAlbedo, vec3(0.299, 0.587, 0.114));
   if (fs_paint.w > 0.0) {
-    // Chips where the grain is dark and the noise says so; the paint is grimy in the seams.
-    float chips = smoothstep(0.52, 0.6, fsWFbm(p * vec3(5.0, 9.0, 1.6)) * 0.75 + (0.22 - lum) * 1.6);
+    // Chips where the grain is darkest and the noise says so (about a fifth of the band, so it still reads
+    // as one cream stripe on the dark planks); the paint is grimy in the seams.
+    float chips = smoothstep(0.5, 0.58, fsWFbm(p * vec3(5.0, 9.0, 1.6)) * 0.75 + (0.1 - lum) * 1.2);
     vec3 paint = fs_paint.rgb * (0.62 + lum * 1.6) * (0.88 + 0.12 * fsWNoise(p * 3.0));
     surfaceAlbedo = mix(paint, surfaceAlbedo, clamp(chips + (1.0 - fs_paint.w), 0.0, 1.0));
     fsRoughPaint = (1.0 - chips) * fs_paint.w;

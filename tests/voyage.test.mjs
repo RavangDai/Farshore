@@ -2,9 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_WEATHER, lightningAt, sunDirection, voyageCaptions, voyageCues, voyageShot } from "../src/lib/story/voyage.ts";
+import { PROW, VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_SHOTS, VOYAGE_WEATHER, lightningAt, routeWeather, sunDirection, voyageCaptions, voyageCues, voyageRoute, voyageShot } from "../src/lib/story/voyage.ts";
+import { FARSHORE, deckHeightAt, halfWidthAt } from "../src/systems/ship/farshore-layout.ts";
+import { kaelAt, rowerSeat } from "../src/lib/story/voyage-deck.ts";
+import { seaState } from "../src/engine/voyage/ocean/gerstner.ts";
+import { VOYAGE_CHARACTERS } from "../src/lib/story/voyage-assets.ts";
 import { REVELATIONS } from "../src/lib/lore/chronicle.ts";
-import { ISLAND_MARKS, STONE_COLOURS, STORY_ORDER, lanternPoint, shipMarks } from "../src/systems/ship/voyage-marks.ts";
+import { ISLAND_MARKS, STONE_COLOURS, STORY_ORDER, shipMarks } from "../src/systems/ship/voyage-marks.ts";
 import { SAILS, STORY_SAIL } from "../src/systems/ship/ship.ts";
 import { swell, swellPeak } from "../src/engine/world/environment/swell.ts";
 import { trials } from "../src/lib/arcade/arcade.ts";
@@ -15,33 +19,114 @@ const root = path.resolve(import.meta.dirname, "..");
 const ids = trials.map(t => t.id);
 const samples = Array.from({ length: Math.round(VOYAGE_DURATION / 0.02) + 1 }, (_, i) => Math.min(VOYAGE_DURATION, i * 0.02));
 
-test("the camera never enters the hull, the mast or the sail, and stays well above the roughest sea", () => {
-  const { length: L, beam: B, deck: D } = VOYAGE_SHIP;
-  const roughest = Math.max(...Object.values(VOYAGE_WEATHER).map(w => w.storm));
-  for (const t of samples) {
-    const [x, y, z] = voyageShot(t, true).camera.pos;
-    const inHull = Math.abs(x) < B / 2 + 0.6 && z > -L / 2 - 1.5 && z < L / 2 + 1.6 && y < D + 3.2;
-    const inSail = Math.abs(x) < B * 1.1 + 0.5 && Math.abs(z - 0.85) < 1.4 && y < D + 9.5;
-    assert.ok(!inHull && !inSail, `inside the ship at t=${t.toFixed(2)} (${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)})`);
-    assert.ok(y > swellPeak(roughest) + 1.5, `the sea would wash over the lens at t=${t.toFixed(2)}`);
+// ---------------------------------------------------------------- cameras --
+// The film works on deck (the lantern close-up, over Kael's shoulder, down the gangway), so the cameras are
+// checked against the ship's real solids, every route, every frame: the hull below the deck, the bulwark,
+// the mast, the sail's cloth, Kael and the rowers; off her side, the route's own sea.
+
+const routes = STORY_ORDER.slice(1).map(to => voyageRoute(to));
+const SAIL = FARSHORE.sail, MAST = FARSHORE.mast;
+// The letterboxed frame (2.0 : 1 inside the bars) and its half-angles for a vertical fov.
+const halfAngles = fov => { const v = (fov / 2) * 0.88; return [Math.atan(Math.tan(v) * 2.0), v]; };
+function inFrame(cam, point, margin = 0.92) {
+  const f = norm(sub(cam.target, cam.pos)), r = norm([f[2], 0, -f[0]]), u = cross(f, r);
+  const d = sub(point, cam.pos), z = dot(d, f);
+  if (z <= 0) return false;
+  const [h, v] = halfAngles(cam.fov);
+  return Math.abs(Math.atan2(dot(d, r), z)) < h * margin && Math.abs(Math.atan2(dot(d, u), z)) < v * margin;
+}
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+/** Distance from p to the segment a-b. */
+function segDist(p, a, b) {
+  const ab = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / (dot(ab, ab) || 1)));
+  return Math.hypot(...sub(p, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]));
+}
+/** The sea's typical crest for a storm level: 1.5 x the summed waves' RMS height. */
+const crest = storm => { const s = seaState(storm); let e = 0; for (const a of s.a) e += a * a / 2; return 1.5 * Math.sqrt(e); };
+
+test("every camera stays out of the hull, the bulwark, the mast, the sail, Kael and the rowers, and above the route's sea", () => {
+  for (const r of routes) {
+    const storm = routeWeather(r.to).storm;
+    for (const t of samples) {
+      const cam = voyageShot(t, true, r).camera, [x, y, z] = cam.pos;
+      const at = `${r.to} t=${t.toFixed(2)} (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`;
+      const half = Math.abs(z) < FARSHORE.length / 2 ? halfWidthAt(z, Math.min(y, FARSHORE.deck)) : 0;
+      const aboard = half > 0 && Math.abs(x) < half;
+      if (aboard) {
+        assert.ok(y > deckHeightAt(x, z) + 0.9, `below head height on deck at ${at}`);
+        if (y < deckHeightAt(x, z) + FARSHORE.bulwark + 0.1) assert.ok(half - Math.abs(x) > 0.25, `in the bulwark at ${at}`);
+      } else {
+        assert.ok(y > crest(storm) + 0.35, `the route's sea washes the lens at ${at}`);
+      }
+      if (y < FARSHORE.deck + MAST.height) assert.ok(Math.hypot(x, z - MAST.z) > MAST.radius + 0.25, `in the mast at ${at}`);
+      // The cloth hangs from the yard and bellies forward up to ~0.9 m.
+      const inCloth = z > SAIL.z - 0.3 && z < SAIL.z + 1.2 && Math.abs(x) < SAIL.halfTop + 0.3 && y > FARSHORE.deck + SAIL.foot - 0.3 && y < FARSHORE.deck + SAIL.top + 0.3;
+      assert.ok(!inCloth, `in the sail at ${at}`);
+      const k = kaelAt(t, r.side);
+      assert.ok(segDist(cam.pos, [k.x, k.y + 0.2, k.z], [k.x, k.y + 1.62, k.z]) > 0.42, `inside Kael at ${at}`);
+      for (const side of [-1, 1]) for (let i = 0; i < FARSHORE.oars.count; i++) {
+        const seat = rowerSeat(i, side), head = [seat[0], seat[1] + 0.85, seat[2]];
+        assert.ok(Math.hypot(...sub(cam.pos, head)) > 0.45, `in a rower's head at ${at}`);
+      }
+    }
   }
 });
 
-test("the reveal looks past the sail on the port side, so the island ahead is never behind the cloth", () => {
-  for (const t of samples.filter(t => t >= VOYAGE_BEATS.reveal)) {
-    const { pos, target } = voyageShot(t, true).camera;
-    // Where the line of sight crosses the sail's plane (z = 0.85), it must be clear of its width.
-    const u = (0.85 - pos[2]) / (target[2] - pos[2]);
-    if (u <= 0 || u >= 1) continue;
-    const x = pos[0] + (target[0] - pos[0]) * u;
-    assert.ok(Math.abs(x) > VOYAGE_SHIP.beam * 1.05 + 0.3, `the sail blocks the view at t=${t.toFixed(2)} (x=${x.toFixed(2)})`);
+test("the close shot holds Kael's face and the lantern with its stone ring as the stone catches", () => {
+  // The foot of the lantern's glass, where the flame burns (its tall cage may run off the top of the frame).
+  const lantern = [FARSHORE.lantern.x, FARSHORE.lantern.y + 0.05, FARSHORE.lantern.z];
+  const ring = [FARSHORE.lantern.x, FARSHORE.lantern.y - FARSHORE.stoneRing.drop, FARSHORE.lantern.z];
+  for (const r of routes) {
+    for (const t of [VOYAGE_BEATS.ignite - 0.4, VOYAGE_BEATS.ignite, VOYAGE_BEATS.ignite + 1]) {
+      const cam = voyageShot(t, true, r).camera;
+      for (const [name, p] of [["his face", PROW.face], ["the lantern", lantern], ["the ring", ring]]) assert.ok(inFrame(cam, p), `${r.to} t=${t}: ${name} is off frame`);
+      // Shot from port: from starboard the lantern would stand between the camera and his face.
+      assert.ok(cam.pos[0] < PROW.face[0], `${r.to}: the close shot is not on his port side`);
+    }
   }
 });
 
-test("the close shot frames the prow lantern, where the stone lights", () => {
-  const lantern = lanternPoint(VOYAGE_SHIP.length, VOYAGE_SHIP.deck);
-  const { target } = voyageShot(VOYAGE_BEATS.ignite, true).camera;
-  for (let i = 0; i < 3; i++) assert.ok(Math.abs(target[i] - lantern[i]) < 0.25, `the lantern is off frame on axis ${i}`);
+test("over his shoulder, the Wayglass is in frame and his head never covers it while the needle turns", () => {
+  const head = [PROW.face[0], PROW.face[1] + 0.02, PROW.face[2] - 0.1];
+  for (const r of routes) {
+    for (let t = VOYAGE_BEATS.needle[0] - 0.4; t <= VOYAGE_BEATS.needle[1]; t += 0.1) {
+      const cam = voyageShot(t, true, r).camera;
+      assert.ok(inFrame(cam, PROW.wayglass, 0.8), `${r.to} t=${t.toFixed(1)}: the glass is off frame`);
+      assert.ok(segDist(head, cam.pos, PROW.wayglass) > 0.13, `${r.to} t=${t.toFixed(1)}: his head is in front of the glass`);
+      const lantern = [FARSHORE.lantern.x, FARSHORE.lantern.y + 0.2, FARSHORE.lantern.z];
+      assert.ok(segDist(lantern, cam.pos, PROW.wayglass) > 0.3, `${r.to} t=${t.toFixed(1)}: the lantern is in front of the glass`);
+    }
+  }
+});
+
+test("the reveal never looks through the sail, and the island ahead is in frame when its title comes up", () => {
+  for (const r of routes) {
+    for (const t of samples.filter(t => t >= VOYAGE_SHOTS[4].from)) {
+      const { pos, target } = voyageShot(t, true, r).camera;
+      for (const plane of [SAIL.z, SAIL.z + 0.9]) {
+        const u = (plane - pos[2]) / (target[2] - pos[2]);
+        if (!(u > 0 && u < 1)) continue;
+        const x = pos[0] + (target[0] - pos[0]) * u, y = pos[1] + (target[1] - pos[1]) * u;
+        const clear = Math.abs(x) > SAIL.halfTop + 0.3 || y < FARSHORE.deck + SAIL.foot - 0.1 || y > FARSHORE.deck + SAIL.top + 0.3;
+        assert.ok(clear, `${r.to} t=${t.toFixed(2)}: the sail blocks the view (x=${x.toFixed(2)}, y=${y.toFixed(2)})`);
+      }
+    }
+    for (const t of [VOYAGE_BEATS.reveal + 0.3, VOYAGE_BEATS.fade[0]]) {
+      const shot = voyageShot(t, true, r), cam = shot.camera;
+      const island = [r.toIsland[0], 20, r.toIsland[1] - shot.shipZ];
+      assert.ok(inFrame(cam, island), `${r.to} t=${t}: the island ahead is off frame`);
+    }
+  }
+});
+
+test("each route films its own way: the side, the variants, and seven different skies in story order", () => {
+  const skies = routes.map(r => routeWeather(r.to).label);
+  assert.deepEqual(skies, ["Violet dusk", "Grey coastal drizzle", "Clear windy daylight", "Crimson sunset", "Moonlit mist", "Violet thunderstorm", "Green-white supernatural storm"]);
+  assert.ok(new Set(routes.map(r => `${r.side}${r.variant}`)).size >= 5, "the routes repeat each other's framing");
+  for (const r of routes) assert.equal(routeWeather(r.to), VOYAGE_WEATHER[STORY_ORDER[STORY_ORDER.indexOf(r.to) - 1]]);
 });
 
 test("the beats: the stone catches only when it was won, the needle swings once, the film fades out at the end", () => {
@@ -124,8 +209,9 @@ test("cues: real sounds, in order, inside the film; the stone rings only when wo
         if (i) assert.ok(cues[i].t >= cues[i - 1].t);
       }
       assert.equal(cues.some(c => c.sound === "relic"), stone);
-      assert.equal(cues.some(c => c.sound === "thunder"), !!VOYAGE_WEATHER[id].lightning);
-      assert.equal(cues.some(c => c.sound === "rain"), VOYAGE_WEATHER[id].rain > 0);
+      // A crossing sails under the sky of the island it leaves.
+      assert.equal(cues.some(c => c.sound === "thunder"), !!routeWeather(id).lightning);
+      assert.equal(cues.some(c => c.sound === "rain"), routeWeather(id).rain > 0);
     }
   }
 });
@@ -160,8 +246,9 @@ test("the ship rides the same swell the sea draws, and the Prologue storm shares
   }
 });
 
-// The voyage's code must never pull in the physics engine, a model loader or an
-// open-world asset: the arcade edition ships none of them.
+// The voyage's code must never pull in the physics engine, the navigation mesh or an open-world asset:
+// the arcade edition ships none of them. It loads its own files (the ship's and the islands' textures,
+// the cargo and rock scans) and the rigged characters the arcade keeps, through the glTF loader only.
 function valueImports(source) {
   const out = [];
   for (const m of source.matchAll(/^\s*(?:import|export)\s+(?!type\s)([\s\S]*?)\sfrom\s+["']([^"']+)["']/gm)) out.push(m[2]);
@@ -174,7 +261,7 @@ function resolve(from, spec) {
   return null;
 }
 
-test("the voyage loads no physics engine, no model loader and no open-world asset", () => {
+test("the voyage loads no physics engine, no navigation mesh and no open-world asset, only its own files", () => {
   const start = path.join(root, "src/engine/voyage/voyage-scene.ts");
   const seen = new Set(), packages = new Set(), queue = [start];
   while (queue.length) {
@@ -182,7 +269,9 @@ test("the voyage loads no physics engine, no model loader and no open-world asse
     if (seen.has(file)) continue;
     seen.add(file);
     const source = readFileSync(file, "utf8");
-    assert.doesNotMatch(source, /["'`]\/assets\//, `${path.relative(root, file)} names an asset path`);
+    for (const m of source.matchAll(/["'`](\/assets\/[^"'`$]*)/g)) {
+      assert.match(m[1], /^\/assets\/(voyage|characters|animations)(\/|$)/, `${path.relative(root, file)} names ${m[1]}`);
+    }
     for (const spec of valueImports(source)) {
       if (spec.startsWith(".")) {
         const next = resolve(file, spec);
@@ -193,8 +282,14 @@ test("the voyage loads no physics engine, no model loader and no open-world asse
   }
   const files = [...seen].map(f => path.relative(root, f).replaceAll("\\", "/"));
   assert.ok(!files.some(f => f.endsWith("physics-manager.ts")), "the physics manager is in the voyage's graph");
-  for (const p of packages) assert.doesNotMatch(p, /havok|loaders|recast/i, `the voyage imports ${p}`);
-  assert.ok(files.includes("src/world/regions/ithaca/ship-model.ts"), "the voyage sails the shared ship model");
+  for (const p of packages) assert.doesNotMatch(p, /havok|recast|physics/i, `the voyage imports ${p}`);
+  for (const p of packages) if (/loaders/.test(p)) assert.match(p, /glTF/, `the voyage imports ${p}`);
+  assert.ok(files.includes("src/engine/ships/farshore-ship.ts"), "the voyage sails the code-built Farshore");
+  // Every character it loads stays in the arcade image (the Dockerfile's keep-list).
+  const docker = readFileSync(path.join(root, "Dockerfile"), "utf8");
+  const kept = [...docker.matchAll(/! -name (\S+)/g)].map(m => m[1]);
+  for (const url of VOYAGE_CHARACTERS) assert.ok(kept.includes(path.basename(url)), `${url} is dropped from the arcade image`);
+  assert.doesNotMatch(docker, /rm -rf[^\n]*voyage/, "the arcade image drops the voyage's files");
 });
 
 test("the arcade loads the voyage only on demand", () => {

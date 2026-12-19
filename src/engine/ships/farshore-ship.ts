@@ -43,6 +43,7 @@ import { oarFrame, rowerSeat, type OarPose } from "../../lib/story/voyage-deck.t
 import { Geo, ropePath, type V3 } from "./geo.ts";
 import { SailCloth, type SailWind } from "./sail-cloth.ts";
 import { shipMaterials, type ShipMaterials, type ShipTextures } from "./ship-materials.ts";
+import { writeVertices } from "./write-vertices.ts";
 
 export type ShipDetail = "low" | "medium" | "high";
 
@@ -61,7 +62,7 @@ const lin = (hex: string) => Color3.FromHexString(hex).toLinearSpace();
 const STRAKES = 12;
 const PAINTED = new Set([9, 11]);
 
-function toMesh(geo: Geo, name: string, scene: Scene, material: Material, parent: TransformNode, normals = true) {
+function toMesh(geo: Geo, name: string, scene: Scene, material: Material, parent: TransformNode, normals = true, updatable = false) {
   if (normals) geo.computeNormals();
   const mesh = new Mesh(name, scene);
   const data = new VertexData();
@@ -69,7 +70,7 @@ function toMesh(geo: Geo, name: string, scene: Scene, material: Material, parent
   data.normals = geo.normals;
   data.uvs = geo.uvs;
   data.indices = geo.indices;
-  data.applyToMesh(mesh, false);
+  data.applyToMesh(mesh, updatable);
   mesh.material = material;
   mesh.parent = parent;
   mesh.isPickable = false;
@@ -100,6 +101,8 @@ export class PropKit {
         merged.name = `prop-${group}-${k}`;
         merged.isVisible = false;
         merged.isPickable = false;
+        // The instances take this from their template: the cargo sits in the sail's shadow with the deck.
+        merged.receiveShadows = true;
         this.templates.set(`${group}:${k++}`, merged);
       }
     }
@@ -119,6 +122,9 @@ export class PropKit {
       const inst = mesh.createInstance(`${mesh.name}-${out.length}`);
       inst.parent = parent;
       inst.position.set(x, y, z);
+      // An instance copies its source's rotationQuaternion (identity after the bake), which would make
+      // `rotation` a no-op: drop it so the yaw and tilt apply.
+      inst.rotationQuaternion = null;
       inst.rotation.set(tilt, yaw, 0);
       inst.scaling.setAll(scale);
       inst.isPickable = false;
@@ -216,7 +222,9 @@ export class FarshoreShip {
     this.sheetFrom = [-1, 1].map(s => [s * (halfWidthAt(-1.6, FARSHORE.deck + FARSHORE.bulwark) - 0.05), FARSHORE.deck + FARSHORE.bulwark + 0.05, -1.6] as [number, number, number]);
     const sheetGeo = new Geo();
     for (let i = 0; i < 2; i++) sheetGeo.tube(ropePath([0, 0, 0], [0, 1, 0], 0, 6), 0.022, 5, 1);
-    this.sheets = toMesh(sheetGeo, "farshore-sheets", scene, M.rope, this.root, false);
+    this.sheets = toMesh(sheetGeo, "farshore-sheets", scene, M.rope, this.root, false, true);
+    // They follow the cloth every frame (writeVertices), beyond the bounds they were built with.
+    this.sheets.alwaysSelectAsActiveMesh = true;
     this.sheetPos = new Float32Array(sheetGeo.positions);
     this.meshes.push(this.sheets);
 
@@ -231,7 +239,8 @@ export class FarshoreShip {
     if (opts.marks.coral) this.buildCoral(scene);
 
     for (const m of this.meshes) {
-      m.receiveShadows = true;
+      // An instance takes its source's shadow setting (Babylon warns on every frame it is set on one).
+      if (m.getClassName() !== "InstancedMesh") m.receiveShadows = true;
       m.isPickable = false;
     }
   }
@@ -892,7 +901,7 @@ export class FarshoreShip {
         }
       }
     }
-    this.sheets.updateVerticesData(VertexBuffer.PositionKind, pos, false, false);
+    writeVertices(this.sheets, VertexBuffer.PositionKind, pos);
     // The prow lantern hangs plumb as she pitches and rolls, swinging a little behind.
     this.lantern.rotation.set(-pitch * 0.85 + Math.sin(t * 1.7) * 0.03, 0, -roll * 0.85 + Math.sin(t * 1.3 + 1) * 0.03);
   }

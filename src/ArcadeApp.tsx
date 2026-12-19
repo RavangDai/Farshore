@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { MotionConfig } from "motion/react";
 import { ArcadeRound } from "./components/play/arcade-round";
 import { RoundReport } from "./components/play/round-report";
-import { ARCADE_PREFS, ARCADE_SAVE, adaptivePlan, assistTrial, gamePlan, planDescription, clearedCount, medalFor, finishAttempt, newArcade, planLabel, readArcade, trialFor, trials, unlocked, standardPlan, type ArcadeSave, type Difficulty, type OpponentPlan, type TrialId } from "./lib/arcade/arcade";
+import { ARCADE_PREFS, ARCADE_SAVE, adaptivePlan, assistTrial, gamePlan, planDescription, clearedCount, medalFor, finishAttempt, newArcade, nextPendingTrial, planLabel, readArcade, trialFor, trials, unlocked, standardPlan, type ArcadeSave, type Difficulty, type OpponentPlan, type TrialId } from "./lib/arcade/arcade";
 import { createGame, gameSummary, isAdventure, isCave, isStrait, type GameState } from "./lib/arcade/arcade-runtime";
 import { VoyageAudio, type UiSound } from "./lib/audio/voyage-audio";
 import type { StingerId } from "./lib/audio/score";
@@ -199,7 +199,8 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
   const labRecorder = useRef<LabRecorder | null>(null);
   const runKey = useRef(0), audio = useRef<VoyageAudio | null>(null), heading = useRef<HTMLElement>(null);
   const trial = trialFor(selected), completed = clearedCount(save);
-  const nextTrial = trials.find(t => save.records[t.id].cleared === "pending");
+  const nextId = nextPendingTrial(save.records);
+  const nextTrial = trials.find(t => t.id === nextId);
   // The rival's tactic is the game's own choice from the last five attempts: instant, and the same for the same history.
   const tactic = gamePlan(selected, tacticHistory(lastFive.history, selected, save.records[selected].recent));
   // How much harder the trial plays for this player, from the same five rounds (never easier than the chosen difficulty).
@@ -279,7 +280,7 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
   // A trial's sprites and painted plate are fetched while the player explores the map or reads the briefing, so its opening film plays on decoded pixels.
   useEffect(() => {
     if (!["map", "brief", "crossing", "trials", "title"].includes(screen)) return;
-    const next = trials.find(t => save.records[t.id].cleared === "pending")?.id;
+    const next = nextPendingTrial(save.records);
     return preloadWhenIdle(next && next !== selected ? [selected, next] : [selected]);
   }, [screen, selected, save.records]);
   // While a trial is played, the next crossing's ship, island and crew files are fetched into the cache.

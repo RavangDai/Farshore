@@ -176,7 +176,8 @@ export class VoyageScene {
     const sunDir = sunDirection(w);
     shading.haze = arr(lin(w.haze));
     shading.sun = sunDir;
-    shading.sunGlow = arr(lin(w.sun.colour).scale(Math.min(1.2, w.sun.intensity / 2.4)));
+    // The sun's disc and halo in the sky (and so in the sea's reflection), hidden as the cloud closes over.
+    shading.sunGlow = arr(lin(w.sun.colour).scale(Math.min(1.2, w.sun.intensity / 2.4) * (1 - 0.85 * smoothCover(w.clouds))));
     shading.storm = w.storm;
     shading.wind = [0.3, 1, 0.5 + w.wind];
     shading.waterLevel = 0;
@@ -234,8 +235,15 @@ export class VoyageScene {
     ocean.plugin.mirror = this.route.side;
     ocean.plugin.deep = lin(w.sea);
     ocean.plugin.shallow = lin(w.shallow);
-    ocean.plugin.scatter = lin(w.shallow).scale(0.35);
+    // The glow through backlit crests: between the shallows' colour and the sea's, warmed by the sun.
+    ocean.plugin.scatter = Color3.Lerp(lin(w.shallow), lin(w.sea), 0.4).multiply(lin(w.sun.colour)).scale(0.3);
     ocean.plugin.sun = [sunDir[0], sunDir[1], sunDir[2], w.sun.intensity];
+    // A clear calm sea is a mirror; cloud and wind roughen it into a broad sheen.
+    ocean.material.roughness = 0.07 + 0.12 * smoothCover(w.clouds) + 0.05 * w.storm;
+    // Under an overcast sky there is no sun's road: the sea shows the sky's light (its reflection, and the
+    // sky light, which also carries the lightning). PBR lights its highlights with the light's diffuse
+    // colour, so the only way to take the sun's glare off the water alone is to exclude it.
+    if (smoothCover(w.clouds) > 0.5) sun.excludedMeshes.push(ocean.mesh);
     this.owned.push(ocean);
 
     this.resize = new ResizeObserver(() => this.engine?.resize());
@@ -435,6 +443,10 @@ export class VoyageScene {
     // The probe never renders again, so what it caught can light what it caught: the islands take the sky's
     // light too now (sampling it while it rendered would have been a feedback loop).
     for (const material of own) if (material instanceof PBRMaterial && !material.unlit) material.reflectionTexture = probe.cubeTexture;
+    // That changes those materials' shaders: compile them again now, rocks out of shot included, or the first
+    // frame and the reveal (when the far side of an island comes into view) would stall on it.
+    await scene.whenReadyAsync();
+    if (!this.scene) throw new Error("disposed");
     this.built = true;
     this.loadMs = performance.now() - started;
   }
@@ -671,4 +683,10 @@ export class VoyageScene {
     Object.assign(shading, this.saved);
     void this.built;
   }
+}
+
+/** Cloud cover that matters for the sun (0 below half cover, 1 when overcast). */
+function smoothCover(clouds: number) {
+  const x = Math.max(0, Math.min(1, (clouds - 0.5) / 0.45));
+  return x * x * (3 - 2 * x);
 }

@@ -28,6 +28,7 @@ import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import type { Scene } from "@babylonjs/core/scene";
 import { FARSHORE, halfWidthAt } from "../../../systems/ship/farshore-layout.ts";
 import { seaUniforms, waveGLSL } from "./gerstner.ts";
+import { radialGridData } from "./grid.ts";
 
 const NAME = "FarshoreVoyageOcean";
 
@@ -165,9 +166,11 @@ const FRAGMENT_SURFACE = `
   normalW = normalize(mix(normalW, vec3(0.0, 1.0, 0.0), fsSpread * 0.72));
   fsGloss = fsSpread;
 
-  // Foam texture at two scales (it breaks every foam band into lace).
-  float fsLace = texture2D(fs_foam, vPositionW.xz / 6.5 + fsWind * fs_time.x * 0.01).r;
-  float fsLace2 = texture2D(fs_foam, vPositionW.xz / 2.3 - fsWind * fs_time.x * 0.017).r;
+  // Foam texture at two scales (it breaks every foam band into lace), its cells warped by the ripples so
+  // the tiling Worley walls never read as a grid close to the hull.
+  vec2 fsWarp = (fsA * 0.6 + fsCx * 0.4) * 0.22;
+  float fsLace = texture2D(fs_foam, vPositionW.xz / 6.5 + fsWarp + fsWind * fs_time.x * 0.01).r;
+  float fsLace2 = texture2D(fs_foam, vPositionW.xz / 2.3 + fsWarp * 1.7 - fsWind * fs_time.x * 0.017).r;
   float fsBreak = fsLace * 0.65 + fsLace2 * 0.35;
 
   // Crests: where the surface pinches, more as the storm grows.
@@ -216,7 +219,7 @@ const FRAGMENT_SURFACE = `
   fsFoamMix = fsFoam;
   vec3 fsWater = mix(fs_deep.rgb, fs_shallow.rgb, fsShallow * 0.85);
   // Thin crests let light through: brighter, greener water near their tops.
-  fsWater += fs_shallow.rgb * 0.22 * clamp(fsD.y / max(0.2, fs_sea.x * 1.6), 0.0, 1.0);
+  fsWater += fs_shallow.rgb * 0.12 * clamp(fsD.y / max(0.2, fs_sea.x * 1.6), 0.0, 1.0);
   surfaceAlbedo = mix(fsWater, vec3(0.9, 0.93, 0.95), fsFoam);
 }
 #endif
@@ -236,7 +239,8 @@ const BEFORE_COMPOSITION = `
 #ifdef FS_OCEAN
 {
   vec3 fsV = normalize(vEyePosition.xyz - vPositionW);
-  float fsBack = pow(clamp(dot(-fsV, fs_sunDir.xyz) * 0.5 + 0.5, 0.0, 1.0), 4.0);
+  // A lobe round the sun's bearing only (a wide one tints the whole sea toward the shallows' colour).
+  float fsBack = pow(clamp(dot(-fsV, fs_sunDir.xyz), 0.0, 1.0), 3.0);
   float fsLift = clamp(vFsBase.z / max(0.2, fs_sea.x) * 0.5 + 0.5, 0.0, 1.0);
   finalEmissive += fs_scatter.rgb * fs_sunDir.w * fsBack * fsLift * fsLift * (1.0 - fsFoamMix);
 }
@@ -405,7 +409,12 @@ export function foamLace(size = 256, seed = 23) {
       }
       const wall = 1 - Math.min(1, (d2 - d1) * cells * 3.2);
       const blot = Math.max(0, 1 - d1 * cells * 1.6);
-      const n = Math.min(1, Math.pow(wall, 2.2) * 0.85 + blot * 0.35);
+      // Break the walls into fragments with a periodic wave mask (whole periods across the tile, so it
+      // still tiles): a continuous web reads as a net laid on the water.
+      const T = Math.PI * 2;
+      const br = 0.5 + 0.25 * Math.sin(T * (3 * u + 2 * v) + 1.3) + 0.15 * Math.sin(T * (-2 * u + 5 * v) + 0.4) + 0.1 * Math.sin(T * (7 * u + 4 * v) + 2.1);
+      const keep = Math.min(1, Math.max(0, (br - 0.32) / 0.36));
+      const n = Math.min(1, Math.pow(wall, 2.2) * 0.85 * keep * keep * (3 - 2 * keep) + blot * 0.35);
       const i = (y * size + x) * 4;
       data[i] = data[i + 1] = data[i + 2] = Math.round(n * 255);
       data[i + 3] = 255;
@@ -428,34 +437,7 @@ function mapTexture(scene: Scene, data: Uint8Array, size: number, name: string) 
  * detail is always where the eye is).
  */
 export function radialGrid(name: string, scene: Scene, segments: number, rings: number, radius: number, first: number) {
-  // r_j = a (e^{b j} - 1): the first ring at `first`, the last at `radius`.
-  let b = 0.05;
-  for (let i = 0; i < 60; i++) {
-    const a = first / (Math.exp(b) - 1);
-    const r = a * (Math.exp(b * rings) - 1);
-    b *= r > radius ? 0.98 : 1.02;
-  }
-  const a = first / (Math.exp(b) - 1);
-  const positions: number[] = [0, 0, 0], normals: number[] = [0, 1, 0], uvs: number[] = [0.5, 0.5], indices: number[] = [];
-  for (let j = 1; j <= rings; j++) {
-    const r = a * (Math.exp(b * j) - 1);
-    for (let i = 0; i < segments; i++) {
-      const th = (i / segments) * Math.PI * 2;
-      positions.push(Math.cos(th) * r, 0, Math.sin(th) * r);
-      normals.push(0, 1, 0);
-      uvs.push(0.5 + (Math.cos(th) * r) / (2 * radius), 0.5 + (Math.sin(th) * r) / (2 * radius));
-    }
-  }
-  // Babylon's front faces wind clockwise seen from the front (AB x AC points away from the viewer):
-  // these face up, so the sea survives back-face culling seen from above.
-  for (let i = 0; i < segments; i++) indices.push(0, 1 + i, 1 + ((i + 1) % segments));
-  for (let j = 1; j < rings; j++) {
-    const o = 1 + (j - 1) * segments, p = o + segments;
-    for (let i = 0; i < segments; i++) {
-      const i1 = (i + 1) % segments;
-      indices.push(o + i, p + i, o + i1, o + i1, p + i, p + i1);
-    }
-  }
+  const { positions, normals, uvs, indices } = radialGridData(segments, rings, radius, first);
   const mesh = new Mesh(name, scene);
   const data = new VertexData();
   data.positions = positions;

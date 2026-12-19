@@ -21,6 +21,7 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { paintedTexture } from "../world/environment/world-materials.ts";
 import { FARSHORE } from "../../systems/ship/farshore-layout.ts";
+import { writeVertices } from "./write-vertices.ts";
 
 export const SAIL_CANVAS = "#22344d";
 export const SAIL_TRIM = "#e2d3ae";
@@ -337,8 +338,8 @@ export class SailCloth {
       }
     }
     this.normals();
-    this.mesh.updateVerticesData(VertexBuffer.PositionKind, pos, false, false);
-    this.mesh.updateVerticesData(VertexBuffer.NormalKind, this.nrm, false, false);
+    writeVertices(this.mesh, VertexBuffer.PositionKind, pos);
+    writeVertices(this.mesh, VertexBuffer.NormalKind, this.nrm);
   }
 
   /** A clew (foot corner) in the yard's frame, for the sheets: 0 the starboard corner, 1 port. */
@@ -362,7 +363,7 @@ export class SailCloth {
       const bx = pos[dn * 3] - pos[up * 3], by = pos[dn * 3 + 1] - pos[up * 3 + 1], bz = pos[dn * 3 + 2] - pos[up * 3 + 2];
       // a runs toward -x (starboard to port), b runs down: a x b faces +z.
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-      const len = Math.hypot(nx, ny, nz) || 1;
+      const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
       nx /= len; ny /= len; nz /= len;
       nrm[k * 3] = nx;
       nrm[k * 3 + 1] = ny;

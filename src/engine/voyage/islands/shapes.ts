@@ -48,6 +48,8 @@ export type TerrainShape = {
   roughness?: number;
   /** An inlet cut into the coast at angle `at` (radians, 0 = +z), half-width in radians, depth 0 - 1. */
   inlet?: { at: number; width: number; depth: number };
+  /** The highest the ground may stand at (x, z), island-local: cuts a corridor for a cave's tunnel. */
+  carve?: (x: number, z: number) => number;
   rings?: number;
   segments?: number;
 };
@@ -77,7 +79,8 @@ export function shoreAt(t: TerrainShape, a: number) {
  */
 export function heightAt(t: TerrainShape, s: number, a: number, n: number) {
   if (s > 1) return -COAST_DROP - (14 - COAST_DROP) * Math.min(1, (s - 1) / 0.2);
-  const land = t.height * Math.max(0, t.profile(s, a, n)) + (n - 0.5) * t.height * (t.roughness ?? 0.12) * (1 - s * 0.6);
+  // The surface noise fades out at the coast, so the land meets the water's edge without a step.
+  const land = t.height * Math.max(0, t.profile(s, a, n)) + (n - 0.5) * t.height * (t.roughness ?? 0.12) * (1 - s * 0.6) * (1 - smoothstep(0.85, 1, s));
   return land - COAST_DROP * smoothstep(0.93, 1, s);
 }
 const COAST_DROP = 6;
@@ -92,7 +95,8 @@ export function terrain(geo: Geo, t: TerrainShape) {
       const a = (j / segs) * Math.PI * 2;
       const R = shoreAt(t, a);
       const x = Math.sin(a) * R * s * ax, z = Math.cos(a) * R * s * az;
-      const y = heightAt(t, s, a, fbm(x / 38, z / 38, t.seed, 5));
+      const h = heightAt(t, s, a, fbm(x / 38, z / 38, t.seed, 5));
+      const y = t.carve ? Math.min(h, t.carve(x, z)) : h;
       geo.vertex(x, y, z, j / segs, s, 0, 1, 0);
     }
   }
@@ -118,6 +122,8 @@ export const PROFILES = {
   },
   peak: (sharp = 2) => (s: number, _a: number, n: number) => Math.pow(Math.max(0, 1 - s), sharp) * (0.75 + 0.5 * n),
   crag: () => (s: number, a: number, n: number) => smoothstep(1.0, 0.7, s) * (0.6 + 0.4 * Math.pow(Math.max(0, Math.cos(a * 1.5 + 0.4)), 2)) * (0.8 + 0.45 * n),
+  /** A sea stack: sheer sides from the water, tapering to a ragged crown that leans to one side. */
+  spire: () => (s: number, a: number, n: number) => smoothstep(1.0, 0.8, s) * (0.55 + 0.45 * Math.pow(Math.max(0, 1 - s), 0.6)) * (0.8 + 0.25 * Math.cos(a - 0.7) + 0.3 * n),
 };
 
 // ------------------------------------------------------- placement helpers --
@@ -236,7 +242,8 @@ export function terrainHeight(t: TerrainShape, x: number, z: number) {
   const a = (Math.atan2(lx, lz) + Math.PI * 2) % (Math.PI * 2);
   const R = shoreAt(t, a);
   const s = Math.hypot(lx, lz) / R;
-  return heightAt(t, s, a, fbm(x / 38, z / 38, t.seed, 5));
+  const h = heightAt(t, s, a, fbm(x / 38, z / 38, t.seed, 5));
+  return t.carve ? Math.min(h, t.carve(x, z)) : h;
 }
 
 /** Tilt everything since `from` about the origin: `rx` about x, then `rz` about z (normals are recomputed later). */
@@ -266,11 +273,11 @@ export function crystal(geo: Geo, x: number, y: number, z: number, h: number, r:
  * its outer edges), and the tunnel's walls and roof facing in. The back of the
  * tunnel is left open for a glowing cap.
  */
-export function portal(geo: Geo, W: number, H: number, w: number, h: number, depth: number, steps = 16) {
+export function portal(geo: Geo, W: number, H: number, w: number, h: number, depth: number, steps = 16, round = false) {
   const corner = Math.atan2(H, W / 2);
   const angles: number[] = [];
   for (let k = 0; k <= steps; k++) angles.push((k / steps) * Math.PI);
-  angles.push(corner, Math.PI - corner);
+  if (!round) angles.push(corner, Math.PI - corner);
   angles.sort((a, b) => a - b);
   const n = angles.length - 1;
   const o = mark(geo);
@@ -280,7 +287,9 @@ export function portal(geo: Geo, W: number, H: number, w: number, h: number, dep
     const tx = Math.abs(dx) > 1e-6 ? W / 2 / Math.abs(dx) : 1e9, ty = H / Math.max(1e-6, dy);
     const t = Math.min(tx, ty);
     geo.vertex(ex, ey, 0, a / Math.PI, 0);
-    geo.vertex(dx * t, dy * t, 0, a / Math.PI, 1);
+    // Round: the outer edge is an arch too (half an ellipse W wide, H tall), so its top meets a slope.
+    if (round) geo.vertex((W / 2) * dx, H * dy, 0, a / Math.PI, 1);
+    else geo.vertex(dx * t, dy * t, 0, a / Math.PI, 1);
   }
   for (let k = 0; k < n; k++) {
     const q = o + k * 2;
@@ -296,6 +305,17 @@ export function portal(geo: Geo, W: number, H: number, w: number, h: number, dep
     for (let k = 0; k < n; k++) {
       const a = t0 + i * (n + 1) + k, b = a + 1, c = a + n + 2, d = a + n + 1;
       geo.quad(a, d, c, b);
+    }
+  // Its outside, facing out a little beyond the walls: where the hill over it is cut low, rock shows, not the way in.
+  const t1 = mark(geo);
+  for (let i = 0; i <= rings; i++) {
+    const f = i / rings, k = 1 - 0.25 * f;
+    for (const a of angles) geo.vertex((w / 2 + 0.8) * k * Math.cos(a), (h + 0.8) * k * Math.sin(a), -depth * f, a / Math.PI, f);
+  }
+  for (let i = 0; i < rings; i++)
+    for (let k = 0; k < n; k++) {
+      const a = t1 + i * (n + 1) + k, b = a + 1, c = a + n + 2, d = a + n + 1;
+      geo.quad(a, b, c, d);
     }
 }
 

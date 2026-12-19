@@ -25,7 +25,7 @@ export * from "./shapes.ts";
 
 // ------------------------------------------------------------------ meshes --
 
-export function meshFrom(geo: Geo, name: string, scene: Scene, material: Material, parent: TransformNode | null, normals = true) {
+export function meshFrom(geo: Geo, name: string, scene: Scene, material: Material, parent: TransformNode | null, normals = true, updatable = false) {
   if (normals) geo.computeNormals();
   const mesh = new Mesh(name, scene);
   const data = new VertexData();
@@ -33,7 +33,7 @@ export function meshFrom(geo: Geo, name: string, scene: Scene, material: Materia
   data.normals = geo.normals;
   data.uvs = geo.uvs;
   data.indices = geo.indices;
-  data.applyToMesh(mesh, false);
+  data.applyToMesh(mesh, updatable);
   mesh.material = material;
   mesh.parent = parent;
   mesh.isPickable = false;
@@ -97,6 +97,9 @@ export class RockKit {
     const inst = src.createInstance(`${src.name}-${src.instances.length}`);
     inst.parent = parent;
     inst.position.set(x, y, z);
+    // An instance copies its source's rotationQuaternion (identity after the bake), which would make
+    // `rotation` a no-op: drop it so the yaw and tilt apply.
+    inst.rotationQuaternion = null;
     inst.rotation.set(tilt, yaw, 0);
     inst.scaling.setAll(scale);
     inst.isPickable = false;

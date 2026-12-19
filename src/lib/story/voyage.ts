@@ -42,6 +42,8 @@ type V3 = [number, number, number];
 
 /** How a route frames its shots: the side the camera works from (+1 port, -1 starboard) and one of three variants. */
 export type VoyageRoute = {
+  /** The island ahead. */
+  to: TrialId;
   side: 1 | -1;
   variant: 0 | 1 | 2;
   /** The island astern and the island ahead, in the world (x, z); the ship starts at the origin heading +z. */
@@ -53,7 +55,7 @@ export type VoyageRoute = {
 export function voyageRoute(to: TrialId): VoyageRoute {
   const i = Math.max(0, STORY_ORDER.indexOf(to));
   const side = i % 2 === 0 ? 1 : -1;
-  return { side, variant: (i % 3) as 0 | 1 | 2, fromIsland: [side * 170, -400], toIsland: [-side * 70, 540] };
+  return { to, side, variant: (i % 3) as 0 | 1 | 2, fromIsland: [side * 170, -400], toIsland: [-side * 70, 540] };
 }
 
 /** Where the islands lie for the default route (the tests' and the old scene's reference). */
@@ -65,7 +67,7 @@ const mix3 = (a: V3, b: V3, u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] + 
 /** Kael's face and the Wayglass in his hand, ship-local, as the deck script places them (lib/story/voyage-deck.ts). */
 export const PROW = {
   face: [FARSHORE.prowStand.x, FARSHORE.foredeck.deck + 1.58, FARSHORE.prowStand.z + 0.12] as V3,
-  wayglass: [FARSHORE.prowStand.x - 0.13, FARSHORE.foredeck.deck + 1.13, FARSHORE.prowStand.z + 0.55] as V3,
+  wayglass: [FARSHORE.prowStand.x - 0.22, FARSHORE.foredeck.deck + 1.09, FARSHORE.prowStand.z + 0.5] as V3,
 };
 
 export type VoyageCamera = {
@@ -121,40 +123,51 @@ function shotCamera(i: number, u: number, r: VoyageRoute): VoyageCamera {
   }
   if (i === 1) {
     // Low on the water off her side, tracking along the hull past the oars (aft, or forward on variant 1).
+    // Higher the rougher the route's sea, so the crests pass under the lens (the scene still keeps it off the water).
     const forward = v === 1;
-    const h = v === 2 ? 1.75 : 1.4;
+    const h = (v === 2 ? 1.75 : 1.4) + 1.9 * routeWeather(r.to).storm;
     const pos: V3 = forward ? mix3([-s * 9.2, h + 0.1, -9], [-s * 9.4, h, 6], e) : mix3([-s * 9.4, h, 13.5], [-s * 9.0, h - 0.1, -1.5], e);
     const target: V3 = forward ? mix3([-s * 2.9, 2.3, -1], [-s * 2.9, 2.3, 12], e) : mix3([-s * 2.9, 2.1, 6], [-s * 2.9, 2.2, -8], e);
     return { pos, target, fov: 0.66, focus: 7.5, aperture: 0.25, follow: 0.45, shot: i };
   }
   if (i === 2) {
-    // Close on his face from off the bow, three-quarters: the lantern burns at the frame's edge beside him
-    // and the stone ring hangs below it, so the stone lights his face from below as it catches. A slow push in.
+    // Close on his face from off the port bow, three-quarters: the lantern burns at the frame's edge beside
+    // him and the stone ring hangs below it, so the stone lights his face from below as it catches. A slow
+    // push in. Always from port: he stands to port of the lantern, and from starboard it would hide his face.
+    // The variants change the height and the push.
     const x0 = PROW.face[0];
-    const pos = mix3([x0 + s * 1.58, 4.0, 10.62], [x0 + s * 1.36, 3.97, 10.4], e);
-    const look: V3 = [x0 + s * 0.12, PROW.face[1] - 0.12, PROW.face[2] + 0.16];
+    const dy = [0, -0.16, 0.14][v], push = [0.22, 0.3, 0.16][v];
+    const pos = mix3([x0 - 1.58, 4.0 + dy, 10.62], [x0 - 1.58 + push, 3.97 + dy, 10.62 - push], e);
+    const look: V3 = [x0 - 0.12, PROW.face[1] - 0.12, PROW.face[2] + 0.16];
     const target = mix3(look, [look[0], look[1] - 0.04, look[2] + 0.06], e);
     return { pos, target, fov: 0.5, focus: dist(pos, PROW.face), aperture: 1, follow: 0.9, shot: i };
   }
   if (i === 3) {
-    // Over his right shoulder and past his ear, down across his body to the Wayglass in his left hand (the
-    // forearm hides the buckler strapped to its far side), the lantern and the ring at the frame's edge, the
-    // sea beyond; once the needle settles the camera lifts its eyes and the focus pulls out to the horizon.
-    // Back and high with a long lens: his shoulder is a soft edge of the frame, the glass its middle.
-    const h = 4.64 + v * 0.04;
-    const x0 = PROW.face[0];
-    const pos = mix3([x0 + 0.78, h, PROW.face[2] - 0.66], [x0 + 0.72, h - 0.04, PROW.face[2] - 0.56], e);
+    // Over his right shoulder, a hand above it: the side of his head at the top left of the frame, the
+    // Wayglass in his left hand below it in the middle, the sea beyond (the lantern burns just off the right
+    // edge). Once the needle settles the camera tips up a little along the same line (out past the port bow,
+    // never across the lantern) and the focus pulls from the glass to the horizon.
+    const x0 = PROW.face[0], fy = PROW.face[1], fz = PROW.face[2];
+    const h = fy + 0.12 + v * 0.03;
+    const pos = mix3([x0 + 0.54, h + 0.03, fz - 0.44], [x0 + 0.5, h + 0.01, fz - 0.38], e);
     const look = smooth(span(u, 0.62, 1));
-    // Out past the port bow (clear of the lantern), only a little: the glass stays in the frame, soft.
-    const target = mix3(PROW.wayglass, [x0 - 2.6, 3.0, 24], look * 0.12);
+    // Aim a little above the glass, so his head and collar edge the frame's top left; then tip the aim up by
+    // angle (not by sliding the target, which swings the frame at this range) about a quarter of the way to
+    // level, along the same bearing.
+    const glass: V3 = [PROW.wayglass[0], PROW.wayglass[1] + 0.04, PROW.wayglass[2]];
+    const dx = glass[0] - pos[0], dy = glass[1] - pos[1], dz = glass[2] - pos[2], flat = Math.hypot(dx, dz);
+    const down = Math.atan2(dy, flat);
+    const tip = down + (-0.06 - down) * look * 0.26;
+    const target: V3 = [pos[0] + dx, pos[1] + Math.tan(tip) * flat, pos[2] + dz];
     const near = dist(pos, PROW.wayglass);
-    return { pos, target, fov: 0.4, focus: near + (40 - near) * look, aperture: 0.8 * (1 - 0.6 * look), follow: 0.9, shot: i };
+    return { pos, target, fov: 0.48, focus: near + (40 - near) * look, aperture: 0.8 * (1 - 0.6 * look), follow: 0.9, shot: i };
   }
   // The reveal: down the gangway between the rowers, under the sail's foot, then up behind Kael at the prow;
   // the island ahead rises into the frame past his shoulder. (The deckhand at the halyard works the other
   // side of the gangway: see Crew.)
+  // Between the rowers at their eye level, then up over their heads before it passes the forward benches.
   const go = smooth(span(u, 0, 0.62));
-  const lift = smooth(span(u, 0.3, 1));
+  const lift = smooth(span(u, 0.15, 0.95));
   const pos: V3 = [-s * (0.45 + 0.55 * lift), 2.75 + 2.2 * lift, -1.6 + 6.4 * go];
   const tx = r.toIsland[0];
   const ahead: V3 = [tx * 0.12, pos[1] - 3.4, 60];

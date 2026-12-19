@@ -31,7 +31,8 @@ import type { ShipMaterials } from "../../ships/ship-materials.ts";
 import { Geo, type V3 } from "../../ships/geo.ts";
 import { groundMaterial, type GroundLibrary, type GroundSet } from "./terrain.ts";
 import { GlowKit, RockKit, SwayPlugin, emissive, meshFrom, plain, type GlowColour, type RockGroup } from "./kit.ts";
-import { PROFILES, arcade, crystal, fbm, funnel, horn, lump, mark, place, portal, smoothstep, terrain, terrainHeight, tilt, tower, type TerrainShape } from "./shapes.ts";
+import { PROFILES, arcade, shoreAt, crystal, fbm, funnel, horn, lump, mark, place, portal, smoothstep, terrain, terrainHeight, tilt, tower, type TerrainShape } from "./shapes.ts";
+import { writeVertices } from "../../ships/write-vertices.ts";
 
 export type IslandEnv = {
   scene: Scene;
@@ -125,9 +126,11 @@ class Builder {
       const k = 0.97 + fbm(i * 3.1, seed, seed + 1) * 0.08;
       const R = shapeShore(shape, a) * k;
       const x = Math.sin(a) * R * ax, z = Math.cos(a) * R * az;
-      const s = scale[0] + (scale[1] - scale[0]) * fbm(i * 1.7, seed * 2, seed + 2);
       const g = groups[i % groups.length];
-      this.rock(g, material, x, -2 - s * 0.15, z, a + Math.PI / 2 + (fbm(i, 2, seed) - 0.5), s);
+      // The scale is in the small scans' terms (3 - 10 m across); the coastal cliff scan is 41 m long.
+      const s = (scale[0] + (scale[1] - scale[0]) * fbm(i * 1.7, seed * 2, seed + 2)) * (g === "coastal-cliff" ? 0.2 : 1);
+      // Yaw a: the scan's long side (local x) runs along the shore and its face (local +z) looks out to sea.
+      this.rock(g, material, x, -2 - s * 0.15, z, a + (fbm(i, 2, seed) - 0.5) * 0.5, s);
     }
   }
 
@@ -265,20 +268,28 @@ function paintedGlow(b: Builder, name: string, inner: string, outer: string, rad
 }
 
 async function hollow(b: Builder) {
-  const shape: TerrainShape = { radius: 128, height: 96, seed: 23, profile: PROFILES.crag(), ragged: 0.3, inlet: { at: 0, width: 0.2, depth: 0.42 } };
+  // The inlet is as wide as the cave's face, so the crag stands either side of the mouth instead of over it;
+  // behind the mouth the ground is cut down to the cave's floor, so the tunnel and the forge at its end show
+  // through the arch instead of the hill it runs into.
+  // The ground is cut down to the cave's floor along the tunnel and out to the sea in front of it, so nothing
+  // stands in the mouth; the tunnel's own outer shell (portal) closes the cut from every other side.
+  const mouthZ = 128 * 0.46, tunnelLen = 70, tunnelEnd = mouthZ - tunnelLen;
+  const carve = (x: number, z: number) => -3 + Math.max(0, Math.abs(x) - 19) * 6 + Math.max(0, tunnelEnd - z) * 6;
+  const shape: TerrainShape = { radius: 128, height: 96, seed: 23, profile: PROFILES.crag(), ragged: 0.3, inlet: { at: 0, width: 0.4, depth: 0.5 }, carve };
   const rock = await b.ground("hollow-ground", "basalt", "grass", { tintA: "#6f6a66", tintB: "#4a5a34", cover: [0.72, 0.9, 30, 0.55] });
   const land = new Geo();
   terrain(land, shape);
   b.mesh(land, "hollow-land", rock);
-  // The cave: a mouth in the back of the inlet, its tunnel running into the crag.
-  const mouthZ = shape.radius * 0.5;
+  // The cave: a mouth in the back of the inlet (its shore at half the radius), its tunnel running into the crag.
   const face = new Geo();
-  portal(face, 84, 70, 40, 48, 70);
+  // An arch of rock 92 m across and 62 m high round a 40 m mouth: its rounded top meets the crag's slope.
+  const FW = 92, FH = 62;
+  portal(face, FW, FH, 40, 48, tunnelLen, 16, true);
   place(face, 0, 0, -3, mouthZ);
   b.mesh(face, "hollow-mouth", rock);
-  // Rocks round the mouth break its straight edges.
-  for (const [x, y, s, yaw] of [[-44, 10, 7, 0.3], [44, 14, 7.5, -0.4], [-30, 52, 6, 0.1], [28, 58, 6.5, 2.8], [0, 70, 8, 1.4], [-48, 40, 6, 0.9], [48, 44, 6.5, -1.1]] as const)
-    b.rock(x % 2 ? "rock-face-a" : "rock-face-b", rock, x, y, mouthZ + 4, yaw, s);
+  // Rocks seated along the arch's rim break its smooth curve.
+  for (const [th, s, yaw] of [[0.12, 7, 0.3], [0.5, 6.5, -0.4], [0.95, 6, 0.1], [1.4, 7.5, 2.8], [1.85, 6.5, 1.4], [2.35, 6, 0.9], [2.95, 7, -1.1]] as const)
+    b.rock(th < 1.57 ? "rock-face-a" : "rock-face-b", rock, (FW / 2) * Math.cos(th) * 0.94, -3 + FH * Math.sin(th) * 0.94, mouthZ + 2, yaw, s);
   // The forge-glow deep inside: a back wall lit from below, and its light on the water.
   const glowTex = paintedGlow(b, "hollow-glow", "rgba(255,140,40,1)", "rgba(20,8,4,1)", false);
   const back = new StandardMaterial("hollow-back", b.env.scene);
@@ -290,9 +301,9 @@ async function hollow(b: Builder) {
   const k = 0.75;
   for (let i = 0; i <= 12; i++) {
     const a = (i / 12) * Math.PI;
-    cap.vertex(20 * k * Math.cos(a), -3 + 48 * k * Math.sin(a), mouthZ - 70, 0.5 + 0.5 * Math.cos(a), Math.sin(a) * 0.9 + 0.05);
+    cap.vertex(20 * k * Math.cos(a), -3 + 48 * k * Math.sin(a), tunnelEnd, 0.5 + 0.5 * Math.cos(a), Math.sin(a) * 0.9 + 0.05);
   }
-  const c0 = cap.vertex(0, -3, mouthZ - 70, 0.5, 0.02);
+  const c0 = cap.vertex(0, -3, tunnelEnd, 0.5, 0.02);
   for (let i = 0; i < 12; i++) cap.tri(c0, i + 1, i);
   b.mesh(cap, "hollow-forge", back);
   b.glow("warm", 0, 6, mouthZ - 40, 46);
@@ -352,7 +363,7 @@ function skyRay(b: Builder, centre: [number, number, number], radius: number) {
   skin.backFaceCulling = false;
   skin.twoSidedLighting = true;
   geo.computeNormals();
-  const mesh = meshFrom(geo, "skyray", b.env.scene, skin, null, false);
+  const mesh = meshFrom(geo, "skyray", b.env.scene, skin, null, false, true);
   mesh.alwaysSelectAsActiveMesh = true;
   b.owned.push(mesh);
   b.list.push(mesh);
@@ -366,7 +377,7 @@ function skyRay(b: Builder, centre: [number, number, number], radius: number) {
       pos[v * 3 + 1] = rest[v * 3 + 1] + Math.pow(au, 1.5) * 7 * Math.sin(t * 1.25 - au * 1.1);
       pos[v * 3] = rest[v * 3] * (1 - 0.05 * Math.pow(au, 2) * (1 + beat));
     }
-    mesh.updateVerticesData("position", pos, false, false);
+    writeVertices(mesh, "position", pos);
     // Gliding round the island, banking into the turn.
     const a = t * 0.09 + 1.2;
     Vector3.TransformCoordinatesFromFloatsToRef(centre[0] + Math.sin(a) * radius, centre[1] + Math.sin(t * 0.3) * 6, centre[2] + Math.cos(a) * radius * 0.7, b.root.getWorldMatrix(), world);
@@ -428,11 +439,14 @@ async function gale(b: Builder) {
   const chalk = await b.ground("gale-ground", "limestone", "grass", { tintA: "#ebe7df", tintB: "#7b9a52", cover: [0.78, 0.92, 50, 0.9] });
   const land = new Geo();
   terrain(land, shape);
-  // Sea stacks before the cliffs.
-  const stacks: [number, number, number, number][] = [[-70, 120, 16, 58], [-30, 140, 11, 44], [40, 132, 14, 66], [86, 104, 10, 38], [10, 165, 8, 30], [-104, 80, 12, 50]];
-  for (const [x, z, r, h] of stacks) {
+  // Sea stacks before the cliffs: slender chalk spires, four to seven times as tall as they are wide, each
+  // just off the ragged shore at its bearing (radians from the face the ship sees), clear of the approach.
+  const stacks: [number, number, number, number][] = [[-0.42, 18, 9, 64], [-0.68, 8, 6.5, 46], [-1.02, 14, 8, 56], [0.46, 12, 10, 76], [0.74, 22, 7, 46], [1.1, 9, 6, 40], [-0.3, 46, 5, 30]];
+  for (const [bearing, gap, r, h] of stacks) {
+    const out = shoreAt(shape, bearing) + r + gap;
+    const x = Math.sin(bearing) * out, z = Math.cos(bearing) * out;
     const o = mark(land);
-    terrain(land, { radius: r, height: h, seed: 31 + x, profile: PROFILES.plateau(0.8), ragged: 0.25, rings: 14, segments: 28 });
+    terrain(land, { radius: r, height: h, seed: 31 + x, profile: PROFILES.spire(), ragged: 0.3, rings: 14, segments: 28 });
     place(land, o, x, 0, z);
   }
   b.mesh(land, "gale-land", chalk);
@@ -564,8 +578,12 @@ async function conservatory(b: Builder) {
 }
 
 async function narrows(b: Builder) {
-  const left: TerrainShape = { radius: 62, height: 138, seed: 51, profile: (s, a, n) => Math.pow(smoothstep(1, 0.45, s), 0.6) * (0.8 + 0.35 * n), ragged: 0.3 };
-  const right: TerrainShape = { radius: 56, height: 118, seed: 57, profile: (s, a, n) => Math.pow(smoothstep(1, 0.5, s), 0.6) * (0.8 + 0.35 * n), ragged: 0.32 };
+  // Gorge walls, not cones: sheer faces from the water, a broken shoulder, a crest that rises and falls along
+  // the narrows (by bearing), and a strong surface noise that splits the faces into buttresses.
+  const wall = (lean: number) => (s: number, a: number, n: number) =>
+    smoothstep(1, 0.74, s) * (0.5 + 0.5 * Math.pow(Math.max(0, 1 - s), 0.45)) * (0.72 + 0.28 * Math.cos(a * 2 + lean)) * (0.7 + 0.55 * n);
+  const left: TerrainShape = { radius: 62, height: 150, seed: 51, profile: wall(0.6), ragged: 0.38, roughness: 0.3 };
+  const right: TerrainShape = { radius: 56, height: 128, seed: 57, profile: wall(-0.9), ragged: 0.4, roughness: 0.3 };
   const rock = await b.ground("choir-ground", "basalt", null, { tintA: "#59616b" });
   const pale = await b.ground("choir-stone", "limestone", null, { tintA: "#9aa6b3", tiles: [4, 4, 0.8] });
   const land = new Geo();

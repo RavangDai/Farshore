@@ -18,6 +18,7 @@ import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicT
 import { paintedTexture } from "../../world/environment/world-materials.ts";
 import { DRIVE, bladeAt, catchesBetween, oarAt } from "../../../lib/story/voyage-deck.ts";
 import { FARSHORE } from "../../../systems/ship/farshore-layout.ts";
+import { writeVertices } from "../../ships/write-vertices.ts";
 
 const G = -9.8;
 
@@ -187,8 +188,8 @@ export class Spray {
     // Clear what was not used this frame.
     this.pos.fill(0, this.used * 12);
     this.col.fill(0, this.used * 16);
-    this.mesh.updateVerticesData(VertexBuffer.PositionKind, this.pos, false, false);
-    this.mesh.updateVerticesData(VertexBuffer.ColorKind, this.col, false, false);
+    writeVertices(this.mesh, VertexBuffer.PositionKind, this.pos);
+    writeVertices(this.mesh, VertexBuffer.ColorKind, this.col);
   }
 
   get live() {

@@ -17,9 +17,10 @@ export const WALK_CYCLE = 1.346;
 
 /** Kael's walk from beside the mast to the prow: points on the deck (x, z) and when he sets off and arrives. */
 const WALK = { start: 0.75, end: 6.0 };
+// He sets off from just forward of the mast, so the walk keeps a walker's pace (about 1.5 m/s at most).
 const PATH: readonly (readonly [number, number])[] = [
-  [0.34, 1.3],
-  [0.12, 2.6],
+  [0.32, 2.2],
+  [0.12, 3.2],
   [0, 4.2],
   [0, 6.8],
   [0, FARSHORE.foredeck.from + 0.35],

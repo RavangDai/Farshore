@@ -14,35 +14,10 @@ import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import type { Scene } from "@babylonjs/core/scene";
 import { fetchBytes, textureFromBytes } from "../../world/assets/asset-manager.ts";
 
-export const GROUND_SETS = ["basalt", "limestone", "masonry", "cliff", "grass", "sand"] as const;
-export type GroundSet = (typeof GROUND_SETS)[number];
+import { GROUND_MEAN, GROUND_SETS, groundTint, type GroundSet } from "./ground-tint.ts";
+
+export { GROUND_MEAN, GROUND_SETS, groundTint, type GroundSet };
 export type GroundTextures = { set: GroundSet; albedo: Texture; normal: Texture };
-
-/**
- * Each set's mean albedo (linear RGB over the whole texture), measured from the files in
- * public/assets/voyage/textures (tests/voyage-assets.test.mjs re-measures them). A ground's tint is the
- * colour it should average to; dividing by these turns the tint into the multiplier that gets it there,
- * whatever the scan's own brightness and hue.
- */
-export const GROUND_MEAN: Record<GroundSet, readonly [number, number, number]> = {
-  basalt: [0.069, 0.052, 0.037],
-  limestone: [0.301, 0.244, 0.185],
-  masonry: [0.261, 0.191, 0.122],
-  cliff: [0.212, 0.092, 0.034],
-  grass: [0.317, 0.234, 0.105],
-  sand: [0.225, 0.173, 0.108],
-};
-
-/** The multiplier that brings set `set` to average the sRGB colour `hex` (linear light). */
-export function groundTint(set: GroundSet, hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  const lin = (c: number) => {
-    const v = c / 255;
-    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-  };
-  const m = GROUND_MEAN[set];
-  return [lin((n >> 16) & 255) / m[0], lin((n >> 8) & 255) / m[1], lin(n & 255) / m[2]];
-}
 
 export const groundUrls = (set: GroundSet) => [`/assets/voyage/textures/${set}_albedo.webp`, `/assets/voyage/textures/${set}_normal.webp`];
 
@@ -106,6 +81,14 @@ float fsGNoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(fsGHash(i), fsGHash(i + vec2(1, 0)), f.x), mix(fsGHash(i + vec2(0, 1)), fsGHash(i + vec2(1, 1)), f.x), f.y);
 }
+// Anti-tiling: a second sample, turned and scaled, blended in by a slow noise, so a cliff many tiles
+// across never shows the tile's grid.
+vec4 fsGAnti(vec2 uv) {
+  float m = smoothstep(0.32, 0.68, fsGNoise(uv * 0.29 + 17.0));
+  vec4 a = texture2D(fs_albA, uv);
+  vec4 b = texture2D(fs_albA, mat2(0.8, -0.6, 0.6, 0.8) * uv * 1.31 + vec2(0.37, 0.71));
+  return mix(a, b, m);
+}
 float fsGRough = 0.85;
 #endif
 `;
@@ -118,12 +101,20 @@ const FRAGMENT_SURFACE = `
   vec3 w = pow(abs(n), vec3(4.0));
   w /= (w.x + w.y + w.z);
   vec3 p = vPositionW / fs_tiles.x;
-  vec4 ax = texture2D(fs_albA, p.zy), ay = texture2D(fs_albA, p.xz), az = texture2D(fs_albA, p.xy);
+  vec4 ax = fsGAnti(p.zy), ay = fsGAnti(p.xz), az = fsGAnti(p.xy);
   // A second, larger scale breaks the tiling on big faces.
   vec3 q = vPositionW / (fs_tiles.x * 4.3);
   vec4 big = texture2D(fs_albA, q.xz + q.y * 0.37) * 0.5 + texture2D(fs_albA, q.zy) * 0.5;
   vec4 a = ax * w.x + ay * w.y + az * w.z;
+  // Far off, the fine tile is sub-pixel noise that aliases into a regular hatch: let the large scale carry it.
+  float fsFar = smoothstep(80.0, 420.0, length(vEyePosition.xyz - vPositionW));
+  a = mix(a, big, fsFar * 0.7);
   a.rgb = mix(a.rgb, a.rgb * (0.65 + 0.7 * big.rgb), 0.5);
+  // Weathering on steep faces: long vertical streaks (rain and runoff) and broad bands (the strata).
+  float steep = 1.0 - smoothstep(0.35, 0.75, n.y);
+  float streak = fsGNoise(vec2((vPositionW.x + vPositionW.z) / 2.6, vPositionW.y / 19.0));
+  float band = fsGNoise(vec2(vPositionW.y / 3.4, (vPositionW.x - vPositionW.z) / 60.0));
+  a.rgb *= mix(1.0, (0.78 + 0.36 * streak) * (0.88 + 0.22 * band), steep);
   vec3 tx = texture2D(fs_norA, p.zy).xyz * 2.0 - 1.0;
   vec3 ty = texture2D(fs_norA, p.xz).xyz * 2.0 - 1.0;
   vec3 tz = texture2D(fs_norA, p.xy).xyz * 2.0 - 1.0;
@@ -141,7 +132,7 @@ const FRAGMENT_SURFACE = `
     vec3 nb = texture2D(fs_norB, pb).xyz * 2.0 - 1.0;
     nrm = normalize(mix(nrm, normalize(vec3(nb.x, 1.0, nb.y) + vec3(0.0, n.y, 0.0)), cover));
   }
-  normalW = normalize(mix(n, nrm, fs_tiles.z));
+  normalW = normalize(mix(n, nrm, fs_tiles.z * (1.0 - 0.85 * fsFar)));
   surfaceAlbedo = albedo;
   fsGRough = rough;
 }

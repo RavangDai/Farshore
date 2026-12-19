@@ -148,7 +148,7 @@ const sub3 = (out: Float32Array, p: Float32Array, i: number, q: ArrayLike<number
   out[1] = p[i * 3 + 1] - q[j + 1];
   out[2] = p[i * 3 + 2] - q[j + 2];
 };
-const len3 = (v: Float32Array) => Math.hypot(v[0], v[1], v[2]);
+const len3 = (v: Float32Array) => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 const cross3 = (out: Float32Array, a: Float32Array, b: Float32Array) => {
   const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0];
   out[0] = x; out[1] = y; out[2] = z;
@@ -194,7 +194,7 @@ export function twoBoneIK(S: PoseSampler, upper: number, lower: number, hand: nu
   nl = len3(_n);
   if (nl > 1e-6) S.turn(upper, _n[0] / nl, _n[1] / nl, _n[2] / nl, angle3(_a, _b));
   // 3. The elbow toward the pole, about the shoulder-target axis.
-  const ax = _b[0], ay = _b[1], az = _b[2], al = Math.hypot(ax, ay, az) || 1;
+  const ax = _b[0], ay = _b[1], az = _b[2], al = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
   const ux = ax / al, uy = ay / al, uz = az / al;
   const ex = P[lower * 3] - P[upper * 3], ey = P[lower * 3 + 1] - P[upper * 3 + 1], ez = P[lower * 3 + 2] - P[upper * 3 + 2];
   const px = pole[0], py = pole[1], pz = pole[2];
@@ -207,6 +207,9 @@ export function twoBoneIK(S: PoseSampler, upper: number, lower: number, hand: nu
     S.turn(upper, ux, uy, uz, angle3(_a, _b) * Math.sign(s || 1) * Math.min(1, weight * 1.2));
   }
 }
+
+/** The left forearm's roll while he reads the Wayglass (radians about the forearm). */
+const FOREARM_ROLL = -1.25;
 
 const RIGHT_ARM = ["upperarm_r", "lowerarm_r", "hand_r"] as const;
 const LEFT_ARM = ["upperarm_l", "lowerarm_l", "hand_l"] as const;
@@ -412,15 +415,25 @@ export class KaelOnShip {
     for (const m of this.chestGlass) m.isVisible = !holding;
     if (holding) {
       // Out in front of his left side at his chest, clear of the stone ring to his right (PROW.wayglass in lib/story/voyage.ts).
-      const gx = k.x - 0.13, gy = k.y + 1.09 + 0.04 * k.hold, gz = k.z + 0.55;
+      // Outboard of his left shoulder, the forearm pointing forward so the buckler on it faces port, away
+      // from the camera over his right shoulder.
+      const gx = k.x - 0.22, gy = k.y + 1.05 + 0.04 * k.hold, gz = k.z + 0.5;
       this.wayglass.node.position.set(gx, gy, gz);
-      // Face up and tipped toward him, so he (and the camera over his shoulder) reads the needle.
-      this.wayglass.node.rotation.set(-0.38, 0, 0.05);
+      // Face up, tipped back and in toward him, so he (and the camera over his shoulder) reads the needle.
+      this.wayglass.node.rotation.set(-0.42, 0, -0.32);
       this.wayglass.needle.rotation.y = needle;
-      ship.world(gx + 0.035, gy - 0.025, gz - 0.035, this._w);
+      // The wrist at the glass's port rim (behind it from the camera over his right shoulder).
+      ship.world(gx - 0.06, gy - 0.03, gz - 0.02, this._w);
       R.toModel(this._w, _t);
       _p[0] = 0.8; _p[1] = -1; _p[2] = -0.3;
       twoBoneIK(S, b.upperarm_l, b.lowerarm_l, b.hand_l, _t, _p, k.hold);
+      // Roll the forearm about itself, thumb up, so the buckler strapped to it faces port (out of the
+      // over-the-shoulder shot) and the glass's face is clear. The wrist stays where the IK put it.
+      if (b.lowerarm_l >= 0 && b.hand_l >= 0) {
+        const P = S.model.pos, e3 = b.lowerarm_l * 3, h3 = b.hand_l * 3;
+        const ax = P[h3] - P[e3], ay = P[h3 + 1] - P[e3 + 1], az = P[h3 + 2] - P[e3 + 2], al = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
+        S.turn(b.lowerarm_l, ax / al, ay / al, az / al, FOREARM_ROLL * k.hold);
+      }
     }
 
     // The coat in the wind across the deck (ship frame) and his own walking speed.
@@ -460,6 +473,9 @@ export class KaelOnShip {
 
   dispose() {
     this.wayglass.dispose();
+    // The glTF root hangs under Kael's node, outside the container: back in it before it is removed (else Babylon warns).
+    const glRoot = this.container.meshes.find(m => m.name === "__root__");
+    if (glRoot) glRoot.parent = null;
     this.container.removeAllFromScene();
     this.container.dispose();
     this.root.dispose();

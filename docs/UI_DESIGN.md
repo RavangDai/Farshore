@@ -182,15 +182,27 @@ Loaded after every other sheet and extending, not replacing, the language above.
 
 ### The voyage between islands (real time)
 
-After a win, "Next trial" sails the Farshore from the island just cleared to the next, live in Babylon.js (WebGL 2): `src/engine/voyage/voyage-scene.ts`, with its timeline in `src/lib/story/voyage.ts` (pure and tested) and its screen in `src/components/menu/voyage-film.tsx`. It is 11.6 s long, and every frame is a function of the film's time, so a seek or a skipped frame never changes what is shown.
+After a win, "Next trial" sails the Farshore from the island just cleared to the next, live in Babylon.js (WebGL 2). The scene is `src/engine/voyage/voyage-scene.ts`; the timeline (`src/lib/story/voyage.ts`) and the deck script (`src/lib/story/voyage-deck.ts`) are pure and tested; the screen is `src/components/menu/voyage-film.tsx`. The film runs 15.5 s. Every frame is a function of the film's time, so a seek or a dropped frame never changes what is shown. Technical notes, measurements and the screenshot review are in [M45-VOYAGE.md](M45-VOYAGE.md).
 
-- **What is on screen.** The ship from `src/world/regions/ithaca/ship-model.ts` under Kael's sail (a compass rose broken by a wave), wearing the marks of every island cleared (`src/systems/ship/voyage-marks.ts`: petals, boulder scars, sail patches, glass, coral, a cracked rail, driftwood) and their Veilstones in the prow lantern. The island just left falls astern, the next rises ahead, and the Veil stands pale on the horizon all round.
-- **The beats.** The camera opens wide on the ship, closes on the prow lantern, where the new Veilstone catches light while that island's revelation is captioned ("Veilstone k of 8", the line from `src/lib/lore/chronicle.ts`). The Wayglass needle then swings to the next island, and the camera rises past the sail to reveal the island ahead, under "Trial N of 8 · ahead" and the narrator's crossing line.
-- **Weather per route** (`VOYAGE_WEATHER`, the weather of the island ahead): violet dusk, grey drizzle, high wind, red sun on a glass-calm sea, moonlit mist, a storm with violet lightning, a storm wall with green lightning, cold dawn. Each sets the sky, haze and fog, the sun, the sea's colour and swell, rain, and lightning (a double flash that lights the sky, the Veil and the fog, plus a bolt).
-- **Built from code.** The sky, the Veil, the eight islands (`src/engine/voyage/islands.ts`), the sea (the open world's ocean shader on a 320 m grid and a coarse plane to the horizon) and the ship are all raised in code. Nothing is fetched and no physics engine loads, so the arcade edition carries it: the scene is one lazily loaded chunk (a test walks its import graph for Havok, loaders and asset paths). The ship rides the same swell the sea draws (`src/engine/world/environment/swell.ts`).
-- **Quality.** Cinematic renders at up to 1.5× device pixels, with a denser sea grid, more rain and bloom. Balanced renders at 1×, without bloom. Lite skips the 3D voyage and plays the painted film. Measured in headless Edge on the Intel Arc laptop GPU: ready in about 0.5–1 s, median frame 11 ms across all seven routes.
-- **Fallbacks.** Without WebGL 2, the painted journey film (`mythic-cinema.tsx`, the painted asset pack) plays instead, and without that the 2D chart crossing (`voyage-crossing.tsx`). Reduced motion skips the crossing and opens the briefing.
-- Enter, Space, Escape or the button skip it. Settings → Showcase → "Crossing" previews it. Development builds expose `window.farshoreVoyage` (`hold`, `seek`, `time`, `world`) and `window.__farshore.voyage(from, to, cleared?)` for frame-exact checks.
+- **What is on screen.** The Farshore (`src/engine/ships/`): a planked hull with a raised stern and foredeck, eight oars a side pulled by rowers, a cloth sail in Kael's colours (compass rose and curling wave), cargo, lanterns, and the marks of every island cleared. Kael walks from the mast to the prow, reads the Wayglass and sets the new Veilstone in the ring under the prow lantern. The island just left falls astern, the next rises ahead, and the Veil stands pale on the horizon.
+- **Five shots.**
+  1. Wide on the ship (0–3 s).
+  2. Low beside the oars (3–6 s).
+  3. Kael's face at the prow lantern as the Veilstone lights, with its revelation (6–9 s).
+  4. Over his shoulder as the Wayglass needle turns (9–12 s).
+  5. A rise over the rowers to the next island and its title, then the fade to the briefing (12–15.5 s).
+
+  Each route mirrors the scene and varies the framing (`voyageRoute`). Tests keep every camera clear of the hull, the sail, the crew and the waves.
+- **Captions, one at a time.** They sit in the lower third on a dark glass card:
+  1. "Trial n cleared" with the island's name (0.6–2.8 s).
+  2. "Veilstone k of 8" with its revelation (from the ignition to 11.7 s).
+  3. "Trial n of 8" with the next island, its place and kind (from the reveal).
+
+  There is no header bar. The narrator's line about the island ahead runs under the low shot. Trial numbers follow the story order, so a crossing after an island won out of order still names both islands correctly.
+- **Weather per route** (`routeWeather(to)`, the sky of the island being left): violet dusk, grey coastal drizzle, clear windy daylight, crimson sunset, moonlit mist, violet thunderstorm, green-white supernatural storm. Each sets the sky, cloud, fog, sun or moon, sea colour and swell, rain and lightning.
+- **Quality tiers** (`src/lib/story/voyage-quality.ts`): LOW, MEDIUM, HIGH and CINEMATIC set the pixel ratio, sea grid, shadows, bloom, depth of field, multisampling, crew, rain and spray. Balanced quality starts at MEDIUM and Cinematic at CINEMATIC. If a crossing's frames run slow, the next crossing on that device drops one tier (stored as `farshore-voyage-tier-v1`); the tier never rises by itself.
+- **Fallbacks.** The painted journey film (`mythic-cinema.tsx`) plays instead on Lite quality, without WebGL 2, when a file is missing, or when loading takes over 20 s; development builds log why. Reduced motion skips the crossing and opens the briefing.
+- **Skipping.** Enter, Space, Escape, a controller's A, B or Start, or the small Skip button. Settings → Showcase → "Crossing" previews it. Development builds expose `window.farshoreVoyage` (`hold`, `seek`, `time`, `stats`, `world`) and `window.__farshore.voyage(from, to, cleared?)` for frame-exact checks.
 
 ### The painted cinematics
 

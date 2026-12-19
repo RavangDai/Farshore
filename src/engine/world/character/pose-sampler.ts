@@ -65,7 +65,7 @@ function sampleTrack(track: Track, t: number) {
     let y = values[a + 1] + (values[b + 1] * s - values[a + 1]) * f;
     let z = values[a + 2] + (values[b + 2] * s - values[a + 2]) * f;
     let w = values[a + 3] + (values[b + 3] * s - values[a + 3]) * f;
-    const len = Math.hypot(x, y, z, w) || 1;
+    const len = Math.sqrt(x * x + y * y + z * z + w * w) || 1;
     x /= len;
     y /= len;
     z /= len;
@@ -187,7 +187,7 @@ export class PoseSampler {
         rot[o + 2] = restRot[o + 2];
         rot[o + 3] = restRot[o + 3];
       } else {
-        const len = Math.hypot(rot[o], rot[o + 1], rot[o + 2], rot[o + 3]) || 1;
+        const len = Math.sqrt(rot[o] * rot[o] + rot[o + 1] * rot[o + 1] + rot[o + 2] * rot[o + 2] + rot[o + 3] * rot[o + 3]) || 1;
         rot[o] /= len;
         rot[o + 1] /= len;
         rot[o + 2] /= len;
@@ -253,7 +253,7 @@ export class PoseSampler {
       let y = rot[o + 1] + (_q[1] * s - rot[o + 1]) * k;
       let z = rot[o + 2] + (_q[2] * s - rot[o + 2]) * k;
       let w = rot[o + 3] + (_q[3] * s - rot[o + 3]) * k;
-      const len = Math.hypot(x, y, z, w) || 1;
+      const len = Math.sqrt(x * x + y * y + z * z + w * w) || 1;
       x /= len;
       y /= len;
       z /= len;

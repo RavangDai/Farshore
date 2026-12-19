@@ -168,6 +168,15 @@ export type Medal = "gold" | "silver" | "bronze";
 export type BestRun = { score: number; timeMs: number; medal: Medal };
 export type TrialRecord = { cleared: "pending" | "cleared" | "assisted"; attempts: number; recent: AttemptSummary[]; bests: Partial<Record<Difficulty, BestRun>> };
 export type ArcadeSave = { version: 3; started: boolean; legacy: boolean; records: Record<TrialId, TrialRecord> };
+/**
+ * The first trial still to clear, in story order, or null when all are done. Trials open in any order,
+ * so the voyage from the island just played may pass one already cleared (Hushbloom to the Gale Reaches
+ * when the Deepshepherd's Hollow was won first): the film numbers both by their place in the story.
+ */
+export function nextPendingTrial(records: Record<TrialId, Pick<TrialRecord, "cleared">>): TrialId | null {
+  return trials.find(t => records[t.id].cleared === "pending")?.id ?? null;
+}
+
 export function newArcade(): ArcadeSave {
   const records = {} as Record<TrialId, TrialRecord>;
   for (const trial of trials) records[trial.id] = { cleared: "pending", attempts: 0, recent: [], bests: {} };

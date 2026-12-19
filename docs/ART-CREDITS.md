@@ -90,7 +90,13 @@ The original version used a moonlit image from the supplied presentation. The la
 
 ## The voyage between islands (real time)
 
-Everything in the voyage (`src/engine/voyage/`) is original and made in code at run time, with no image, model or texture files: the painted sky panorama and the Veil's light (canvas), the eight islands (lathed and boxed rock, glass, lights), the lightning bolts, and the Farshore herself from the shared ship model (`src/world/regions/ithaca/ship-model.ts`), including Kael's compass sail, the prow lantern with its Veilstones and the marks each island leaves on her. The sea is the open world's own ocean shader. The rain is the campaign's particle rain (`src/campaign/fx.ts`).
+The crossing (`src/engine/voyage/`, `src/engine/ships/`) is made in code at run time, with a small set of CC0 files for its surfaces and rocks:
+
+- **Made in code (project original):** the Farshore (`src/engine/ships/farshore-ship.ts`: planked hull, raised stern and foredeck, ribs, rails, mast and yard, rigging, sixteen oars, lanterns, the stone ring and the Veilstones, the marks of each island), its sail cloth and Kael's compass-rose and curling-wave emblem (`sail-cloth.ts`), the weathering on its wood and paint (`ship-materials.ts`), the Wayglass, the sea (`ocean/`: Gerstner waves, foam, spray, wake), the sky, clouds, moon, stars, the Veil, rain and lightning (`sky.ts`, `voyage-scene.ts`), and the eight islands' shapes, ruins, crystals, lights and creatures (`islands/`).
+- **Poly Haven, CC0 1.0** (`public/assets/voyage/`, built by `scripts/build-voyage-assets.mjs`, listed with sizes and SHA-256 in `voyage-manifest.json`, 29 files, 2.51 MiB): ten texture sets resized to 512 px WebP (lichen_rock, cliff_side, rocks_ground_06, seaworn_sandstone_brick, leafy_grass, coast_sand_01, old_wood_floor, dark_wooden_planks, weathered_planks, rust_coarse_01, rough_linen); cargo models (wine_barrel_01, wooden_crate_01, wooden_bucket_01, modular_wooden_pier) simplified into `voyage-props.glb`; rock scans (rock_face_01, rock_face_02, mountainside, coastal_cliff_02, rock_moss_set_01, namaqualand_cliff_01) simplified, geometry only, into `voyage-rocks.glb`. No attribution is required; it is given here anyway.
+- **Kael and the crew** are the game's own characters (`public/assets/characters/`, credited above under the motion engine and the M3 art), posed on deck by two-bone IK in `src/engine/voyage/crew.ts`.
+
+The island designs follow the environment paintings in `docs/Farshore-Cinematic-Assets/environments/`. They use round Veilkeeper arches and towers, with no classical columns, temples or other Greek motifs (see [BRANDING-AUDIT.md](BRANDING-AUDIT.md)).
 
 ## Arcade scenes
 

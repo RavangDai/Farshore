@@ -390,6 +390,10 @@ export const sounds = {
     },
   },
   creak: { seconds: 0.9, variants: 3, gain: 0.22, render: (sr, r) => { const body = 950 + r() * 300; return mul(creaking(sr, r, 0.9, t => 260 + 160 * Math.sin((Math.PI * t) / 0.9), body), env(length(0.9, sr), sr, 0.2, 0.3, 0.3)); } },
+  // A rope taking the strain: a slow, low stretch of fibres (the voyage's sheets and braces).
+  rope: { seconds: 1.1, variants: 3, gain: 0.2, render: (sr, r) => { const body = 520 + r() * 160; return layer(sr, 1.1, [mul(creaking(sr, r, 1.1, t => 120 + 90 * t + 30 * Math.sin(t * 9), body), env(length(1.1, sr), sr, 0.35, 0.25, 0.4)), 1], [burst(sr, r, 1.1, { type: "bandpass", freq: 2400, q: 1.4, attack: 0.4, decay: 0.5, color: "pink" }), 0.08]); } },
+  // A wave slapping the hull: a hollow knock and the wash running off.
+  slap: { seconds: 1.2, variants: 3, gain: 0.4, render: (sr, r) => layer(sr, 1.2, [thud(sr, r, 0.25, 140, 0.09, 0.5), 0.8], [burst(sr, r, 1.1, { type: "lowpass", freq: 900, q: 0.7, attack: 0.01, decay: 0.7, color: "pink" }), 0.6], [bubbles(sr, r, 1.1, 18, [300, 1400], 0.8, 0.5), 0.35, 0.05]) },
   "distant-thunder": { seconds: 3.5, variants: 3, gain: 0.45, rate: 24000, render: (sr, r) => rolling(sr, r, 3.5, 0.4) },
 
   // --- Ambience loops (stereo, seamless) ----------------------------------------

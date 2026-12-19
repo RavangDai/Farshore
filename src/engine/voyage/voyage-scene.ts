@@ -1,16 +1,23 @@
-// The voyage between two islands, in real time (Babylon.js, WebGL 2).
+// The voyage between two islands, in real time (Babylon.js, WebGL 2), M4.5.
 //
-// The Farshore under Kael's own sail on an open sea, wearing the marks of
-// every island cleared; the island just left falling astern; the Veilstone it
-// gave catching light in the prow lantern; the Wayglass needle swinging to
-// the next island, which rises ahead under its own weather; the Veil standing
-// pale on the horizon all round.
+// The Farshore under Kael's sail on a Gerstner sea: her planked hull riding the
+// same waves the water draws (pitch, roll and heave from twelve points under
+// her), sixteen oars pulling with their rowers, Kael walking forward to the
+// prow lantern where the new Veilstone lights, reading the Wayglass as its
+// needle turns, the island just cleared falling astern and the next one rising
+// ahead under its own weather.
 //
-// Everything is raised from code: no model, texture or sky image is fetched,
-// and no physics engine is loaded, so the arcade edition (which ships none of
-// the open world's assets) carries it as one lazily loaded chunk. The film's
-// timing is lib/story/voyage.ts: `render(t)` draws the frame for time `t`, so
-// a skipped frame or a seek never changes what is shown.
+// What it is built from: the ship, sail and islands are generated in code
+// (src/engine/ships, ./islands) and dressed with CC0 scans and textures from
+// public/assets/voyage (scripts/build-voyage-assets.mjs, all Poly Haven CC0);
+// Kael and the crew are the game's own rigged characters with the motion
+// library. No physics engine is loaded. The film's timing is
+// lib/story/voyage.ts: `render(t)` draws the frame for time `t`, so a skipped
+// frame or a seek never changes what is shown.
+//
+// Nothing is shown until everything has loaded and compiled (`ready`); if any
+// part fails, `ready` rejects and the game shows the painted film instead:
+// the ship and islands never fall back to placeholders.
 
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
@@ -18,31 +25,50 @@ import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import type { Mesh } from "@babylonjs/core/Meshes/mesh";
-import type { Material } from "@babylonjs/core/Materials/material";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import "@babylonjs/core/Meshes/instancedMesh";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
 import { ReflectionProbe } from "@babylonjs/core/Probes/reflectionProbe";
+import { CubeMapToSphericalPolynomialTools } from "@babylonjs/core/Misc/HighDynamicRange/cubemapToSphericalPolynomial";
+import "@babylonjs/core/Materials/Textures/baseTexture.polynomial";
 import { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imageProcessingConfiguration";
+import { ColorCurves } from "@babylonjs/core/Materials/colorCurves";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
+import { DepthOfFieldEffectBlurLevel } from "@babylonjs/core/PostProcesses/depthOfFieldEffect";
 import "@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent";
+import "@babylonjs/core/Rendering/depthRendererSceneComponent";
 // The rain is a particle system: without its scene component it is never drawn.
 import "@babylonjs/core/Particles/particleSystemComponent";
-import { registerWorldPlugin, shading, worldPlugin, type WorldShading } from "../world/environment/world-material-plugin.ts";
-import { seaGrid } from "../world/environment/ocean.ts";
-import { swell } from "../world/environment/swell.ts";
+import { registerWorldPlugin, shading, type WorldShading } from "../world/environment/world-material-plugin.ts";
 import { Kit } from "../world/environment/kit.ts";
-import { glowMaterial, plainMaterial } from "../world/environment/world-materials.ts";
-import { PlayerShip } from "../../world/regions/ithaca/ship-model.ts";
-import { STORY_SAIL, freshShip } from "../../systems/ship/ship.ts";
-import { STONE_COLOURS, lanternPoint, shipMarks } from "../../systems/ship/voyage-marks.ts";
+import { glowMaterial } from "../world/environment/world-materials.ts";
+import { fetchBytes, loadContainer } from "../world/assets/asset-manager.ts";
+import { mergeByMaterial, shareSkeleton } from "../world/assets/shared-skeleton.ts";
 import { Rain } from "../../campaign/fx.ts";
+import { STONE_COLOURS, STORY_ORDER, shipMarks } from "../../systems/ship/voyage-marks.ts";
+import { FARSHORE, lanternAt } from "../../systems/ship/farshore-layout.ts";
 import type { TrialId } from "../../lib/arcade/arcade.ts";
-import { VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_WEATHER, lightningAt, sunDirection, voyageShot, type VoyageWeather } from "../../lib/story/voyage.ts";
-import { buildIsland, type Island } from "./islands.ts";
+import { VOYAGE_DURATION, VOYAGE_SHIP, apparentWind, routeWeather, lightningAt, strokePeriod, sunDirection, voyageRoute, voyageShot, type VoyageRoute, type VoyageWeather } from "../../lib/story/voyage.ts";
+import { VOYAGE_ROOT, VOYAGE_CHARACTERS } from "../../lib/story/voyage-assets.ts";
+import { bladeAt, catchesBetween, kaelAt, oarAt, strokePhase } from "../../lib/story/voyage-deck.ts";
+import { FarshoreShip, PropKit } from "../ships/farshore-ship.ts";
+import { loadShipTextures, type ShipTextures } from "../ships/ship-materials.ts";
+import { buildOcean, type Ocean } from "./ocean/ocean.ts";
+import { floatShip, seaState, waterHeight, type Float, type SeaState } from "./ocean/gerstner.ts";
+import { Spray } from "./ocean/spray.ts";
+import { Crew, KaelOnShip } from "./crew.ts";
+import { buildIsland, type Island } from "./islands/islands.ts";
+import { GlowKit, RockKit } from "./islands/kit.ts";
+import { GroundLibrary } from "./islands/terrain.ts";
+import { VOYAGE_TIERS, type TierBudget, type VoyageTier } from "../../lib/story/voyage-quality.ts";
 import { seeded, skyDome, veilRing } from "./sky.ts";
 
 export type VoyageQuality = "cinematic" | "balanced";
@@ -55,47 +81,73 @@ export type VoyageOptions = {
   /** Every island cleared so far: the ship wears their marks and their stones. */
   cleared: readonly TrialId[];
   quality: VoyageQuality;
+  /** The voyage's own tier (quality.ts); defaults from `quality`. */
+  tier?: VoyageTier;
 };
+
+export type VoyageStats = { tier: VoyageTier; triangles: number; meshes: number; spray: number; loadMs: number };
 
 const lin = (hex: string) => Color3.FromHexString(hex).toLinearSpace();
 const arr = (c: Color3): [number, number, number] => [c.r, c.g, c.b];
-/** The water's depth for the shader: open sea, everywhere. */
-const DEEP = () => 30;
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class VoyageScene {
-  /** Resolves once every shader is compiled and the sky has been caught for the sea's reflections. */
+  /** Resolves once every model, texture and shader is in and the sky has been caught for the reflections; rejects if any is missing. */
   readonly ready: Promise<void>;
   readonly weather: VoyageWeather;
+  readonly tier: VoyageTier;
+  readonly duration = VOYAGE_DURATION;
   /** The stone that lights during the voyage (the island just cleared), if it was won. */
   readonly newStone: TrialId | null;
+  private readonly budget: TierBudget;
+  private readonly route: VoyageRoute;
+  private readonly sea: SeaState;
   private readonly canvas: HTMLCanvasElement;
   private engine: Engine | null;
   private scene: Scene | null;
   private camera: FreeCamera;
-  private ship: PlayerShip;
+  private ocean: Ocean;
+  private ship: FarshoreShip | null = null;
+  private kael: KaelOnShip | null = null;
+  private crew: Crew | null = null;
+  private spray: Spray | null = null;
   private islands: Island[] = [];
+  private glows: GlowKit | null = null;
+  private rocks: RockKit | null = null;
+  private props: PropKit | null = null;
+  private ground: GroundLibrary | null = null;
+  private textures: ShipTextures | null = null;
   private owned: { dispose(): void }[] = [];
   private bolts: Mesh[] = [];
+  private birds: { mesh: AbstractMesh; r: number; h: number; speed: number; phase: number }[] = [];
   private rain: Rain | null = null;
+  private sun: DirectionalLight;
   private hemi: HemisphericLight;
   private lantern: PointLight;
+  private shadows: ShadowGenerator | null = null;
   private skyMaterial: PBRMaterial;
   private veilMaterial: PBRMaterial;
   private veilTexture: DynamicTexture;
-  private probe: ReflectionProbe;
+  private probe: ReflectionProbe | null = null;
   private pipeline: DefaultRenderingPipeline | null = null;
   private resize: ResizeObserver;
-  private unregister: () => void;
   private saved: WorldShading;
+  private built = false;
+  private loadMs = 0;
+  private readonly abort = new AbortController();
   private readonly from: TrialId | null;
   private readonly to: TrialId;
-  private readonly base = { hemi: 0, haze: new Color3(), veil: new Color3(), lightning: new Color3(1, 1, 1) };
-  private readonly scratch = { a: new Vector3(), b: new Vector3(), c: new Vector3() };
+  private readonly base = { hemi: 0, sun: 0, haze: new Color3(), veil: new Color3(), lightning: new Color3(1, 1, 1) };
+  private readonly scratch = { a: new Vector3(), b: new Vector3(), c: new Vector3(), m: new Matrix(), float: { heave: 0, pitch: 0, roll: 0 } as Float };
 
   constructor(host: HTMLElement, opts: VoyageOptions) {
     this.from = opts.from;
     this.to = opts.to;
-    const w = (this.weather = VOYAGE_WEATHER[opts.to]);
+    const w = (this.weather = routeWeather(opts.to));
+    this.tier = opts.tier ?? (opts.quality === "cinematic" ? "cinematic" : "medium");
+    const B = (this.budget = VOYAGE_TIERS[this.tier]);
+    this.route = voyageRoute(opts.to);
+    this.sea = seaState(w.storm, this.route.side);
     this.newStone = opts.from && opts.cleared.includes(opts.from) ? opts.from : null;
 
     const canvas = (this.canvas = document.createElement("canvas"));
@@ -106,7 +158,7 @@ export class VoyageScene {
     try {
       // loseContextOnDispose: Babylon keeps the context alive after dispose() unless told otherwise, and a
       // session sails seven crossings; each would leave a live context behind until the browser gave out.
-      engine = new Engine(canvas, true, { stencil: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false, premultipliedAlpha: false, failIfMajorPerformanceCaveat: false, loseContextOnDispose: true }, false);
+      engine = new Engine(canvas, B.msaa > 1, { stencil: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false, premultipliedAlpha: false, failIfMajorPerformanceCaveat: false, loseContextOnDispose: true }, false);
       if (engine.webGLVersion < 2) {
         engine.dispose();
         throw new Error("The voyage needs WebGL 2.");
@@ -116,10 +168,11 @@ export class VoyageScene {
       throw error;
     }
     this.engine = engine;
-    engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, opts.quality === "cinematic" ? 1.5 : 1));
-    // The world plugin's ocean and sky surfaces, with this scene's weather in the shared shading values (put back on dispose).
+    engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, B.dpr));
+
+    // The sky dome's shading comes from the world plugin (the sun's glow, the haze at the horizon), with this
+    // route's weather in the shared values (put back on dispose).
     this.saved = { ...shading, wind: [...shading.wind], haze: [...shading.haze], sun: [...shading.sun], sunGlow: [...shading.sunGlow], cave: { ...shading.cave } } as WorldShading;
-    this.unregister = registerWorldPlugin();
     const sunDir = sunDirection(w);
     shading.haze = arr(lin(w.haze));
     shading.sun = sunDir;
@@ -131,40 +184,41 @@ export class VoyageScene {
 
     const scene = (this.scene = new Scene(engine));
     scene.skipPointerMovePicking = true;
+    scene.autoClear = true;
     const haze = lin(w.haze);
     this.base.haze.copyFrom(haze);
     scene.clearColor = new Color4(haze.r, haze.g, haze.b, 1);
     scene.fogMode = Scene.FOGMODE_EXP2;
     scene.fogColor = haze.clone();
     scene.fogDensity = w.fog;
-    const ip = scene.imageProcessingConfiguration;
-    ip.toneMappingEnabled = true;
-    ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-    ip.exposure = w.exposure;
-    ip.contrast = 1.12;
-    ip.vignetteEnabled = true;
-    ip.vignetteWeight = 1.6;
-    ip.vignetteColor = new Color4(0, 0, 0, 0);
+    this.grade(scene, w);
 
     const camera = (this.camera = new FreeCamera("voyage-camera", new Vector3(0, 6, 30), scene));
-    camera.minZ = 0.25;
-    camera.maxZ = 5200;
+    camera.minZ = 0.08;
+    camera.maxZ = 5600;
     camera.inputs.clear();
     scene.activeCamera = camera;
 
-    const sun = new DirectionalLight("voyage-sun", new Vector3(-sunDir[0], -sunDir[1], -sunDir[2]), scene);
+    const sun = (this.sun = new DirectionalLight("voyage-sun", new Vector3(-sunDir[0], -sunDir[1], -sunDir[2]), scene));
     sun.diffuse = lin(w.sun.colour);
     sun.specular = lin(w.sun.colour);
-    sun.intensity = w.sun.intensity;
+    sun.intensity = this.base.sun = w.sun.intensity;
     const hemi = (this.hemi = new HemisphericLight("voyage-sky-light", new Vector3(0, 1, 0), scene));
     hemi.diffuse = lin(w.ambient.sky);
     hemi.groundColor = lin(w.ambient.ground);
     hemi.intensity = this.base.hemi = w.ambient.intensity;
     if (w.lightning) this.base.lightning = lin(w.lightning.colour);
+    // The prow lantern: warm against the cold sea, brighter as the new stone catches.
+    this.lantern = new PointLight("voyage-lantern", new Vector3(), scene);
+    this.lantern.diffuse = lin(this.newStone ? STONE_COLOURS[this.newStone] : "#ffb766");
+    this.lantern.range = 9;
+    this.lantern.intensity = 0;
 
-    // The sky, and the Veil standing on the horizon all round (the seed keeps each route's clouds the same every time).
+    // The sky (its plugin is the only one registered: no other material carries the open world's shader).
     const seed = [...opts.to].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7);
+    const unregister = registerWorldPlugin();
     const sky = skyDome(scene, w, seed);
+    unregister();
     this.skyMaterial = sky.material;
     this.owned.push(sky.mesh, sky.material, sky.texture);
     const night = w.stars ? 0.45 : 1;
@@ -173,181 +227,365 @@ export class VoyageScene {
     this.veilMaterial = veil.material;
     this.veilTexture = veil.texture;
     this.owned.push(veil.mesh, veil.material, veil.texture);
+    const below = this.seaBelow(scene, w);
 
-    // The sea: a dense grid round the course and a coarse plane to the horizon, sharing one material.
-    const sea = new PBRMaterial("voyage-sea", scene);
-    sea.metallic = 0;
-    sea.roughness = 0.07;
-    sea.albedoColor = new Color3(1, 1, 1);
-    sea.environmentIntensity = 1.1;
-    // Opaque: on open water the ocean surface is all but solid anyway, and the rain (particles draw before
-    // transparent meshes) would otherwise be painted over by the sea.
-    sea.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
-    sea.specularIntensity = 1.2;
-    const plugin = worldPlugin(sea);
-    plugin?.setSurface("ocean");
-    if (plugin) plugin.tint = arr(lin(w.sea));
-    this.owned.push(sea);
-    const near = seaGrid("voyage-sea-near", scene, 320, opts.quality === "cinematic" ? 2 : 3, DEEP);
-    const far = seaGrid("voyage-sea-far", scene, 32 * 2 * 69, 32, DEEP, 160);
-    for (const m of [near, far]) {
-      m.material = sea;
-      m.isPickable = false;
-      m.freezeWorldMatrix();
-      this.owned.push(m);
-    }
-    // The swell moves vertices: never cull the near grid by its flat bounds.
-    near.alwaysSelectAsActiveMesh = true;
-
-    // The Farshore: Kael's sail, the marks of every island cleared, the stones in the prow.
-    const mats: Material[] = [];
-    const m = (name: string, hex: string, roughness: number, metallic = 0) => {
-      const mat = plainMaterial(`voyage-${name}`, scene, hex, roughness, metallic);
-      mats.push(mat);
-      return mat;
-    };
-    this.ship = new PlayerShip(scene, { hull: m("hull", "#211a15", 0.62), deck: m("deck", "#7a5a3c", 0.8), wood: m("wood", "#5f4630", 0.8), bronze: m("bronze", "#a87440", 0.35, 1), rope: m("rope", "#7c6848", 0.95), linen: m("linen", "#cfc3a8", 0.9) }, new Vector3(0, 0, 0), 0, VOYAGE_SHIP.length, VOYAGE_SHIP.beam);
-    this.owned.push(...mats);
-    const state = freshShip();
-    state.condition = 92;
-    this.ship.apply(state, { marks: shipMarks(opts.cleared), sail: STORY_SAIL });
-    if (this.newStone) this.ship.setStoneLight(this.newStone, 0);
-    this.lantern = new PointLight("voyage-lantern", new Vector3(), scene);
-    this.lantern.diffuse = lin(this.newStone ? STONE_COLOURS[this.newStone] : "#5fd6c8");
-    this.lantern.range = 11;
-    this.lantern.intensity = 0;
-
-    // The islands: the one just left astern, the one ahead, each facing the course.
-    const [tx, tz] = VOYAGE_LAYOUT.to;
-    this.islands.push(buildIsland(scene, opts.to, tx, tz, Math.atan2(0 - tx, VOYAGE_SHIP.speed * 11 - tz), seed + 2));
-    if (opts.from && opts.from !== opts.to) {
-      const [fx, fz] = VOYAGE_LAYOUT.from;
-      this.islands.push(buildIsland(scene, opts.from, fx, fz, Math.atan2(-fx, -fz), seed + 3));
-    }
-
-    // Lightning bolts, one per strike, hidden until it falls.
-    if (w.lightning) {
-      const random = seeded(seed + 4);
-      const boltMat = glowMaterial("voyage-bolt", scene, lin(w.lightning.colour).scale(1.4), 6);
-      boltMat.backFaceCulling = false;
-      this.owned.push(boltMat);
-      w.lightning.at.forEach((_, i) => {
-        const kit = new Kit(scene);
-        // A jagged channel from the cloud base to the sea: two crossed ribbons, so it reads from any side.
-        const pos: number[] = [], nrm: number[] = [], uv: number[] = [], idx: number[] = [];
-        let x = tx + (random() - 0.5) * 420, z = tz - 60 - random() * 260 + (i === 0 ? 300 : 0);
-        for (let k = 0; k < 12; k++) {
-          const y0 = 270 - k * 23, y1 = y0 - 23, nx = x + (random() - 0.5) * 34, nz = z + (random() - 0.5) * 20, half = 1.2 - k * 0.05;
-          for (const [ox, oz] of [[half, 0], [0, half]]) {
-            const n = pos.length / 3;
-            pos.push(x - ox, y0, z - oz, x + ox, y0, z + oz, nx - ox, y1, nz - oz, nx + ox, y1, nz + oz);
-            for (let v = 0; v < 4; v++) nrm.push(oz ? 1 : 0, 0, ox ? 1 : 0);
-            uv.push(0, 0, 1, 0, 0, 1, 1, 1);
-            idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
-          }
-          x = nx;
-          z = nz;
-        }
-        kit.raw(boltMat, Vector3.Zero(), {}, pos, nrm, uv, idx);
-        const meshes = kit.build(`voyage-bolt-${i}`);
-        for (const mesh of meshes) {
-          mesh.isVisible = false;
-          mesh.applyFog = false;
-          this.owned.push(mesh);
-        }
-        this.bolts.push(...meshes);
-      });
-    }
-    if (w.rain > 0) this.rain = new Rain(scene, opts.quality === "cinematic" ? 2600 : 1300);
-
-    // The sea reflects the sky, the Veil and the islands: caught once, when everything is ready.
-    const probe = (this.probe = new ReflectionProbe("voyage-sky-probe", opts.quality === "cinematic" ? 256 : 128, scene, true));
-    probe.position = new Vector3(0, 4, 0);
-    probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-    const caught = [sky.mesh, veil.mesh, ...this.islands.flatMap(i => i.meshes)];
-    probe.renderList?.push(...caught);
-    // Only what the probe does not draw reflects it (the sea and the ship): a material that sampled the
-    // cube while being drawn into it would be a feedback loop, which WebGL refuses.
-    const own = new Set(caught.map(mesh => mesh.material));
-    for (const material of scene.materials) {
-      if (material instanceof PBRMaterial && !own.has(material)) {
-        material.reflectionTexture = probe.cubeTexture;
-        material.environmentIntensity = material === sea ? 1.1 : 0.85;
-      }
-    }
-
-    if (opts.quality === "cinematic") {
-      const pipeline = (this.pipeline = new DefaultRenderingPipeline("voyage-post", true, scene, [camera]));
-      pipeline.samples = 4;
-      pipeline.bloomEnabled = true;
-      pipeline.bloomThreshold = 0.8;
-      pipeline.bloomWeight = 0.3;
-      pipeline.bloomKernel = 48;
-      pipeline.bloomScale = 0.5;
-      pipeline.fxaaEnabled = false;
-    }
+    // The sea.
+    const ocean = (this.ocean = buildOcean(scene, B.ocean, w.storm));
+    ocean.plugin.mirror = this.route.side;
+    ocean.plugin.deep = lin(w.sea);
+    ocean.plugin.shallow = lin(w.shallow);
+    ocean.plugin.scatter = lin(w.shallow).scale(0.35);
+    ocean.plugin.sun = [sunDir[0], sunDir[1], sunDir[2], w.sun.intensity];
+    this.owned.push(ocean);
 
     this.resize = new ResizeObserver(() => this.engine?.resize());
     this.resize.observe(host);
-    // The lightning is hidden until it strikes: compile it now, so the first strike does not stall the film.
-    const hidden = this.bolts[0] ? [this.bolts[0].material!.forceCompilationAsync(this.bolts[0])] : [];
-    this.ready = Promise.all([scene.whenReadyAsync(), ...hidden]).then(() => {
-      // Catch the sky now that its shader is compiled, so the sea never reflects an empty probe.
-      this.probe.cubeTexture.resetRefreshCounter();
+    this.ready = this.build(opts, [sky.mesh, veil.mesh, below], seed);
+    // A failed load is the caller's to handle (the painted film); never an unhandled rejection here.
+    this.ready.catch(() => undefined);
+  }
+
+  /**
+   * The lower half of the world as the reflections see it: water, deep below and paler toward the horizon.
+   * A steep wave face reflects a direction below the horizon; without this the probe has nothing there and
+   * the face comes out black. Drawn only into the probe (hidden under the opaque sea in the picture).
+   */
+  private seaBelow(scene: Scene, w: VoyageWeather) {
+    const rings = 6, segs = 32, R = 900;
+    const pos: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= rings; i++) {
+      const e = -0.02 - (i / rings) * (Math.PI / 2 - 0.02);
+      for (let j = 0; j <= segs; j++) {
+        const a = (j / segs) * Math.PI * 2;
+        pos.push(Math.cos(a) * Math.cos(e) * R, Math.sin(e) * R, Math.sin(a) * Math.cos(e) * R);
+      }
+    }
+    for (let i = 0; i < rings; i++)
+      for (let j = 0; j < segs; j++) {
+        const a = i * (segs + 1) + j, b = a + 1, c = a + segs + 1, d = c + 1;
+        idx.push(a, b, c, b, d, c);
+      }
+    const mesh = new Mesh("voyage-sea-below", scene);
+    mesh.setVerticesData("position", pos);
+    mesh.setIndices(idx);
+    const m = new StandardMaterial("voyage-sea-below", scene);
+    m.disableLighting = true;
+    // The water a wave's back shows: the sea's colour, lifted toward the haze it fades into.
+    m.emissiveColor = Color3.Lerp(lin(w.sea), lin(w.haze), 0.35);
+    m.diffuseColor = Color3.Black();
+    m.specularColor = Color3.Black();
+    m.backFaceCulling = false;
+    m.disableDepthWrite = true;
+    m.fogEnabled = false;
+    mesh.material = m;
+    mesh.infiniteDistance = true;
+    mesh.isPickable = false;
+    mesh.applyFog = false;
+    // In the probe only: off the main camera's layers (a probe given a render list ignores layer masks).
+    mesh.layerMask = 0x10000000;
+    this.owned.push(mesh, m);
+    return mesh;
+  }
+
+  /** The route's grade: filmic tone, exposure, the tint the frame leans to, its saturation and contrast. */
+  private grade(scene: Scene, w: VoyageWeather) {
+    const ip = scene.imageProcessingConfiguration;
+    ip.toneMappingEnabled = true;
+    ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+    ip.exposure = w.exposure;
+    ip.contrast = w.grade.contrast;
+    ip.vignetteEnabled = true;
+    ip.vignetteWeight = 1.5;
+    ip.vignetteColor = new Color4(0, 0, 0, 0);
+    const curves = new ColorCurves();
+    const tint = Color3.FromHexString(w.grade.tint);
+    const hsv = tint.toHSV();
+    curves.globalHue = hsv.r;
+    curves.globalDensity = Math.min(60, hsv.g * 160);
+    curves.globalSaturation = (w.grade.saturation - 1) * 100;
+    ip.colorCurves = curves;
+    ip.colorCurvesEnabled = true;
+  }
+
+  /** Loads and builds everything that comes from files, then compiles and catches the sky. */
+  private async build(opts: VoyageOptions, caught: AbstractMesh[], seed: number) {
+    const started = performance.now();
+    const scene = this.scene!, B = this.budget, w = this.weather, signal = this.abort.signal;
+    const [textures, propBytes, rockBytes, heroBytes, sailorBytes, motionBytes] = await Promise.all([
+      loadShipTextures(scene, signal),
+      fetchBytes(`${VOYAGE_ROOT}/voyage-props.glb`, undefined, signal),
+      fetchBytes(`${VOYAGE_ROOT}/voyage-rocks.glb`, undefined, signal),
+      ...VOYAGE_CHARACTERS.map(u => fetchBytes(u, undefined, signal)),
+    ]);
+    if (!this.scene) throw new Error("disposed");
+    this.textures = textures;
+    const [propC, rockC, heroC, sailorC, motionC] = await Promise.all([
+      loadContainer(propBytes, scene, "voyage-props.glb"),
+      loadContainer(rockBytes, scene, "voyage-rocks.glb"),
+      loadContainer(heroBytes, scene, "odysseus.glb"),
+      loadContainer(sailorBytes, scene, "sailor-lod1.glb"),
+      loadContainer(motionBytes, scene, "farshore-motion.glb"),
+    ]);
+    if (!this.scene) throw new Error("disposed");
+    this.props = new PropKit(propC, scene);
+    this.rocks = new RockKit(rockC);
+    if (!this.rocks.count) throw new Error("The voyage's rock scans did not load.");
+
+    // The Farshore, wearing the marks of every island cleared, braced to the route's wind.
+    const ship = (this.ship = new FarshoreShip(scene, textures, { marks: shipMarks(opts.cleared), detail: B.ship, side: this.route.side, wet: Math.max(w.rain, w.storm * 0.6), props: this.props }));
+    for (const id of opts.cleared) ship.setStoneLight(id, id === this.newStone ? 0 : 1);
+    // The ring has turned the new stone's socket to his hand (with no new stone, the last one won).
+    const turnTo = this.newStone ?? opts.cleared[opts.cleared.length - 1];
+    if (turnTo) ship.turnRing(STORY_ORDER.indexOf(turnTo));
+
+    // Kael and the crew (one skeleton and one mesh per material each).
+    shareSkeleton(heroC);
+    mergeByMaterial(heroC);
+    shareSkeleton(sailorC);
+    mergeByMaterial(sailorC);
+    this.kael = new KaelOnShip(scene, heroC, motionC, motionBytes, ship, B.coat);
+    this.crew = new Crew(scene, sailorC, motionC, motionBytes, ship, B.rowers, B.hands, this.route.side);
+    motionC.dispose();
+
+    // The islands: the one just left astern, the one ahead, each facing the course.
+    this.glows = new GlowKit(scene);
+    this.ground = new GroundLibrary(scene, signal);
+    const env = { scene, ground: this.ground, rocks: this.rocks, glow: this.glows, ship: ship.materials, detail: B.islands };
+    const builds = [buildIsland(env, opts.to, this.route.toIsland, [0, VOYAGE_SHIP.speed * 8])];
+    if (opts.from && opts.from !== opts.to) builds.push(buildIsland(env, opts.from, this.route.fromIsland, [0, 30]));
+    this.islands = await Promise.all(builds);
+    if (!this.scene) throw new Error("disposed");
+    this.islands.forEach((island, i) => {
+      this.ocean.plugin.islands[i] = island.surf;
+      if (island.hole) this.ocean.plugin.hole = island.hole;
     });
+
+    // White water, rain, lightning and birds.
+    const tint = lin(w.ambient.sky).scale(0.6).add(lin(w.sun.colour).scale(0.35 * Math.min(1, w.sun.intensity / 2)));
+    this.spray = new Spray(scene, B.spray, tint);
+    this.owned.push(this.spray);
+    if (w.rain > 0) this.rain = new Rain(scene, B.rain);
+    this.lightning(scene, w, seed);
+    if (w.birds) this.flock(scene, seed);
+
+    // Shadows from the sun on the deck, the crew and the water round her.
+    if (B.shadows > 0) {
+      const gen = (this.shadows = new ShadowGenerator(B.shadows, this.sun));
+      gen.usePercentageCloserFiltering = true;
+      gen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+      gen.bias = 0.0015;
+      gen.normalBias = 0.02;
+      this.sun.shadowMinZ = 1;
+      this.sun.shadowMaxZ = 120;
+      this.sun.autoCalcShadowZBounds = true;
+      for (const m of [...ship.allMeshes(), ...this.kael.meshes, ...this.crew.meshes()]) {
+        gen.addShadowCaster(m, false);
+        // An instance receives through its source mesh.
+        if (m.getClassName() !== "InstancedMesh") m.receiveShadows = true;
+      }
+      this.ocean.mesh.receiveShadows = true;
+    }
+
+    if (B.bloom || B.dof || B.fxaa || B.msaa > 1) {
+      const pipeline = (this.pipeline = new DefaultRenderingPipeline("voyage-post", true, scene, [this.camera]));
+      pipeline.samples = B.msaa;
+      pipeline.fxaaEnabled = B.fxaa;
+      pipeline.bloomEnabled = B.bloom;
+      // Restrained: only the lantern, the stones, the lightning and the sun's glints bloom.
+      pipeline.bloomThreshold = 0.9;
+      pipeline.bloomWeight = 0.22;
+      pipeline.bloomKernel = 48;
+      pipeline.bloomScale = 0.5;
+      pipeline.depthOfFieldEnabled = B.dof;
+      if (B.dof) pipeline.depthOfFieldBlurLevel = DepthOfFieldEffectBlurLevel.Medium;
+      pipeline.imageProcessingEnabled = true;
+    }
+
+    // The sea and the ship reflect the sky, the Veil and the island silhouettes, caught once.
+    // Half-float: the sun's disc and the lightning stay brighter than white in the reflections. Linear when the
+    // post-processing applies the grade (the materials then write linear light), gamma when they grade themselves.
+    const linear = scene.imageProcessingConfiguration.applyByPostProcess;
+    const probe = (this.probe = new ReflectionProbe("voyage-sky-probe", B.probe, scene, true, true, linear));
+    probe.position = new Vector3(0, 6, 0);
+    probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    const reflected = [...caught, ...this.islands.flatMap(i => i.meshes().filter(m => m instanceof Mesh))];
+    probe.renderList?.push(...reflected);
+    // A material the probe draws must not sample the probe (a feedback loop WebGL refuses).
+    const own = new Set(reflected.map(m => m.material));
+    for (const material of scene.materials) {
+      if (material instanceof PBRMaterial && !own.has(material)) {
+        material.reflectionTexture = probe.cubeTexture;
+        if (material !== this.ocean.material) material.environmentIntensity = Math.min(material.environmentIntensity, 0.8);
+      }
+    }
+
+    // Compile every shader now (lightning and hidden things included) so the film never stalls on a first use.
+    this.render(0);
+    const hidden = this.bolts.map(b => b.material!.forceCompilationAsync(b));
+    await Promise.all([scene.whenReadyAsync(), ...hidden]);
+    if (!this.scene) throw new Error("disposed");
+    // Catch the sky again now every material is ready, then take its spherical harmonics: the diffuse light
+    // the sky and the sea throw on everything (a render target computes none by itself, so without this the
+    // ship's shadowed sides go black).
+    probe.cubeTexture.resetRefreshCounter();
+    this.render(0);
+    const harmonics = await CubeMapToSphericalPolynomialTools.ConvertCubeMapTextureToSphericalPolynomial(probe.cubeTexture);
+    if (!this.scene) throw new Error("disposed");
+    if (harmonics) probe.cubeTexture.sphericalPolynomial = harmonics;
+    // The probe never renders again, so what it caught can light what it caught: the islands take the sky's
+    // light too now (sampling it while it rendered would have been a feedback loop).
+    for (const material of own) if (material instanceof PBRMaterial && !material.unlit) material.reflectionTexture = probe.cubeTexture;
+    this.built = true;
+    this.loadMs = performance.now() - started;
+  }
+
+  /** Lightning bolts, one per strike, hidden until it falls. */
+  private lightning(scene: Scene, w: VoyageWeather, seed: number) {
+    if (!w.lightning) return;
+    const random = seeded(seed + 4);
+    const boltMat = glowMaterial("voyage-bolt", scene, lin(w.lightning.colour).scale(1.4), 6);
+    boltMat.backFaceCulling = false;
+    this.owned.push(boltMat);
+    const [tx, tz] = this.route.toIsland;
+    w.lightning.at.forEach((_, i) => {
+      const kit = new Kit(scene);
+      // A jagged channel from the cloud base to the sea: two crossed ribbons, so it reads from any side.
+      const pos: number[] = [], nrm: number[] = [], uv: number[] = [], idx: number[] = [];
+      let x = tx + (random() - 0.5) * 420, z = tz - 60 - random() * 260 + (i === 0 ? 300 : 0);
+      for (let k = 0; k < 12; k++) {
+        const y0 = 270 - k * 23, y1 = y0 - 23, nx = x + (random() - 0.5) * 34, nz = z + (random() - 0.5) * 20, half = 1.2 - k * 0.05;
+        for (const [ox, oz] of [[half, 0], [0, half]]) {
+          const n = pos.length / 3;
+          pos.push(x - ox, y0, z - oz, x + ox, y0, z + oz, nx - ox, y1, nz - oz, nx + ox, y1, nz + oz);
+          for (let v = 0; v < 4; v++) nrm.push(oz ? 1 : 0, 0, ox ? 1 : 0);
+          uv.push(0, 0, 1, 0, 0, 1, 1, 1);
+          idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+        }
+        x = nx;
+        z = nz;
+      }
+      kit.raw(boltMat, Vector3.Zero(), {}, pos, nrm, uv, idx);
+      const meshes = kit.build(`voyage-bolt-${i}`);
+      for (const mesh of meshes) {
+        mesh.isVisible = false;
+        mesh.applyFog = false;
+        this.owned.push(mesh);
+      }
+      this.bolts.push(...meshes);
+    });
+  }
+
+  /** Seabirds wheeling over the island ahead: a few dark wings, beating. */
+  private flock(scene: Scene, seed: number) {
+    const random = seeded(seed + 9);
+    const m = new StandardMaterial("voyage-bird", scene);
+    m.diffuseColor = new Color3(0.08, 0.08, 0.09);
+    m.specularColor = Color3.Black();
+    m.backFaceCulling = false;
+    this.owned.push(m);
+    const bird = new Mesh("voyage-bird", scene);
+    bird.setVerticesData("position", [-1.1, 0.3, -0.1, 0, 0, 0.25, 0, 0, -0.25, 1.1, 0.3, -0.1]);
+    bird.setVerticesData("normal", [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]);
+    bird.setIndices([0, 1, 2, 1, 3, 2]);
+    bird.material = m;
+    bird.position.y = -1e4;
+    this.owned.push(bird);
+    const n = this.budget.islands ? 9 : 5;
+    for (let i = 0; i < n; i++) {
+      const inst = bird.createInstance(`voyage-bird-${i}`);
+      inst.scaling.setAll(0.9 + random() * 0.6);
+      this.owned.push(inst);
+      this.birds.push({ mesh: inst, r: 40 + random() * 90, h: 25 + random() * 45, speed: 0.15 + random() * 0.15, phase: random() * Math.PI * 2 });
+    }
+  }
+
+  /** What the harness and the dev hook report: triangles drawn and meshes, the spray in the air, the load. */
+  stats(): VoyageStats {
+    const scene = this.scene;
+    let triangles = 0;
+    for (const m of scene?.getActiveMeshes().data ?? []) {
+      if (!m) continue;
+      const tris = (m.getTotalIndices?.() ?? 0) / 3;
+      triangles += tris;
+    }
+    return { tier: this.tier, triangles: Math.round(triangles), meshes: scene?.getActiveMeshes().length ?? 0, spray: this.spray?.live ?? 0, loadMs: Math.round(this.loadMs) };
   }
 
   /** Draws the voyage at `t` seconds. */
   render(t: number) {
-    const scene = this.scene, engine = this.engine;
+    const scene = this.scene, engine = this.engine, ship = this.ship;
     if (!scene || !engine) return;
-    const w = this.weather;
-    const shot = voyageShot(t, !!this.newStone);
-    const time = (shading.time = 37 + t);
+    const w = this.weather, route = this.route, side = route.side;
+    const shot = voyageShot(t, !!this.newStone, route);
+    const time = 37 + t;
     const z = shot.shipZ;
+    const flash = lightningAt(w, t);
+    const period = strokePeriod(w);
 
-    // She rides the same swell the sea draws: heave, pitch and roll from four points round her.
-    const s = w.storm;
-    const h = swell(0, z, time, s), bow = swell(0, z + 6, time, s), stern = swell(0, z - 6, time, s), port = swell(-2, z, time, s), star = swell(2, z, time, s);
-    const root = this.ship.root;
-    root.position.set(0, h * 0.9 - 0.15, z);
-    const pitch = Math.max(-0.14, Math.min(0.14, Math.atan2(stern - bow, 12) * 0.9));
-    root.rotation.set(pitch, 0, Math.atan2(port - star, 4) * 0.7 - w.wind * 0.05 + Math.sin(t * 0.9) * 0.02);
-
-    // The camera: the timeline's point in the ship's frame. It follows her heave always, and her pitch and roll
-    // mostly on the close shot of the lantern, so the stone stays in frame even in a storm.
-    const close = Math.min(1, Math.max(0, (t - 3.3) / 0.6)) * Math.min(1, Math.max(0, (7.0 - t) / 0.6));
-    const follow = 0.25 + 0.65 * close;
-    const { a, b, c } = this.scratch;
-    const [px, py, pz] = shot.camera.pos, [qx, qy, qz] = shot.camera.target;
-    const drift = Math.sin(t * 0.7) * 0.05;
-    a.set(px + drift, py + root.position.y, z + pz);
-    Vector3.LerpToRef(a, this.ship.world(px + drift, py, pz), follow, a);
-    b.set(qx, qy + root.position.y, z + qz);
-    const far = Math.hypot(qx, qz) > 40;
-    if (!far) Vector3.LerpToRef(b, this.ship.world(qx, qy, qz), follow, b);
-    this.camera.position.copyFrom(a);
-    this.camera.setTarget(b);
-    this.camera.fov = shot.camera.fov;
-
-    // The lantern: the new stone catches, its light spills on the bow; the needle swings to the island ahead.
-    const [lx, ly, lz] = lanternPoint(VOYAGE_SHIP.length, VOYAGE_SHIP.deck);
-    this.lantern.position.copyFrom(this.ship.world(lx, ly - 0.2, lz));
-    const flicker = 1 + Math.sin(t * 17) * 0.04 + Math.sin(t * 7.3) * 0.03;
-    if (this.newStone) this.ship.setStoneLight(this.newStone, shot.stone * flicker);
-    this.lantern.intensity = (0.35 + shot.stone * 2.6) * flicker;
-    if (this.ship.needle) {
-      const [fx, fz] = VOYAGE_LAYOUT.from, [tx, tz] = VOYAGE_LAYOUT.to;
+    // She rides the sea the water draws: heave, pitch and roll from twelve points under her, and heels to the wind.
+    const float = floatShip(this.sea, 0, z, time, VOYAGE_SHIP.length, VOYAGE_SHIP.beam, this.scratch.float);
+    const pitch = Math.max(-0.12, Math.min(0.12, float.pitch));
+    const roll = Math.max(-0.16, Math.min(0.16, float.roll + side * w.wind * 0.05));
+    const wind = apparentWind(w, side);
+    this.ocean.plugin.time = time;
+    this.ocean.plugin.ship = { x: 0, z, heading: 0, wash: 1 };
+    if (ship) {
+      const root = ship.root;
+      root.position.set(0, float.heave - 0.08, z);
+      root.rotation.set(pitch, 0, roll);
+      root.computeWorldMatrix(true);
+      // The oars: all sixteen on one stroke (so every rower's hands stay on his own handle).
+      const phase = strokePhase(t, period, 0);
+      const pose = oarAt(phase);
+      for (const s of [-1, 1]) for (let k = 0; k < FARSHORE.oars.count; k++) ship.setOar(k, s, pose);
+      this.ripples(t, period, z);
+      ship.update(t, { strength: w.wind, side }, pitch, roll);
+      // The new stone catches in the lantern; its light spills on the bow and on his face.
+      const [lx, ly, lz] = lanternAt();
+      this.lantern.position.copyFrom(ship.world(lx, ly - 0.15, lz + 0.05, this.scratch.c));
+      const flicker = 1 + Math.sin(t * 17) * 0.04 + Math.sin(t * 7.3) * 0.03;
+      if (this.newStone) ship.setStoneLight(this.newStone, shot.stone * flicker);
+      this.lantern.intensity = (0.45 + shot.stone * 2.4) * flicker;
+      // Kael, and the needle swinging from the island astern to the one ahead.
+      const [fx, fz] = route.fromIsland, [tx, tz] = route.toIsland;
       const back = Math.atan2(fx, fz - z), ahead = Math.atan2(tx, tz - z);
-      let turn = ahead - back;
-      while (turn > Math.PI) turn -= Math.PI * 2;
-      while (turn < -Math.PI) turn += Math.PI * 2;
-      this.ship.needle.rotation.y = (this.from ? back : ahead) + (this.from ? turn * shot.needle : 0) + Math.sin(t * 2.3) * 0.03 * (1 - shot.needle);
+      const needle = (this.from ? back + wrap(ahead - back) * shot.needle : ahead) + Math.sin(t * 2.3) * 0.04 * (1 - shot.needle);
+      const deck = kaelAt(t, side, z, route.fromIsland, w.lightning?.at ?? [], w.storm);
+      const stone = this.newStone ? STORY_ORDER.indexOf(this.newStone) : -1;
+      this.kael?.update(t, deck, ship, stone, needle, wind, roll, pitch);
+      this.crew?.update(t, phase, ship, Math.max(w.storm * 0.4, flash));
+      // White water: the oars' splashes and the bow's spray.
+      if (this.spray) this.spray.update({ t, period, oars: FARSHORE.oars.count, speed: VOYAGE_SHIP.speed, storm: w.storm, plunge: Math.max(0, pitch * 8) }, root.getWorldMatrix(), this.camera, this.budget.spray / 400);
+      for (const island of this.islands) island.update(t, (x, zz) => waterHeight(this.sea, x, zz, time));
     }
 
-    // The weather: lightning lights the sky, the Veil and the fog for a moment; the rain follows the camera; the Veil drifts.
-    const flash = lightningAt(w, t);
+    // The camera: the timeline's point in the ship's frame. It always follows her heave and drift, and her
+    // pitch and roll only as much as the shot asks (the close shots stay on his face); the horizon stays level.
+    const { a, b } = this.scratch;
+    const cam = shot.camera;
+    const [px, py, pz] = cam.pos, [qx, qy, qz] = cam.target;
+    const heave = ship ? ship.root.position.y : 0;
+    const drift = Math.sin(t * 0.7) * 0.03;
+    a.set(px + drift, py + heave, z + pz);
+    if (ship) Vector3.LerpToRef(a, ship.world(px + drift, py, pz, this.scratch.c), cam.follow, a);
+    b.set(qx, qy + heave, z + qz);
+    if (ship && Math.hypot(qx, qz) < 40) Vector3.LerpToRef(b, ship.world(qx, qy, qz, this.scratch.c), cam.follow, b);
+    // Never below the water where the camera stands.
+    const floor = waterHeight(this.sea, a.x, a.z, time) + 0.35;
+    if (a.y < floor) a.y = floor;
+    this.camera.position.copyFrom(a);
+    this.camera.setTarget(b);
+    this.camera.fov = cam.fov;
+    if (this.pipeline?.depthOfFieldEnabled) {
+      const dof = this.pipeline.depthOfField;
+      dof.focusDistance = cam.focus * 1000;
+      dof.focalLength = 50 + 85 * cam.aperture;
+      dof.fStop = cam.aperture > 0.01 ? 1.6 / cam.aperture : 32;
+    }
+
+    // The weather: lightning lights the sky, the sea, the Veil and everything on deck for a moment.
     this.hemi.intensity = this.base.hemi + flash * 2.6;
+    this.sun.intensity = this.base.sun + flash * 1.4;
     Color3.LerpToRef(this.base.haze, this.base.lightning, flash * 0.35, scene.fogColor);
     scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
     this.skyMaterial.albedoColor.set(1 + flash * 1.6, 1 + flash * 1.6, 1 + flash * 1.6);
@@ -361,8 +599,16 @@ export class VoyageScene {
         for (let k = 0; k < perBolt; k++) this.bolts[i * perBolt + k].isVisible = on;
       });
     }
-    c.copyFrom(this.camera.position);
-    this.rain?.update(c, w.rain);
+    if (this.birds.length) {
+      const [tx, tz] = route.toIsland;
+      for (const q of this.birds) {
+        const ang = q.phase + t * q.speed;
+        q.mesh.position.set(tx + Math.sin(ang) * q.r, q.h + Math.sin(t * 0.7 + q.phase) * 4, tz + Math.cos(ang) * q.r * 0.7);
+        q.mesh.rotation.set(0, ang + Math.PI / 2, Math.sin(t * 9 + q.phase) * 0.55);
+      }
+    }
+    if (this.shadows) this.sun.position.set(-this.sun.direction.x * 60, -this.sun.direction.y * 60 + heave, z - this.sun.direction.z * 60);
+    this.rain?.update(this.camera.position, w.rain);
     // The film's clock drives this frame, not Babylon's render loop: bracket it as the loop would, so the
     // engine measures the frame's time (the rain falls by it) and counts the frame.
     engine.beginFrame();
@@ -370,26 +616,59 @@ export class VoyageScene {
     engine.endFrame();
   }
 
+  /** The oar rings on the water: each blade's last catch, where the water was when it bit. */
+  private ripples(t: number, period: number, z: number) {
+    const ship = this.ship!;
+    const R = this.ocean.plugin.ripples;
+    const last = catchesBetween(t - period, t, period).at(-1);
+    const pose = oarAt(0.02);
+    let i = 0;
+    for (const s of [-1, 1])
+      for (let k = 0; k < FARSHORE.oars.count; k++, i++) {
+        if (last === undefined) {
+          R[i * 4 + 3] = 0;
+          continue;
+        }
+        const age = t - last;
+        const b = bladeAt(k, s, pose);
+        const p = ship.world(b[0], 0, b[2] - VOYAGE_SHIP.speed * age, this.scratch.c);
+        R[i * 4] = p.x;
+        R[i * 4 + 1] = p.z;
+        R[i * 4 + 2] = age;
+        R[i * 4 + 3] = 1;
+      }
+    void z;
+  }
+
   /** Frees the GPU, the canvas and the shared shading values. Safe to call twice. */
   dispose() {
     if (!this.engine) return;
+    this.abort.abort();
     this.resize.disconnect();
     this.rain?.dispose();
     this.rain = null;
     for (const island of this.islands) island.dispose();
     this.islands = [];
-    this.ship.dispose();
+    this.kael?.dispose();
+    this.crew?.dispose();
+    this.ship?.dispose();
+    this.props?.dispose();
+    this.rocks?.dispose();
+    this.glows?.dispose();
+    this.ground?.dispose();
+    if (this.textures) for (const set of Object.values(this.textures)) for (const tex of Object.values(set)) (tex as { dispose(): void }).dispose();
     this.pipeline?.dispose();
     this.pipeline = null;
+    this.shadows?.dispose();
     for (const o of this.owned) o.dispose();
     this.owned = [];
-    this.probe.dispose();
+    this.probe?.dispose();
     this.scene?.dispose();
     this.scene = null;
     this.engine?.dispose();
     this.engine = null;
     this.canvas.remove();
-    this.unregister();
     Object.assign(shading, this.saved);
+    void this.built;
   }
 }

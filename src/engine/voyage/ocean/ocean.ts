@@ -1,0 +1,510 @@
+// The voyage's ocean (M4.5): a PBR material with a voyage-only plugin, on a
+// radial grid that follows the camera.
+//
+//   vertices   the Gerstner sum (gerstner.ts), the same the ship floats on
+//   normals    the waves' own normal per pixel, plus three scrolling layers of
+//              a tiling ripple map (generated here from integer-frequency sines)
+//   colour     deep water, shallows round the islands (turquoise over the sand),
+//              light scattered through thin crests toward the sun
+//   foam       crests that pinch, whitecaps with the storm, the hull's wash, a
+//              Kelvin wake astern, rings where the oars bite, surf at the shore
+//   hull       the sea is cut away inside her waterline, so it never shows
+//              through the deck however she rolls
+//
+// PBR keeps Babylon's lighting, fog, image-based reflections and tone mapping;
+// the plugin is GLSL only (the voyage runs on WebGL 2).
+
+import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
+import { MaterialDefines } from "@babylonjs/core/Materials/materialDefines";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Constants } from "@babylonjs/core/Engines/constants";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
+import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
+import type { Scene } from "@babylonjs/core/scene";
+import { FARSHORE, halfWidthAt } from "../../../systems/ship/farshore-layout.ts";
+import { seaUniforms, waveGLSL } from "./gerstner.ts";
+
+const NAME = "FarshoreVoyageOcean";
+
+class OceanDefines extends MaterialDefines {
+  FS_OCEAN = false;
+}
+
+/** Ripple rings at most (the oars' blades: eight a side). */
+export const RIPPLES = 16;
+
+/** The hull's half-width at the waterline along her length (17 stations, stern to stem), for the shader's cut and wash. */
+function waterlineGLSL() {
+  const n = 16;
+  const half: number[] = [];
+  for (let i = 0; i <= n; i++) {
+    const z = -FARSHORE.length / 2 + (i / n) * FARSHORE.length;
+    half.push(halfWidthAt(z, 0.05));
+  }
+  const v = (x: number) => x.toFixed(4);
+  return `
+float fsHalfBeam(float lz) {
+  float u = clamp((lz + ${v(FARSHORE.length / 2)}) / ${v(FARSHORE.length)}, 0.0, 1.0) * ${n}.0;
+  float i = floor(u), f = u - i;
+  float a = 0.0, b = 0.0;
+${half.slice(0, n).map((h, i) => `  if (i == ${i}.0) { a = ${v(h)}; b = ${v(half[i + 1])}; }`).join("\n")}
+  if (i >= ${n}.0) { a = ${v(half[n])}; b = a; }
+  return mix(a, b, f);
+}`;
+}
+
+const UNIFORMS = [
+  { name: "fs_time", size: 4, type: "vec4" },
+  { name: "fs_sea", size: 4, type: "vec4" },
+  { name: "fs_ship", size: 4, type: "vec4" },
+  { name: "fs_deep", size: 4, type: "vec4" },
+  { name: "fs_shallow", size: 4, type: "vec4" },
+  { name: "fs_scatter", size: 4, type: "vec4" },
+  { name: "fs_sunDir", size: 4, type: "vec4" },
+  { name: "fs_island0", size: 4, type: "vec4" },
+  { name: "fs_island1", size: 4, type: "vec4" },
+  { name: "fs_hole", size: 4, type: "vec4" },
+  { name: "fs_ripples", size: 4, type: "vec4", arraySize: RIPPLES },
+];
+
+const COMMON = `
+${waveGLSL()}
+${waterlineGLSL()}
+float fsHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+`;
+
+const VERTEX_DEFS = `
+#ifdef FS_OCEAN
+varying vec4 vFsBase;
+${COMMON}
+#endif
+`;
+
+// After Babylon has its world position: displace by the waves (fading them far away, where the grid is coarse).
+const VERTEX_WORLD = `
+#ifdef FS_OCEAN
+{
+  vec2 fsP = worldPos.xz;
+  float fsFar = 1.0 - smoothstep(420.0, 1500.0, length(fsP - vEyePosition.xz));
+  vec3 fsNrm;
+  // fs_time.z mirrors the field across the course (the CPU's seaState(storm, mirror)).
+  vec4 fsD = fsWaves(vec2(fsP.x * fs_time.z, fsP.y), fs_time.x, fs_sea.x * fsFar, fs_sea.y * fsFar, fsNrm);
+  fsD.x *= fs_time.z;
+  worldPos.xyz += fsD.xyz;
+  vPositionW = worldPos.xyz;
+  vFsBase = vec4(fsP, fsD.y, fsFar);
+}
+#endif
+`;
+
+const FRAGMENT_DEFS = `
+#ifdef FS_OCEAN
+varying vec4 vFsBase;
+uniform sampler2D fs_ripple;
+uniform sampler2D fs_foam;
+${COMMON}
+float fsFoamMix = 0.0;
+float fsGloss = 0.0;
+#endif
+`;
+
+const FRAGMENT_SURFACE = `
+#ifdef FS_OCEAN
+{
+  vec2 fsP = vFsBase.xy;
+  float fsFar = vFsBase.w;
+  float fsDist = length(vEyePosition.xyz - vPositionW);
+  vec3 fsN;
+  vec4 fsD = fsWaves(vec2(fsP.x * fs_time.z, fsP.y), fs_time.x, fs_sea.x * fsFar, fs_sea.y * fsFar, fsN);
+  fsD.x *= fs_time.z;
+  fsN.x *= fs_time.z;
+
+  // Ship-local position (her heading and position on the water; roll and pitch are small).
+  vec2 fsRel = vPositionW.xz - fs_ship.xy;
+  float fsC = cos(fs_ship.z), fsS = sin(fs_ship.z);
+  vec2 fsL = vec2(fsC * fsRel.x - fsS * fsRel.y, fsS * fsRel.x + fsC * fsRel.y);
+  float fsHalf = fsHalfBeam(fsL.y);
+  float fsSide = abs(fsL.x) - fsHalf;
+  bool fsAlong = fsL.y > ${(-FARSHORE.length / 2 + 0.1).toFixed(2)} && fsL.y < ${(FARSHORE.length / 2 - 0.05).toFixed(2)};
+  if (fsAlong && fsSide < -0.08) discard;
+  // The whirlpool's funnel is its own mesh: open the sea over it, ringed with foam.
+  float fsHoleD = fs_hole.w > 0.0 ? length(vPositionW.xz - fs_hole.xy) : 1e6;
+  if (fsHoleD < fs_hole.z * 0.92) discard;
+
+  // Ripples: three layers of the tiling map scrolling with the wind, faded with distance.
+  vec2 fsWind = vec2(-0.6 * fs_time.z, 0.8);
+  float fsDetail = 1.0 - smoothstep(30.0, 420.0, fsDist);
+  vec2 fsA = texture2D(fs_ripple, vPositionW.xz / 11.0 + fsWind * fs_time.x * 0.021).xy * 2.0 - 1.0;
+  vec2 fsB = texture2D(fs_ripple, vPositionW.xz / 3.7 + vec2(0.8, 0.6) * fs_time.x * 0.034).xy * 2.0 - 1.0;
+  vec2 fsCx = texture2D(fs_ripple, vPositionW.xz / 41.0 - fsWind * fs_time.x * 0.008).xy * 2.0 - 1.0;
+  // Gentle: a calm sea's ripples tilt a few degrees, never far enough to show the water under the horizon.
+  vec2 fsSlope = (fsA * 0.26 + fsB * 0.16 * fsDetail + fsCx * 0.22) * (0.35 + 0.65 * fsDetail) * fs_sea.w * (0.7 + 0.6 * fs_sea.z);
+
+  // Oar rings: an expanding ripple and a little white water where each blade bit.
+  float fsRing = 0.0;
+  for (int i = 0; i < ${RIPPLES}; i++) {
+    vec4 r = fs_ripples[i];
+    if (r.w <= 0.0) continue;
+    vec2 d = vPositionW.xz - r.xy;
+    float dist = length(d);
+    float radius = 0.35 + r.z * 1.25;
+    float band = exp(-pow((dist - radius) / (0.16 + r.z * 0.1), 2.0)) * exp(-r.z * 1.1) * r.w;
+    fsSlope += (d / max(dist, 0.01)) * band * 0.35 * sin((dist - radius) * 18.0);
+    fsRing += band * 0.55 + exp(-dist * dist / 0.22) * exp(-r.z * 2.4) * r.w * 0.8;
+  }
+
+  normalW = normalize(vec3(fsN.x - fsSlope.x, fsN.y, fsN.z - fsSlope.y));
+  // Normal LOD: far off, a pixel covers many wave faces. Their average leans up, and their spread
+  // goes into roughness (fsGloss) instead of hard, aliased black backs of waves along the horizon.
+  float fsSpread = smoothstep(40.0, 520.0, fsDist);
+  normalW = normalize(mix(normalW, vec3(0.0, 1.0, 0.0), fsSpread * 0.72));
+  fsGloss = fsSpread;
+
+  // Foam texture at two scales (it breaks every foam band into lace).
+  float fsLace = texture2D(fs_foam, vPositionW.xz / 6.5 + fsWind * fs_time.x * 0.01).r;
+  float fsLace2 = texture2D(fs_foam, vPositionW.xz / 2.3 - fsWind * fs_time.x * 0.017).r;
+  float fsBreak = fsLace * 0.65 + fsLace2 * 0.35;
+
+  // Crests: where the surface pinches, more as the storm grows.
+  float fsCrest = smoothstep(fs_time.y, fs_time.y - 0.35, fsD.w) * smoothstep(0.1, 0.6, fsD.y / max(0.2, fs_sea.x));
+  float fsFoam = fsCrest * smoothstep(0.35, 0.85, fsBreak + fs_sea.z * 0.25);
+
+  // Her wash: white water along the hull (most at the bow), the Kelvin arms and the churned track astern.
+  float fsBowness = smoothstep(${(FARSHORE.length * 0.12).toFixed(2)}, ${(FARSHORE.length * 0.5).toFixed(2)}, fsL.y);
+  if (fsAlong) fsFoam += exp(-max(fsSide, 0.0) / (0.35 + fsBowness * 0.6)) * (0.45 + 0.55 * fsBowness) * smoothstep(0.15, 0.7, fsBreak + 0.25);
+  float fsBehind = -(fsL.y + ${(FARSHORE.length / 2 - 0.4).toFixed(2)});
+  if (fsBehind > 0.0) {
+    float arm = abs(fsL.x) - (fsBehind * 0.354 + 1.4);
+    float arms = exp(-arm * arm / (0.5 + fsBehind * 0.05)) * exp(-fsBehind / 95.0);
+    float width = 1.3 + fsBehind * 0.07;
+    float track = exp(-fsL.x * fsL.x / (width * width)) * exp(-fsBehind / 55.0);
+    fsFoam += (arms * 0.55 + track * 0.9) * smoothstep(0.2, 0.75, fsBreak + 0.15) * fs_ship.w;
+  }
+  // The bow wave's arms start at her stem.
+  float fsAhead = ${(FARSHORE.length / 2 + 0.6).toFixed(2)} - fsL.y;
+  if (fsAhead > 0.0 && fsAhead < 40.0) {
+    float bowArm = abs(fsL.x) - (fsAhead * 0.36 + 0.2);
+    fsFoam += exp(-bowArm * bowArm / (0.25 + fsAhead * 0.04)) * exp(-fsAhead / 14.0) * smoothstep(0.25, 0.8, fsBreak + 0.2) * fs_ship.w * 0.8;
+  }
+  fsFoam += fsRing * smoothstep(0.15, 0.6, fsBreak + 0.2);
+
+  // Shallows and surf round the islands (x, z, shore radius, shelf radius).
+  float fsShallow = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec4 isl = i == 0 ? fs_island0 : fs_island1;
+    if (isl.w <= 0.0) continue;
+    float d = length(vPositionW.xz - isl.xy);
+    float wobble = (fsHash(floor(vPositionW.xz / 23.0)) - 0.5) * isl.z * 0.12;
+    fsShallow = max(fsShallow, 1.0 - smoothstep(isl.z, isl.w, d + wobble));
+    float surf = exp(-pow((d + wobble - isl.z * 1.02) / (isl.z * 0.035 + 2.0), 2.0));
+    fsFoam += surf * smoothstep(0.2, 0.7, fsBreak + 0.3 * sin(d * 0.35 - fs_time.x * 1.4));
+  }
+
+  if (fs_hole.w > 0.0) {
+    // Spiral streaks of foam drawn in toward the funnel.
+    float ang = atan(vPositionW.z - fs_hole.y, vPositionW.x - fs_hole.x);
+    float near = 1.0 - smoothstep(fs_hole.z * 0.9, fs_hole.z * 2.6, fsHoleD);
+    float arms = 0.5 + 0.5 * sin(ang * 5.0 + log(max(fsHoleD, 1.0)) * 9.0 - fs_time.x * 1.7 * fs_hole.w);
+    fsFoam += near * (smoothstep(0.55, 0.95, arms) * 0.8 + exp(-pow((fsHoleD - fs_hole.z * 0.95) / 3.0, 2.0)));
+  }
+  fsFoam = clamp(fsFoam, 0.0, 1.0) * (0.25 + 0.75 * fsFar);
+  fsFoamMix = fsFoam;
+  vec3 fsWater = mix(fs_deep.rgb, fs_shallow.rgb, fsShallow * 0.85);
+  // Thin crests let light through: brighter, greener water near their tops.
+  fsWater += fs_shallow.rgb * 0.22 * clamp(fsD.y / max(0.2, fs_sea.x * 1.6), 0.0, 1.0);
+  surfaceAlbedo = mix(fsWater, vec3(0.9, 0.93, 0.95), fsFoam);
+}
+#endif
+`;
+
+// Foam is matte; open water is glossy (the reflections and the sun's road).
+const ROUGHNESS = `
+#ifdef FS_OCEAN
+float roughness=mix(reflectivityOut.roughness + fsGloss * 0.16, 0.72, fsFoamMix);float microSurface=1.0-roughness;
+#else
+float microSurface=reflectivityOut.microSurface;float roughness=reflectivityOut.roughness;
+#endif
+`;
+
+// Light scattered through the waves toward the viewer when he looks into the sun.
+const BEFORE_COMPOSITION = `
+#ifdef FS_OCEAN
+{
+  vec3 fsV = normalize(vEyePosition.xyz - vPositionW);
+  float fsBack = pow(clamp(dot(-fsV, fs_sunDir.xyz) * 0.5 + 0.5, 0.0, 1.0), 4.0);
+  float fsLift = clamp(vFsBase.z / max(0.2, fs_sea.x) * 0.5 + 0.5, 0.0, 1.0);
+  finalEmissive += fs_scatter.rgb * fs_sunDir.w * fsBack * fsLift * fsLift * (1.0 - fsFoamMix);
+}
+#endif
+`;
+
+export class OceanPlugin extends MaterialPluginBase {
+  time = 0;
+  /** The sea: height and chop (gerstner.seaUniforms), the storm's whitecaps, the ripples' strength. */
+  height = 0.5;
+  chop = 0.4;
+  storm = 0;
+  ripple = 1;
+  /** The ship on the water: x, z, heading (radians), and how hard she pushes (wake strength). */
+  ship = { x: 0, z: 0, heading: 0, wash: 1 };
+  deep = new Color3(0.02, 0.05, 0.08);
+  shallow = new Color3(0.1, 0.45, 0.42);
+  scatter = new Color3(0.05, 0.25, 0.22);
+  sun: [number, number, number, number] = [0, 1, 0, 1];
+  islands: [number, number, number, number][] = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  /** 1, or -1 to mirror the waves and wind across the course (the route's side). */
+  mirror: 1 | -1 = 1;
+  /** A whirlpool: x, z, radius, strength (0 = none). The sea opens there onto the funnel mesh. */
+  hole: [number, number, number, number] = [0, 0, 0, 0];
+  readonly ripples = new Float32Array(RIPPLES * 4);
+  rippleMap: Texture;
+  foamMap: Texture;
+
+  constructor(material: PBRMaterial, rippleMap: Texture, foamMap: Texture) {
+    super(material, NAME, 230, new OceanDefines(), true, true);
+    this.rippleMap = rippleMap;
+    this.foamMap = foamMap;
+  }
+
+  getClassName() {
+    return "VoyageOceanPlugin";
+  }
+
+  isCompatible(shaderLanguage: ShaderLanguage) {
+    return shaderLanguage === ShaderLanguage.GLSL;
+  }
+
+  prepareDefines(defines: OceanDefines) {
+    defines.FS_OCEAN = true;
+  }
+
+  isReadyForSubMesh() {
+    return this.rippleMap.isReady() && this.foamMap.isReady();
+  }
+
+  getSamplers(samplers: string[]) {
+    samplers.push("fs_ripple", "fs_foam");
+  }
+
+  getUniforms() {
+    const decl = UNIFORMS.map(u => `uniform ${u.type} ${u.name}${u.arraySize ? `[${u.arraySize}]` : ""};`).join("\n");
+    return { ubo: UNIFORMS, vertex: decl, fragment: decl };
+  }
+
+  bindForSubMesh(ubo: UniformBuffer) {
+    // fs_time: the clock, the crest threshold (lower = more whitecaps), the mirror (1 or -1), the whirlpool's pull.
+    ubo.updateFloat4("fs_time", this.time, 0.62 - this.storm * 0.28, this.mirror, this.hole[3]);
+    ubo.updateFloat4("fs_hole", this.hole[0], this.hole[1], this.hole[2], this.hole[3]);
+    ubo.updateFloat4("fs_sea", this.height, this.chop, this.storm, this.ripple);
+    ubo.updateFloat4("fs_ship", this.ship.x, this.ship.z, this.ship.heading, this.ship.wash);
+    ubo.updateFloat4("fs_deep", this.deep.r, this.deep.g, this.deep.b, 1);
+    ubo.updateFloat4("fs_shallow", this.shallow.r, this.shallow.g, this.shallow.b, 1);
+    ubo.updateFloat4("fs_scatter", this.scatter.r, this.scatter.g, this.scatter.b, 1);
+    ubo.updateFloat4("fs_sunDir", this.sun[0], this.sun[1], this.sun[2], this.sun[3]);
+    const [a, b] = this.islands;
+    ubo.updateFloat4("fs_island0", a[0], a[1], a[2], a[3]);
+    ubo.updateFloat4("fs_island1", b[0], b[1], b[2], b[3]);
+    ubo.updateFloatArray("fs_ripples", this.ripples);
+    ubo.setTexture("fs_ripple", this.rippleMap);
+    ubo.setTexture("fs_foam", this.foamMap);
+  }
+
+  getCustomCode(shaderType: string): Record<string, string> | null {
+    if (shaderType === "vertex") return { CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFS, CUSTOM_VERTEX_UPDATE_WORLDPOS: VERTEX_WORLD };
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFS,
+      CUSTOM_FRAGMENT_UPDATE_ALPHA: FRAGMENT_SURFACE,
+      "!float microSurface=reflectivityOut\\.microSurface;float roughness=reflectivityOut\\.roughness;": ROUGHNESS,
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: BEFORE_COMPOSITION,
+    };
+  }
+}
+
+// ---------------------------------------------------------- the textures --
+
+/** A deterministic random stream (mulberry32). */
+export function seededRandom(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A tiling ripple slope map: the sum of many small waves whose frequencies are
+ * whole numbers across the tile (so it repeats seamlessly), stored as slopes
+ * (r = d/dx, g = d/dz, mapped 0 - 1).
+ */
+export function rippleSlopes(size = 256, seed = 11) {
+  const random = seededRandom(seed);
+  const waves: { fx: number; fz: number; a: number; p: number }[] = [];
+  for (let i = 0; i < 48; i++) {
+    const r = 2 + Math.floor(random() * 14);
+    const ang = random() * Math.PI * 2;
+    const fx = Math.round(Math.cos(ang) * r), fz = Math.round(Math.sin(ang) * r);
+    if (!fx && !fz) continue;
+    waves.push({ fx, fz, a: 1 / Math.pow(Math.hypot(fx, fz), 1.35), p: random() * Math.PI * 2 });
+  }
+  const data = new Uint8Array(size * size * 4);
+  const sx = new Float32Array(size * size), sz = new Float32Array(size * size);
+  let max = 1e-6;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let dx = 0, dz = 0;
+      for (const w of waves) {
+        const th = 2 * Math.PI * ((w.fx * x) / size + (w.fz * y) / size) + w.p;
+        const c = Math.cos(th) * w.a * 2 * Math.PI;
+        dx += c * w.fx;
+        dz += c * w.fz;
+      }
+      const i = y * size + x;
+      sx[i] = dx;
+      sz[i] = dz;
+      max = Math.max(max, Math.abs(dx), Math.abs(dz));
+    }
+  }
+  for (let i = 0; i < size * size; i++) {
+    data[i * 4] = Math.round((sx[i] / max) * 127.5 + 127.5);
+    data[i * 4 + 1] = Math.round((sz[i] / max) * 127.5 + 127.5);
+    data[i * 4 + 2] = 255;
+    data[i * 4 + 3] = 255;
+  }
+  return data;
+}
+
+/** A tiling foam lace: bright cell walls of a periodic Worley pattern, broken by soft blots. */
+export function foamLace(size = 256, seed = 23) {
+  const random = seededRandom(seed);
+  const cells = 9;
+  const pts: [number, number][] = [];
+  for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) pts.push([(i + random()) / cells, (j + random()) / cells]);
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size;
+      let d1 = 9, d2 = 9;
+      const ci = Math.floor(u * cells), cj = Math.floor(v * cells);
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const ii = (ci + di + cells) % cells, jj = (cj + dj + cells) % cells;
+          const p = pts[jj * cells + ii];
+          const ox = ci + di - ii, oy = cj + dj - jj;
+          const qx = p[0] + ox / cells - u, qy = p[1] + oy / cells - v;
+          const d = Math.hypot(qx, qy);
+          if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+        }
+      }
+      const wall = 1 - Math.min(1, (d2 - d1) * cells * 3.2);
+      const blot = Math.max(0, 1 - d1 * cells * 1.6);
+      const n = Math.min(1, Math.pow(wall, 2.2) * 0.85 + blot * 0.35);
+      const i = (y * size + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = Math.round(n * 255);
+      data[i + 3] = 255;
+    }
+  }
+  return data;
+}
+
+function mapTexture(scene: Scene, data: Uint8Array, size: number, name: string) {
+  const tex = RawTexture.CreateRGBATexture(data, size, size, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+  tex.name = name;
+  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 4;
+  return tex;
+}
+
+/**
+ * The sea grid: rings round the centre, close together near it and ever wider
+ * out to the horizon (the voyage moves it under the camera each frame, so the
+ * detail is always where the eye is).
+ */
+export function radialGrid(name: string, scene: Scene, segments: number, rings: number, radius: number, first: number) {
+  // r_j = a (e^{b j} - 1): the first ring at `first`, the last at `radius`.
+  let b = 0.05;
+  for (let i = 0; i < 60; i++) {
+    const a = first / (Math.exp(b) - 1);
+    const r = a * (Math.exp(b * rings) - 1);
+    b *= r > radius ? 0.98 : 1.02;
+  }
+  const a = first / (Math.exp(b) - 1);
+  const positions: number[] = [0, 0, 0], normals: number[] = [0, 1, 0], uvs: number[] = [0.5, 0.5], indices: number[] = [];
+  for (let j = 1; j <= rings; j++) {
+    const r = a * (Math.exp(b * j) - 1);
+    for (let i = 0; i < segments; i++) {
+      const th = (i / segments) * Math.PI * 2;
+      positions.push(Math.cos(th) * r, 0, Math.sin(th) * r);
+      normals.push(0, 1, 0);
+      uvs.push(0.5 + (Math.cos(th) * r) / (2 * radius), 0.5 + (Math.sin(th) * r) / (2 * radius));
+    }
+  }
+  // Babylon's front faces wind clockwise seen from the front (AB x AC points away from the viewer):
+  // these face up, so the sea survives back-face culling seen from above.
+  for (let i = 0; i < segments; i++) indices.push(0, 1 + i, 1 + ((i + 1) % segments));
+  for (let j = 1; j < rings; j++) {
+    const o = 1 + (j - 1) * segments, p = o + segments;
+    for (let i = 0; i < segments; i++) {
+      const i1 = (i + 1) % segments;
+      indices.push(o + i, p + i, o + i1, o + i1, p + i, p + i1);
+    }
+  }
+  const mesh = new Mesh(name, scene);
+  const data = new VertexData();
+  data.positions = positions;
+  data.normals = normals;
+  data.uvs = uvs;
+  data.indices = indices;
+  data.applyToMesh(mesh, false);
+  return mesh;
+}
+
+export type Ocean = { mesh: Mesh; material: PBRMaterial; plugin: OceanPlugin; dispose(): void };
+
+/** The sea: its material, its textures and its grid (segments and rings by quality). */
+export function buildOcean(scene: Scene, detail: { segments: number; rings: number }, storm: number): Ocean {
+  const rippleMap = mapTexture(scene, rippleSlopes(), 256, "voyage-ripples");
+  const foamMap = mapTexture(scene, foamLace(), 256, "voyage-foam");
+  const material = new PBRMaterial("voyage-ocean", scene);
+  material.metallic = 0;
+  material.roughness = 0.08;
+  material.albedoColor = new Color3(1, 1, 1);
+  // Opaque: the rain and spray draw after it; the hull's waterline is cut in the shader instead.
+  material.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
+  material.environmentIntensity = 1;
+  material.specularIntensity = 1;
+  material.backFaceCulling = true;
+  // The grid is flat and the waves live in the shader's normal: against the flat geometric normal,
+  // horizon and radiance occlusion would black out every wave face turned from the camera.
+  material.useHorizonOcclusion = false;
+  material.useRadianceOcclusion = false;
+  const plugin = new OceanPlugin(material, rippleMap, foamMap);
+  const sea = seaUniforms(storm);
+  plugin.height = sea.height;
+  plugin.chop = sea.chop;
+  plugin.storm = storm;
+  const mesh = radialGrid("voyage-ocean", scene, detail.segments, detail.rings, 5200, 0.16);
+  mesh.material = material;
+  mesh.isPickable = false;
+  // The waves move every vertex: never cull the grid by its flat bounds.
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.receiveShadows = true;
+  return {
+    mesh,
+    material,
+    plugin,
+    dispose() {
+      mesh.dispose();
+      material.dispose();
+      rippleMap.dispose();
+      foamMap.dispose();
+    },
+  };
+}

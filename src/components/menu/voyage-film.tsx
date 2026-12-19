@@ -1,23 +1,27 @@
 "use client";
 import { useEffect, useRef, useState, type Ref } from "react";
-import { ArrowRight, SkipForward } from "lucide-react";
+import { SkipForward } from "lucide-react";
 import { trials, type TrialId } from "../../lib/arcade/arcade";
 import { captionAt, cuesBetween, type Caption } from "../../lib/story/cinema";
 import { VOYAGE_DURATION, voyageCaptions, voyageCues, voyageShot } from "../../lib/story/voyage";
+import { TIER_KEY, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier, type VoyageTier } from "../../lib/story/voyage-quality";
 import { crossingLines } from "../../lib/story/crossing";
 import type { SoundName } from "../../lib/audio/sounds";
 import type { VoyageQuality, VoyageScene } from "../../engine/voyage/voyage-scene";
-import { HERO, cap } from "../../lib/lore/names";
+import { HERO, TRIAL_LORE, cap } from "../../lib/lore/names";
 
 /**
  * The voyage between islands, in real time: the Farshore crossing the
  * Sundered Sea from the trial just won to the next (engine/voyage/
  * voyage-scene.ts, loaded on demand). The timeline is lib/story/voyage.ts;
- * this screen runs the clock, plays the cues, shows the captions under the
- * letterbox and ends the film. Enter, Space, Escape or the button skip it.
+ * this screen runs the clock, plays the cues, shows one caption at a time in
+ * the lower third and ends the film. Enter, Space, Escape, a controller's
+ * A, B or Start, or the button skip it.
  *
- * If the scene cannot be built (no WebGL 2), `onFail` lets the caller fall
- * back to the painted film. With reduced motion the game never opens it.
+ * Nothing plays until the whole scene has loaded and compiled; if it cannot be
+ * built (no WebGL 2, a file missing, too slow to load), `onFail` lets the
+ * caller fall back to the painted film. With reduced motion the game never
+ * opens it.
  */
 
 type Props = {
@@ -35,8 +39,18 @@ type Props = {
   onFail: () => void;
 };
 
-/** When the narrator's line about the island ahead comes up (after the revelation). */
-const LINE_AT = 7.4;
+/** The narrator's line about the island ahead: under the hull shot, between the first two captions. */
+const LINE = [3.3, 6.5] as const;
+/** How long the scene may take to load before the painted film is shown instead. */
+const LOAD_LIMIT = 20000;
+
+function chooseTier(quality: VoyageQuality): VoyageTier {
+  const forced = (window as unknown as { __farshoreVoyageTier?: string }).__farshoreVoyageTier;
+  if (forced && VOYAGE_TIER_ORDER.includes(forced as VoyageTier)) return forced as VoyageTier;
+  let stored: string | null = null;
+  try { stored = localStorage.getItem(TIER_KEY); } catch { /* Storage is optional. */ }
+  return voyageTier(quality, stored);
+}
 
 export function VoyageFilm(props: Props) {
   const { from, to, cleared, quality, preview = false, headingRef } = props;
@@ -54,7 +68,7 @@ export function VoyageFilm(props: Props) {
   const toIndex = trials.findIndex(t => t.id === to), trial = trials[toIndex];
   const fromIndex = trials.findIndex(t => t.id === from);
   const hasStone = cleared.includes(from);
-  const captions = useRef(voyageCaptions({ id: from, number: fromIndex + 1, title: trials[fromIndex].title }, { number: toIndex + 1, title: trial.title, kind: trial.kind }, hasStone ? cleared.length : 0));
+  const captions = useRef(voyageCaptions({ id: from, number: fromIndex + 1, title: trials[fromIndex].title }, { number: toIndex + 1, title: trial.title, kind: trial.kind, place: TRIAL_LORE[to]?.island }, hasStone ? cleared.length : 0));
 
   function finish() {
     if (finished.current) return;
@@ -77,43 +91,68 @@ export function VoyageFilm(props: Props) {
   useEffect(() => {
     let world: VoyageScene | null = null, frame = 0, cancelled = false;
     const cues = voyageCues(to, hasStone);
+    const tier = chooseTier(quality);
+    const frames: number[] = [];
     let t = 0, last = 0, shown: Caption | null = null, lineShown = false, held = false;
+    // A controller button already down when the film opens (the trial's last press) does not skip it.
+    const padDown = new Set<string>();
+    let padPrimed = false;
+    const pad = () => {
+      const pads = navigator.getGamepads?.() ?? [];
+      let skip = false;
+      for (const p of pads) {
+        if (!p) continue;
+        for (const b of [0, 1, 9]) {
+          const id = `${p.index}:${b}`, down = !!p.buttons[b]?.pressed;
+          if (down && padPrimed && !padDown.has(id)) skip = true;
+          if (down) padDown.add(id);
+          else padDown.delete(id);
+        }
+      }
+      padPrimed = true;
+      return skip;
+    };
 
     import("../../engine/voyage/voyage-scene").then(async ({ VoyageScene }) => {
       if (cancelled || !host.current) return;
       try {
-        world = new VoyageScene(host.current, { from, to, cleared, quality });
-        world.render(0);
-      } catch {
+        world = new VoyageScene(host.current, { from, to, cleared, quality, tier });
+        // Everything loads and compiles before the first frame is shown: never a half-built ship.
+        await Promise.race([world.ready, new Promise((_, reject) => window.setTimeout(() => reject(new Error("The voyage took too long to load.")), LOAD_LIMIT))]);
+      } catch (error) {
+        // Development builds say why the 3D voyage gave way to the painted film.
+        if (process.env.NODE_ENV !== "production") console.error("[voyage] could not be built:", error);
         world?.dispose();
         world = null;
-        live.current.onFail();
+        if (!cancelled) live.current.onFail();
         return;
       }
-      // The shaders compile first (a slow machine still starts the film after a moment).
-      await Promise.race([world.ready, new Promise(r => window.setTimeout(r, 4000))]);
       if (cancelled || !world) return;
       setReady(true);
       // Development builds expose the voyage, so a browser check can hold it and seek it frame by frame.
-      if (process.env.NODE_ENV !== "production") (window as unknown as { farshoreVoyage?: unknown }).farshoreVoyage = { world, seek: (to: number) => { t = Math.max(0, Math.min(VOYAGE_DURATION, to)); }, hold: (on: boolean) => { held = on; }, time: () => t };
+      if (process.env.NODE_ENV !== "production") (window as unknown as { farshoreVoyage?: unknown }).farshoreVoyage = { world, tier, duration: VOYAGE_DURATION, stats: () => world?.stats(), seek: (to: number) => { t = Math.max(0, Math.min(VOYAGE_DURATION, to)); }, hold: (on: boolean) => { held = on; }, time: () => t };
       const tick = (now: number) => {
         if (!world) return;
         // At most a tenth of a second per frame: a hidden tab or a stall pauses the voyage rather than skipping it.
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+        if (last && !held && document.visibilityState === "visible") frames.push(now - last);
         last = now;
         const before = t;
         if (!held) t = Math.min(VOYAGE_DURATION, t + dt);
         try {
           world.render(t);
-        } catch {
+        } catch (error) {
+          if (process.env.NODE_ENV !== "production") console.error("[voyage] frame failed:", error);
           live.current.onFail();
           return;
         }
         for (const cue of cuesBetween(cues, before, t)) live.current.onSound(cue.sound, cue.gain, cue.pan);
         const next = captionAt(captions.current, t);
         if (next !== shown) { shown = next; setCaption(next); }
-        if (!lineShown && t >= LINE_AT) { lineShown = true; setLine(true); }
+        const lineNow = t >= LINE[0] && t < LINE[1];
+        if (lineNow !== lineShown) { lineShown = lineNow; setLine(lineNow); }
         if (fade.current) fade.current.style.opacity = String(voyageShot(t, hasStone).fade);
+        if (pad()) { finish(); return; }
         if (t >= VOYAGE_DURATION) { finish(); return; }
         frame = requestAnimationFrame(tick);
       };
@@ -121,11 +160,14 @@ export function VoyageFilm(props: Props) {
     }).catch(() => { if (!cancelled) live.current.onFail(); });
 
     // If the scene is slow to build, say so rather than show a black screen.
-    const slow = window.setTimeout(() => setLate(true), 1500);
+    const slow = window.setTimeout(() => setLate(true), 1200);
     return () => {
       cancelled = true;
       clearTimeout(slow);
       cancelAnimationFrame(frame);
+      // A crossing that ran slow here sails the next one a tier lower (the player's setting stays the ceiling).
+      const next = noteFrameTimes(tier, frames);
+      if (next !== tier) { try { localStorage.setItem(TIER_KEY, next); } catch { /* Storage is optional. */ } }
       world?.dispose();
       world = null;
     };
@@ -140,19 +182,18 @@ export function VoyageFilm(props: Props) {
       <span className="fs-letterbox fs-letterbox-top fs-mythic-bar" aria-hidden="true" />
       <span className="fs-letterbox fs-letterbox-bottom fs-mythic-bar" aria-hidden="true" />
       {!ready && <p className="fs-mythic-loading" role="status">{late ? `${cap(HERO.ship)} is putting to sea…` : ""}</p>}
-      <header className="fs-mythic-top"><span>{String(fromIndex + 1).padStart(2, "0")} {trials[fromIndex].title} <ArrowRight size={12} aria-label="to" /> {String(toIndex + 1).padStart(2, "0")} {trial.title}</span><small data-rival={preview ? "preview" : "waiting"}>{preview ? "Preview" : `${trial.character} awaits`}</small></header>
-      {line && <p className="fs-mythic-line" aria-live="polite"><span>The narrator</span>{crossingLines[to]}</p>}
-      <section className="fs-mythic-caption" data-show={caption ? "" : undefined} aria-live="polite">
-        {caption && <>
+      {line && <p className="fs-mythic-line fs-voyage-line" aria-live="polite">{crossingLines[to]}</p>}
+      <section className="fs-mythic-caption fs-voyage-caption" data-show={caption ? "" : undefined} data-story={caption?.story ? "" : undefined} aria-live="polite">
+        {caption && <div className="fs-voyage-card" key={caption.title + caption.eyebrow}>
           <span className="fs-mythic-eyebrow">{caption.eyebrow}</span>
-          <h1 id="fs-voyage-title" key={caption.title}>{caption.title}</h1>
+          <h1 id="fs-voyage-title">{caption.title}</h1>
           {caption.line && <p className={caption.story ? "fs-mythic-story" : undefined}>{caption.line}</p>}
-        </>}
+        </div>}
         {!caption && <h1 id="fs-voyage-title" className="sr-only">{cap(HERO.ship)} sails on to {trial.title}</h1>}
       </section>
       <div ref={fade} className="fs-mythic-flash" data-kind="journey" aria-hidden="true" />
-      <button className="fs-crossing-skip fs-mythic-skip" onClick={finish} aria-label={skipLabel}>
-        Skip <SkipForward size={15} /><kbd>Enter</kbd>
+      <button className="fs-crossing-skip fs-mythic-skip fs-voyage-skip" onClick={finish} aria-label={skipLabel}>
+        Skip <SkipForward size={13} /><kbd>Enter</kbd>
       </button>
     </main>
   );

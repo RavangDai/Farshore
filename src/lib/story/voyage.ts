@@ -1,82 +1,88 @@
 import type { TrialId } from "../arcade/arcade.ts";
 import { REVELATIONS } from "../lore/chronicle.ts";
 import { TRIAL_LORE, WORLD } from "../lore/names.ts";
+import { FARSHORE } from "../../systems/ship/farshore-layout.ts";
+import { STORY_ORDER } from "../../systems/ship/voyage-marks.ts";
 import { clamp01, smooth, span, type Caption, type CinemaCue } from "./cinema.ts";
+import { catchesBetween, kaelSteps } from "./voyage-deck.ts";
 
 /**
- * The voyage between two islands, as plain data and pure functions of time.
- * src/engine/voyage/voyage-scene.ts draws it in real time: the Farshore
- * under sail on an open sea, the island just cleared falling astern, the
- * Veilstone it gave lighting in the prow lantern, and the next island rising
- * ahead under its own weather.
+ * The voyage between two islands (M4.5), as plain data and pure functions of
+ * time. src/engine/voyage/voyage-scene.ts draws it in real time.
  *
- * Beats (seconds):
- *   0.0  the ship sails away from the cleared island (the camera ahead of her, looking back)
- *   3.9  close on the prow lantern; at 4.6 the new stone ignites and the island's revelation shows
- *   6.3  the Wayglass needle swings to the next island
- *   7.5  the camera swings out to port and rises; the next island rises ahead, over the bow
- *  11.0  fade to dark, then the briefing
+ * Five shots, cut hard between them:
+ *   0.0 - 3.0   wide: the Farshore under sail, the island just cleared falling astern
+ *   3.0 - 6.0   low on the water, tracking along the hull and the oars
+ *   6.0 - 9.0   close on Kael at the prow lantern; the new Veilstone lights his face (6.9)
+ *   9.0 - 12.0  over his shoulder: the Wayglass needle turns to the next island
+ *   12.0 - 15.5 the camera rises from the deck past Kael and over the sail; the next island appears (13.6)
  *
  * Everything is deterministic in `t`, so a late frame or a seek never changes
- * the film, and the tests can check every beat.
+ * the film and the tests can check every frame. Seven routes vary the shots
+ * (the side the camera works from, heights, the tracking direction).
  */
 
-export const VOYAGE_DURATION = 11.6;
+export const VOYAGE_DURATION = 15.5;
 
-/** The Farshore as the voyage builds her: metres, and her speed in metres per second (she heads +z). */
-export const VOYAGE_SHIP = { length: 18, beam: 4.8, deck: 1.55, speed: 6 } as const;
+/** The Farshore as the voyage sails her: her size (the layout's), and her speed in metres per second (she heads +z). */
+export const VOYAGE_SHIP = { length: FARSHORE.length, beam: FARSHORE.beam, deck: FARSHORE.deck, speed: 5.2 } as const;
 
-/** Where the islands lie in the world (x, z): the ship starts at the origin heading +z. */
-export const VOYAGE_LAYOUT = { from: [-110, -430] as const, to: [-60, 560] as const };
+export const VOYAGE_SHOTS = [
+  { name: "establishing", from: 0, to: 3 },
+  { name: "hull", from: 3, to: 6 },
+  { name: "lantern", from: 6, to: 9 },
+  { name: "wayglass", from: 9, to: 12 },
+  { name: "reveal", from: 12, to: VOYAGE_DURATION },
+] as const;
+export type VoyageShotName = (typeof VOYAGE_SHOTS)[number]["name"];
 
-export const VOYAGE_BEATS = { ignite: 4.6, needle: [6.3, 7.6], reveal: 8.6, fade: [11.0, VOYAGE_DURATION] } as const;
+export const VOYAGE_BEATS = { ignite: 6.9, needle: [9.9, 11.5], reveal: 13.6, fade: [14.9, VOYAGE_DURATION] } as const;
 
-type V3 = readonly [number, number, number];
-/** A camera key: where it stands and looks (ship frame), its field of view, and whether it comes to rest there (`settle`) or glides through. */
-type Key = { t: number; pos: V3; target: V3; fov: number; settle?: boolean };
+type V3 = [number, number, number];
 
-/**
- * The camera, in the ship's frame. Keys are kept clear of the hull, the mast
- * and the sail (a test samples the whole path), and the reveal looks past the
- * sail on the port side so the next island is never hidden behind the cloth.
- */
-const KEYS: Key[] = [
-  { t: 0, pos: [-16, 5.5, 32], target: [-6, 4, -20], fov: 0.8, settle: true },
-  { t: 2.6, pos: [-11, 4.2, 20], target: [-2, 3.5, -8], fov: 0.72 },
-  { t: 3.9, pos: [-3.4, 4.1, 12.8], target: [0, 3.6, 8.4], fov: 0.55, settle: true },
-  { t: 6.4, pos: [-2.6, 4.5, 12], target: [0, 3.7, 8.4], fov: 0.5, settle: true },
-  { t: 7.5, pos: [-13, 8, 3], target: [-2, 5, 40], fov: 0.75 },
-  { t: 8.7, pos: [-11, 7, -14], target: [-11, 7, 100], fov: 0.7 },
-  { t: 10.4, pos: [-9.5, 6.4, -11], target: [-10, 8, 100], fov: 0.56 },
-  { t: VOYAGE_DURATION, pos: [-9, 6.2, -10], target: [-10, 8.5, 100], fov: 0.5, settle: true },
-];
+/** How a route frames its shots: the side the camera works from (+1 port, -1 starboard) and one of three variants. */
+export type VoyageRoute = {
+  side: 1 | -1;
+  variant: 0 | 1 | 2;
+  /** The island astern and the island ahead, in the world (x, z); the ship starts at the origin heading +z. */
+  fromIsland: readonly [number, number];
+  toIsland: readonly [number, number];
+};
 
-/** The leg of the path `t` falls in (the last leg holds the end). */
-function leg(t: number) {
-  for (let n = 0; n < KEYS.length - 1; n++) if (t < KEYS[n + 1].t) return n;
-  return KEYS.length - 2;
+/** The route's framing, from the island ahead (deterministic: the same crossing always films the same). */
+export function voyageRoute(to: TrialId): VoyageRoute {
+  const i = Math.max(0, STORY_ORDER.indexOf(to));
+  const side = i % 2 === 0 ? 1 : -1;
+  return { side, variant: (i % 3) as 0 | 1 | 2, fromIsland: [side * 170, -400], toIsland: [-side * 70, 540] };
 }
 
-/** The path's velocity at a key (units per second): zero where it settles, else the slope between its neighbours. */
-function tangent(i: number, pick: (k: Key) => V3, j: number) {
-  const k = KEYS[i];
-  if (k.settle || i === 0 || i === KEYS.length - 1) return 0;
-  return (pick(KEYS[i + 1])[j] - pick(KEYS[i - 1])[j]) / (KEYS[i + 1].t - KEYS[i - 1].t);
-}
+/** Where the islands lie for the default route (the tests' and the old scene's reference). */
+export const VOYAGE_LAYOUT = { from: voyageRoute("cyclops").fromIsland, to: voyageRoute("cyclops").toIsland };
 
-/** A cubic Hermite through the keys in real time: smooth through gliding keys, at rest on settling ones. */
-function along(t: number, pick: (k: Key) => V3): [number, number, number] {
-  const i = leg(t), a = KEYS[i], b = KEYS[i + 1], h = b.t - a.t;
-  const u = span(t, a.t, b.t), u2 = u * u, u3 = u2 * u;
-  const out: [number, number, number] = [0, 0, 0];
-  for (let j = 0; j < 3; j++) {
-    out[j] = (2 * u3 - 3 * u2 + 1) * pick(a)[j] + (u3 - 2 * u2 + u) * h * tangent(i, pick, j) + (-2 * u3 + 3 * u2) * pick(b)[j] + (u3 - u2) * h * tangent(i + 1, pick, j);
-  }
-  return out;
-}
+const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+const mix3 = (a: V3, b: V3, u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+
+/** Kael's face and the Wayglass in his hand, ship-local, as the deck script places them (lib/story/voyage-deck.ts). */
+export const PROW = {
+  face: [FARSHORE.prowStand.x, FARSHORE.foredeck.deck + 1.58, FARSHORE.prowStand.z + 0.12] as V3,
+  wayglass: [FARSHORE.prowStand.x - 0.13, FARSHORE.foredeck.deck + 1.13, FARSHORE.prowStand.z + 0.55] as V3,
+};
+
+export type VoyageCamera = {
+  pos: V3;
+  target: V3;
+  /** Vertical field of view, radians. */
+  fov: number;
+  /** Depth of field: the distance in focus (m) and how shallow it is (0 none - 1 a close-up's). */
+  focus: number;
+  aperture: number;
+  /** How much the camera rides with the ship's pitch and roll (0 steady on the sea - 1 bolted to the deck). */
+  follow: number;
+  shot: number;
+};
 
 export type VoyageShot = {
-  camera: { pos: [number, number, number]; target: [number, number, number]; fov: number };
+  camera: VoyageCamera;
   /** The new stone's light, 0 (dark) to 1 (burning); a flare overshoots as it catches. */
   stone: number;
   /** How far the Wayglass needle has swung from the island behind to the island ahead, 0 to 1. */
@@ -87,15 +93,83 @@ export type VoyageShot = {
   shipZ: number;
 };
 
-export function voyageShot(t: number, hasStone: boolean): VoyageShot {
+/** Which shot `t` falls in (0 - 4). */
+export function shotAt(t: number) {
+  for (let i = VOYAGE_SHOTS.length - 1; i > 0; i--) if (t >= VOYAGE_SHOTS[i].from) return i;
+  return 0;
+}
+
+const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/** The camera for shot `i` at progress `u` (0 - 1), ship-local. */
+function shotCamera(i: number, u: number, r: VoyageRoute): VoyageCamera {
+  const s = r.side, v = r.variant, e = ease(u);
+  if (i === 0) {
+    // Wide, ahead and to one side, looking back along her with the cleared island beyond: a slow push in.
+    const P: [V3, V3][] = [
+      [[-s * 21, 6.2, 24], [-s * 17.5, 5.2, 19.5]],
+      [[-s * 26, 10.5, 29], [-s * 22, 9.2, 24.5]],
+      [[-s * 24, 3.4, 15], [-s * 21, 3.1, 10.5]],
+    ];
+    const T: [V3, V3][] = [
+      [[s * 2.5, 4.0, -3], [s * 3.2, 3.8, -4.5]],
+      [[s * 1.5, 3.4, -2], [s * 2.5, 3.3, -4]],
+      [[s * 1.0, 4.4, -2], [s * 2.0, 4.5, -4]],
+    ];
+    const pos = mix3(P[v][0], P[v][1], e), target = mix3(T[v][0], T[v][1], e);
+    return { pos, target, fov: 0.72 - 0.04 * e, focus: dist(pos, target), aperture: 0, follow: 0.15, shot: i };
+  }
+  if (i === 1) {
+    // Low on the water off her side, tracking along the hull past the oars (aft, or forward on variant 1).
+    const forward = v === 1;
+    const h = v === 2 ? 1.75 : 1.4;
+    const pos: V3 = forward ? mix3([-s * 9.2, h + 0.1, -9], [-s * 9.4, h, 6], e) : mix3([-s * 9.4, h, 13.5], [-s * 9.0, h - 0.1, -1.5], e);
+    const target: V3 = forward ? mix3([-s * 2.9, 2.3, -1], [-s * 2.9, 2.3, 12], e) : mix3([-s * 2.9, 2.1, 6], [-s * 2.9, 2.2, -8], e);
+    return { pos, target, fov: 0.66, focus: 7.5, aperture: 0.25, follow: 0.45, shot: i };
+  }
+  if (i === 2) {
+    // Close on his face from off the bow, three-quarters: the lantern burns at the frame's edge beside him
+    // and the stone ring hangs below it, so the stone lights his face from below as it catches. A slow push in.
+    const x0 = PROW.face[0];
+    const pos = mix3([x0 + s * 1.58, 4.0, 10.62], [x0 + s * 1.36, 3.97, 10.4], e);
+    const look: V3 = [x0 + s * 0.12, PROW.face[1] - 0.12, PROW.face[2] + 0.16];
+    const target = mix3(look, [look[0], look[1] - 0.04, look[2] + 0.06], e);
+    return { pos, target, fov: 0.5, focus: dist(pos, PROW.face), aperture: 1, follow: 0.9, shot: i };
+  }
+  if (i === 3) {
+    // Over his right shoulder and past his ear, down across his body to the Wayglass in his left hand (the
+    // forearm hides the buckler strapped to its far side), the lantern and the ring at the frame's edge, the
+    // sea beyond; once the needle settles the camera lifts its eyes and the focus pulls out to the horizon.
+    // Back and high with a long lens: his shoulder is a soft edge of the frame, the glass its middle.
+    const h = 4.64 + v * 0.04;
+    const x0 = PROW.face[0];
+    const pos = mix3([x0 + 0.78, h, PROW.face[2] - 0.66], [x0 + 0.72, h - 0.04, PROW.face[2] - 0.56], e);
+    const look = smooth(span(u, 0.62, 1));
+    // Out past the port bow (clear of the lantern), only a little: the glass stays in the frame, soft.
+    const target = mix3(PROW.wayglass, [x0 - 2.6, 3.0, 24], look * 0.12);
+    const near = dist(pos, PROW.wayglass);
+    return { pos, target, fov: 0.4, focus: near + (40 - near) * look, aperture: 0.8 * (1 - 0.6 * look), follow: 0.9, shot: i };
+  }
+  // The reveal: down the gangway between the rowers, under the sail's foot, then up behind Kael at the prow;
+  // the island ahead rises into the frame past his shoulder. (The deckhand at the halyard works the other
+  // side of the gangway: see Crew.)
+  const go = smooth(span(u, 0, 0.62));
+  const lift = smooth(span(u, 0.3, 1));
+  const pos: V3 = [-s * (0.45 + 0.55 * lift), 2.75 + 2.2 * lift, -1.6 + 6.4 * go];
+  const tx = r.toIsland[0];
+  const ahead: V3 = [tx * 0.12, pos[1] - 3.4, 60];
+  const target = mix3([PROW.face[0], 3.4, PROW.face[2]], ahead, smooth(span(u, 0.3, 0.9)));
+  return { pos, target, fov: 0.7 - 0.08 * lift, focus: dist(pos, PROW.face) + 50 * lift, aperture: 0, follow: 0.6 - 0.2 * lift, shot: i };
+}
+
+export function voyageShot(t: number, hasStone: boolean, route: VoyageRoute = voyageRoute("cyclops")): VoyageShot {
   const time = Math.max(0, Math.min(VOYAGE_DURATION, t));
-  const pos = along(time, k => k.pos), target = along(time, k => k.target);
-  const i = leg(time);
-  const fov = KEYS[i].fov + (KEYS[i + 1].fov - KEYS[i].fov) * smooth(span(time, KEYS[i].t, KEYS[i + 1].t));
-  const lit = hasStone ? span(time, VOYAGE_BEATS.ignite, VOYAGE_BEATS.ignite + 0.5) : 0;
-  const flare = hasStone ? Math.exp(-Math.max(0, time - VOYAGE_BEATS.ignite) * 3.2) * (time >= VOYAGE_BEATS.ignite ? 1 : 0) : 0;
+  const i = shotAt(time), s = VOYAGE_SHOTS[i];
+  const camera = shotCamera(i, span(time, s.from, s.to), route);
+  const lit = hasStone ? span(time, VOYAGE_BEATS.ignite, VOYAGE_BEATS.ignite + 0.6) : 0;
+  const flare = hasStone && time >= VOYAGE_BEATS.ignite ? Math.exp(-(time - VOYAGE_BEATS.ignite) * 3.2) : 0;
   return {
-    camera: { pos, target, fov },
+    camera,
     stone: clamp01(smooth(lit) + flare * 0.6),
     needle: smooth(span(time, VOYAGE_BEATS.needle[0], VOYAGE_BEATS.needle[1])),
     fade: smooth(span(time, VOYAGE_BEATS.fade[0], VOYAGE_BEATS.fade[1])),
@@ -121,67 +195,110 @@ export type VoyageWeather = {
   sun: { elevation: number; azimuth: number; colour: string; intensity: number };
   /** The sky's and the sea's light on everything (a hemisphere). */
   ambient: { sky: string; ground: string; intensity: number };
-  /** Multiplies the sea's colour. */
+  /** The sea's deep and shallow colours (sRGB). */
   sea: string;
-  /** 0 - 1: the swell (as the ocean shader reads it), the wind in the sail and the spray, the rain. */
+  shallow: string;
+  /** 0 - 1: the swell, the wind in the sail and the spray, the rain. */
   storm: number;
   wind: number;
   rain: number;
+  /** Mist lying on the water, 0 - 1. */
+  mist: number;
   /** Lightning: its colour and when it strikes (seconds into the voyage). */
   lightning: { colour: string; at: readonly number[] } | null;
   exposure: number;
+  /** The grade: a tint the whole frame leans to, its saturation and contrast. */
+  grade: { tint: string; saturation: number; contrast: number };
+  /** Light shafts through the clouds, 0 - 1 (the cinematic tier draws them). */
+  shafts: number;
+  /** Seabirds wheel over the island ahead. */
+  birds: boolean;
 };
 
-/** Each route's weather is the weather of the island ahead. */
+const W = (w: Omit<VoyageWeather, "shallow" | "mist" | "grade" | "shafts" | "birds"> & Partial<VoyageWeather>): VoyageWeather => ({
+  shallow: "#3fb6b0", mist: 0, grade: { tint: "#ffffff", saturation: 1, contrast: 1.1 }, shafts: 0, birds: false, ...w,
+});
+
+/** Each island's sky. A crossing sails under the sky of the island it leaves (routeWeather). */
 export const VOYAGE_WEATHER: Record<TrialId, VoyageWeather> = {
-  lotus: {
-    label: "Violet dusk", sky: ["#2b2350", "#d98fb0"], clouds: 0.35, cloudColour: "#6a4a70", stars: false,
-    haze: "#b98aa8", fog: 0.0014, sun: { elevation: 6, azimuth: -12, colour: "#ffb07a", intensity: 2.2 },
-    ambient: { sky: "#9a86c0", ground: "#3a2c48", intensity: 0.75 }, sea: "#b2a6d4", storm: 0.1, wind: 0.3, rain: 0, lightning: null, exposure: 1,
-  },
-  cyclops: {
-    label: "Grey drizzle", sky: ["#4a5560", "#9aa3a8"], clouds: 0.9, cloudColour: "#59636b", stars: false,
-    haze: "#8c959a", fog: 0.0019, sun: { elevation: 25, azimuth: -30, colour: "#d8dde0", intensity: 1.1 },
-    ambient: { sky: "#a7b0b6", ground: "#2e3439", intensity: 0.9 }, sea: "#93a3a8", storm: 0.35, wind: 0.45, rain: 0.35, lightning: null, exposure: 1.05,
-  },
-  aeolus: {
-    label: "High wind, bright sun", sky: ["#3d7fc4", "#bfe3f2"], clouds: 0.45, cloudColour: "#f4f7fa", stars: false,
-    haze: "#cfe6ee", fog: 0.001, sun: { elevation: 48, azimuth: 25, colour: "#fff3dc", intensity: 3.2 },
-    ambient: { sky: "#b9daf0", ground: "#3d5866", intensity: 0.85 }, sea: "#d6f4f0", storm: 0.45, wind: 1, rain: 0, lightning: null, exposure: 0.95,
-  },
-  circe: {
-    label: "Red sun on a glass-calm sea", sky: ["#3a1d2e", "#e8603c"], clouds: 0.25, cloudColour: "#7a3040", stars: false,
-    haze: "#c86a55", fog: 0.0016, sun: { elevation: 4, azimuth: -8, colour: "#ff6a3a", intensity: 2.6 },
-    ambient: { sky: "#c48a8a", ground: "#3a1c22", intensity: 0.7 }, sea: "#cfa194", storm: 0, wind: 0.1, rain: 0, lightning: null, exposure: 1,
-  },
-  sirens: {
-    label: "Moonlit mist", sky: ["#070b1c", "#2a3a5c"], clouds: 0.2, cloudColour: "#1b2440", stars: true,
-    haze: "#3a4a6a", fog: 0.0019, sun: { elevation: 28, azimuth: -10, colour: "#a9c4ff", intensity: 0.9 },
-    ambient: { sky: "#4a5c88", ground: "#0c1222", intensity: 0.7 }, sea: "#6a84b4", storm: 0.1, wind: 0.2, rain: 0, lightning: null, exposure: 1.35,
-  },
-  scylla: {
-    label: "Storm, violet lightning", sky: ["#1c1a2a", "#4b4660"], clouds: 1, cloudColour: "#2a2738", stars: false,
-    haze: "#4a4558", fog: 0.002, sun: { elevation: 20, azimuth: 0, colour: "#b9a8d8", intensity: 0.8 },
-    ambient: { sky: "#6a6484", ground: "#15141c", intensity: 0.8 }, sea: "#6a7888", storm: 0.9, wind: 0.8, rain: 0.7,
-    lightning: { colour: "#b58cff", at: [2.1, 5.3, 8.9, 10.5] }, exposure: 1.2,
-  },
-  calypso: {
-    label: "A storm wall with green lightning", sky: ["#10161a", "#3b4a48"], clouds: 0.95, cloudColour: "#1e2827", stars: false,
-    haze: "#34403f", fog: 0.0019, sun: { elevation: 12, azimuth: 40, colour: "#9fc9b8", intensity: 0.7 },
-    ambient: { sky: "#5a7470", ground: "#0e1414", intensity: 0.8 }, sea: "#566664", storm: 0.6, wind: 0.6, rain: 0.5,
-    lightning: { colour: "#6dffb8", at: [1.6, 4.9, 8.8, 10.2] }, exposure: 1.2,
-  },
-  bow: {
+  lotus: W({
+    label: "Violet dusk", sky: ["#2b2350", "#d98fb0"], clouds: 0.4, cloudColour: "#7a5478", stars: false,
+    haze: "#b98aa8", fog: 0.0013, sun: { elevation: 9, azimuth: 104, colour: "#ffb07a", intensity: 2.4 },
+    ambient: { sky: "#9a86c0", ground: "#3a2c48", intensity: 0.7 }, sea: "#3b3f72", shallow: "#5fb0b8", storm: 0.12, wind: 0.32, rain: 0, lightning: null, exposure: 1,
+    grade: { tint: "#f2dcff", saturation: 1.05, contrast: 1.12 }, shafts: 0.6, birds: true,
+  }),
+  cyclops: W({
+    label: "Grey coastal drizzle", sky: ["#454f59", "#9aa3a8"], clouds: 0.92, cloudColour: "#5d666e", stars: false,
+    haze: "#8b949a", fog: 0.0018, sun: { elevation: 24, azimuth: -32, colour: "#dfe3e6", intensity: 1.15 },
+    ambient: { sky: "#a7b0b6", ground: "#2e3439", intensity: 0.85 }, sea: "#2d3e46", shallow: "#4f8e8a", storm: 0.38, wind: 0.5, rain: 0.35, mist: 0.35, lightning: null, exposure: 1.05,
+    grade: { tint: "#e4eef2", saturation: 0.82, contrast: 1.08 }, shafts: 0.15, birds: true,
+  }),
+  aeolus: W({
+    label: "Clear windy daylight", sky: ["#3a7cc2", "#c4e6f3"], clouds: 0.45, cloudColour: "#f4f7fa", stars: false,
+    haze: "#cfe6ee", fog: 0.0009, sun: { elevation: 46, azimuth: 28, colour: "#fff3dc", intensity: 3.2 },
+    ambient: { sky: "#b9daf0", ground: "#3d5866", intensity: 0.85 }, sea: "#1e5a7a", shallow: "#3fd0c4", storm: 0.5, wind: 1, rain: 0, lightning: null, exposure: 0.95,
+    grade: { tint: "#fffaf0", saturation: 1.1, contrast: 1.1 }, shafts: 0.3, birds: true,
+  }),
+  circe: W({
+    label: "Crimson sunset", sky: ["#3a1d2e", "#e8603c"], clouds: 0.3, cloudColour: "#8a3444", stars: false,
+    haze: "#c86a55", fog: 0.0015, sun: { elevation: 4, azimuth: -9, colour: "#ff6a3a", intensity: 2.7 },
+    ambient: { sky: "#c48a8a", ground: "#3a1c22", intensity: 0.65 }, sea: "#3a2a3e", shallow: "#c0806a", storm: 0.05, wind: 0.15, rain: 0, lightning: null, exposure: 1,
+    grade: { tint: "#ffd8c8", saturation: 1.1, contrast: 1.15 }, shafts: 0.8, birds: true,
+  }),
+  sirens: W({
+    label: "Moonlit mist", sky: ["#070b1c", "#2a3a5c"], clouds: 0.25, cloudColour: "#1b2440", stars: true,
+    haze: "#34445f", fog: 0.0021, sun: { elevation: 26, azimuth: -12, colour: "#a9c4ff", intensity: 0.95 },
+    ambient: { sky: "#4a5c88", ground: "#0c1222", intensity: 0.65 }, sea: "#121c33", shallow: "#2e5d78", storm: 0.12, wind: 0.2, rain: 0, mist: 0.85, lightning: null, exposure: 1.4,
+    grade: { tint: "#cfdcff", saturation: 0.85, contrast: 1.12 }, shafts: 0.35, birds: false,
+  }),
+  scylla: W({
+    label: "Violet thunderstorm", sky: ["#1c1a2a", "#4b4660"], clouds: 1, cloudColour: "#2a2738", stars: false,
+    haze: "#4a4558", fog: 0.002, sun: { elevation: 18, azimuth: 0, colour: "#b9a8d8", intensity: 0.85 },
+    ambient: { sky: "#6a6484", ground: "#15141c", intensity: 0.75 }, sea: "#1d2230", shallow: "#3a5a6a", storm: 0.92, wind: 0.85, rain: 0.75, mist: 0.2,
+    lightning: { colour: "#b58cff", at: [2.0, 5.1, 8.4, 11.6, 14.1] }, exposure: 1.2,
+    grade: { tint: "#e2d8ff", saturation: 0.9, contrast: 1.18 },
+  }),
+  calypso: W({
+    label: "Green-white supernatural storm", sky: ["#10161a", "#3b4a48"], clouds: 0.96, cloudColour: "#1e2827", stars: false,
+    haze: "#34403f", fog: 0.0019, sun: { elevation: 12, azimuth: 40, colour: "#bfe9d8", intensity: 0.75 },
+    ambient: { sky: "#5a7470", ground: "#0e1414", intensity: 0.78 }, sea: "#15211f", shallow: "#2f6a5a", storm: 0.65, wind: 0.65, rain: 0.5, mist: 0.3,
+    lightning: { colour: "#c8ffe4", at: [1.5, 4.6, 7.9, 10.9, 13.8] }, exposure: 1.2,
+    grade: { tint: "#dcfff0", saturation: 0.85, contrast: 1.16 },
+  }),
+  bow: W({
     label: "Cold clear dawn", sky: ["#3a5a86", "#f3c58e"], clouds: 0.3, cloudColour: "#e8cdb5", stars: false,
-    haze: "#d9c3a6", fog: 0.0013, sun: { elevation: 8, azimuth: -18, colour: "#ffd9a0", intensity: 2.4 },
-    ambient: { sky: "#a8b8d0", ground: "#2e3440", intensity: 0.8 }, sea: "#bccbd4", storm: 0.15, wind: 0.35, rain: 0, lightning: null, exposure: 1,
-  },
+    haze: "#d9c3a6", fog: 0.0012, sun: { elevation: 8, azimuth: -18, colour: "#ffd9a0", intensity: 2.5 },
+    ambient: { sky: "#a8b8d0", ground: "#2e3440", intensity: 0.8 }, sea: "#22405a", shallow: "#5cb8b4", storm: 0.15, wind: 0.35, rain: 0, lightning: null, exposure: 1,
+    grade: { tint: "#fff0e0", saturation: 1, contrast: 1.1 }, shafts: 0.7, birds: true,
+  }),
 };
+
+/**
+ * The sky a crossing sails under: the seven routes take the seven skies in the order they are sailed
+ * (violet dusk leaving the Hushbloom Garden, grey drizzle leaving the Hollow, and so on to the
+ * green-white storm off the Driftwreck). A route is the sky of the island it leaves behind, so the
+ * frame opens in the light of the trial just cleared and the island ahead rises out of it. The
+ * harbour's own dawn (bow) is the one sky no crossing leaves from.
+ */
+export function routeWeather(to: TrialId): VoyageWeather {
+  const i = STORY_ORDER.indexOf(to);
+  return VOYAGE_WEATHER[STORY_ORDER[Math.max(0, i - 1)]];
+}
 
 /** Towards the sun (or the moon), as a unit vector in the world (the ship heads +z, +x is starboard). */
 export function sunDirection(w: VoyageWeather): [number, number, number] {
   const el = (w.sun.elevation * Math.PI) / 180, az = (w.sun.azimuth * Math.PI) / 180;
   return [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
+}
+
+/**
+ * The wind as it blows across her deck (ship frame, towards which it blows):
+ * from her starboard quarter (port quarter when the route is mirrored, side
+ * -1), strength 0 - 1. The waves run the same way (gerstner.ts WAVE_WIND).
+ */
+export function apparentWind(w: VoyageWeather, side: 1 | -1 = 1): [number, number, number] {
+  const k = 0.35 + w.wind * 0.65;
+  return [-0.6 * k * side, 0, 0.8 * k];
 }
 
 /** The lightning's light at `t`, 0 - 1: a double flash at each strike (the second a little after and weaker). */
@@ -197,35 +314,62 @@ export function lightningAt(w: VoyageWeather, t: number) {
 
 // ------------------------------------------------------ sound and captions --
 
-/** The voyage's sound: the sea and the rigging, the stone catching, the weather of the island ahead. Sorted by time. */
-export function voyageCues(to: TrialId, hasStone: boolean): CinemaCue[] {
-  const w = VOYAGE_WEATHER[to];
+/** One rowing stroke, seconds (calmer seas row slower), and when the blades catch the water within it. */
+export const strokePeriod = (w: VoyageWeather) => 2.7 - w.storm * 0.5;
+
+/**
+ * The voyage's sound: the sea and the rigging, the oars' catches, Kael's steps
+ * on the deck, the stone catching, the weather and the birds of the island
+ * ahead. Gains and pans follow the shot (the low water shot hears the oars
+ * close on its side; the close shots hear the lantern). Sorted by time.
+ */
+export function voyageCues(to: TrialId, hasStone: boolean, steps: readonly number[] = kaelSteps(0, VOYAGE_DURATION)): CinemaCue[] {
+  const w = routeWeather(to), route = voyageRoute(to);
   const cues: CinemaCue[] = [
     { t: 0.05, sound: "sea", gain: 0.45 },
     { t: 0.1, sound: "wind", gain: 0.3 + w.wind * 0.25 },
-    { t: 0.6, sound: "sail", gain: 0.5 },
-    { t: 1.4, sound: "creak", gain: 0.4, pan: -0.2 },
+    { t: 0.5, sound: "sail", gain: 0.4 },
+    { t: 1.3, sound: "creak", gain: 0.35, pan: -0.2 },
+    { t: 2.2, sound: "rope", gain: 0.3, pan: 0.25 },
     { t: 2.8, sound: "flap", gain: 0.35 },
-    { t: 6.35, sound: "clink", gain: 0.35 },
-    { t: 7.5, sound: "gust", gain: 0.45, pan: -0.2 },
-    { t: VOYAGE_BEATS.reveal, sound: "rumble", gain: 0.45 },
+    { t: 3.15, sound: "slap", gain: 0.45, pan: -route.side * 0.5 },
+    { t: 5.4, sound: "creak", gain: 0.3, pan: -route.side * 0.3 },
+    { t: 6.15, sound: "clink", gain: 0.3 },
+    { t: 9.15, sound: "clink", gain: 0.3, pan: 0.1 },
+    { t: 10.0, sound: "rope", gain: 0.25, pan: -0.2 },
+    { t: 12.2, sound: "gust", gain: 0.45, pan: -0.2 },
+    { t: 12.9, sound: "flap", gain: 0.4 },
+    { t: VOYAGE_BEATS.reveal, sound: "rumble", gain: 0.4 },
   ];
+  // The oars: each stroke's catch, loud on the low shot beside them, quieter elsewhere.
+  for (const at of catchesBetween(0.2, VOYAGE_DURATION - 0.6, strokePeriod(w))) {
+    const t = Math.round(at * 100) / 100;
+    const close = t >= 3 && t < 6;
+    cues.push({ t, sound: "oar", gain: close ? 0.5 : 0.18, pan: close ? -route.side * 0.6 : 0 });
+    if (close) cues.push({ t: Math.round((t + 0.06) * 100) / 100, sound: "splash", gain: 0.28, pan: -route.side * 0.7 });
+  }
+  // Kael's steps along the deck (the deck script's footfalls), heard on the wide shots.
+  for (const s of steps) if (s < VOYAGE_DURATION) cues.push({ t: Math.round(s * 100) / 100, sound: "step-wood", gain: s < 3 ? 0.16 : 0.24, pan: route.side * 0.15 });
   if (hasStone) cues.push({ t: VOYAGE_BEATS.ignite - 0.05, sound: "relic", gain: 0.75 }, { t: VOYAGE_BEATS.ignite + 0.05, sound: "ting", gain: 0.6 }, { t: VOYAGE_BEATS.ignite + 0.3, sound: "blessing", gain: 0.55 });
   if (w.rain > 0) cues.push({ t: 0.2, sound: "rain", gain: 0.3 + w.rain * 0.4 });
-  if (w.wind >= 0.6) cues.push({ t: 3.2, sound: "gust", gain: 0.5, pan: 0.2 }, { t: 9.6, sound: "gust", gain: 0.45, pan: -0.15 });
+  if (w.wind >= 0.6) cues.push({ t: 3.4, sound: "gust", gain: 0.5, pan: 0.2 }, { t: 10.6, sound: "gust", gain: 0.45, pan: -0.15 });
+  if (w.birds) cues.push({ t: 0.9, sound: "bird", gain: 0.22, pan: route.side * 0.4 }, { t: 13.9, sound: "bird", gain: 0.26, pan: -route.side * 0.3 });
+  if (to === "scylla") cues.push({ t: 13.2, sound: "whirlpool", gain: 0.35 });
   // Thunder a moment after each flash: the first far off, the rest nearer.
-  if (w.lightning) w.lightning.at.forEach((s, i) => cues.push({ t: Math.round((s + 0.4) * 100) / 100, sound: i === 0 ? "distant-thunder" : "thunder", gain: i === 0 ? 0.5 : 0.65 }));
+  if (w.lightning) w.lightning.at.forEach((s, i) => cues.push({ t: Math.round((s + 0.4) * 100) / 100, sound: i === 0 ? "distant-thunder" : "thunder", gain: i === 0 ? 0.5 : 0.62 }));
   return cues.filter(c => c.t < VOYAGE_DURATION).sort((a, b) => a.t - b.t);
 }
 
 /**
- * The captions: the trial just cleared, then (when its stone is won) the
- * Veilstone and what the island revealed, then the trial ahead.
+ * The captions, one phase at a time and never two at once: the trial just
+ * cleared (the opening wide), then the Veilstone and what the island revealed
+ * (the lantern and the Wayglass), then the island ahead (once it has risen
+ * over the sail).
  */
-export function voyageCaptions(past: { id: TrialId; number: number; title: string } | null, next: { number: number; title: string; kind: string }, stones: number): Caption[] {
+export function voyageCaptions(past: { id: TrialId; number: number; title: string } | null, next: { number: number; title: string; kind: string; place?: string }, stones: number): Caption[] {
   const out: Caption[] = [];
-  if (past) out.push({ from: 0.5, to: 3.0, eyebrow: `Trial ${past.number} cleared`, title: past.title });
-  if (past && stones > 0) out.push({ from: VOYAGE_BEATS.ignite + 0.3, to: 7.6, eyebrow: `${WORLD.stone} ${stones} of 8`, title: TRIAL_LORE[past.id].short, line: REVELATIONS[past.id], story: true });
-  out.push({ from: 8.9, to: VOYAGE_DURATION, eyebrow: `Trial ${next.number} of 8 · ahead`, title: next.title, line: next.kind });
+  if (past) out.push({ from: 0.6, to: 2.8, eyebrow: `Trial ${past.number} cleared`, title: past.title });
+  if (past && stones > 0) out.push({ from: VOYAGE_BEATS.ignite + 0.35, to: 11.7, eyebrow: `${WORLD.stone} ${stones} of 8`, title: TRIAL_LORE[past.id].short, line: REVELATIONS[past.id], story: true });
+  out.push({ from: VOYAGE_BEATS.reveal + 0.1, to: VOYAGE_DURATION, eyebrow: `Trial ${next.number} of 8`, title: next.title, line: next.place ? `${next.place} · ${next.kind}` : next.kind });
   return out;
 }

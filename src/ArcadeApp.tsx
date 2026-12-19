@@ -75,6 +75,7 @@ import { GAME, HERO } from "./lib/lore/names";
 import { GlassButton } from "./components/glass/liquid";
 import { GlassDialog } from "./components/glass/glass";
 import { browserEncounterAdapter, type EncounterTicket } from "./campaign/encounter-adapter";
+import { preloadVoyageAssets } from "./lib/story/voyage-assets";
 
 type Screen = "splash" | "howto" | "credits" | "title" | "intro" | "trials" | "map" | "crossing" | "brief" | "play" | "result" | "ending" | "lab";
 /** The voyage crossing between encounters. A preview returns to `back` instead of opening the briefing. */
@@ -281,6 +282,10 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
     const next = trials.find(t => save.records[t.id].cleared === "pending")?.id;
     return preloadWhenIdle(next && next !== selected ? [selected, next] : [selected]);
   }, [screen, selected, save.records]);
+  // While a trial is played, the next crossing's ship, island and crew files are fetched into the cache.
+  useEffect(() => {
+    if (screen === "play" && quality !== "lite" && !sceneStill) preloadVoyageAssets(selected);
+  }, [screen, selected, quality, sceneStill]);
   // Each place's music and ambience are directed by useAudioDirector; the encounter's own effects render while its briefing is read.
   useEffect(() => { if (screen === "brief") audio.current?.prepare(encounterSounds[selected]); }, [screen, selected]);
   const director = useAudioDirector({

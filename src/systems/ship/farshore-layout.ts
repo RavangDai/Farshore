@@ -22,6 +22,8 @@ export const FARSHORE = {
   /** The stern castle: its z range and deck height; the stair up to it on the port side. */
   castle: { from: -9.7, to: -6.4, deck: 3.6 },
   stairs: { x: -1.6, width: 0.95, bottom: -3.95, top: -6.4 },
+  /** The raised foredeck Kael reads the stones from: it starts at `from` (two steps up from the main deck). */
+  foredeck: { from: 7.2, deck: 2.3 },
   /** The forward end of the main deck on the centreline, and the stem post's head (it curls aft over the bow). */
   bowDeck: 9.35,
   stem: { z: 10.35, top: 5.35 },
@@ -29,17 +31,26 @@ export const FARSHORE = {
   yard: { height: 10.65, half: 5.35, radius: 0.13 },
   /** The square sail hung from the yard: its top and foot above the deck, half-widths, and where it hangs (z, before the mast). */
   sail: { top: 10.5, foot: 3.35, halfTop: 4.95, halfFoot: 4.6, z: 0.66 },
-  /** Eight oars a side through ports in the bulwark; rowers sit on deck benches facing aft. */
-  oars: { count: 8, z0: -3.3, dz: 1.18, port: 0.45, length: 6.4, inboard: 1.3 },
-  /** The prow lantern, hung from the stem's curl: the Veilstones sit in a ring round its foot. */
-  lantern: { x: 0, y: 3.55, z: 9.72 },
-  /** Where Kael stands to read the stones (feet), facing the bow. */
-  prowStand: { x: 0, z: 8.72 },
-  /** Cargo on the centreline (lashed stacks): x, z centre, width (x), depth (z), height. */
+  /** Eight oars a side through ports in the bulwark; rowers sit on benches inboard of them, facing aft. */
+  oars: { count: 8, z0: -3.6, dz: 1.18, port: 0.5, length: 6.4, inboard: 1.3 },
+  /**
+   * The prow lantern (the foot of its glass), hung on a chain from the stem's curl at Kael's eye height,
+   * so it lights his face. The Veilstones sit in a brass ring slung under it at his chest: `drop` below
+   * the lantern's foot, `radius` round. The ring turns, bringing the socket of the stone being set to his hand.
+   */
+  lantern: { x: 0, y: 3.8, z: 9.85 },
+  stoneRing: { drop: 0.3, radius: 0.15 },
+  /**
+   * Where Kael stands to read the stones (feet, on the foredeck), facing the bow, the bulwark at his waist:
+   * a step to port of the lantern, so his right hand reaches across to the ring and his left holds the
+   * Wayglass clear of it.
+   */
+  prowStand: { x: -0.3, z: 9.28 },
+  /** Lashed cargo stacks clear of the gangway (|x| < 0.85) and the benches: x, z centre, width (x), depth (z), height. */
   cargo: [
-    { x: 0.42, z: -1.85, w: 1.1, d: 1.9, h: 1.05 },
-    { x: -0.55, z: 2.25, w: 0.95, d: 1.5, h: 0.9 },
-    { x: 0.0, z: -4.9, w: 1.3, d: 1.1, h: 0.75 },
+    { x: 0.0, z: -5.55, w: 1.5, d: 1.1, h: 0.95 },
+    { x: 1.55, z: 5.95, w: 0.95, d: 1.3, h: 0.85 },
+    { x: -1.5, z: 6.1, w: 0.9, d: 1.0, h: 0.7 },
   ],
 } as const;
 
@@ -73,7 +84,7 @@ export function keelAt(u: number) {
 export function sheerAt(u: number) {
   const base = FARSHORE.deck + FARSHORE.bulwark;
   const bow = smooth((u - 0.66) / 0.34), stern = smooth((0.33 - u) / 0.2);
-  return base + bow * bow * 0.95 + stern * (FARSHORE.castle.deck + FARSHORE.bulwark - base);
+  return base + bow * bow * 0.62 + stern * (FARSHORE.castle.deck + FARSHORE.bulwark - base);
 }
 
 /** The section's half-width at height fraction v (0 keel, 1 sheer) as a share of the station's half-beam: a round bilge, a slight tumblehome. */
@@ -108,8 +119,11 @@ export function halfWidthAt(z: number, y: number) {
 
 /** The deck's height under a point (the castle deck aft, the stair between). */
 export function deckHeightAt(x: number, z: number) {
-  const c = FARSHORE.castle, s = FARSHORE.stairs;
+  const c = FARSHORE.castle, s = FARSHORE.stairs, f = FARSHORE.foredeck;
   if (z <= c.to) return c.deck;
+  if (z >= f.from) return f.deck;
+  // Two steps up to the foredeck over its last 0.3 m.
+  if (z >= f.from - 0.3) return FARSHORE.deck + (z >= f.from - 0.15 ? 2 : 1) * ((f.deck - FARSHORE.deck) / 3);
   if (Math.abs(x - s.x) <= s.width / 2 && z < s.bottom) return FARSHORE.deck + ((s.bottom - z) / (s.bottom - s.top)) * (c.deck - FARSHORE.deck);
   return FARSHORE.deck;
 }
@@ -125,8 +139,15 @@ export function oarPort(k: number, side: number): [number, number, number] {
 /** Where the prow lantern hangs (ship-local). */
 export const lanternAt = (): ShipPoint => [FARSHORE.lantern.x, FARSHORE.lantern.y, FARSHORE.lantern.z];
 
-/** The eight Veilstone sockets round the lantern's foot, in story order (k = 0..7), ship-local. */
-export function stoneSocket(k: number): [number, number, number] {
-  const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-  return [FARSHORE.lantern.x + Math.sin(a) * 0.2, FARSHORE.lantern.y - 0.27, FARSHORE.lantern.z - Math.cos(a) * 0.2];
+/** The ring's turn (radians about the vertical) that brings socket `k` to the near side, a little to port, by Kael's right hand. */
+export const ringTurn = (k: number) => (k * Math.PI) / 4 + Math.PI / 4;
+
+/**
+ * Veilstone socket `k` (story order, 0..7), ship-local, with the ring turned by `turn` radians
+ * (Babylon's sense: +turn carries +z toward +x). Unturned, socket 0 is nearest Kael, a little to his right.
+ */
+export function stoneSocket(k: number, turn = 0): [number, number, number] {
+  const a = (k / 8) * Math.PI * 2 + Math.PI / 8 - turn;
+  const L = FARSHORE.lantern, R = FARSHORE.stoneRing;
+  return [L.x + Math.sin(a) * R.radius, L.y - R.drop, L.z - Math.cos(a) * R.radius];
 }

@@ -19,7 +19,8 @@
 //
 // Needs a development build: it drives the film through window.__farshore.voyage and window.farshoreVoyage,
 // which production builds do not expose. Each tier gets a fresh page; the routes then play one after another
-// in it, as a player's crossings would (the first film of a page has no previous scene to collect).
+// in it, as a player's crossings would. A key press first unlocks the audio, as a player's input always has by
+// the time a crossing starts: the film's sounds are part of its cost (with the audio locked they never play).
 import fs from "node:fs";
 import path from "node:path";
 
@@ -45,6 +46,7 @@ for (const tier of tierArg.split(",")) {
   const page = await context.newPage();
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded", timeout: 240000 });
   await page.waitForFunction(() => !!window.__farshore, null, { timeout: 240000 });
+  await page.keyboard.press("Shift");
   out.renderer ??= await page.evaluate(() => {
     const gl = document.createElement("canvas").getContext("webgl2");
     const ext = gl?.getExtension("WEBGL_debug_renderer_info");
@@ -57,6 +59,7 @@ for (const tier of tierArg.split(",")) {
     await page.evaluate(([from, dest, cleared]) => { delete window.farshoreVoyage; window.__farshore.voyage(from, dest, cleared); }, [ORDER[i - 1], to, ORDER.slice(0, i)]);
     await page.waitForFunction(() => !!window.farshoreVoyage, null, { timeout: 90000 });
     const readyMs = Date.now() - started;
+    const audio = await page.evaluate(() => window.__farshore.audio?.()?.state ?? null);
     const run = await page.evaluate(() => new Promise(resolve => {
       const v = window.farshoreVoyage, world = v.world, scene = world.scene, engine = scene.getEngine(), gl = engine._gl;
       const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
@@ -106,8 +109,8 @@ for (const tier of tierArg.split(",")) {
       };
       requestAnimationFrame(tick);
     }));
-    out.runs.push({ tier, to, readyMs, ...run });
-    console.log(`${tier.padEnd(9)} ${to.padEnd(8)} median ${run.median} ms  p95 ${run.p95}  p99 ${run.p99}  max ${run.max}  GPU ${run.gpuMedian}/${run.gpuP95}  draws ${run.draws}  tris ${run.tris}  effects ${run.effectsCreated}  stalls ${JSON.stringify(run.stalls)}`);
+    out.runs.push({ tier, to, readyMs, audio, ...run });
+    console.log(`${tier.padEnd(9)} ${to.padEnd(8)} median ${run.median} ms  p95 ${run.p95}  p99 ${run.p99}  max ${run.max}  GPU ${run.gpuMedian}/${run.gpuP95}  draws ${run.draws}  tris ${run.tris}  effects ${run.effectsCreated}  audio ${audio}  ready ${readyMs} ms  stalls ${JSON.stringify(run.stalls)}`);
     await page.keyboard.press("Escape");
     await page.waitForSelector(".fs-voyage", { state: "detached", timeout: 15000 }).catch(() => {});
   }

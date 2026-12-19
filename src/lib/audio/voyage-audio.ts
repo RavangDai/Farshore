@@ -310,19 +310,27 @@ export class VoyageAudio {
     if (this.running() && this.scene !== scene) this.startScene();
   }
 
-  /** Renders sounds ahead of time, a few at a time while the page is idle. */
-  prepare(names: SoundName[]) {
+  /**
+   * Renders sounds ahead of time, a few at a time while the page is idle.
+   * Resolves once every variant is rendered, or at once when there is no audio
+   * to render them for. One recipe can take a third of a second, so a screen
+   * that plays them in its frames waits for this behind a loading screen.
+   */
+  prepare(names: SoundName[]): Promise<void> {
     const queue = names.flatMap(name => Array.from({ length: sounds[name].variants }, (_, v) => [name, v] as const));
-    const step = () => {
-      if (this.disposed || !this.context) return;
-      const started = performance.now();
-      while (queue.length && performance.now() - started < 8) {
-        const [name, variant] = queue.shift()!;
-        this.buffer(name, variant);
-      }
-      if (queue.length) setTimeout(step, 16);
-    };
-    setTimeout(step, 0);
+    return new Promise(resolve => {
+      const step = () => {
+        if (this.disposed || !this.context) { resolve(); return; }
+        const started = performance.now();
+        while (queue.length && performance.now() - started < 8) {
+          const [name, variant] = queue.shift()!;
+          this.buffer(name, variant);
+        }
+        if (queue.length) setTimeout(step, 16);
+        else resolve();
+      };
+      setTimeout(step, 0);
+    });
   }
 
   // ---------------------------------------------------------------- the score

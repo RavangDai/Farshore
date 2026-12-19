@@ -76,6 +76,7 @@ import { GlassButton } from "./components/glass/liquid";
 import { GlassDialog } from "./components/glass/glass";
 import { browserEncounterAdapter, type EncounterTicket } from "./campaign/encounter-adapter";
 import { preloadVoyageAssets } from "./lib/story/voyage-assets";
+import { voyageSounds } from "./lib/story/voyage";
 
 type Screen = "splash" | "howto" | "credits" | "title" | "intro" | "trials" | "map" | "crossing" | "brief" | "play" | "result" | "ending" | "lab";
 /** The voyage crossing between encounters. A preview returns to `back` instead of opening the briefing. */
@@ -289,6 +290,10 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
   }, [screen, selected, quality, sceneStill]);
   // Each place's music and ambience are directed by useAudioDirector; the encounter's own effects render while its briefing is read.
   useEffect(() => { if (screen === "brief") audio.current?.prepare(encounterSounds[selected]); }, [screen, selected]);
+  // The next crossing's sounds render while the result is read, so the voyage film neither waits for them nor stalls on them.
+  useEffect(() => {
+    if (screen === "result" && nextId && quality !== "lite" && !sceneStill) void audio.current?.prepare(voyageSounds(nextId));
+  }, [screen, nextId, quality, sceneStill]);
   const director = useAudioDirector({
     audio, screen, selected: audioTrial, live: audioLive, mixer,
     outcome: screen === "result" && result ? (result.practice ? "practice" : result.won ? "victory" : "defeat") : null,
@@ -553,6 +558,7 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
         quality={quality}
         headingRef={heading}
         onSound={(name, gain, pan) => audio.current?.play([{ sound: name, gain, pan }])}
+        onPrepare={names => audio.current?.prepare(names)}
         onDone={landed}
         onFail={() => setVoyageFailed(true)}
       /> : screen === "crossing" && crossing && !cinemaFailed ? <MythicCinema

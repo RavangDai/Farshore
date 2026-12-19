@@ -374,6 +374,15 @@ export function voyageCues(to: TrialId, hasStone: boolean, steps: readonly numbe
 }
 
 /**
+ * Every sound a crossing to `to` plays, in order of first use: what to render
+ * before the film opens (they are made in code the first time they play, and
+ * rendered on their cue, in a frame, the opening ones stalled it).
+ */
+export function voyageSounds(to: TrialId, hasStone = true): CinemaCue["sound"][] {
+  return [...new Set(voyageCues(to, hasStone).map(cue => cue.sound))];
+}
+
+/**
  * The captions, one phase at a time and never two at once: the trial just
  * cleared (the opening wide), then the Veilstone and what the island revealed
  * (the lantern and the Wayglass), then the island ahead (once it has risen

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { SkipForward } from "lucide-react";
 import { trials, type TrialId } from "../../lib/arcade/arcade";
 import { captionAt, cuesBetween, type Caption } from "../../lib/story/cinema";
-import { VOYAGE_DURATION, voyageCaptions, voyageCues, voyageShot } from "../../lib/story/voyage";
+import { VOYAGE_DURATION, voyageCaptions, voyageCues, voyageShot, voyageSounds } from "../../lib/story/voyage";
 import { TIER_KEY, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier, type VoyageTier } from "../../lib/story/voyage-quality";
 import { crossingLines } from "../../lib/story/crossing";
 import type { SoundName } from "../../lib/audio/sounds";
@@ -35,6 +35,8 @@ type Props = {
   preview?: boolean;
   headingRef?: Ref<HTMLElement>;
   onSound: (name: SoundName, gain?: number, pan?: number) => void;
+  /** Renders the film's sounds ahead (they are made in code the first time they play, up to a third of a second each). */
+  onPrepare?: (names: SoundName[]) => Promise<void> | void;
   onDone: () => void;
   onFail: () => void;
 };
@@ -113,12 +115,16 @@ export function VoyageFilm(props: Props) {
       return skip;
     };
 
+    // Every sound the film plays is rendered before its first frame (the game starts on them while the result is
+    // read, so this is usually done already): rendered on its cue, in a frame, the sea, the wind and the sail
+    // stalled the opening shot by half a second.
+    const sounds = live.current.onPrepare?.(voyageSounds(to, hasStone));
     import("../../engine/voyage/voyage-scene").then(async ({ VoyageScene }) => {
       if (cancelled || !host.current) return;
       try {
         world = new VoyageScene(host.current, { from, to, cleared, quality, tier });
         // Everything loads and compiles before the first frame is shown: never a half-built ship.
-        await Promise.race([world.ready, new Promise((_, reject) => window.setTimeout(() => reject(new Error("The voyage took too long to load.")), LOAD_LIMIT))]);
+        await Promise.race([Promise.all([world.ready, sounds]), new Promise((_, reject) => window.setTimeout(() => reject(new Error("The voyage took too long to load.")), LOAD_LIMIT))]);
       } catch (error) {
         // Development builds say why the 3D voyage gave way to the painted film.
         if (process.env.NODE_ENV !== "production") console.error("[voyage] could not be built:", error);

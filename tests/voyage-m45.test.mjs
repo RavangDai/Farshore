@@ -17,7 +17,7 @@ import { VOYAGE_TIERS, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier } from "../
 import { ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
 import { STORY_ORDER } from "../src/systems/ship/voyage-marks.ts";
 import { newArcade, nextPendingTrial, trials } from "../src/lib/arcade/arcade.ts";
-import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHOTS, voyageCaptions } from "../src/lib/story/voyage.ts";
+import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHOTS, voyageCaptions, voyageCues, voyageSounds } from "../src/lib/story/voyage.ts";
 import { writeVertices } from "../src/engine/ships/write-vertices.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -291,4 +291,28 @@ test("the build pre-rolls every shot and waits for the engine's shaders, then en
   assert.match(body, /engine\.areAllEffectsReady\(\) && scene\.isReady\(\)/);
   assert.match(body, /if \(!this\.scene\) throw new Error\("disposed"\);/);
   assert.match(read("src/engine/voyage/crew.ts"), /if \(t < this\.lastT\) this\.coat\?\.dyn\.reset\(\);/);
+});
+
+test("the film's sounds are rendered before its first frame: the result screen starts on them and the film waits for the rest", () => {
+  // Every cue the film can play is in the set rendered ahead, with or without a new Veilstone.
+  for (const to of ["cyclops", "aeolus", "circe", "sirens", "scylla", "calypso", "bow"]) {
+    for (const hasStone of [true, false]) {
+      const ahead = new Set(voyageSounds(to, true));
+      for (const cue of voyageCues(to, hasStone)) assert.ok(ahead.has(cue.sound), `${to}: "${cue.sound}" is rendered before the film`);
+    }
+    assert.equal(new Set(voyageSounds(to)).size, voyageSounds(to).length, "each sound once");
+  }
+  const film = read("src/components/menu/voyage-film.tsx");
+  assert.match(film, /const sounds = live\.current\.onPrepare\?\.\(voyageSounds\(to, hasStone\)\);/);
+  assert.match(film, /Promise\.all\(\[world\.ready, sounds\]\)/, "the first frame waits for the sounds");
+  const app = read("src/ArcadeApp.tsx");
+  assert.match(app, /onPrepare=\{names => audio\.current\?\.prepare\(names\)\}/);
+  assert.match(app, /screen === "result" && nextId[^\n]*prepare\(voyageSounds\(nextId\)\)/, "the result screen renders the next crossing's sounds");
+  const audio = read("src/lib/audio/voyage-audio.ts");
+  assert.match(audio, /prepare\(names: SoundName\[\]\): Promise<void>/);
+  // The plucked string's partials run by recurrence, not an exp and a sin per sample (it was the sail's 370 ms).
+  const sounds = read("src/lib/audio/sounds.ts");
+  const body = sounds.slice(sounds.indexOf("function string("), sounds.indexOf("/** Lyre and harp"));
+  assert.doesNotMatch(body, /Math\.exp\(-i \* rate\) \* Math\.sin/);
+  assert.match(body, /const next = c \* cur - r2 \* prev;/);
 });

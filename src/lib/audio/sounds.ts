@@ -67,7 +67,18 @@ function string(n: number, sr: number, f0: number, { decay = 1.2, brightness = 0
     const a = Math.abs(Math.sin(k * Math.PI * position)) / Math.pow(k, 2 - brightness);
     if (a < 1e-4) continue;
     const rate = 6.9 / ((decay / (1 + damping * (k - 1) * (k - 1))) * sr), w = (2 * Math.PI * f) / sr, phase = rand() * 0.3;
-    for (let i = 0; i < n; i++) out[i] += a * Math.exp(-i * rate) * Math.sin(w * i + phase);
+    // a * exp(-i * rate) * sin(w * i + phase), by its recurrence x[i] = 2r cos(w) x[i-1] - r^2 x[i-2] (r = exp(-rate))
+    // instead of an exp and a sin per sample, and only until it is below hearing: the sail's four strings took
+    // over a third of a second a variant the direct way, rendered as the voyage film opened.
+    const r = Math.exp(-rate), c = 2 * r * Math.cos(w), r2 = r * r, end = Math.min(n, Math.ceil(Math.log(1e-7 / a) / -rate));
+    let prev = a * Math.sin(phase), cur = a * r * Math.sin(w + phase);
+    if (end > 0) out[0] += prev;
+    for (let i = 1; i < end; i++) {
+      out[i] += cur;
+      const next = c * cur - r2 * prev;
+      prev = cur;
+      cur = next;
+    }
   }
   for (let i = 0; i < attack && i < n; i++) out[i] *= i / attack;
   return out;

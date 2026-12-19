@@ -13,7 +13,7 @@ export type TierBudget = {
   dpr: number;
   ocean: { segments: number; rings: number };
   ship: ShipDetail;
-  /** Island dressing: 0 bare silhouettes and lights, 2 everything. */
+  /** Island dressing: 0 about half the rocks and small props, 1 or 2 all of them (the builders test it as on or off). */
   islands: 0 | 1 | 2;
   /** The sun's shadow map size (0: no shadows). */
   shadows: number;

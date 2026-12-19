@@ -447,6 +447,21 @@ export class VoyageScene {
     // frame and the reveal (when the far side of an island comes into view) would stall on it.
     await scene.whenReadyAsync();
     if (!this.scene) throw new Error("disposed");
+    // Pre-roll: draw the first frames of every shot (and either side of the beats) and hold each until every
+    // shader it asked for has compiled. What a camera brings into view can need a variant the frame at t = 0
+    // did not (an instanced rock drawn alone or in a batch, a light reaching a mesh), and Babylon hot-swaps
+    // shaders: the mesh reports ready on its old one while the new one compiles, so only the engine knows.
+    // render(t) keeps no state but Kael's coat springs, which reset when time runs backwards: ending at 0,
+    // the film starts as if nothing had been drawn.
+    const engine = scene.getEngine();
+    for (const at of [0.15, 3.05, 6.05, 7.0, 9.05, 10.0, 12.05, 13.7, 15.3, 0]) {
+      for (let i = 0; i < 400; i++) {
+        this.render(at);
+        if (engine.areAllEffectsReady() && scene.isReady()) break;
+        await new Promise(resolve => setTimeout(resolve, 16));
+        if (!this.scene) throw new Error("disposed");
+      }
+    }
     this.built = true;
     this.loadMs = performance.now() - started;
   }
@@ -602,7 +617,8 @@ export class VoyageScene {
     scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
     this.skyMaterial.albedoColor.set(1 + flash * 1.6, 1 + flash * 1.6, 1 + flash * 1.6);
     this.base.veil.scaleToRef(1 + flash * 1.5, this.veilMaterial.albedoColor);
-    this.veilTexture.uOffset = t * 0.004;
+    // Never exactly 0 (see windRibbons in islands.ts): the warm-up must compile the shader the film uses.
+    this.veilTexture.uOffset = 0.001 + t * 0.004;
     if (this.bolts.length && w.lightning) {
       const strikes = w.lightning.at;
       const perBolt = this.bolts.length / strikes.length;

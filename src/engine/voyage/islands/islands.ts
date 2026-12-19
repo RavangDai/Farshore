@@ -268,11 +268,10 @@ function paintedGlow(b: Builder, name: string, inner: string, outer: string, rad
 }
 
 async function hollow(b: Builder) {
-  // The inlet is as wide as the cave's face, so the crag stands either side of the mouth instead of over it;
-  // behind the mouth the ground is cut down to the cave's floor, so the tunnel and the forge at its end show
-  // through the arch instead of the hill it runs into.
-  // The ground is cut down to the cave's floor along the tunnel and out to the sea in front of it, so nothing
-  // stands in the mouth; the tunnel's own outer shell (portal) closes the cut from every other side.
+  // The inlet is as wide as the cave's face, so the crag stands either side of the mouth instead of over it.
+  // The ground is cut down to the cave's floor along the tunnel and out to the sea in front of it, so the
+  // tunnel and the forge at its end show through the arch and nothing stands in the mouth; the tunnel's own
+  // outer shell (portal) closes the cut from every other side.
   const mouthZ = 128 * 0.46, tunnelLen = 70, tunnelEnd = mouthZ - tunnelLen;
   const carve = (x: number, z: number) => -3 + Math.max(0, Math.abs(x) - 19) * 6 + Math.max(0, tunnelEnd - z) * 6;
   const shape: TerrainShape = { radius: 128, height: 96, seed: 23, profile: PROFILES.crag(), ragged: 0.3, inlet: { at: 0, width: 0.4, depth: 0.5 }, carve };
@@ -430,7 +429,9 @@ function windRibbons(b: Builder, count: number, R: number) {
   const mesh = b.mesh(geo, "gale-ribbons", m);
   if (mesh) mesh.alphaIndex = 9;
   b.updates.push(t => {
-    tex.uOffset = -t * 0.35;
+    // Never exactly 0: an identity texture matrix compiles a different shader (direct UVs), and the warm-up
+    // at t = 0 would build that one, leaving the real one to compile when the island first comes into view.
+    tex.uOffset = -0.5 - t * 0.35;
   });
 }
 

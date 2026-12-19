@@ -371,8 +371,10 @@ export class FarshoreShip {
       if (toward > 0) G.timber.quad(o, o + 3, o + 2, o + 1);
       else G.timber.quad(o, o + 1, o + 2, o + 3);
     };
+    // The castle's front looks forward along the main deck; the foredeck's face looks aft, back down it
+    // (single-sided: facing the bow, it was culled from the deck and the sea showed through under the foredeck).
     face(C.to, FARSHORE.deck, C.deck + 0.06, 1);
-    face(F.from, FARSHORE.deck, F.deck + 0.05, 1);
+    face(F.from, FARSHORE.deck, F.deck + 0.05, -1);
     // Two steps up to the foredeck.
     for (let k = 0; k < 2; k++) G.timber.box(0, FARSHORE.deck + (k + 0.5) * ((F.deck - FARSHORE.deck) / 3), F.from - 0.08 - (1 - k) * 0.15, 1.5, (F.deck - FARSHORE.deck) / 3, 0.16, 0, 1.2);
     // The stair to the castle (port side) on two stringers.
@@ -664,8 +666,9 @@ export class FarshoreShip {
       const mat = new PBRMaterial(`farshore-stone-${id}`, scene);
       const colour = lin(STONE_COLOURS[id]);
       mat.albedoColor = won ? colour.scale(0.6) : new Color3(0.05, 0.05, 0.06);
-      mat.emissiveColor = colour;
-      mat.emissiveIntensity = won ? 1.4 : 0;
+      // The glow is carried by the colour, at intensity 1, so setStoneLight can change it in place.
+      mat.emissiveColor = colour.scale(won ? 1.4 : 0);
+      mat.emissiveIntensity = 1;
       mat.roughness = 0.12;
       mat.metallic = 0;
       this.stoneMaterials.set(id, mat);
@@ -702,8 +705,11 @@ export class FarshoreShip {
   setStoneLight(id: TrialId, k: number) {
     const m = this.stoneMaterials.get(id);
     if (!m) return;
-    m.emissiveIntensity = 0.2 + 3.2 * k;
-    m.albedoColor = lin(STONE_COLOURS[id]).scale(0.15 + 0.5 * Math.min(1, k));
+    // In place: assigning emissiveIntensity or albedoColor goes through setters that mark the material
+    // dirty, so its shader defines were rebuilt on every frame from the ignite on.
+    const colour = lin(STONE_COLOURS[id]);
+    colour.scaleToRef(0.2 + 3.2 * k, m.emissiveColor);
+    colour.scaleToRef(0.15 + 0.5 * Math.min(1, k), m.albedoColor);
   }
 
   // ----------------------------------------------------------------- cargo --

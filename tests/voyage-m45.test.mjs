@@ -17,7 +17,8 @@ import { VOYAGE_TIERS, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier } from "../
 import { ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
 import { STORY_ORDER } from "../src/systems/ship/voyage-marks.ts";
 import { newArcade, nextPendingTrial, trials } from "../src/lib/arcade/arcade.ts";
-import { VOYAGE_DURATION, voyageCaptions } from "../src/lib/story/voyage.ts";
+import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHOTS, voyageCaptions } from "../src/lib/story/voyage.ts";
+import { writeVertices } from "../src/engine/ships/write-vertices.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = rel => readFileSync(path.join(root, rel), "utf8");
@@ -234,4 +235,60 @@ test("Continue sails to the first trial still to clear, so an island won out of 
   const app = read("src/ArcadeApp.tsx");
   assert.match(app, /const nextId = nextPendingTrial\(save\.records\)/);
   assert.match(app, /onContinue=\{\(\) => \(finale \? navigate\("ending"\) : sailTo\(selected, nextTrial!\.id\)\)\}/);
+});
+
+// ------------------------------------------------------------ frame costs --
+
+test("animated meshes write straight into their GPU buffers, nothing re-dirties a material every frame, and the foredeck's face looks aft", () => {
+  // writeVertices: an updatable buffer is written directly; a static one falls back to updateVerticesData.
+  const calls = [];
+  const data = new Float32Array([1, 2, 3]);
+  const mesh = updatable => ({
+    getVertexBuffer: kind => ({ isUpdatable: () => updatable, updateDirectly: (d, offset) => calls.push(["direct", kind, d, offset]) }),
+    updateVerticesData: (kind, d, updateExtends, makeItUnique) => calls.push(["update", kind, d, updateExtends, makeItUnique]),
+  });
+  writeVertices(mesh(true), "position", data);
+  writeVertices(mesh(false), "normal", data);
+  writeVertices({ getVertexBuffer: () => null, updateVerticesData: (kind) => calls.push(["update", kind]) }, "color", data);
+  assert.deepEqual(calls.map(c => c.slice(0, 2)), [["direct", "position"], ["update", "normal"], ["update", "color"]]);
+  assert.equal(calls[0][2], data);
+  assert.equal(calls[0][3], 0);
+  assert.deepEqual(calls[1].slice(3), [false, false]);
+  // Every per-frame vertex animation goes through it (updateVerticesData marks the materials' attributes dirty,
+  // so their defines were rebuilt every frame), and its buffers are made updatable.
+  for (const [file, made] of [["src/engine/ships/sail-cloth.ts", /data\.applyToMesh\(mesh, true\)/], ["src/engine/voyage/ocean/spray.ts", /data\.applyToMesh\(this\.mesh, true\)/], ["src/engine/ships/farshore-ship.ts", /"farshore-sheets", scene, M\.rope, this\.root, false, true\)/], ["src/engine/voyage/islands/islands.ts", /"skyray", b\.env\.scene, skin, null, false, true\)/]]) {
+    const src = read(file);
+    assert.doesNotMatch(src, /\.updateVerticesData\(/, file);
+    assert.match(src, /writeVertices\(/, file);
+    assert.match(src, made, file);
+  }
+  // The lit stone's glow changes in place: assigning emissiveIntensity or albedoColor marks the material dirty.
+  const ship = read("src/engine/ships/farshore-ship.ts");
+  const setStone = ship.slice(ship.indexOf("  setStoneLight("), ship.indexOf("\n  }\n", ship.indexOf("  setStoneLight(")));
+  assert.match(setStone, /scaleToRef\(.*, m\.emissiveColor\);/);
+  assert.match(setStone, /scaleToRef\(.*, m\.albedoColor\);/);
+  assert.doesNotMatch(setStone, /m\.(emissiveIntensity|albedoColor|emissiveColor)\s*=/);
+  // The foredeck's face looks aft (it was built facing the bow, culled from the main deck, and the sea showed through under the foredeck).
+  assert.match(ship, /face\(C\.to, FARSHORE\.deck, C\.deck \+ 0\.06, 1\);/);
+  assert.match(ship, /face\(F\.from, FARSHORE\.deck, F\.deck \+ 0\.05, -1\);/);
+  // Scrolling textures never sit at offset 0 (an identity texture matrix compiles a different shader from the one the film uses).
+  assert.match(read("src/engine/voyage/islands/islands.ts"), /tex\.uOffset = -0\.5 - t \* 0\.35;/);
+  assert.match(read("src/engine/voyage/voyage-scene.ts"), /this\.veilTexture\.uOffset = 0\.001 \+ t \* 0\.004;/);
+});
+
+test("the build pre-rolls every shot and waits for the engine's shaders, then ends at t = 0 with the coat at rest", () => {
+  const scene = read("src/engine/voyage/voyage-scene.ts");
+  const start = scene.indexOf("// Pre-roll:");
+  assert.ok(start > 0, "voyage-scene.ts has the pre-roll");
+  const body = scene.slice(start, scene.indexOf("this.built = true;", start));
+  const times = JSON.parse(body.match(/for \(const at of (\[[^\]]+\])\)/)[1]);
+  // A first frame inside every shot, and the beats (ignite, the needle, the reveal's title, the fade).
+  for (const shot of VOYAGE_SHOTS) assert.ok(times.some(t => t > shot.from && t < shot.to), `the pre-roll draws a frame inside the ${shot.name} shot`);
+  for (const t of [VOYAGE_BEATS.ignite, VOYAGE_BEATS.needle[0], VOYAGE_BEATS.reveal, VOYAGE_BEATS.fade[0]]) assert.ok(times.some(at => Math.abs(at - t) < 0.5), `a pre-roll frame near ${t} s`);
+  // It ends on 0 (running time backwards resets the coat's springs), and it waits on the engine, not only the
+  // meshes (hot-swapped shaders report ready on the old program while the new one compiles).
+  assert.equal(times.at(-1), 0);
+  assert.match(body, /engine\.areAllEffectsReady\(\) && scene\.isReady\(\)/);
+  assert.match(body, /if \(!this\.scene\) throw new Error\("disposed"\);/);
+  assert.match(read("src/engine/voyage/crew.ts"), /if \(t < this\.lastT\) this\.coat\?\.dyn\.reset\(\);/);
 });

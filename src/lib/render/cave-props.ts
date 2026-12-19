@@ -141,7 +141,7 @@ export function buildKit(t: CaveTextures) {
     wood: std({ map: t.wood, roughness: 0.85 }),
     crate: std({ map: t.crate, bumpMap: t.crate, bumpScale: 1.2 }),
     bronze: std({ color: 0xb98034, metalness: 0.35, roughness: 0.42, emissive: 0x2e1806 }),
-    meander: std({ map: t.meander, emissiveMap: t.meander, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.6 }),
+    ropeBand: std({ map: t.ropeBand, emissiveMap: t.ropeBand, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.6 }),
     mask: std({ map: t.mask, bumpMap: t.mask, bumpScale: 2, emissiveMap: t.maskGlow, emissive: 0xff5a1e, emissiveIntensity: 0.5, roughness: 0.8 }),
     vine: new THREE.MeshLambertMaterial({ map: t.vine, alphaTest: 0.45, side: THREE.DoubleSide }),
     wool: std({ color: 0xf6f0e4, roughness: 1, emissive: 0x3a352c }),
@@ -351,7 +351,7 @@ export function buildObstacle(kit: CaveKit, kind: ObstacleKind, variant: number)
       beam.scale.set(1.66, 0.42, 0.46);
       beam.position.y = 1.36;
       g.add(beam);
-      const band = mesh(geo.plane, m.meander);
+      const band = mesh(geo.plane, m.ropeBand);
       band.scale.set(1.62, 0.22, 1);
       band.position.set(0, 1.36, 0.235);
       g.add(band);
@@ -489,7 +489,7 @@ export function buildBrazier(kit: CaveKit) {
 
 /**
  * A monumental gate across the causeway: two piers rising out of the sea, a
- * lintel with the Greek key, a one-eyed guardian mask on each pier, and vines.
+ * lintel bound with brass rope, a one-eyed guardian mask on each pier, and vines.
  * Variant 1 has lost half its lintel to the sea.
  */
 export function buildGateway(kit: CaveKit, variant: number) {
@@ -521,11 +521,11 @@ export function buildGateway(kit: CaveKit, variant: number) {
   g.add(mesh(mergeGeometries(parts)!, m.ashlar));
   parts.forEach(p => p.dispose());
 
-  const band = mesh(geo.plane, m.meander);
+  const band = mesh(geo.plane, m.ropeBand);
   const bandW = broken ? span * 0.46 : span;
   band.scale.set(bandW, 0.5, 1);
   band.position.set(broken ? -span * 0.27 : 0, top + 1.15, 0.81);
-  // Repeat the key along the band rather than stretching it.
+  // Repeat the rope along the band rather than stretching it.
   const bandUV = band.geometry.clone();
   const uv = bandUV.getAttribute("uv") as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (bandW / 1.6));

@@ -17,6 +17,7 @@ import { BOW, arrowTime, axeZ, bowSway, openingOf, strikeZ, type BowState, type 
 import { LINE_M, LINE_Y, arrowPoint, axeAt, flightOf, hallCamera, sightPoint, type Vec3 } from "./hall-view.ts";
 import { HallOverlay, type HallOverlayOptions } from "./hall-overlay.ts";
 import { paintHallTextures, type HallTextures } from "./hall-textures.ts";
+import { paintCompassRose } from "./farshore-ornament.ts";
 import { VIEW_H, VIEW_W, clamp01, easeOut, type StageFrame } from "./stage.ts";
 
 export type HallWorldOptions = HallOverlayOptions & { shakeStrength: number; effectStrength: number };
@@ -297,7 +298,7 @@ export class HallWorld {
     this.scene.add(back);
   }
 
-  /** Crimson banners with a gold laurel, hanging between the columns on both walls; they stir in the draught. */
+  /** Crimson banners with a gold compass rose, hanging between the columns on both walls; they stir in the draught. */
   private banners: THREE.Mesh[] = [];
   private buildBanners() {
     const canvas = document.createElement("canvas");
@@ -320,18 +321,8 @@ export class HallWorld {
     g.strokeStyle = "#e2b562";
     g.lineWidth = 5;
     g.strokeRect(8, 8, 112, 300);
-    // Laurel wreath.
-    g.lineWidth = 3;
-    g.beginPath();
-    g.arc(64, 150, 34, Math.PI * 0.7, Math.PI * 2.3);
-    g.stroke();
-    g.fillStyle = "#e2b562";
-    for (let k = 0; k < 9; k++) {
-      const a = Math.PI * 0.75 + (k / 8) * Math.PI * 1.5;
-      g.beginPath();
-      g.ellipse(64 + Math.cos(a) * 34, 150 + Math.sin(a) * 34, 9, 4, a + Math.PI / 2, 0, Math.PI * 2);
-      g.fill();
-    }
+    // The compass rose of the Wayglass.
+    paintCompassRose(g, 64, 150, 40, "#e2b562");
     // Fringe.
     for (let x = 6; x < 128; x += 10) g.fillRect(x, 330 - Math.abs(64 - x) * 0.7, 3, 14);
     const map = new THREE.CanvasTexture(canvas);

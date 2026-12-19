@@ -1108,20 +1108,45 @@
     {
       "id": "character.odysseus",
       "kind": "character",
-      "label": "Odysseus",
+      "label": "Kael",
       "url": "/assets/characters/odysseus.glb",
-      "bytes": 820652,
-      "sha256": "bcc78186b36c361810406c10caea133f0a27264019940b743949c13f01348a03",
-      "triangles": 31777,
+      "bytes": 1271144,
+      "sha256": "0418309eb1574b56a664402f313e08ac1a9299f1da4141d930a25eefbd7f189c",
+      "triangles": 14873,
       "licence": "CC0-1.0",
       "attributionRequired": false,
+      "builtBy": "scripts/build-kael.mjs",
       "sources": [
         {
           "author": "Quaternius",
           "pack": "Modular Character Outfits - Fantasy (Standard)",
           "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
           "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
-          "file": "Male_Ranger.gltf",
+          "file": "Male_Peasant_Body.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant_Arms.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant_Legs.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant_Feet.gltf",
           "licence": "CC0-1.0"
         },
         {
@@ -1137,7 +1162,7 @@
           "pack": "Universal Base Characters (Standard)",
           "page": "https://quaternius.com/packs/universalbasecharacters.html",
           "download": "https://quaternius.itch.io/universal-base-characters",
-          "file": "Hair_SimpleParted.gltf",
+          "file": "Hair_Long.gltf",
           "licence": "CC0-1.0"
         },
         {
@@ -1150,31 +1175,56 @@
         }
       ],
       "modifications": [
-        "Ranger outfit without its hood, using the pack's third (linen and gold) colour variant",
-        "Head, eyes and brows taken from Superhero_Male_FullBody (body triangles removed)",
-        "Hair_SimpleParted and Hair_Beard added and tinted dark brown",
-        "Olive trims hue-shifted to bronze",
-        "Textures resized to 1024px (colour) / 512px (other) and stored as WebP",
+        "Peasant tunic cut at the belt and repainted (with its sleeves) as an indigo wool sea-coat; toggles and buckle brass, belt leather; trousers charcoal; boots salt-stained dark leather",
+        "Generated: knee-length coat skirt on eight added tail bones, raised collar, leather harness, the Wayglass compass, a ship-wheel buckler on the left forearm, a sheathed curved sword on an added scabbard bone, rope-wrapped forearms, and all their textures",
+        "Hair_Long gathered into a tied-back tail with one white streak; Hair_Beard and brows near-black brown",
+        "Head, eyes and brows from Superhero_Male_FullBody (body triangles removed); forearm skin under the rope removed",
+        "Reduced with meshoptimizer to 14873 triangles; textures 1024px WebP",
         "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
       ]
     },
     {
       "id": "character.odysseus-lod1",
       "kind": "character",
-      "label": "Odysseus",
+      "label": "Kael",
       "url": "/assets/characters/odysseus-lod1.glb",
-      "bytes": 467084,
-      "sha256": "5ddab553290d296011d0cacb2123aa28c8ff3fbfe9c9cdd4eb706508ef12dbe8",
-      "triangles": 15615,
+      "bytes": 609756,
+      "sha256": "f6476392ac3ebf58ee0d58ded23346bd141557d06802aafd212c7c290e6e05f4",
+      "triangles": 6814,
       "licence": "CC0-1.0",
       "attributionRequired": false,
+      "builtBy": "scripts/build-kael.mjs",
       "sources": [
         {
           "author": "Quaternius",
           "pack": "Modular Character Outfits - Fantasy (Standard)",
           "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
           "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
-          "file": "Male_Ranger.gltf",
+          "file": "Male_Peasant_Body.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant_Arms.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant_Legs.gltf",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Quaternius",
+          "pack": "Modular Character Outfits - Fantasy (Standard)",
+          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
+          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+          "file": "Male_Peasant_Feet.gltf",
           "licence": "CC0-1.0"
         },
         {
@@ -1190,7 +1240,7 @@
           "pack": "Universal Base Characters (Standard)",
           "page": "https://quaternius.com/packs/universalbasecharacters.html",
           "download": "https://quaternius.itch.io/universal-base-characters",
-          "file": "Hair_SimpleParted.gltf",
+          "file": "Hair_Long.gltf",
           "licence": "CC0-1.0"
         },
         {
@@ -1203,12 +1253,11 @@
         }
       ],
       "modifications": [
-        "Ranger outfit without its hood, using the pack's third (linen and gold) colour variant",
-        "Head, eyes and brows taken from Superhero_Male_FullBody (body triangles removed)",
-        "Hair_SimpleParted and Hair_Beard added and tinted dark brown",
-        "Olive trims hue-shifted to bronze",
-        "Textures resized to 512px (colour) / 256px (other) and stored as WebP",
-        "Simplified to about 35% of the vertices (meshoptimizer)",
+        "Peasant tunic cut at the belt and repainted (with its sleeves) as an indigo wool sea-coat; toggles and buckle brass, belt leather; trousers charcoal; boots salt-stained dark leather",
+        "Generated: knee-length coat skirt on eight added tail bones, raised collar, leather harness, the Wayglass compass, a ship-wheel buckler on the left forearm, a sheathed curved sword on an added scabbard bone, rope-wrapped forearms, and all their textures",
+        "Hair_Long gathered into a tied-back tail with one white streak; Hair_Beard and brows near-black brown",
+        "Head, eyes and brows from Superhero_Male_FullBody (body triangles removed); forearm skin under the rope removed",
+        "Reduced with meshoptimizer to 6814 triangles; textures 512px WebP",
         "Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)"
       ]
     },

@@ -36,20 +36,21 @@ File counts are for the online build (`npm run build`). The arcade Docker image 
 |---|---|---|---|
 | Painted environments (title, eight trials, Hushbloom close-up) | 10 plates: 20 WebP in `public/art/cinematic/environments` (full and card), 16 in `public/assets/farshore/environments` | OpenAI image generation (ChatGPT), M3 set of 2026-12-18. Every source PNG carries C2PA metadata naming OpenAI and gpt-image; the WebP copies are re-encoded and lose it. | **Yes** |
 | Voyage chart | 1 WebP | OpenAI image generation (ChatGPT), M3 set of 2026-12-18, C2PA in the source PNG | **Yes** |
-| Trial sprites and cut-outs (characters, enemies, objects, effects, film frames) | 51 WebP in `public/assets/farshore/{characters,enemies,objects,effects,cinematics}` | Cut by script from AI-generated atlases and reference paintings. Nine come from atlas A, assembled from the M3 sprite paintings of 2026-12-18 (OpenAI image generation (ChatGPT), with C2PA in each source PNG in `art-src/m3/sprites`). | **Yes** |
+| Trial sprites and cut-outs (characters, enemies, objects, effects, film frames) | 51 WebP in `public/assets/farshore/{characters,enemies,objects,effects,cinematics}` | Cut by script from AI-generated atlases and reference paintings. Nine come from atlas A and eleven from atlas B, each assembled from the M3 sprite paintings of 2026-12-18 (OpenAI image generation (ChatGPT), with C2PA in each source PNG in `art-src/m3/sprites`). The Gullet's hull and sail layers are repainted from the reference and the M3 ship painting. | **Yes** |
 | Gale Reaches pieces | 8 files in `public/assets/aeolus` | Cut from AI-generated sheets | **Yes** |
 | Painted sheets (trial vignettes and portraits, hero and ship, item sheet) | 4 PNG in `public/art/farshore` (+ 4 unused in `px/`) | OpenAI image generation | **Yes** |
+| Kael's HUD medallion | `public/art/farshore/portrait-kael.webp` | Cut from `art-src/m3/sheets/portrait-kael.png`, OpenAI image generation (ChatGPT), M3 set of 2026-12-18, C2PA in the source PNG | **Yes** |
 | Source paintings that are still served | 10 PNG in `public/art/cinematic/GAMEPLAY`, 2 reference PNG in `public/`, 3 unused PNG in `public/art` | OpenAI image generation | **Yes** (not shown in game) |
 | Route line, map markers, favicon, HUD and menu ornaments | SVG and React components | Drawn in code | No generative model; code written with an AI coding assistant (§2.5) |
 | Controller glyphs | 15 SVG | Kenney Input Prompts, CC0, human-made | No |
 | Terrain and architecture textures, sky | 40 texture WebP, 1 HDRI (+ WebP) | Poly Haven, CC0, human-made | No |
-| Hero outfit textures | 2 WebP | Quaternius, CC0, re-dyed | No |
 
 ### 2.2 3D models
 
 | Content | Files | Made with | AI? |
 |---|---|---|---|
 | Characters, animations, vegetation | 25 GLB (21 characters, 3 animation sets, 1 vegetation kit) in `public/assets/characters`, `animations`, `world/vegetation` | Quaternius packs, CC0, human-made | No |
+| Kael (2 of the 21 characters: `odysseus.glb` and its LOD) | Built by `scripts/build-kael.mjs` | Quaternius CC0 parts plus coat, harness, Wayglass, buckler, sword and every texture generated in code. His design follows the AI-generated M3 sheets, but no image or model from a generative model is in the file. | No generative model; designed from AI-generated references, code written with an AI coding assistant (§2.5) |
 | Props | `props.glb`, `ithaca-props.glb` | Poly Haven and Quaternius, CC0, human-made | No |
 | The real-time voyage, the ship, the islands, the sea, the Gullet's water and whirlpool, the open world's buildings | Built in code at runtime | Procedural geometry and shaders, code written with an AI coding assistant | No generative model (§2.5) |
 

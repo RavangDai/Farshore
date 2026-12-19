@@ -478,7 +478,7 @@ export class CaveWorld {
     this.heroShadow = new THREE.Mesh(geometry.floorPlane, m.blob);
     this.heroShadow.renderOrder = 1;
     this.scene.add(this.heroShadow);
-    // The cape is simulated cloth except on the lite tier, where it hangs posed.
+    // The coat tails swing on springs except on the lite tier, where they pose to their targets.
     this.hero3d = new CaveHero(this.scene, (options.quality ?? "cinematic") !== "lite");
 
     this.giant = new THREE.Mesh(
@@ -596,7 +596,17 @@ export class CaveWorld {
     this.drawOverlay(s, frame, now, options, travelled, collapse);
   }
 
-  /** Odysseus' motion state, for the development hook (`window.__motion`). */
+  /**
+   * Development only (`window.__cavePhoto`): hold the camera on a circle round
+   * the runner, `yaw` 0 behind him, pi in front, to look at the character in
+   * the cave's own light. Null gives the game its camera back.
+   */
+  setPhotoCamera(p: { yaw: number; distance: number; height: number } | null) {
+    this.photo = p;
+  }
+  private photo: { yaw: number; distance: number; height: number } | null = null;
+
+  /** Kael's motion state, for the development hook (`window.__motion`). */
   motionSnapshot() {
     const rig = this.hero3d.rig;
     if (!rig) return null;
@@ -767,8 +777,15 @@ export class CaveWorld {
       shake: options.shakeStrength,
     });
     const run = rig ? cam.y : options.still || s.jump > 0 ? 0 : Math.abs(Math.sin((s.distance / 1.9) * Math.PI)) * 0.035;
-    this.camera.position.set(heroX * 0.55 + sx + cam.x, 3.75 + lift * 0.28 + run + sy, 5.7 - v.lead);
-    this.camera.lookAt(heroX * 0.72, 0.55 + lift * 0.22, -9.5 - v.lead);
+    // Close enough that Kael reads (his coat, the Wayglass) and high enough to look over him: a hazard
+    // 8 m ahead in his lane still shows above his head, and the far tunnel sits in the upper third.
+    this.camera.position.set(heroX * 0.55 + sx + cam.x, 3.6 + lift * 0.28 + run + sy, 4.8 - v.lead);
+    this.camera.lookAt(heroX * 0.72, lift * 0.22, -9.5 - v.lead);
+    if (this.photo) {
+      const ph = this.photo;
+      this.camera.position.set(heroX + Math.sin(ph.yaw) * ph.distance, ph.height + lift, -v.lead + Math.cos(ph.yaw) * ph.distance);
+      this.camera.lookAt(heroX, 1.15 + lift, -v.lead);
+    }
     if (cam.pitch) this.camera.rotateX(cam.pitch);
     if (cam.roll) this.camera.rotateZ(cam.roll);
     // A little roll into a lane change: pure arcade, and it sells the move.

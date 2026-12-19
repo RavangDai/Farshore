@@ -1,5 +1,7 @@
-// Odysseus in the Cyclops' Cave: the rigged runner, driven by the Farshore
-// Motion Engine from the cave engine's state.
+// Kael in the cave: the rigged runner, driven by the Farshore Motion Engine
+// from the cave engine's state. His coat tails and sword swing on springs
+// (coat-dynamics.ts); a cool rim and a mostly neutral fill keep the indigo
+// coat reading against the cave's orange light.
 //
 // The world (cave-world.ts) owns placement and keeps its flat hero card as
 // the fallback: until the rig has loaded, or if it never does, the card runs
@@ -24,6 +26,10 @@ export type CaveView = {
 };
 
 const HURT = new THREE.Color(0xff3020);
+/** The rim's strength in the cave, and how much of the zone's warm tint his fill keeps. */
+const RIM = 0.5;
+const FILL = 0.34;
+const FILL_TINT = 0.3;
 /** Odysseus' height in world metres: the painted card's figure stands about this tall. */
 const HEIGHT = 2.05;
 
@@ -36,14 +42,15 @@ export class CaveHero {
   private lastX: number | null = null;
   private lastLift: number | null = null;
 
-  constructor(scene: THREE.Scene, simulateCape: boolean) {
+  constructor(scene: THREE.Scene, simulateCoat: boolean) {
     Promise.all([loadGltf(characterUrl("odysseus")), loadMotionLibrary()])
       .then(([gltf, library]) => {
         if (this.disposed) return;
         const rig = new CharacterRig(gltf, library, CAVE_RUNNER, {
           height: HEIGHT,
           tintable: true,
-          cape: { colour: 0x8f1d17, trim: 0xc9a14a, simulate: simulateCape },
+          simulateCoat,
+          rim: RIM,
         });
         // He runs away from the camera, down -z.
         rig.root.rotation.y = Math.PI;
@@ -102,7 +109,7 @@ export class CaveHero {
   tint(s: CaveState, now: number, mood: THREE.Color) {
     const rig = this.rig;
     if (!rig) return;
-    rig.setFill(mood, 0.42);
+    rig.setNeutralFill(mood, FILL, FILL_TINT);
     // The run's clock stops when it ends: the last hit's flash then fades on real time.
     if (!s.done) this.doneAt = -1;
     else if (this.doneAt < 0) this.doneAt = performance.now();

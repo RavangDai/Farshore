@@ -197,6 +197,22 @@ export function filtered(image: CanvasImageSource & { width: number; height: num
   return canvas;
 }
 
+/** A copy of an image whose pixels `recolour` rewrites (RGBA, in place), cached under `key`. */
+export function recoloured(image: CanvasImageSource & { width: number; height: number }, key: string, recolour: (data: Uint8ClampedArray) => void): Offscreen {
+  const id = `recolour:${key}`;
+  let canvas = offscreenCache.get(id);
+  if (!canvas) {
+    canvas = makeCanvas(image.width, image.height);
+    const g = canvas.getContext("2d", { willReadFrequently: true })!;
+    g.drawImage(image, 0, 0);
+    const pixels = g.getImageData(0, 0, canvas.width, canvas.height);
+    recolour(pixels.data);
+    g.putImageData(pixels, 0, 0);
+    offscreenCache.set(id, canvas);
+  }
+  return canvas;
+}
+
 /** A silhouette of an image in one colour, blurred: a glow or rim to draw behind it. */
 export function aura(image: CanvasImageSource & { width: number; height: number }, key: string, color: string, blur: number): Offscreen {
   const id = `aura:${key}:${color}:${blur}`;

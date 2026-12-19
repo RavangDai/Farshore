@@ -13,6 +13,7 @@ import type { InspectorMode } from "../ai/ai-inspector";
 import { SigilGlyph } from "../cinema/icons";
 import { GlassLayers, HUD_GLASS } from "../glass/liquid";
 import { HERO } from "../../lib/lore/names";
+import { WaveCrest } from "../cinema/icons";
 
 function Hearts({ lives, max }: { lives: number; max: number }) {
   return (
@@ -24,21 +25,14 @@ function Hearts({ lives, max }: { lives: number; max: number }) {
   );
 }
 
-function Laurel({ flip = false }: { flip?: boolean }) {
-  return (
-    <svg className="hud-laurel" viewBox="0 0 40 40" width="26" height="26" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
-      <path d="M30 36C16 32 9 22 10 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      {[0, 1, 2, 3, 4].map(i => {
-        const y = 30 - i * 5.4, x = 26 - i * 3.2 - (i > 2 ? (i - 2) * 1.4 : 0);
-        return <path key={i} d={`M${x} ${y}c-5-1-8-5-8-9 4 0 8 3 8 9z`} fill="currentColor" opacity={0.9 - i * 0.08} />;
-      })}
-    </svg>
-  );
+/** The wave crests either side of the HUD's titles. */
+function Crest({ flip = false }: { flip?: boolean }) {
+  return <WaveCrest className="hud-crest" size={26} flip={flip} />;
 }
 
 /**
  * The in-frame HUD: minimal and cinematic. Top-left, the captain and score;
- * top-centre, the trial's laurelled title and objective; top-right, the
+ * top-centre, the trial's crested title and objective; top-right, the
  * clock and pause. In an AI Lab run only, the AI Insights toggle sits beside
  * the clock and the bottom line says what the rival is doing right now; the
  * detailed reasoning lives in the AI Insights drawer, never on the playfield.
@@ -91,7 +85,7 @@ export function ArcadeHUD({
             className="hud2-portrait"
             role="img"
             aria-label={HERO.first}
-            style={{ backgroundImage: `url('${ART.hd.trials}')`, backgroundSize: "400% 300%", backgroundPosition: "0% 100%" }}
+            style={{ backgroundImage: `url('${ART.hd.kael}')`, backgroundSize: "cover", backgroundPosition: "50% 50%" }}
           />
           <div className="hud2-captain">
             <span className="hud2-label">Score</span>
@@ -112,9 +106,9 @@ export function ArcadeHUD({
 
         <div className="hud2-centre">
           <h2 className="hud2-title">
-            <Laurel />
+            <Crest />
             <span>{trial.title}</span>
-            <Laurel flip />
+            <Crest flip />
           </h2>
           {lotus && <p className="hud2-lotus-mission">{lotus.carrying ? "Lead the sailor back to the ship" : "Find a sailor in the garden"}</p>}
           <span className="hud2-objective">
@@ -222,18 +216,18 @@ function SongHUD({
       <div className="hud2-left">
         <div className="hud2-captain">
           <h2 className="hud2-song-title">
-            <Laurel />
+            <Crest />
             <span>{trialFor("sirens").location}</span>
-            <Laurel flip />
+            <Crest flip />
           </h2>
           <span className="hud2-song-score" aria-label={`Score ${state.score}`}>
             <Music size={18} aria-hidden="true" />
             <strong className="hud2-score">{state.score.toLocaleString()}</strong>
           </span>
           <span className="hud2-combo" data-hot={state.combo >= 10 || undefined} aria-label={`Combo ${state.combo}, score multiplier ${state.multiplier}`}>
-            <Laurel />
+            <Crest />
             <b>{state.combo}×</b>
-            <Laurel flip />
+            <Crest flip />
             <small>combo</small>
             {state.multiplier > 1 && <em>score ×{state.multiplier}</em>}
           </span>
@@ -278,15 +272,6 @@ function SongHUD({
   );
 }
 
-/** A Greek key, the ornament either side of the strait's title. */
-function Meander({ flip = false }: { flip?: boolean }) {
-  return (
-    <svg className="hud2-meander" viewBox="0 0 28 16" width="28" height="16" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
-      <path d="M1 15V1h12v10H6V6h4M15 15V1h12v10h-7V6h4" fill="none" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
-}
-
 /** One measure of hull integrity, as a small gold shield; a lost one is dark and cracked. */
 function HullShield({ whole }: { whole: boolean }) {
   return (
@@ -326,9 +311,9 @@ function StraitHUD({
       <div className="hud2-left">
         <div className="hud2-captain">
           <h2 className="hud2-strait-title">
-            <Meander />
+            <WaveCrest className="hud2-strait-crest" size={28} />
             <span>Gullet Strait</span>
-            <Meander flip />
+            <WaveCrest className="hud2-strait-crest" size={28} flip />
           </h2>
           <span className="hud2-strait-score" aria-label={`Score ${state.score}`}>
             {practice ? "Practice · " : ""}Score <strong>{state.score.toLocaleString()}</strong>

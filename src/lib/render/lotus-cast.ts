@@ -121,13 +121,14 @@ export class LotusCast {
       });
   }
 
-  private make(source: GLTF, profile: MotionProfile, height: number, cape: boolean): Actor {
+  private make(source: GLTF, profile: MotionProfile, height: number, hero: boolean): Actor {
     const shadows = this.quality !== "lite";
     const rig = new CharacterRig(source, this.assets!.library, profile, {
       height,
       castShadow: shadows,
       tintable: true,
-      cape: cape ? { colour: 0x8f1d17, trim: 0xc9a14a, simulate: this.quality !== "lite" } : null,
+      simulateCoat: this.quality !== "lite",
+      rim: hero ? 0.4 : 0,
     });
     this.group.add(rig.root);
     const blob = new THREE.Mesh(this.blobGeometry, this.blobMaterial);
@@ -164,9 +165,10 @@ export class LotusCast {
   }
 
   /** Light a figure the way the billboards were: the moon and nearby torches tint its self-light. */
-  private light(a: Actor, light: Light, intensity: number) {
+  private light(a: Actor, light: Light, intensity: number, keep = 1) {
     const l = light(a.x, a.z);
-    a.rig.setFill(_fill.setRGB(l.r, l.g, l.b), intensity);
+    if (keep < 1) a.rig.setNeutralFill(_fill.setRGB(l.r, l.g, l.b), intensity, keep);
+    else a.rig.setFill(_fill.setRGB(l.r, l.g, l.b), intensity);
   }
 
   /** Queue an actor's footfalls this frame, `weight` setting how loud they are against Odysseus' own. */
@@ -208,7 +210,8 @@ export class LotusCast {
     h.terminal = view.done ? (view.won ? "victory" : "death") : "none";
     hero.rig.update();
     hero.rig.root.visible = hero.blob.visible = !(view.done && view.won && f.victory > 0.5);
-    this.light(hero, light, 0.45);
+    // Kael keeps more of his own colour than the garden's light would give him.
+    this.light(hero, light, 0.4, 0.55);
     hero.rig.setTint(view.hero.hurt > 0.01 ? HURT : null, view.hero.hurt * 0.6, view.hero.blink && !view.done ? 0.35 : 1);
     this.collect(hero, 1);
 

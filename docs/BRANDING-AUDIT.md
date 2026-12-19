@@ -198,7 +198,7 @@ M1's guard test bans the old proper names (Odysseus, Athena, Poseidon and so on)
 | "Painted amphora … black dolphins" | Black-figure pottery | Trade good | "Painted jar … blue fish" (optional) |
 | The Olive Grove; olive oil, figs, thyme honey | Mediterranean, not mythological | Forgotten Shore, items | Keep, apart from the Athena lines above |
 | The Wandering Sailor (tavern) | Only a faint echo of Odysseus | Saltspire | Keep |
-| Code-drawn emblems: Trident (menu crest, favicon), LaurelWreath, LaurelBranch, Helmet, Meander | Greek iconography | Menus, results, HUD | Redrawn in M3 ([M3-ART-REQUEST.md](M3-ART-REQUEST.md) §10) |
+| Code-drawn emblems: Trident (menu crest, favicon), LaurelWreath, LaurelBranch, Helmet, Meander | Greek iconography | Menus, results, HUD | **Done 2026-12-18**: Wayglass mark and crown, wave crests, ship's wheel, rope bands ([M3-ART-REQUEST.md](M3-ART-REQUEST.md) delivery log) |
 
 These are all text and code changes: no recorded audio says any of them. On approval they move onto the registry like the other names, and the original-IP guard gains the indirect references (grey-eyed, bronze owl, drachma, agora, laurel) so they cannot return.
 

@@ -10,6 +10,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { EXTRA_IDLE_CLIPS, MOTION_ASSETS, MOTION_URL, RIG_BONES } from "../src/engine/animation/assets.ts";
 import { PROFILES, profileClips } from "../src/engine/animation/profiles.ts";
+import { COAT_BONES, SCABBARD_BONE } from "../src/engine/animation/coat-dynamics.ts";
 import { PEOPLE_ASSETS } from "../src/world/regions/ithaca/people.ts";
 import { PROLOGUE_ASSETS } from "../src/campaign/prologue/layout.ts";
 
@@ -101,6 +102,31 @@ test("every character carries every bone the rig drives", () => {
     assert.ok(json.skins?.length, `${a.id} is skinned`);
     const joints = new Set(json.skins.flatMap(s => s.joints.map(j => json.nodes[j].name)));
     for (const name of Object.values(RIG_BONES)) assert.ok(joints.has(name), `${a.id} has bone ${name}`);
+  }
+});
+
+test("Kael is the hero: his own coat and gear, the bones that swing them, inside his budget", () => {
+  const full = manifest.assets.find(a => a.id === "character.odysseus");
+  const lod = manifest.assets.find(a => a.id === "character.odysseus-lod1");
+  assert.equal(full.builtBy, "scripts/build-kael.mjs");
+  assert.equal(lod.builtBy, "scripts/build-kael.mjs");
+  // The primary model's budget, and a lighter level of detail for the garden and crowds.
+  assert.ok(full.triangles <= 15000, `Kael has ${full.triangles} triangles (budget 15,000)`);
+  assert.ok(lod.triangles <= full.triangles * 0.5, `Kael's LOD1 has ${lod.triangles} triangles`);
+  for (const a of [full, lod]) {
+    const json = gltfJson(a.url);
+    const joints = new Set(json.skins.flatMap(s => s.joints.map(j => json.nodes[j].name)));
+    for (const name of [...Object.values(COAT_BONES).flat(), SCABBARD_BONE, "sword_hilt_l", "buckler_l"]) assert.ok(joints.has(name), `${a.id} has bone ${name}`);
+    const materials = new Set(json.materials.map(m => m.name));
+    for (const name of ["MI_Kael_Cloth", "MI_Kael_Coat", "MI_Kael_Gear", "MI_Kael_Wayglass", "MI_Kael_HairStreak"]) assert.ok(materials.has(name), `${a.id} has ${name}`);
+    // No cape and no old outfit: the red cape and the Ranger's linen and bronze are gone.
+    assert.ok(!json.nodes.some(n => /cape/i.test(n.name ?? "")), `${a.id} has no cape`);
+    assert.ok(!materials.has("MI_Ranger"), `${a.id} does not wear the Ranger outfit`);
+    // Physically based throughout: textured, and nothing mirror-glossy but the Wayglass' glass.
+    for (const m of json.materials) {
+      const pbr = m.pbrMetallicRoughness ?? {};
+      if (m.name !== "MI_Kael_Wayglass") assert.ok((pbr.roughnessFactor ?? 1) >= 0.3 || pbr.metallicRoughnessTexture, `${a.id} ${m.name} is not glossy plastic`);
+    }
   }
 });
 

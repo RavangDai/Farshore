@@ -182,10 +182,10 @@ export class PrologueSet {
       lid.position.set(x + Math.cos(yaw) * 0.2, y + 0.08, z - Math.sin(yaw) * 0.2 - 0.6);
       lid.rotation.set(0.1, yaw + 0.3, 0.2);
       collide(GROUP.prop, { kind: "box", centre: base.position.clone(), size: new Vector3(1.3, 0.5, 0.85), yaw });
-      const sword = armoury.make("xiphos", "crate");
+      const sword = armoury.make("sabre", "crate");
       sword.position.set(x, y + 0.52, z);
       sword.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw, Math.PI / 2, 0.2);
-      const shield = armoury.make("aspis", "crate");
+      const shield = armoury.make("buckler", "crate");
       shield.position.set(x - Math.cos(yaw) * 0.25, y + 0.58, z + Math.sin(yaw) * 0.25);
       shield.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw, -1.2, 0);
       this.arms.push(sword, shield);

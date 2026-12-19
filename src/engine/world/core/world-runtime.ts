@@ -249,18 +249,17 @@ export class WorldRuntime {
     const setIds = sets.flatMap(n => [`texture.${n}.albedo`, `texture.${n}.normal`, `texture.${n}.arm`]);
     const packIds = this.module.models ?? [];
     const extraIds = this.extraAssets();
-    const ids = [...layers.flatMap(l => [`texture.${l}.albedo`, `texture.${l}.normal`]), "sky.panorama", "sky.hdr", "runtime.havok", "character.odysseus", "animations.farshore-motion", "texture.hero.albedo", "texture.hero.orm", ...setIds, "model.props", "model.nature", ...packIds, ...extraIds];
+    const ids = [...layers.flatMap(l => [`texture.${l}.albedo`, `texture.${l}.normal`]), "sky.panorama", "sky.hdr", "runtime.havok", "character.odysseus", "animations.farshore-motion", ...setIds, "model.props", "model.nature", ...packIds, ...extraIds];
     const plan = new DownloadPlan(ids.map(id => ({ url: asset(id).url, bytes: asset(id).bytes })), (done, total) => store.stage("download", "Downloading the island", done, total));
     store.stage("download", "Downloading the island", 0, plan.total);
     const get = (id: string) => plan.fetch(asset(id).url, signal);
-    const [texBytes, panoBytes, , havokBytes, heroBytes, motionBytes, outfitBytes, setBytes, propsBytes, natureBytes, packBytes, extraBytes] = await Promise.all([
+    const [texBytes, panoBytes, , havokBytes, heroBytes, motionBytes, setBytes, propsBytes, natureBytes, packBytes, extraBytes] = await Promise.all([
       Promise.all(layers.flatMap(l => [get(`texture.${l}.albedo`), get(`texture.${l}.normal`)])),
       get("sky.panorama"),
       get("sky.hdr"),
       get("runtime.havok"),
       get("character.odysseus"),
       get("animations.farshore-motion"),
-      Promise.all([get("texture.hero.albedo"), get("texture.hero.orm")]),
       Promise.all(setIds.map(get)),
       get("model.props"),
       get("model.nature"),
@@ -358,14 +357,7 @@ export class WorldRuntime {
     mergeByMaterial(heroContainer);
     const hero = new Hero(scene, heroContainer, motionContainer, motionBytes);
     this.hero = hero;
-    // The outfit re-dyed bronze, gold, linen and navy (scripts/build-world-assets.mjs, "hero").
-    const [outfitAlbedo, outfitOrm] = await Promise.all([
-      textureFromBytes(outfitBytes[0], "hero_outfit_albedo.webp", scene, { invertY: false }),
-      textureFromBytes(outfitBytes[1], "hero_outfit_orm.webp", scene, { srgb: false, invertY: false }),
-    ]);
-    hero.dress(outfitAlbedo, outfitOrm);
     for (const m of hero.meshes) atmosphere.addCaster(m);
-    atmosphere.addCaster(hero.cape.mesh);
 
     // Where to begin: the save (validated), else the spawn on the beach.
     const save = await savePromise;

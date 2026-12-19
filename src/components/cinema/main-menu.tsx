@@ -8,7 +8,7 @@ import { stageOf } from "../../campaign/chapters";
 import { TRIAL_COPY } from "../../lib/cinema/scenes";
 import type { TrialId } from "../../lib/arcade/arcade";
 import { Cta } from "./chrome";
-import { Constellation, Rule, Trident } from "./icons";
+import { Constellation, Rule, WayglassMark } from "./icons";
 import { GlassLayers } from "../glass/liquid";
 import { GAME } from "../../lib/lore/names";
 
@@ -32,7 +32,7 @@ type Props = {
 /** The large FARSHORE mark: a trident, the name in bronze, and its ceremonial line. */
 export function FarshoreMark({ tagline = GAME.menuLine }: { tagline?: string }) {
   return <div className="cn-mark">
-    <div className="cn-mark-crest"><i /><Trident size={46} /><i /></div>
+    <div className="cn-mark-crest"><i /><WayglassMark size={46} /><i /></div>
     <span className="cn-mark-name" aria-label={GAME.name}>{GAME.title.split("").map((c, i) => <span key={i} aria-hidden="true">{c}</span>)}</span>
     <div className="cn-mark-tag"><i /><span>{tagline}</span><i /></div>
   </div>;
@@ -89,8 +89,8 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
       {!journeys ? <nav className="cn-menu-nav" aria-label="Main menu">
         {/* FARSHORE ARCADE: the eight trials are the whole game. */}
         {started
-          ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={next ? TRIAL_COPY[next].short : "The eight stones are yours"} onClick={onContinue} className="cn-cta-menu" laurels>Continue</Cta>
-          : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub="Set sail for the Veil" onClick={onNewVoyage} className="cn-cta-menu" laurels>Begin</Cta>}
+          ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={next ? TRIAL_COPY[next].short : "The eight stones are yours"} onClick={onContinue} className="cn-cta-menu" crests>Continue</Cta>
+          : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub="Set sail for the Veil" onClick={onNewVoyage} className="cn-cta-menu" crests>Begin</Cta>}
         <div className="cn-menu-links">
           <MenuAction onClick={onMap} icon={<MapIcon size={21} strokeWidth={1.3} />}>Voyage Map</MenuAction>
           {started && <MenuAction onClick={onNewVoyage} icon={<RotateCcw size={20} strokeWidth={1.3} />}>Restart Trials</MenuAction>}
@@ -99,8 +99,8 @@ export function MainMenu({ started, next, done, still, corner, headingRef, onCon
       </nav> : <nav className="cn-menu-nav" aria-label="Main menu">
         {/* The Journey first: Continue Journey only when a journey is saved. */}
         {journey?.resumable
-          ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={journey.label} onClick={go("/journey")} className="cn-cta-menu" laurels>Continue Journey</Cta>
-          : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={journey ? journey.label : "A storm, a wreck, a scattered crew"} onClick={go(journey ? "/journey" : "/journey?new=1")} className="cn-cta-menu" laurels>The Journey</Cta>}
+          ? <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={journey.label} onClick={go("/journey")} className="cn-cta-menu" crests>Continue Journey</Cta>
+          : <Cta icon={<Play size={22} fill="currentColor" strokeWidth={0} />} sub={journey ? journey.label : "A storm, a wreck, a scattered crew"} onClick={go(journey ? "/journey" : "/journey?new=1")} className="cn-cta-menu" crests>The Journey</Cta>}
         <div className="cn-menu-links">
           {journey && <MenuAction onClick={go("/journey?new=1")} icon={<Swords size={21} strokeWidth={1.3} />}>New Journey</MenuAction>}
           <MenuAction onClick={go("/journey?view=chapters")} icon={<Layers size={21} strokeWidth={1.3} />}>Chapter Select</MenuAction>

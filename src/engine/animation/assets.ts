@@ -9,7 +9,7 @@ export const characterUrl = (id: CharacterId, detail: CharacterDetail = "full") 
 
 /**
  * The skeleton bones the rig drives directly (lean, twist, head steadying,
- * cape pins, foot plants), by the rig's own key. Every character must have them.
+ * foot plants), by the rig's own key. Every character must have them.
  */
 export const RIG_BONES = {
   pelvis: "pelvis",

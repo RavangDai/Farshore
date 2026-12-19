@@ -7,6 +7,7 @@
 
 import * as THREE from "three";
 import { roundedRect } from "./stage.ts";
+import { BRASS_ROPE, paintRope } from "./farshore-ornament.ts";
 
 /** Metres across the paved causeway, kerb to kerb. */
 export const PATH_WIDTH = 5.6;
@@ -496,47 +497,33 @@ function paintWood(rand: Random, framed: boolean) {
 // Ornament
 // ---------------------------------------------------------------------------
 
-/** A running Greek key in gold on oxblood, the band across every lintel. */
-function paintMeander() {
+/**
+ * The band across every lintel: a brass rope laid along salt-darkened indigo
+ * between two brass fillets (Farshore's own ornament; it replaced a Greek key).
+ * It tiles along the band.
+ */
+function paintRopeBand() {
   const W = 512;
   const H = 128;
   const { node, c } = surface(W, H);
-  c.fillStyle = "#5c1d12";
+  const ground = c.createLinearGradient(0, 0, 0, H);
+  ground.addColorStop(0, "#1a2433");
+  ground.addColorStop(0.5, "#243246");
+  ground.addColorStop(1, "#141c28");
+  c.fillStyle = ground;
   c.fillRect(0, 0, W, H);
-  const gold = c.createLinearGradient(0, 0, 0, H);
-  gold.addColorStop(0, "#ffe7a3");
-  gold.addColorStop(0.5, "#e2a944");
-  gold.addColorStop(1, "#a8701f");
-  c.fillStyle = gold;
+  const brass = c.createLinearGradient(0, 0, 0, H);
+  brass.addColorStop(0, "#ffe7a3");
+  brass.addColorStop(0.5, "#e2a944");
+  brass.addColorStop(1, "#a8701f");
+  c.fillStyle = brass;
   c.fillRect(0, 6, W, 8);
   c.fillRect(0, H - 14, W, 8);
-  const unit = 9.6;
-  const cell = unit * 10;
-  const top = 26;
-  c.strokeStyle = gold;
-  c.lineWidth = unit * 1.3;
-  c.lineCap = "square";
-  c.lineJoin = "miter";
-  for (let ox = -cell; ox < W + cell; ox += cell) {
-    const p = (x: number, y: number) => [ox + x * unit + unit, top + y * unit] as const;
-    c.beginPath();
-    c.moveTo(...p(-1, 8));
-    c.lineTo(...p(9, 8));
-    c.moveTo(...p(0, 8));
-    c.lineTo(...p(0, 0));
-    c.lineTo(...p(7.6, 0));
-    c.lineTo(...p(7.6, 5.6));
-    c.lineTo(...p(2.4, 5.6));
-    c.lineTo(...p(2.4, 2.6));
-    c.lineTo(...p(5, 2.6));
-    c.stroke();
-  }
-  // A thin dark keyline makes the gold read at a distance.
-  c.globalCompositeOperation = "source-atop";
-  c.strokeStyle = "rgba(60,20,8,0.35)";
+  paintRope(c, 0, 30, W, 68, BRASS_ROPE, true);
+  // A thin dark keyline makes the brass read at a distance.
+  c.strokeStyle = "rgba(10,14,22,0.45)";
   c.lineWidth = 1;
   c.strokeRect(0.5, 0.5, W - 1, H - 1);
-  c.globalCompositeOperation = "source-over";
   return toTexture(node, true, true);
 }
 
@@ -1075,7 +1062,7 @@ export function paintCaveTextures(anisotropy: number) {
     marble: paintMarble(rand),
     wood: paintWood(rand, false),
     crate: paintWood(rand, true),
-    meander: paintMeander(),
+    ropeBand: paintRopeBand(),
     mask: mask.map,
     maskGlow: mask.glow,
     vine: paintVine(rand),

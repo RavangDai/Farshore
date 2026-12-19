@@ -63,7 +63,7 @@ export function Briefing(props: Props) {
         </label></div>}
         {best && mode === "story" && <p className="cn-best"><span className={`cn-medal-dot ${best.medal}`} />{best.medal} · best {best.score.toLocaleString()}</p>}
       </div>
-      <Cta laurels onClick={props.onBegin} className="cn-cta-begin" sub={beginSub} kbd="Enter" sfx="begin" wide>{beginLabel}</Cta>
+      <Cta crests onClick={props.onBegin} className="cn-cta-begin" sub={beginSub} kbd="Enter" sfx="begin" wide>{beginLabel}</Cta>
       <nav className="cn-brief-links" aria-label="More about this trial">
         <button type="button" onClick={() => setDrawer("controls")}><Gamepad2 size={17} strokeWidth={1.4} aria-hidden="true" /><span>Controls</span></button><i aria-hidden="true" />
         <button type="button" onClick={() => setDrawer("lore")}><BookOpen size={17} strokeWidth={1.4} aria-hidden="true" /><span>Lore</span></button><i aria-hidden="true" />

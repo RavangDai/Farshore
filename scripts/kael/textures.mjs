@@ -147,12 +147,12 @@ export function wool(p, tu, tv, salt = 0.3, seed = 3) {
   const weave = 0.5 + 0.18 * (twill - 0.5) + 0.12 * (noise3(tu * 0.5, tv * 0.5, 0, seed) - 0.5);
   const mott = fbm(p[0] * 9, p[1] * 9, p[2] * 9, 4, seed + 5);
   const fine = fbm(p[0] * 60, p[1] * 60, p[2] * 60, 2, seed + 9);
-  const stain = smooth(0.58 - salt * 0.22, 0.78 - salt * 0.2, fbm(p[0] * 5 + 3, p[1] * 5, p[2] * 5, 5, seed + 21));
-  const fleck = smooth(0.8 - salt * 0.15, 0.95, fine) * salt;
+  const stain = smooth(0.62 - salt * 0.16, 0.8 - salt * 0.12, fbm(p[0] * 7 + 3, p[1] * 7, p[2] * 7, 5, seed + 21));
+  const fleck = smooth(0.82 - salt * 0.12, 0.96, fine) * salt;
   let c = mix3(INDIGO_DARK, INDIGO, smooth(0.25, 0.75, mott));
   c = mix3(c, INDIGO_WORN, 0.35 * smooth(0.55, 0.9, mott));
   c = c.map(v => v * (0.86 + 0.24 * weave));
-  c = mix3(c, SALT, 0.32 * stain + 0.35 * fleck);
+  c = mix3(c, SALT, 0.11 * stain + 0.22 * fleck);
   return { c, h: 0.5 + 0.35 * (weave - 0.5) + 0.06 * (mott - 0.5), r: clamp(0.86 + 0.08 * fine - 0.05 * stain), m: 0 };
 }
 

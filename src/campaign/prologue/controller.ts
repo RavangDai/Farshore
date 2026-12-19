@@ -64,6 +64,11 @@ const TUTORIALS: Record<TutorialId, Omit<TutorialPrompt, "at" | "id">> = {
 };
 
 const CREW_IDS: CrewId[] = ["polites", "elpenor", "eurylochus"];
+
+/** Show or take away a piece of Kael's own kit that rides a bone of its own (scaled to nothing when away). */
+function showGear(hero: { boneNode(name: string): import("@babylonjs/core/Meshes/transformNode").TransformNode | null }, bone: string, on: boolean) {
+  hero.boneNode(bone)?.scaling.setAll(on ? 1 : 0.001);
+}
 /** Where followers walk, relative to the hero (right, back). */
 const FORMATION: Record<CrewId, [number, number]> = { polites: [-1.5, -2.4], elpenor: [1.6, -2.6], eurylochus: [0.1, -3.9] };
 
@@ -97,7 +102,6 @@ export class PrologueController implements RegionController {
   readonly fight: Encounter;
   private spots = new Map<Foe, { x: number; y: number; z: number; yaw: number }>();
   private heroBlade: import("@babylonjs/core/Meshes/transformNode").TransformNode | null = null;
-  private heroShield: import("@babylonjs/core/Meshes/transformNode").TransformNode | null = null;
   private inside = new Set<string>();
   private time = 0;
   private lines: Queued[] = [];
@@ -655,18 +659,23 @@ export class PrologueController implements RegionController {
     f.actor.setVisible(false);
   }
 
+  /**
+   * Kael's own buckler (a bone of his model) is on his arm once he has taken
+   * his arms from the crate; the sabre is then a prop in his right hand, so the
+   * sheathed hilt (its own bone too) stays away for the whole Prologue: before
+   * the crate the scabbard is empty, after it the blade is drawn.
+   */
   private setArmed(on: boolean) {
     this.hero.armed = on;
     const hero = this.rt.hero!;
     if (on && !this.heroBlade) {
-      this.heroBlade = this.armoury.make("xiphos", "hero");
-      this.heroShield = this.armoury.make("aspis", "hero");
+      this.heroBlade = this.armoury.make("sabre", "hero");
       grip(this.heroBlade, n => hero.boneNode(n), "r", "blade");
-      grip(this.heroShield, n => hero.boneNode(n), "l", "shield");
-      for (const m of [...this.heroBlade.getChildMeshes(), ...this.heroShield.getChildMeshes()]) this.rt.atmosphere?.addCaster(m);
+      for (const m of this.heroBlade.getChildMeshes()) this.rt.atmosphere?.addCaster(m);
     }
     this.heroBlade?.setEnabled(on);
-    this.heroShield?.setEnabled(on);
+    showGear(hero, "buckler_l", on);
+    showGear(hero, "sword_hilt_l", false);
     this.store.set({ armed: on });
   }
 
@@ -973,7 +982,7 @@ export class PrologueController implements RegionController {
         this.emit({ type: "item.collected", item: "aspis" });
         this.setArmed(true);
         this.say("armed");
-        this.store.notice("Xiphos and aspis");
+        this.store.notice("Blade and buckler");
         this.emit({ type: "interacted", id });
       }, 700);
       return;
@@ -1205,7 +1214,12 @@ export class PrologueController implements RegionController {
     for (const a of this.crew.values()) a.dispose();
     for (const f of [...this.scouts, this.warden, this.wardenAdd]) f.dispose();
     this.heroBlade?.dispose();
-    this.heroShield?.dispose();
+    // The hero outlives the Prologue's controller in the runtime: give him his full kit back.
+    const hero = this.rt.hero;
+    if (hero && !hero.disposed) {
+      showGear(hero, "buckler_l", true);
+      showGear(hero, "sword_hilt_l", true);
+    }
     this.set.dispose();
     this.armoury.dispose();
     this.fx.dispose();

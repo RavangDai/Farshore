@@ -103,7 +103,7 @@ Every trial remembers the player's last five rounds and plays harder as they mas
 
 **Genre**: Pac-Man-style top-down maze. **File**: `src/lib/encounters/odyssey-games.ts` (`LotusState`), rendered by `src/components/play/adventure-game.tsx`.
 
-**Objective**: find a sailor, carry them back to the ship at the maze's entrance, repeat (1 for practice, 3 for a full attempt). Laurel relics are optional bonus pickups (+125 each). At baseline, moly protects for 6 seconds on Easy, 4 on Medium and 3 on Hard, a second less with each sailor home.
+**Objective**: find a sailor, carry them back to the ship at the maze's entrance, repeat (1 for practice, 3 for a full attempt). Warden seals (relics, drawn as Wayglass charms) are optional bonus pickups (+125 each). At baseline, moly protects for 6 seconds on Easy, 4 on Medium and 3 on Hard, a second less with each sailor home.
 
 **Controls**: WASD / arrows, one tile per press (170ms move cooldown).
 

@@ -5,7 +5,8 @@
 // and times into an AnimationMixer it never lets run on its own clock,
 // (3) layers procedural touches over the sampled skeleton: bank and pitch,
 // hip/shoulder counter-twist, a steadied head, a searching head sweep, arms
-// raised in triumph, a cape, and (4) reports footfalls with their world
+// raised in triumph, and swings the coat tails and sword where the model has
+// them (coat-dynamics.ts), and (4) reports footfalls with their world
 // positions for dust and footstep sounds.
 
 import * as THREE from "three";
@@ -13,7 +14,7 @@ import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MotionMachine, type MotionProfile } from "../motion-machine.ts";
 import { createMotionInput, type MotionInput, type MotionPose } from "../types.ts";
 import { additiveClip, instantiate, type MotionLibrary } from "./character-library.ts";
-import { Cape } from "./cape.ts";
+import { COAT_BONES, COAT_CHAINS, CoatDynamics, SCABBARD_BONE, coatTurn, createCoatSample } from "../coat-dynamics.ts";
 import { RIG_BONES, type RigBone } from "../assets.ts";
 
 export type RigOptions = {
@@ -22,8 +23,18 @@ export type RigOptions = {
   castShadow?: boolean;
   /** Give the instance its own materials so hurt flashes and fades do not leak to others. */
   tintable?: boolean;
-  /** A simulated cape (false on the lite tier: it hangs rigidly). */
-  cape?: { colour: number; trim?: number; simulate: boolean } | null;
+  /** Coat tails and sword swing on springs (false on the lite tier: they pose to their targets). Used only if the model has the bones. */
+  simulateCoat?: boolean;
+  /** A cool fresnel rim on the body, so the hero reads against a dark set (0 for none). */
+  rim?: number;
+};
+
+type CoatBones = {
+  dyn: CoatDynamics;
+  chains: [THREE.Bone, THREE.Bone][];
+  rest: THREE.Quaternion[][];
+  scabbard: THREE.Bone | null;
+  scabbardRest: THREE.Quaternion;
 };
 
 type BoneSet = Record<RigBone, THREE.Bone>;
@@ -55,6 +66,31 @@ const _side = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const WHITE = new THREE.Color(1, 1, 1);
+const _qa = new THREE.Quaternion();
+const _qt = new THREE.Quaternion();
+const _g = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const _turn = [0, 0, 0, 1];
+const _sample = createCoatSample();
+const _lum = new THREE.Color();
+
+/**
+ * A fresnel rim added to a material's emission: `uniforms.rimColour` (linear)
+ * times (1 - N.V)^3. One program for every rimmed material.
+ */
+function addRim(m: THREE.MeshStandardMaterial, uniforms: { rimColour: { value: THREE.Color } }) {
+  m.onBeforeCompile = shader => {
+    shader.uniforms.rimColour = uniforms.rimColour;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 rimColour;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        "#include <emissivemap_fragment>\n  float rimF = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n  totalEmissiveRadiance += rimColour * rimF * rimF * rimF * (0.35 + 0.65 * diffuseColor.rgb);",
+      );
+  };
+  m.customProgramCacheKey = () => "farshore-rim";
+  m.needsUpdate = true;
+}
 
 export class CharacterRig {
   /** Place this in the world: position, yaw (rotation.y) and visibility are the game's. */
@@ -70,12 +106,21 @@ export class CharacterRig {
   private mixer: THREE.AnimationMixer;
   private actions = new Map<string, THREE.AnimationAction>();
   private additive = new Map<string, THREE.AnimationAction>();
-  private cape: Cape | null = null;
+  private coat: CoatBones | null = null;
+  /** The head's lead into a lane change, and the landing's give (seconds since touchdown, or -1). */
+  private headLead = 0;
+  private lastLand = 0;
+  private landT = -1;
+  private lastRoot = new THREE.Vector3();
+  private rootPrimed = false;
+  private rimUniforms = { rimColour: { value: new THREE.Color(0, 0, 0) } };
+  /** Materials' own emission (the Wayglass glows), kept under the fill. */
+  private ownEmissive = new Map<THREE.Material, THREE.Color>();
   private scale: number;
   /**
    * The body's true world velocity, when the game knows it better than the
    * root's movement does (the cave moves the world, not the runner). Leave
-   * `velocityGiven` false to have the cape read the root's own movement.
+   * `velocityGiven` false to have the coat read the root's own movement.
    */
   readonly velocity = new THREE.Vector3();
   velocityGiven = false;
@@ -120,8 +165,11 @@ export class CharacterRig {
       // The fill lights the texture itself, through the material's own colour
       // (dark hair is a light texture tinted dark), so a face stays a face.
       this.base.set(m, m.color.clone());
+      // A material that glows on its own (the Wayglass) keeps that glow under the fill; its glow map stays its own.
+      if (m.emissive.r + m.emissive.g + m.emissive.b > 0.001) this.ownEmissive.set(m, m.emissive.clone());
       if (m.map && !m.emissiveMap) m.emissiveMap = m.map;
       hashFade(m);
+      if (options.rim) addRim(m, this.rimUniforms);
     }
     this.touched = [bones.pelvis, bones.spine1, bones.spine2, bones.spine3, bones.neck, bones.head, bones.armL, bones.armR, bones.foreL, bones.foreR];
     this.sampled = new Float32Array(this.touched.length * 4 + 3);
@@ -163,7 +211,19 @@ export class CharacterRig {
     this.input.dt = 0;
     this.applyPose(this.machine.update(this.input));
     model.updateMatrixWorld(true);
-    if (options.cape) this.cape = new Cape(this, options.cape);
+    const chainBones = COAT_CHAINS.map(id => COAT_BONES[id].map(name => model.getObjectByName(name) as THREE.Bone | undefined));
+    if (chainBones.every(c => c[0] && c[1])) {
+      const chains = chainBones as [THREE.Bone, THREE.Bone][];
+      const scabbard = (model.getObjectByName(SCABBARD_BONE) as THREE.Bone | undefined) ?? null;
+      this.coat = {
+        dyn: new CoatDynamics(options.simulateCoat ?? true),
+        chains,
+        rest: chains.map(c => c.map(b => b.quaternion.clone())),
+        scabbard,
+        scabbardRest: scabbard ? scabbard.quaternion.clone() : new THREE.Quaternion(),
+      };
+    }
+    if (options.rim) this.setRim(new THREE.Color(0x9fb8ff), options.rim);
   }
 
   get pose(): MotionPose {
@@ -188,7 +248,7 @@ export class CharacterRig {
     this.root.updateMatrixWorld(true);
     this.procedural(pose);
     this.model.updateMatrixWorld(true);
-    this.cape?.update(this.input.frozen ? 0 : this.input.dt, this.input.speed, this.velocityGiven ? this.velocity : null);
+    this.swingCoat(pose);
     this.bones.ballL.getWorldPosition(this.feet.left);
     this.bones.ballR.getWorldPosition(this.feet.right);
     this.footfalls = pose.footfalls;
@@ -250,6 +310,55 @@ export class CharacterRig {
     bone.updateMatrixWorld(true);
   }
 
+  /** The coat tails and sword: gravity, wind, lurch and footfalls into the added bones. */
+  private swingCoat(pose: MotionPose) {
+    const coat = this.coat;
+    const root = this.root;
+    root.getWorldPosition(_a);
+    const dt = this.input.frozen ? 0 : this.input.dt;
+    if (!coat) {
+      this.lastRoot.copy(_a);
+      return;
+    }
+    // His velocity in his own frame (x his left, y up, z ahead).
+    if (this.velocityGiven) _v.copy(this.velocity);
+    else if (this.rootPrimed && dt > 0) _v.subVectors(_a, this.lastRoot).divideScalar(dt);
+    else _v.set(0, 0, 0);
+    this.lastRoot.copy(_a);
+    this.rootPrimed = true;
+    root.getWorldQuaternion(_qr);
+    _v.applyQuaternion(_qa.copy(_qr).invert());
+    // Gravity in the coat's rest frame: the pelvis' world turn times the bones' rest turn.
+    const first = coat.chains[0][0];
+    first.parent!.getWorldQuaternion(_qp);
+    _qt.copy(_qp).multiply(coat.rest[0][0]).invert();
+    _g.set(0, -1, 0).applyQuaternion(_qt);
+    const s = _sample;
+    s.dt = dt;
+    s.forward = Math.max(this.input.speed, _v.z);
+    s.lateral = _v.x;
+    s.vertical = _v.y;
+    s.slide = this.input.slide;
+    s.gx = _g.x;
+    s.gy = _g.y;
+    s.gz = _g.z;
+    s.footfall = pose.footfalls ? pose.footfallIntensity : 0;
+    coat.dyn.update(s);
+    const o = coat.dyn.out;
+    coat.chains.forEach(([b1, b2], k) => {
+      coatTurn(o.pitch1[k], o.roll1[k], _turn);
+      b1.quaternion.copy(coat.rest[k][0]).multiply(_q.fromArray(_turn));
+      coatTurn(o.pitch2[k], o.roll2[k], _turn);
+      b2.quaternion.copy(coat.rest[k][1]).multiply(_q.fromArray(_turn));
+      b1.updateMatrixWorld(true);
+    });
+    if (coat.scabbard) {
+      coatTurn(o.scabbardPitch, o.scabbardRoll, _turn);
+      coat.scabbard.quaternion.copy(coat.scabbardRest).multiply(_q.fromArray(_turn));
+      coat.scabbard.updateMatrixWorld(true);
+    }
+  }
+
   private procedural(pose: MotionPose) {
     const b = this.bones;
     // Bank into a lane change: a roll of the whole body about the feet.
@@ -264,10 +373,25 @@ export class CharacterRig {
       this.turn(b.spine2, _side, pose.pitch * 0.3);
       this.turn(b.spine3, _side, pose.pitch * 0.2);
     }
+    // Touchdown: the knees take it and the chest folds a little, then springs back (on top of the landing clip).
+    const dt = this.input.frozen ? 0 : this.input.dt;
+    if (this.input.landStamp > this.lastLand) {
+      this.lastLand = this.input.landStamp;
+      this.landT = 0;
+    }
+    let give = 0;
+    if (this.landT >= 0) {
+      this.landT += dt;
+      give = this.landT < 0.07 ? this.landT / 0.07 : Math.exp(-(this.landT - 0.07) / 0.11);
+      if (this.landT > 0.7) this.landT = -1;
+      this.turn(b.spine1, _side, give * 0.09);
+      this.turn(b.spine2, _side, give * 0.05);
+    }
     // A heavy hit buckles the body down.
-    if (pose.drop > 1e-3 && b.pelvis.parent) {
+    const drop = pose.drop + give * 0.035;
+    if (drop > 1e-3 && b.pelvis.parent) {
       b.pelvis.getWorldPosition(_a);
-      _a.y -= pose.drop * this.scale;
+      _a.y -= drop * this.scale;
       b.pelvis.parent.worldToLocal(_a);
       b.pelvis.position.copy(_a);
       b.pelvis.updateMatrixWorld(true);
@@ -291,14 +415,17 @@ export class CharacterRig {
       b.head.getWorldPosition(_b).sub(_a).normalize();
       this.swing(b.head, _b, UP, pose.steady * 0.45);
     }
-    // A searching sweep, shared between neck and head.
-    if (Math.abs(pose.headYaw) > 1e-3) {
-      this.turn(b.neck, UP, pose.headYaw * 0.4);
-      this.turn(b.head, UP, pose.headYaw * 0.6);
+    // A searching sweep, shared between neck and head; and the head leads a lane change, looking where he goes.
+    const lead = Math.max(-0.26, Math.min(0.26, this.input.lateral * 0.022));
+    this.headLead += (lead - this.headLead) * (1 - Math.exp(-dt / 0.06));
+    const yaw = pose.headYaw + this.headLead;
+    if (Math.abs(yaw) > 1e-3) {
+      this.turn(b.neck, UP, yaw * 0.4);
+      this.turn(b.head, UP, yaw * 0.6);
     }
   }
 
-  /** Tint a prop's material with the body (the cape fades with him while he is invulnerable). `base` is its fill colour. */
+  /** Tint a prop's material with the body (it fades with him while he is invulnerable). `base` is its fill colour. */
   adopt(material: THREE.MeshStandardMaterial, base = 0xffffff) {
     if (this.tintable.includes(material)) return;
     this.tintable.push(material);
@@ -317,16 +444,38 @@ export class CharacterRig {
     this.applyEmissive();
   }
 
+  /**
+   * Like `setFill`, but most of the scene's tint drained out first: a warm cave
+   * still warms him, without turning an indigo coat brown. `keep` is how much
+   * of the tint's colour survives (0: neutral grey of the same brightness).
+   */
+  setNeutralFill(colour: THREE.Color, intensity: number, keep = 0.35) {
+    const l = colour.r * 0.3 + colour.g * 0.59 + colour.b * 0.11;
+    _lum.setRGB(l, l, l).lerp(colour, keep);
+    this.setFill(_lum, intensity);
+  }
+
+  /** The fresnel rim's colour and strength (needs `rim` at construction). */
+  setRim(colour: THREE.Color, strength: number) {
+    this.rimUniforms.rimColour.value.copy(colour).multiplyScalar(strength);
+  }
+
   /** A retry: forget stamps and let the cloth settle afresh. */
   reset() {
     this.machine.reset();
-    this.cape?.reset();
+    this.coat?.dyn.reset();
+    this.rootPrimed = false;
+    this.headLead = 0;
+    this.lastLand = 0;
+    this.landT = -1;
   }
 
   private applyEmissive() {
     for (const m of this.tintable) {
       const base = this.base.get(m);
       m.emissive.copy(base ?? WHITE).multiply(this.fillColour).multiplyScalar(this.fillIntensity);
+      const own = this.ownEmissive.get(m);
+      if (own) m.emissive.add(own);
       if (this.flash && this.flashStrength > 0.001) m.emissive.lerp(this.flash, Math.min(1, this.flashStrength));
       m.emissiveIntensity = 1;
     }
@@ -345,7 +494,6 @@ export class CharacterRig {
     this.disposed = true;
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.model);
-    this.cape?.dispose();
     for (const m of this.owned) m.dispose();
     this.root.removeFromParent();
   }

@@ -1,5 +1,5 @@
 // Props carried by the rigged characters (three.js): a Warden's lotus staff.
-// (Odysseus wears a simulated cape instead, cape.ts.) A prop is placed
+// (Kael's coat, harness and sword are part of his model.) A prop is placed
 // in world space against the settled idle pose, then parented to its bone so it
 // follows every motion. `dispose()` releases what the prop created.
 

@@ -24,6 +24,7 @@
 import type { Point } from "../encounters/odyssey-games";
 import { SPRITE_POINTS, kaelPoseScale } from "../assets/manifest";
 import { glowSprite, hash, lerp } from "./scene-kit";
+import { paintWayglassCharm } from "./farshore-ornament";
 
 export type IsoActor = {
   /** Glided grid position (fractional while walking). */
@@ -879,19 +880,8 @@ export class LotusIsoRenderer {
     c.globalCompositeOperation = "lighter";
     c.drawImage(glowSprite("#ffd98a"), q.x - v.tw * 0.3, q.y - v.tw * 0.3, v.tw * 0.6, v.tw * 0.6);
     c.globalCompositeOperation = "source-over";
-    const rr = v.tw * 0.14;
-    c.strokeStyle = "#f2c56c";
-    c.fillStyle = "#f2c56c";
-    c.lineWidth = 2;
-    c.beginPath();
-    c.arc(q.x, q.y, rr, Math.PI * 0.75, Math.PI * 2.25);
-    c.stroke();
-    for (let k = 0; k < 7; k++) {
-      const a = Math.PI * 0.8 + (k / 6) * Math.PI * 1.4;
-      c.beginPath();
-      c.ellipse(q.x + Math.cos(a) * rr, q.y + Math.sin(a) * rr, rr * 0.3, rr * 0.13, a + Math.PI / 2, 0, Math.PI * 2);
-      c.fill();
-    }
+    // A shard of the Wayglass in its brass setting.
+    paintWayglassCharm(c, q.x, q.y, v.tw * 0.15);
   }
 
   private drawSailor(c: CanvasRenderingContext2D, s: Point, t: number, still: boolean, v: IsoView, sprites: IsoSprites) {

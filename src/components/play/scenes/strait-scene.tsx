@@ -15,6 +15,7 @@ import {
   boltPath,
   cachedLayer,
   clamp01,
+  filtered,
   glowDot,
   hash,
   lerp,
@@ -24,6 +25,7 @@ import {
   type SceneFrame,
   type SceneQuality,
 } from "../../../lib/render/scene-kit";
+import { paintCompassRose } from "../../../lib/render/farshore-ornament";
 import {
   EYE,
   HORIZON,
@@ -53,7 +55,7 @@ import { DEBRIS_KINDS, NECK_STYLES, crestStrip, cragLayer, debrisSprite, neckSki
  * funnel lying on the same water as the ship. On top, this canvas: the storm
  * sky, Scylla's crag and her six heads on illustrated necks, the wreckage and
  * foam flecks the current drags into the vortex, the ship riding the swell,
- * its oars, sail and pennant, Odysseus' shield, the strikes, and the near
+ * its oars, sail and pennant, Kael at the rail and his ward, the strikes, and the near
  * waves breaking past the camera.
  *
  * Nothing here decides anything. The engine (`scylla-boss.ts`) moves the ship
@@ -75,12 +77,19 @@ const HEADS: Head[] = [
 /** Back to front. */
 const HEAD_ORDER = [1, 0, 2, 5, 3, 4];
 
-/** Oar ports along the hull, the masthead, Odysseus' hand and where the shield rests while he rows (reference coordinates). */
+/** Oar ports along the hull, the masthead, Kael's buckler arm and where the ward rests while he rows (reference coordinates). */
 const PORTS: V[] = [{ x: 353, y: 706 }, { x: 424, y: 691 }, { x: 472, y: 680 }, { x: 524, y: 669 }, { x: 568, y: 658 }];
 const MASTHEAD: V = { x: 331, y: 266 };
-const HAND: V = { x: 553, y: 557 };
+const HAND: V = { x: 540, y: 528 };
 const LOWERED: V = { x: 590, y: 606 };
-const FEET: V[] = [{ x: 445, y: 648 }, { x: 552, y: 629 }];
+/**
+ * Kael on the deck, where the reference's hero stood (scripts/scylla_cutouts.py paints that hero
+ * out of the hull): his M3 sprite, feet between the far rail and the near one, facing the heads.
+ */
+const KAEL = { x: 500, y: 652, height: 186, ax: 0.45 };
+const FEET: V[] = [{ x: 476, y: 650 }, { x: 526, y: 648 }];
+/** The panel on the bow where the reference painted an eye: Kael's ship carries the Wayglass rose there. */
+const BOW_ROSE = { x: 205, y: 739, r: 64, tilt: -0.1, squash: 0.46 };
 const OAR_LENGTH = 168;
 
 type Pop = { text: string; sub: string; at: V; born: number; color: string; big: boolean };
@@ -1322,7 +1331,23 @@ function drawShip(f: SceneFrame, fx: StraitFx, s: StraitState, T: number, move: 
     c.stroke();
   }
   if (hull) c.drawImage(hull, 22, 264, 661, 580);
-  // Odysseus' feet press shadows into the deck; his body throws a soft one down and to the right.
+  // The Wayglass rose on the bow: a brass roundel on dark oak, seen along the hull.
+  c.save();
+  c.translate(BOW_ROSE.x, BOW_ROSE.y);
+  c.rotate(BOW_ROSE.tilt);
+  c.scale(1, BOW_ROSE.squash);
+  c.fillStyle = "#2c160c";
+  c.beginPath();
+  c.arc(0, 0, BOW_ROSE.r + 8, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "#c9913e";
+  c.lineWidth = 7;
+  c.beginPath();
+  c.arc(0, 0, BOW_ROSE.r + 3, 0, Math.PI * 2);
+  c.stroke();
+  paintCompassRose(c, 0, 0, BOW_ROSE.r - 6, "#e8bf62", true);
+  c.restore();
+  // Kael's feet press shadows into the deck; his body throws a soft one down and to the right.
   c.save();
   c.globalCompositeOperation = "multiply";
   const cast = c.createRadialGradient(512, 650, 4, 512, 650, 70);
@@ -1383,6 +1408,13 @@ function drawShip(f: SceneFrame, fx: StraitFx, s: StraitState, T: number, move: 
       const wave = move * (Math.sin(T * 8 * speed + u * 7) * 5 + Math.sin(T * 13 + u * 11) * 1.5) * u;
       c.drawImage(pennant, i * (pennant.width / strips), 0, pennant.width / strips + 0.6, pennant.height, 186 + i * pw, 294 + wave, pw + 0.8, 58 * (1 - 0.12 * u * Math.abs(Math.sin(T * 5 + u * 3)) * move));
     }
+  }
+  // Kael at the rail, in the storm's light.
+  const kael = sprite("odysseus-stand");
+  if (kael) {
+    const lit = filtered(kael, "kael-strait", "brightness(0.8) saturate(0.88) contrast(1.05)");
+    const kw = (kael.width / kael.height) * KAEL.height;
+    c.drawImage(lit, KAEL.x - KAEL.ax * kw, KAEL.y - KAEL.height, kw, KAEL.height);
   }
   // A struck hull flashes.
   if (fx.hullFlash > 0) {
@@ -1555,7 +1587,10 @@ function drawOars(f: SceneFrame, fx: StraitFx, oars: ReturnType<typeof oarGeomet
   }
 }
 
-/** Odysseus' round shield in three-quarter view: raised into a lane, or lowered while he rows. */
+/**
+ * Kael's ward: his ship's-wheel buckler thrown up into a lane as a brass wheel of light, tethered
+ * to his arm. It fades in as he raises it; while he rows he carries only the buckler on his arm.
+ */
 function drawShield(f: SceneFrame, fx: StraitFx, lanes: V[], hand: V, lowered: V, scale: number) {
   const { c } = f;
   const k = fx.raise;
@@ -1578,6 +1613,7 @@ function drawShield(f: SceneFrame, fx: StraitFx, lanes: V[], hand: V, lowered: V
     c.restore();
   }
   c.save();
+  c.globalAlpha *= clamp01((k - 0.1) / 0.45);
   c.translate(x, y);
   c.rotate(rot);
   c.scale(size, size);
@@ -1586,6 +1622,30 @@ function drawShield(f: SceneFrame, fx: StraitFx, lanes: V[], hand: V, lowered: V
     glowDot(c, 10, 0, 140, "#ffcf6a", 0.15 + 0.5 * fx.shieldFlash);
     c.globalCompositeOperation = "source-over";
   }
+  // The wheel is seen edge-on, as the round shield was: a circle squashed to 46 x 88.
+  const wheel = (fn: () => void) => {
+    c.save();
+    c.scale(46 / 88, 1);
+    fn();
+    c.restore();
+  };
+  // Its eight turned handles, past the rim.
+  wheel(() => {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2, ca = Math.cos(a), sa = Math.sin(a);
+      c.strokeStyle = "#6e4018";
+      c.lineWidth = 11;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(ca * 84, sa * 84);
+      c.lineTo(ca * 108, sa * 108);
+      c.stroke();
+      c.fillStyle = "#c98a3c";
+      c.beginPath();
+      c.arc(ca * 110, sa * 110, 8, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
   c.fillStyle = "#5a3a12";
   c.beginPath();
   c.ellipse(-8, 0, 48, 90, 0, 0, Math.PI * 2);
@@ -1606,31 +1666,32 @@ function drawShield(f: SceneFrame, fx: StraitFx, lanes: V[], hand: V, lowered: V
   c.beginPath();
   c.ellipse(0, 0, 37, 72, 0, 0, Math.PI * 2);
   c.fill();
-  c.strokeStyle = "rgba(255,214,120,0.85)";
-  c.lineWidth = 3;
-  c.setLineDash([5, 4]);
-  c.beginPath();
-  c.ellipse(0, 0, 31, 61, 0, 0, Math.PI * 2);
-  c.stroke();
-  c.setLineDash([]);
-  c.strokeStyle = "#f6cf6a";
-  c.lineWidth = 4.5;
-  c.lineCap = "round";
-  c.beginPath();
-  c.moveTo(0, 34);
-  c.lineTo(0, -30);
-  c.moveTo(-12, -24);
-  c.quadraticCurveTo(-12, -6, 0, -4);
-  c.quadraticCurveTo(12, -6, 12, -24);
-  c.stroke();
-  c.fillStyle = "#f6cf6a";
-  for (const px of [-12, 0, 12]) {
+  // The spokes, from the boss to the rim, and the brass boss.
+  wheel(() => {
+    c.strokeStyle = "#3e220c";
+    c.lineWidth = 9;
+    c.lineCap = "round";
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * 18, Math.sin(a) * 18);
+      c.lineTo(Math.cos(a) * 70, Math.sin(a) * 70);
+      c.stroke();
+    }
+    c.strokeStyle = "rgba(255,214,120,0.85)";
+    c.lineWidth = 3;
     c.beginPath();
-    c.moveTo(px - 4, px === 0 ? -30 : -24);
-    c.lineTo(px, px === 0 ? -40 : -34);
-    c.lineTo(px + 4, px === 0 ? -30 : -24);
+    c.arc(0, 0, 50, 0, Math.PI * 2);
+    c.stroke();
+    const boss = c.createRadialGradient(-6, -6, 2, 0, 0, 22);
+    boss.addColorStop(0, "#fff0b8");
+    boss.addColorStop(0.5, "#e2a944");
+    boss.addColorStop(1, "#8a5a18");
+    c.fillStyle = boss;
+    c.beginPath();
+    c.arc(0, 0, 20, 0, Math.PI * 2);
     c.fill();
-  }
+  });
   c.strokeStyle = `rgba(255,248,220,${0.35 + 0.65 * fx.shieldFlash})`;
   c.lineWidth = 3;
   c.beginPath();

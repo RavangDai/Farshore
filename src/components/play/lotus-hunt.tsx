@@ -15,7 +15,7 @@ import { useFarshoreItems, useFarshoreSprites } from "../../lib/render/farshore-
 import { LOTUS_UNIT, drawLotusGarden } from "./adventure-game";
 import { huntDraft, type AttemptDraft } from "../../lib/telemetry/telemetry";
 import { GameStage } from "./game-stage";
-import { LaurelWreath } from "../cinema/icons";
+import { WayglassCrown } from "../cinema/icons";
 import { Lives } from "./lotus-race";
 import { TutorialFilm, type Tutor } from "./tutorial-film";
 import { useExhibitionFilm } from "./exhibition-film";
@@ -518,7 +518,7 @@ export function LotusHuntRound({ difficulty, plan, layout: initialLayout, onLeav
           <button className="a-btn fs-rich" data-lg="crystal" data-tint="smoked" onClick={onLeave}><GlassLayers preset="crystal" tune={MENU_GLASS} /><LogOut size={17} /><span><b>Leave the hunt</b><small>Back to the briefing</small></span></button>
         </>}
         {phase === "done" && result && words && <div className="fs-race-result fs-hunt-result" data-winner={result.winner}>
-          {result.winner === "hunters" && <div className="cn-beat-ai" aria-hidden="true"><LaurelWreath size={112} /></div>}
+          {result.winner === "hunters" && <div className="cn-beat-ai" aria-hidden="true"><WayglassCrown size={112} /></div>}
           <span className="a-eyebrow">THE WARDEN HUNT · {layout.name.toUpperCase()} · {difficultyNames[difficulty].toUpperCase()}</span>
           <h2>{words.headline}</h2>
           {result.winner === "hunters" && <p className="cn-beat-ai-line">You ran {RIVAL.first} down before his crew was home.</p>}

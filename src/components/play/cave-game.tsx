@@ -120,11 +120,17 @@ export function CaveGame({
       handle = requestAnimationFrame(frame);
     };
     handle = requestAnimationFrame(frame);
-    // Development only: the browser checks read the runner's motion state here.
-    const hook = window as unknown as { __motion?: () => unknown };
-    if (process.env.NODE_ENV !== "production") hook.__motion = () => world?.motionSnapshot() ?? null;
+    // Development only: the browser checks read the runner's motion state here, and can swing the camera round him.
+    const hook = window as unknown as { __motion?: () => unknown; __cavePhoto?: (p: { yaw: number; distance: number; height: number } | null) => void };
+    if (process.env.NODE_ENV !== "production") {
+      hook.__motion = () => world?.motionSnapshot() ?? null;
+      hook.__cavePhoto = p => world?.setPhotoCamera(p);
+    }
     return () => {
-      if (process.env.NODE_ENV !== "production") delete hook.__motion;
+      if (process.env.NODE_ENV !== "production") {
+        delete hook.__motion;
+        delete hook.__cavePhoto;
+      }
       disposed = true;
       cancelAnimationFrame(handle);
       world?.dispose();

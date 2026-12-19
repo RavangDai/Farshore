@@ -7,8 +7,11 @@ Measured on 2026-12-18 against what the game actually loads. A headless browser 
 **Status (2026-12-18):** Delivered and in the game (see [Delivery log](#delivery-log)):
 - Priority 1, sections 2 and 3: the ten environment plates and the chart.
 - Section 4's atlas A: nine trial sprites.
+- Section 4's atlas B: eleven trial sprites, with Kael's back-run sheet and his portrait (`portrait-kael.png`, the HUD medallion).
+- Section 9's Kael: a new rigged model built from those references (no red cape).
+- Section 10's code-drawn emblems and the favicon.
 
-Still open: section 4's atlas B (11 sprites), sections 5–8, and 12.
+Still open: sections 5–7, the rest of section 8, the Thornwarden in section 9, section 10's open-world objects and architecture, and section 12.
 
 Names are working names (see [BRANDING-AUDIT.md](BRANDING-AUDIT.md)). **No artwork may contain the game's title, any character's name or any other text**, so the art stays usable if a name changes.
 
@@ -276,7 +279,7 @@ The 3D scenes (the Deepshepherd's Hollow runner, the Hushbloom garden, the open 
 
 | Model | File(s) (internal names, unchanged) | Used in | What it needs | Options |
 |---|---|---|---|---|
-| Kael | `public/assets/characters/odysseus.glb`, `odysseus-lod1.glb`; open-world outfit textures `public/assets/world/characters/hero_outfit_*.webp` | The Hollow runner (seen from behind), the 3D Hushbloom garden, the open world, the Prologue | His look in section 1: indigo coat, rope forearms, Wayglass harness, buckler. Today: a CC0 Quaternius outfit with a **red cape drawn in code**. | (a) **Code, no new asset**: recolour the code-drawn cape into the coat's indigo skirts, re-dye the outfit texture, and add a code-built buckler and Wayglass. Matches the 2D art closely and keeps the rig and animations. (b) A new rigged model on the same skeleton (Quaternius Universal Animation Library bone names; glTF 2.0 binary; ≤ 15,000 triangles; one or two materials; 1024 px textures; A-pose), from an artist or a licensed pack. |
+| Kael (**done 2026-12-18**, option (b) built in code; see the [Delivery log](#delivery-log)) | `public/assets/characters/odysseus.glb`, `odysseus-lod1.glb` (the open-world outfit textures `hero_outfit_*.webp` are deleted) | The Hollow runner (seen from behind), the 3D Hushbloom garden, the open world, the Prologue | His look in section 1: indigo coat, rope forearms, Wayglass harness, buckler. Today: a CC0 Quaternius outfit with a **red cape drawn in code**. | (a) **Code, no new asset**: recolour the code-drawn cape into the coat's indigo skirts, re-dye the outfit texture, and add a code-built buckler and Wayglass. Matches the 2D art closely and keeps the rig and animations. (b) A new rigged model on the same skeleton (Quaternius Universal Animation Library bone names; glTF 2.0 binary; ≤ 15,000 triangles; one or two materials; 1024 px textures; A-pose), from an artist or a licensed pack. |
 | Thornwarden | `warden.glb`, `warden-lod1.glb`, `warden-captain.glb` | The 3D Hushbloom garden, the Prologue boss | Stone-and-root sentinel with a lantern-cage head. Today: a CC0 Quaternius figure with a code-drawn lotus staff. | (a) **Code**: replace the staff with a root staff and add a lantern-cage head and root wraps as code-built geometry on the existing rig. (b) A new rigged model, as above. |
 | Crew and Saltspire townsfolk | `polites.glb`, `elpenor.glb`, `eurylochus.glb`, `sailor*.glb`, `nestor.glb`, `thalia.glb`, `doros.glb`, `leon.glb`, `andros.glb`, `kallista.glb`, `citizen-*.glb`, `guard-lod1.glb` | Open world, Prologue | Nothing for M3. Their file names are internal and never shown. Their outfits are generic. | Keep |
 
@@ -288,8 +291,8 @@ The ship, the islands, the sea and the sky in the voyages and the open world are
 
 I make these myself as part of M3, so they need no generated art:
 
-- The main menu's crest above the wordmark and the browser tab icon (`public/favicon.svg`). Both are a trident today and will become Kael's mark.
-- The Greek emblems drawn as code in `src/components/cinema/icons.tsx` and `src/components/play/arcade-hud.tsx`. Each will be replaced with a Veilkeeper or seafaring motif:
+- **Done 2026-12-18:** the main menu's crest above the wordmark and the browser tab icon (`public/favicon.svg`), now the Wayglass in its ring.
+- **Done 2026-12-18:** the Greek emblems drawn as code in `src/components/cinema/icons.tsx` and `src/components/play/arcade-hud.tsx`, each replaced with a seafaring motif (see the [Delivery log](#delivery-log)):
   - `Trident`: the main-menu crest and the header;
   - `LaurelWreath`: the victory crown on results and on the Rescue Race and Lotus Hunt results;
   - `LaurelBranch`: the voyage map and the menu pages;
@@ -444,3 +447,70 @@ Type-check clean; `npm test` 536/536.
 - the HUD portraits;
 - the 3D runner in the Hollow (§9);
 - the 2026-11 sailor on the Hushbloom's no-WebGL board.
+
+### 2026-12-18: atlas B trial sprites (S-B1 to S-B11), Kael's sheets and his 3D model, 11 of 89 (31 of 89 in all)
+
+**Received** `Farshore-M3-Atlas-B-Character.zip`: the eleven atlas B PNGs into `art-src/m3/sprites/`, and `sheet-kael-back-run.png` and `portrait-kael.png` into `art-src/m3/sheets/`. Only the PNGs were taken from the archive, byte-copied, so each keeps its C2PA manifest (`caBX` chunk). `tests/asset-manifest.test.mjs` checks every one.
+
+**Build.** `node scripts/build-sprite-atlas.mjs` now makes atlas B (`public/art/cinematic/GAMEPLAY/art 2.png`, replacing the 2026-11 sheet) and its eleven WebPs as it does atlas A, and cuts the HUD medallion `public/art/farshore/portrait-kael.webp` from the portrait. `scripts/build-gameplay-assets.py` no longer cuts atlas B; it gained `--only <ids>` to rebuild single sprites. `shield` keeps its 2026-11 cut and is still never shown.
+
+**Re-measured and re-anchored** (`SPRITE_POINTS`, tested to lie on their sprites):
+- **The Wayharp's strings.** The Choir Narrows' four lanes now run down the harp's four painted strings. The build measures the strings on `wayharp.png`, takes them off the built `lyre.webp` (the game draws them, so they can glow and pluck), and the test checks there are four, that the lanes' spacing matches them within 2 %, and that none are left in the sprite. The opening film's harp shot uses the same strings.
+- **The choir wraith.** She is painted facing the harp, so she is no longer mirrored. The notes leave from her mask's lips, and her throat glows.
+- **Vhorrak's tendril head.** The Gullet's film attaches a tendril at the cut and lights the lure.
+- **The ring target.** The Hall's film centres its glow on the ring's opening.
+
+**Potion colours.** The Glass Conservatory recolours the one blue flask for each brew in code (`src/lib/render/potion-tint.ts`), not with CSS filters: only the liquid changes (pixels whose blue leads red and green), its shading is kept, and glass, cork and brass are untouched. `tests/potion-tint.test.mjs` checks that each of the five brews lands within 8° of its hue, that all five differ from each other and from the plain blue, and that nothing outside the liquid moves. The steam no longer orbits an untinted flask, which read as a sixth brew.
+
+**Kael in 3D** (`node scripts/build-kael.mjs`, new). Built on the shared 65-bone Quaternius skeleton, so every clip in the motion library plays on him unchanged. The red cape is gone.
+- Base: CC0 Quaternius parts. The Modular Character Outfits Fantasy peasant tunic is re-cut as the upper coat, with trousers, boots and hands. The Universal Base Characters head, eyes, brows and hair have the hair gathered into a tied-back tail with one white streak at the left temple, plus the beard.
+- Generated in `scripts/kael/geometry.mjs` and `textures.mjs`:
+  - the knee-length indigo sea-coat skirt on four two-bone tail chains;
+  - the raised collar and brass toggles;
+  - the leather chest and back harness with the Wayglass on his chest, tipped up so its face reads while he runs;
+  - the ship's-wheel buckler on the left forearm;
+  - the sheathed curved sword on the left hip;
+  - rope-wrapped forearms and weathered sea boots.
+- Every surface has a painted PBR texture set: woven wool, leather grain, worn brass, skin, salt staining. Roughness is kept high so nothing shines like plastic.
+- 14,873 triangles; the LOD is 6,814. `tests/character-assets.test.mjs` holds him to 15,000 and the LOD to half that.
+
+**Motion.** `src/engine/animation/coat-dynamics.ts` is a damped spring per coat tail, the scabbard and the buckler. It is shared by the three.js rig (the Hollow and the Hushbloom garden) and the Babylon hero (open world, voyage, Prologue). Running, sprinting, jumps, slides, landings and lane changes swing the tails and gear. His body leans and his head leads into a lane change, and his spine gives as he lands. Collision boxes, speeds, scoring and difficulty are unchanged; the full test suite passes.
+
+**Camera and light in the Hollow.** The camera comes in closer (4.8 m behind him instead of 5.7) and aims lower down the lane, so Kael is larger in the lower third and the oncoming hazards stay clear above him. He has a cool rim light and a contact shadow, and a neutral fill keeps the cave's orange from swamping his indigo and brass.
+
+**Everywhere he appears.**
+- The Hollow and the Hushbloom garden (3D).
+- The Prologue, the open world and the voyages: the Babylon hero now carries the same coat, gear and coat physics. His Prologue weapons are the sabre and buckler ("Blade and buckler").
+- The HUD medallion on every trial is `portrait-kael.webp`.
+- The Gullet Strait: the reference painting's hero is painted out of the hull layer and Kael's M3 stand sprite stands at the rail. The sail layer is repainted from `farshore-side.png` (his compass rose), a brass Wayglass rose covers the eye on the bow, and his ward is a ship's wheel tethered to his buckler hand, no longer a trident shield. `tests/asset-manifest.test.mjs` checks the repaint's provenance.
+- The Hushbloom's sprite fallback (shown only until his 3D cast loads) uses his M3 run sprite, not the 2026-11 bronze hoplite.
+
+**Greek ornaments replaced in code:**
+
+| Was | Now |
+|---|---|
+| Trident (menu crest, header) | `WayglassMark`, the compass in its ring; also the favicon |
+| LaurelWreath (victory crown on results, Rescue Race, Lotus Hunt) | `WayglassCrown`, two rings and eight compass points |
+| LaurelBranch (voyage map, menu pages, CTAs) | `WaveCrest` |
+| Helmet | `WheelMark`, a ship's wheel |
+| HUD Laurel and Meander | Wave crests |
+| Meander bands in the Hollow, the Hall, the viewport frame, the online key and the controls card | Brass rope bands and Wayglass stars (`src/lib/render/farshore-ornament.ts`) |
+| Laurel banners in the Hall | Compass roses |
+| Laurel relics in the Hushbloom | Wayglass charms |
+| The Ω on the Hushbloom rowboat's sail | A compass rose |
+| Broken marble columns and amphorae on the Hushbloom shore | Rope-lashed mooring posts, rope coils and iron-hooped casks |
+
+**Browser check** on the dev server at 1366 × 633 (headless Edge), no page errors:
+- the Hollow, run and posed front, three-quarter, low and back;
+- the Choir Narrows (lanes on the strings);
+- the Conservatory (five distinct brews);
+- the Hall of Twelve Rings;
+- the Gullet Strait;
+- the Hushbloom round;
+- the main menu.
+
+**Still showing the old look in play:**
+- the Hushbloom cast apart from Kael (§5), and the Gullet's Vhorrak heads and the ship's scroll stern, which come from the reference painting (§6);
+- the classical architecture built in code: the Hall's colonnade and chequered marble floor, the Hollow's fluted columns, and the Forgotten Shore and Saltspire buildings (§10);
+- the shipyard's owl and trident sails and the Prologue's bronze owl, which wait on [BRANDING-AUDIT.md](BRANDING-AUDIT.md) §5;
+- the Thornwarden (§9).

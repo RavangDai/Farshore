@@ -5,10 +5,10 @@ for the encounter. The scene is not drawn from it as a picture: its parts are
 cut into independent layers, each animated on its own by
 `src/components/play/scenes/strait-scene.tsx`:
 
-  ship          the angled hull, deck, mast, rigging and Odysseus, with the
-                painted oars removed (the scene draws oars that row) and the
-                sail and pennant cut away (the scene ripples them)
-  ship-sail     the owl sail, rippled by the scene
+  ship          the angled hull, deck, mast and rigging, with the painted
+                oars removed (the scene draws oars that row) and the sail and
+                pennant cut away (the scene ripples them)
+  ship-sail     the sail, rippled by the scene
   ship-pennant  the red pennant at the masthead
   scylla-0..5   the six heads, each cut at the jaw (the scene grows necks
                 from the cliff to them and animates each one)
@@ -18,6 +18,14 @@ Everything else (sky, sea, whirlpool, cliff face, bolts, rain) is drawn in
 code. GrabCut runs inside a hand-traced polygon per layer; pixels outside
 it are background, a key removes the teal sea, and painted parts that move
 separately are filled from their surroundings (cv2.inpaint).
+
+Since the M3 art (2026-12-18) this is Kael's ship. The reference's hero is
+painted out of the deck (the scene stands Kael's M3 sprite where he stood),
+the eye on the bow is painted out (the scene sets the Wayglass rose on that
+panel), and the owl sail is replaced by the sail of Kael's ship from the M3
+painting (art-src/m3/sprites/farshore-side.png), warped onto the reference
+sail's corners. The layers keep the reference's boxes, so the scene's
+coordinates are unchanged.
 """
 
 from __future__ import annotations
@@ -40,6 +48,21 @@ YARD = [(196, 392), (204, 378), (446, 296), (452, 312), (210, 404)]
 SAIL = [(242, 384), (300, 364), (436, 318), (452, 330), (468, 400), (468, 470), (452, 520), (300, 576), (272, 582), (258, 540), (246, 470)]
 PENNANT = [(150, 352), (158, 330), (210, 312), (262, 302), (318, 296), (322, 318), (290, 322), (248, 330), (204, 346), (168, 362)]
 SHIELD = ((690, 530), (50, 88))  # centre, half axes of the shield ellipse, kept out of the ship
+# The reference's hero on the deck, and the far rail behind him: above the rail he is cut away
+# (sky shows there), below it he is filled from the deck and rail around him.
+HERO = [
+    (490, 466), (546, 466), (554, 490), (572, 520), (588, 558), (578, 577), (563, 584), (566, 600), (578, 612), (594, 624),
+    (590, 647), (540, 653), (500, 659), (458, 671), (421, 671), (423, 646), (440, 624), (458, 612), (420, 608), (398, 598),
+    (399, 574), (418, 546), (426, 528), (452, 518), (476, 510), (486, 490),
+]
+FAR_RAIL = [(380, 566), (470, 555), (550, 545), (600, 539)]  # the far rail's top edge where he stands
+DECK_STRIP = [(363, 540), (396, 536), (396, 700), (363, 700)]  # clean deck and rail between the mast and him, tiled over where he stood
+PLANKS = (1.0, -0.12)  # the direction the deck planks and the far rail run (forward along the ship)
+EYE = ((205, 739), (72, 34), -6)  # centre, half axes, rotation of the painted eye on the bow
+M3_SHIP = os.path.join("art-src", "m3", "sprites", "farshore-side.png")
+M3_SAIL = [(357, 361), (813, 404), (830, 687), (424, 683)]  # the sail's corners on the M3 painting (TL, TR, BR, BL)
+SAIL_QUAD = [(241, 383), (446, 318), (470, 503), (268, 584)]  # where they go on the reference
+SAIL_BOX = (239, 317, 472, 584)  # the sail layer's box, as the scene draws it
 # The five painted oars: (port, blade tip, shaft width).
 OARS = [((353, 706), (424, 836), 15), ((424, 691), (486, 796), 15), ((472, 680), (541, 776), 15), ((524, 669), (593, 757), 15), ((568, 658), (638, 738), 15)]
 BLADES = [((424, 836), 24), ((486, 796), 24), ((541, 776), 24), ((593, 757), 24), ((638, 738), 24)]
@@ -55,6 +78,82 @@ HEADS = [
     ("scylla-5", (1494, 446), (50, 66), 0, (1478, 487)),
 ]
 ROCKS = [(1100, 941), (1100, 760), (1180, 700), (1230, 650), (1330, 600), (1460, 560), (1560, 540), (1672, 520), (1672, 941)]
+
+
+def exemplar_fill(img: np.ndarray, hole: np.ndarray, source: np.ndarray, patch: int = 11, window: int = 150) -> np.ndarray:
+    """Fill `hole` with patches copied from `source` pixels nearby (onion-peel exemplar inpainting).
+
+    The fill works inward from the hole's edge, the best-known patches first; each patch is
+    matched against the known pixels around it, so planking, seams and rail posts carry on
+    through the hole instead of blurring as a diffusion fill would.
+    """
+    out = img.copy()
+    todo = hole > 0
+    known = (~todo) & (source > 0)
+    r = patch // 2
+    h, w = todo.shape
+    # A patch may be copied from only where every pixel of it is known source.
+    valid_src = cv2.erode(known.astype(np.uint8), np.ones((patch, patch), np.uint8)) > 0
+    confidence = known.astype(np.float32)
+    while todo.any():
+        edge = todo & (cv2.dilate((~todo).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        ys, xs = np.nonzero(edge)
+        if not len(ys):
+            break
+        # The patch on the edge with the most known pixels goes first.
+        conf = cv2.boxFilter(confidence, -1, (patch, patch), normalize=True, borderType=cv2.BORDER_CONSTANT)
+        k = int(np.argmax(conf[ys, xs]))
+        cy, cx = int(np.clip(ys[k], r, h - r - 1)), int(np.clip(xs[k], r, w - r - 1))
+        tpl = out[cy - r:cy + r + 1, cx - r:cx + r + 1]
+        mask = (~todo[cy - r:cy + r + 1, cx - r:cx + r + 1]).astype(np.uint8)
+        y0, y1 = max(0, cy - window), min(h, cy + window + 1)
+        x0, x1 = max(0, cx - window), min(w, cx + window + 1)
+        area = out[y0:y1, x0:x1]
+        if mask.sum() == 0:
+            mask[:] = 1
+        score = cv2.matchTemplate(area.astype(np.float32), tpl.astype(np.float32), cv2.TM_SQDIFF, mask=np.dstack([mask] * 3).astype(np.float32))
+        ok = valid_src[y0 + r:y0 + r + score.shape[0], x0 + r:x0 + r + score.shape[1]]
+        score[~ok] = np.inf
+        if not np.isfinite(score).any():
+            # Nothing to copy from in reach: widen the search for this patch.
+            window *= 2
+            continue
+        sy, sx = np.unravel_index(int(np.argmin(score)), score.shape)
+        src = out[y0 + sy:y0 + sy + patch, x0 + sx:x0 + sx + patch]
+        fill = todo[cy - r:cy + r + 1, cx - r:cx + r + 1]
+        out[cy - r:cy + r + 1, cx - r:cx + r + 1][fill] = src[fill]
+        confidence[cy - r:cy + r + 1, cx - r:cx + r + 1][fill] = conf[cy, cx]
+        todo[cy - r:cy + r + 1, cx - r:cx + r + 1] = False
+    return out
+
+
+def tile_fill(img: np.ndarray, hole: np.ndarray, strip: np.ndarray, along, period: float, reach: int = 12):
+    """Fill `hole` by tiling `strip` along a direction: each hole pixel takes the pixel `k` periods
+    back along `along` (the first k that lands in the strip). Planking and rails that run along
+    that direction carry straight through, posts and plank ends repeat at the period. Returns the
+    filled image and the hole pixels whose sample was sea (the gaps between rail posts), which the
+    caller keeps transparent."""
+    out = img.copy()
+    through = np.zeros(hole.shape, np.uint8)
+    sea = sea_key(img)
+    dx, dy = along
+    n = (dx * dx + dy * dy) ** 0.5
+    dx, dy = dx / n, dy / n
+    h, w = hole.shape
+    ys, xs = np.nonzero(hole)
+    left = np.ones(len(ys), bool)
+    for k in range(1, reach + 1):
+        qx = np.rint(xs - k * period * dx).astype(int)
+        qy = np.rint(ys - k * period * dy).astype(int)
+        inside = left & (qx >= 0) & (qx < w) & (qy >= 0) & (qy < h)
+        take = inside.copy()
+        take[inside] = strip[qy[inside], qx[inside]] > 0
+        out[ys[take], xs[take]] = img[qy[take], qx[take]]
+        wet = take.copy()
+        wet[take] = sea[qy[take], qx[take]]
+        through[ys[wet], xs[wet]] = 255
+        left &= ~take
+    return out, through
 
 
 def poly_mask(shape, points, value=255):
@@ -130,6 +229,23 @@ def cut_ship(ref: np.ndarray):
     clean = ref.copy()
     over_hull = cv2.bitwise_and(oar_mask, hull)
     clean = cv2.inpaint(clean, cv2.dilate(over_hull, np.ones((3, 3), np.uint8)), 5, cv2.INPAINT_TELEA)
+    # The reference's hero: cut away above the far rail, filled from the deck and rail below it.
+    hero = poly_mask(shape, HERO)
+    sky = np.zeros(shape[:2], np.uint8)
+    cv2.fillPoly(sky, [np.array(FAR_RAIL + [(FAR_RAIL[-1][0], 0), (FAR_RAIL[0][0], 0)], np.int32)], 255)
+    hero_sky = cv2.bitwise_and(hero, sky)
+    # The deck and far rail just aft of him, tiled forward along the planks over where he stood;
+    # where the tiling lands on sea (between the rail's posts) the sea shows through.
+    strip = cv2.bitwise_and(poly_mask(shape, DECK_STRIP), cv2.bitwise_not(cv2.dilate(cv2.bitwise_or(hero, oar_mask), np.ones((5, 5), np.uint8))))
+    clean, through = tile_fill(clean, cv2.bitwise_and(cv2.dilate(hero, np.ones((5, 5), np.uint8)), cv2.bitwise_not(sky)), strip, PLANKS, 33)
+    # The eye on the bow is filled from the planking round it.
+    eye = np.zeros(shape[:2], np.uint8)
+    cv2.ellipse(eye, EYE[0], EYE[1], EYE[2], 0, 360, 255, -1)
+    bow = cv2.bitwise_and(hull, cv2.bitwise_not(cv2.dilate(eye, np.ones((7, 7), np.uint8))))
+    # Only the red planking of the bow: not its gilded trim, nor the spray.
+    b, g, r = (ref[..., i].astype(int) for i in range(3))
+    bow[~((r > g * 2.0) & (r > b * 1.7) & (r > 70))] = 0
+    clean = exemplar_fill(clean, eye, bow, patch=9, window=110)
     region = cv2.bitwise_and(cv2.bitwise_or(body, sail), cv2.bitwise_not(shield))
     # Nothing on the ship is teal: the sea showing over the rail goes too.
     region[sea_key(ref)] = 0
@@ -143,6 +259,7 @@ def cut_ship(ref: np.ndarray):
     ship_alpha = fg.copy()
     ship_alpha[sail > 0] = 0
     ship_alpha[pennant > 0] = 0
+    ship_alpha[(hero_sky > 0) | (through > 0)] = 0
     ship_alpha = soften(cv2.morphologyEx(ship_alpha, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
     sail_alpha = soften(cv2.bitwise_and(grabcut_in(ref, sail), sail))
     pennant_fg = grabcut_in(ref, cv2.bitwise_and(pennant, np.where(sea_key(ref), 0, 255).astype(np.uint8)))
@@ -184,21 +301,46 @@ def cut_rocks(ref: np.ndarray):
     return soften(fg, 1.2)
 
 
-def build(root: str, out: str, save) -> dict:
-    """Cut every layer; `save(rgba_bgra, folder, name)` writes one. Returns sprites.json entries."""
+def m3_sail(root: str, shape):
+    """Kael's sail from the M3 ship painting, warped onto the reference sail: (BGR image, alpha)."""
+    m3 = cv2.imread(os.path.join(root, M3_SHIP), cv2.IMREAD_UNCHANGED)
+    if m3 is None or m3.shape[2] != 4:
+        raise FileNotFoundError(M3_SHIP)
+    # Halve it first: the sail lands at about half its painted size, and a warp does not filter.
+    half = cv2.resize(m3, (m3.shape[1] // 2, m3.shape[0] // 2), interpolation=cv2.INTER_AREA)
+    warp = cv2.getPerspectiveTransform(np.float32(M3_SAIL) / 2, np.float32(SAIL_QUAD))
+    sail = cv2.warpPerspective(half, warp, (shape[1], shape[0]), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    alpha = cv2.bitwise_and(sail[..., 3], poly_mask(shape, SAIL_QUAD))
+    return sail[..., :3].copy(), alpha
+
+
+def build(root: str, out: str, save, only: set[str] | None = None) -> dict:
+    """Cut every layer (or just those in `only`); `save(rgba_bgra, folder, name)` writes one. Returns sprites.json entries."""
     ref = cv2.imread(os.path.join(root, "public", REFERENCE))
     if ref is None:
         return {}
     meta = {}
-    clean, ship_a, sail_a, pennant_a = cut_ship(ref)
-    layers = [("objects", "ship-hull", clean, ship_a), ("objects", "ship-sail", ref, sail_a), ("objects", "ship-pennant", ref, pennant_a)]
+    clean, ship_a, _, pennant_a = cut_ship(ref)
+    sail_img, sail_a = m3_sail(root, ref.shape)
+    layers = [("objects", "ship-hull", clean, ship_a), ("objects", "ship-sail", sail_img, sail_a), ("objects", "ship-pennant", ref, pennant_a)]
     for name, c, ax, ang, mouth in HEADS:
         layers.append(("enemies", name, ref, cut_head(ref, c, ax, ang, mouth)))
     layers.append(("objects", "strait-rocks", ref, cut_rocks(ref)))
+    notes = {
+        "ship-hull": {"paintedOut": "the reference's hero and the eye on the bow (2026-12-18)"},
+        "ship-sail": {"repaint": M3_SHIP.replace(os.sep, "/")},
+    }
     for folder, name, img, alpha in layers:
-        sprite, box = trim(rgba(img, alpha))
+        if only is not None and name not in only:
+            continue
+        if name == "ship-sail":
+            # The sail keeps the reference sail's box: the scene draws it there.
+            x0, y0, x1, y1 = SAIL_BOX
+            sprite, box = rgba(img, alpha)[y0:y1, x0:x1], [x0, y0, x1 - x0, y1 - y0]
+        else:
+            sprite, box = trim(rgba(img, alpha))
         save(sprite, folder, name)
-        meta[name] = {"folder": folder, "w": box[2], "h": box[3], "source": REFERENCE, "box": [box[0], box[1], box[0] + box[2], box[1] + box[3]]}
+        meta[name] = {"folder": folder, "w": box[2], "h": box[3], "source": REFERENCE, "box": [box[0], box[1], box[0] + box[2], box[1] + box[3]], **notes.get(name, {})}
     return meta
 
 

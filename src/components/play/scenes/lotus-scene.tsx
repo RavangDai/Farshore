@@ -4,6 +4,7 @@ import { lotusGlideMs, lotusGuardStepMs, mazePath, type AdventureAction, type Lo
 import { loadImage, sprite, useTrialAssets } from "../../../lib/assets/preload";
 import { spriteUrl } from "../../../lib/assets/manifest";
 import { LotusIsoRenderer, type IsoActor } from "../../../lib/render/lotus-iso";
+import { farshoreRowboat } from "../../../lib/render/farshore-ornament";
 import { useSceneLoop, type SceneQuality } from "../../../lib/render/scene-kit";
 import type { LotusWorld, LotusWorldView } from "../../../lib/render/lotus-world";
 
@@ -145,14 +146,15 @@ export function LotusScene({
           wardenStepMs: lotusGuardStepMs(s),
           ...(s.wardenModes ? { wardenModes: s.wardenModes } : { wardenLabel: s.debug?.state }),
         };
+        const rowboat = sprite("rowboat");
         const sprites = {
-          hero: sprite("odysseus-lotus"),
+          // Kael's M3 stride, shown only until his 3D cast is ready (or if it cannot load).
+          hero: sprite("odysseus-run"),
           warden: sprite("lotus-warden"),
           sailorA: sprite("sailor-bound-a"),
           sailorB: sprite("sailor-bound-b"),
           olive: sprite("olive-tree"),
-          boat: sprite("rowboat"),
-          laurel: sprite("laurel"),
+          boat: rowboat ? farshoreRowboat(rowboat) : null,
           lotus: sprite("lotus-bloom"),
           torch: sprite("torch-stand"),
         };

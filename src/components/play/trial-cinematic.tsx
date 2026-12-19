@@ -344,16 +344,17 @@ const BEATS: Record<TrialId, Beat> = {
     });
     c.globalAlpha = 1;
     const form = easeOut(seg(k, 0.3, 0.6));
-    const lyreH = h * 0.66, lyreW = lyreH * (285 / 340);
+    const lyreH = h * 0.66, lyreW = lyreH * (SPRITES.lyre.w / SPRITES.lyre.h);
     const top = h * 0.17, left = w / 2 - lyreW / 2;
     glowDot(c, w / 2, h * 0.52, h * 0.5 * form, "#ffc35a", 0.3 * form);
     spriteAt(f, "lyre", w / 2, top, lyreH, { alpha: form * (1 - seg(k, 0.88, 1)), ay: 0 });
-    const pegs = [0.365, 0.462, 0.552, 0.646];
-    pegs.forEach((p, i) => {
+    // The Wayharp's four strings light one by one, each down its own painted line, yoke to pin.
+    const harp = SPRITE_POINTS.lyre;
+    harp.strings.forEach((p, i) => {
       const on = easeOut(seg(k, 0.55 + i * 0.07, 0.62 + i * 0.07)) * (1 - seg(k, 0.88, 1));
       if (on <= 0) return;
-      const x1 = left + p * lyreW, y1 = top + 0.205 * lyreH;
-      const x2 = left + (0.5 + (p - 0.5) * 1.38) * lyreW, y2 = top + 0.735 * lyreH;
+      const x1 = left + p * lyreW, y1 = top + harp.top * lyreH;
+      const x2 = x1, y2 = top + harp.bottom * lyreH;
       c.globalCompositeOperation = "lighter";
       for (const [lw, a] of [[22, 0.15], [8, 0.4], [3, 1]] as const) {
         c.strokeStyle = colors[i];
@@ -376,12 +377,28 @@ const BEATS: Record<TrialId, Beat> = {
     const flashes = [0.08, 0.22, 0.34];
     let flash = 0;
     for (const at of flashes) flash = Math.max(flash, Math.max(0, 1 - Math.abs(k - at) / 0.035));
-    // Silhouettes, seen only by the lightning.
+    // Silhouettes, seen only by the lightning: each head hangs from its cut tendril, which runs off the frame.
+    const head = SPRITE_POINTS["scylla-head"];
     for (let i = 0; i < 6; i++) {
       const x = w * (0.62 + (i % 3) * 0.1 + (i > 2 ? 0.05 : 0)), y = h * (0.25 + Math.floor(i / 3) * 0.28 + (i % 3) * 0.04);
       const lit = 0.12 + flash * 0.5;
-      spriteAt(f, "scylla-head", x, y, h * 0.3, { alpha: (0.35 + flash * 0.65) * (1 - seg(k, 0.5, 0.65)), filter: `brightness(${lit}) saturate(0.4) hue-rotate(-20deg)` });
-      if (flash > 0.3) glowDot(f.c, x - h * 0.03, y - h * 0.07, 12, "#ffd86b", flash);
+      const alpha = (0.35 + flash * 0.65) * (1 - seg(k, 0.5, 0.65));
+      const size = h * 0.3, width = size * (SPRITES["scylla-head"].w / SPRITES["scylla-head"].h);
+      // The tendril first, from the cut plane up and away, so the cut never shows.
+      if (alpha > 0) {
+        c.save();
+        c.globalAlpha = alpha;
+        c.strokeStyle = `rgba(${Math.round(30 + flash * 70)},${Math.round(14 + flash * 30)},${Math.round(34 + flash * 60)},1)`;
+        c.lineCap = "round";
+        c.lineWidth = size * 0.2;
+        c.beginPath();
+        c.moveTo(x - size * 0.02, y);
+        c.bezierCurveTo(x + size * 0.35, y - size * 0.1, x + size * 0.2, y - size * 0.9, x + size * 0.7, -size * 0.2);
+        c.stroke();
+        c.restore();
+      }
+      spriteAt(f, "scylla-head", x, y, size, { alpha, ax: head.cut.x, ay: head.cut.y, filter: `brightness(${lit}) saturate(0.4) hue-rotate(-20deg)` });
+      if (flash > 0.3) glowDot(f.c, x + (head.lure.x - head.cut.x) * width, y + (head.lure.y - head.cut.y) * size, 12, "#d48bff", flash);
     }
     if (flash > 0) {
       const x = w * (0.2 + hash(Math.round(k * 30)) * 0.4);
@@ -449,8 +466,10 @@ const BEATS: Record<TrialId, Beat> = {
       const x = lerp(w * 0.22, w * 0.72, Math.pow(d, 0.8)), y = lerp(h * 0.62, h * 0.48, d);
       const size = lerp(h * 0.34, h * 0.12, d);
       const lit = easeOut(seg(k, 0.08 + i * 0.07, 0.16 + i * 0.07));
-      spriteAt(f, "axe-target", x, y, size, { alpha: (0.25 + lit * 0.75) * (1 - seg(k, 0.82, 1)), ay: 0.6 });
-      if (lit > 0) glowDot(c, x, y - size * 0.15, size * 0.55, "#ffcf6a", lit * 0.5 * (1 - seg(k, 0.82, 1)));
+      // Anchored on the ring's opening, so the arrow's path threads every ring.
+      const ring = SPRITE_POINTS["axe-target"];
+      spriteAt(f, "axe-target", x, y, size, { alpha: (0.25 + lit * 0.75) * (1 - seg(k, 0.82, 1)), ax: ring.opening.x, ay: ring.opening.y });
+      if (lit > 0) glowDot(c, x, y, size * ring.radius * (SPRITES["axe-target"].w / SPRITES["axe-target"].h) * 1.6, "#ffcf6a", lit * 0.5 * (1 - seg(k, 0.82, 1)));
     }
     const fly = seg(k, 0.5, 0.68);
     if (fly > 0 && fly < 1) {

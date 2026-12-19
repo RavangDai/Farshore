@@ -14,6 +14,8 @@ export const ART = {
   },
   hd: {
     trials: "/art/farshore/trials-and-cast.png",
+    /** Kael's face for the HUD medallion: cut square from art-src/m3/sheets/portrait-kael.png by scripts/build-sprite-atlas.mjs. */
+    kael: "/art/farshore/portrait-kael.webp",
     sprites: "/art/farshore/odysseus-and-ship.png",
     items: "/art/farshore/trial-items-v2.png",
     sea: "/art/farshore/homeward-sea.png",

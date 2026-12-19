@@ -9,7 +9,7 @@ import { TRIAL_COPY, TRIAL_LOOKS, chapterOf } from "../../lib/cinema/scenes";
 import { AmbientFx } from "./ambient-fx";
 import { FADED, SHOWN } from "../glass/glass";
 import { Cta, Wordmark } from "./chrome";
-import { Helmet, LaurelBranch } from "./icons";
+import { WaveCrest, WheelMark } from "./icons";
 import { GlassButton, GlassLayers } from "../glass/liquid";
 
 type Props = {
@@ -111,10 +111,10 @@ export function VoyageMap({ save, selected, quality, still, corner, headingRef, 
         <Wordmark onClick={onMenu} />
         <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1}>Voyage map</h1>
       </div>
-      <div className="cn-topbar-right"><GlassButton variant="smoked" className="cn-ghost" onClick={onTrials}><Helmet size={18} /><span>Trials</span></GlassButton>{corner}</div>
+      <div className="cn-topbar-right"><GlassButton variant="smoked" className="cn-ghost" onClick={onTrials}><WheelMark size={18} /><span>Trials</span></GlassButton>{corner}</div>
     </header>
 
-    <p className="cn-map-progress cn-glass" data-lg="crystal" data-tint="smoked" aria-label={`${cleared} of 8 trials cleared`}><GlassLayers preset="crystal" tune={PLAQUE} /><LaurelBranch size={22} /><span>{cleared} / 8 trials</span><LaurelBranch size={22} flip /></p>
+    <p className="cn-map-progress cn-glass" data-lg="crystal" data-tint="smoked" aria-label={`${cleared} of 8 trials cleared`}><GlassLayers preset="crystal" tune={PLAQUE} /><WaveCrest size={22} /><span>{cleared} / 8 trials</span><WaveCrest size={22} flip /></p>
 
     <AnimatePresence mode="wait">
       <motion.aside key={selected} className="cn-map-panel cn-glass" data-lg="frosted" data-lg-fade="" aria-live="polite" initial={{ ...FADED, y: 14 }} animate={{ ...SHOWN, y: 0 }} exit={{ ...FADED, y: -8 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>

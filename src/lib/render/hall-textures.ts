@@ -6,6 +6,7 @@
 // light, and the bright courtyard beyond the far doorway.
 
 import * as THREE from "three";
+import { BRASS_ROPE, paintRope } from "./farshore-ornament.ts";
 
 type Random = () => number;
 
@@ -96,26 +97,6 @@ function paintColumn(rand: Random) {
   return toTexture(node);
 }
 
-/** The Greek key that borders the hangings and the frieze. */
-function meander(c: CanvasRenderingContext2D, x: number, y: number, w: number, unit: number, colour: string) {
-  c.strokeStyle = colour;
-  c.lineWidth = unit * 0.32;
-  c.lineCap = "square";
-  for (let px = x; px + unit * 4 <= x + w; px += unit * 4) {
-    c.beginPath();
-    c.moveTo(px, y + unit * 3);
-    c.lineTo(px, y);
-    c.lineTo(px + unit * 3, y);
-    c.lineTo(px + unit * 3, y + unit * 2);
-    c.lineTo(px + unit, y + unit * 2);
-    c.lineTo(px + unit, y + unit);
-    c.lineTo(px + unit * 2, y + unit);
-    c.moveTo(px + unit * 3, y + unit * 3);
-    c.lineTo(px + unit * 4, y + unit * 3);
-    c.stroke();
-  }
-}
-
 /** A navy hanging with gold borders and a gold sunburst, after the hall on the trial card. */
 function paintDrape(rand: Random) {
   const W = 256, H = 512;
@@ -138,7 +119,7 @@ function paintDrape(rand: Random) {
   c.fillStyle = "#c9a04e";
   c.fillRect(0, 0, W, 10);
   c.fillRect(0, H - 34, W, 6);
-  meander(c, 14, H - 26, W - 28, 6, "#d9b25c");
+  paintRope(c, 14, H - 27, W - 28, 20, BRASS_ROPE, true);
   c.fillRect(10, 18, 4, H - 60);
   c.fillRect(W - 14, 18, 4, H - 60);
   // Sunburst.
@@ -164,7 +145,7 @@ function paintDrape(rand: Random) {
   return toTexture(node, true, false);
 }
 
-/** Warm ashlar wall with a gold-and-navy meander frieze along the top. */
+/** Warm ashlar wall with a brass rope frieze on navy along the top. */
 function paintWall(rand: Random) {
   const W = 512, H = 512;
   const { node, c } = surface(W, H);
@@ -181,7 +162,7 @@ function paintWall(rand: Random) {
   }
   c.fillStyle = "#14254a";
   c.fillRect(0, 0, W, 54);
-  meander(c, 8, 12, W - 16, 8, "#d4ab58");
+  paintRope(c, 0, 12, W, 30, BRASS_ROPE, true);
   return toTexture(node);
 }
 

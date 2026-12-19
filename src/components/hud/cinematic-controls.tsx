@@ -57,7 +57,9 @@ function KeyboardLayout({ codes, controls, input, action }: {
 
 export function ControlsOrnament() {
   return <svg className="fh-ornament" width="41" height="13" viewBox="0 0 41 13" aria-hidden="true" fill="none">
-    <path d="M1 6.5h5v-4h7v8h-4V5.5h6l5.5-4 5.5 4h6v5h-4v-8h7v4h5M18 6.5l2.5-2 2.5 2-2.5 2z" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" />
+    {/* A Wayglass star between two lines of rope (Farshore's ornament, not a Greek key). */}
+    <path d="M1 6.5h11.5M28.5 6.5H40M20.5 1l1.4 4.1 4.1 1.4-4.1 1.4-1.4 4.1-1.4-4.1-4.1-1.4 4.1-1.4z" stroke="currentColor" strokeWidth=".9" strokeLinejoin="round" strokeLinecap="round" />
+    <circle cx="14" cy="6.5" r=".9" fill="currentColor" /><circle cx="27" cy="6.5" r=".9" fill="currentColor" />
   </svg>;
 }
 

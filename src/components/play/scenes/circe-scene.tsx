@@ -8,16 +8,17 @@ import {
   Shake,
   clamp01,
   drawCover,
-  filtered,
   glowDot,
   hash,
   lerp,
+  recoloured,
   useLogicalSize,
   useSceneLoop,
   type SceneFrame,
   type SceneQuality,
 } from "../../../lib/render/scene-kit";
 import { HERO } from "../../../lib/lore/names";
+import { POTION_LOOKS, tintLiquid } from "../../../lib/render/potion-tint";
 
 /**
  * Circe's Palace as an alchemy chamber: two glass potion cabinets, yours and
@@ -33,14 +34,8 @@ const COLS = 6, ROWS = 10;
 const DELAY = [8000, 6200, 4600];
 const RIVAL_DELAY = [6500, 5400, 4400];
 
-/** How each potion looks: the flask tinted, a glow, and a mark. */
-const POTIONS: Record<Exclude<Tile, 0>, { filter: string; glow: string; mark: string }> = {
-  1: { filter: "hue-rotate(170deg) saturate(2.4) brightness(0.8)", glow: "#ff3a3a", mark: "" },
-  2: { filter: "hue-rotate(-70deg) saturate(1.4) brightness(1.1)", glow: "#9cff7a", mark: "" },
-  3: { filter: "hue-rotate(125deg) saturate(0.45) brightness(1.35)", glow: "#ffc6dc", mark: "swine" },
-  4: { filter: "hue-rotate(80deg) saturate(1.6)", glow: "#b06bff", mark: "rune" },
-  5: { filter: "grayscale(1) brightness(0.45) contrast(1.2)", glow: "#7a3aa8", mark: "curse" },
-};
+/** How each potion looks: the flask's liquid recoloured (potion-tint.ts), a glow, and a mark. */
+const POTIONS = POTION_LOOKS;
 
 type Orb = { x0: number; y0: number; x1: number; y1: number; born: number };
 type CirceFx = {
@@ -217,8 +212,8 @@ function drawCirce(f: SceneFrame, s: PotionState, fx: CirceFx, shakeStrength: nu
       c.fillStyle = g;
       c.fillRect(x - r, y - r, r * 2, r * 2);
     }
-    // Floating ingredients orbiting the steam.
-    const herbs = ["lotus", "potion"] as const;
+    // A lotus bloom orbiting the steam. (Not a flask: the untinted flask is blue, which no brew is.)
+    const herbs = ["lotus"] as const;
     herbs.forEach((id, i) => {
       const img = sprite(id);
       if (!img) return;
@@ -276,7 +271,7 @@ function vessel(c: CanvasRenderingContext2D, tile: Exclude<Tile, 0>, x: number, 
   c.save();
   c.globalAlpha = alpha;
   if (flask) {
-    const img = filtered(flask, "potion", look.filter);
+    const img = recoloured(flask, `potion-${tile}`, data => void tintLiquid(data, look.liquid));
     const sh = size * 1.08, sw = (img.width / img.height) * sh;
     c.drawImage(img, x - sw / 2, y - sh / 2, sw, sh);
   } else {

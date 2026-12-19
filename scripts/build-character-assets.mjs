@@ -118,29 +118,9 @@ export const CLIPS = {
 /** Bones whose mesh stays when only the head of a base character is wanted. */
 export const HEAD_BONES = ["Head", "neck_01"];
 
+// Kael (the hero, served as odysseus.glb) is built by scripts/build-kael.mjs from
+// these packs plus his generated coat and gear; a full run here keeps his entries.
 const CHARACTERS = {
-  odysseus: {
-    label: "Odysseus",
-    outfit: "Male_Ranger",
-    drop: ["Male_Ranger_Head_Hood"],
-    // The cream-linen, leather and gold Ranger variant reads as a Greek chiton and cuirass.
-    baseColor: { material: "MI_Ranger", file: "Ranger/T_Ranger_3_BaseColor.png" },
-    // The variant's olive pauldron and trims become bronze.
-    recolor: { material: "MI_Ranger", hue: 34, from: [42, 170], sat: 0.85, val: 1.05 },
-    hair: [0.13, 0.085, 0.06],
-    parts: [
-      { pack: "base", file: FILES.baseMale, nodes: ["SuperHero_Male"], headOnly: true },
-      { pack: "base", file: FILES.baseMale, nodes: ["Eyes", "Eyebrows"] },
-      { pack: "base", file: FILES.hair("Hair_SimpleParted"), nodes: null },
-      { pack: "base", file: FILES.hair("Hair_Beard"), nodes: null },
-    ],
-    modifications: [
-      "Ranger outfit without its hood, using the pack's third (linen and gold) colour variant",
-      "Head, eyes and brows taken from Superhero_Male_FullBody (body triangles removed)",
-      "Hair_SimpleParted and Hair_Beard added and tinted dark brown",
-      "Olive trims hue-shifted to bronze",
-    ],
-  },
   sailor: {
     label: "Ithacan sailor",
     outfit: "Male_Peasant",
@@ -774,9 +754,9 @@ async function main() {
   }
   const manifestPath = path.join(OUT, "asset-manifest.json");
   const rebuilt = new Set(assets.map(a => a.id));
-  // Keep the HUD glyphs, and on a partial build every asset it did not rebuild.
+  // Keep the HUD glyphs and the assets other scripts build (Kael), and on a partial build every asset it did not rebuild.
   const retained = fs.existsSync(manifestPath)
-    ? JSON.parse(fs.readFileSync(manifestPath, "utf8")).assets.filter(asset => !rebuilt.has(asset.id) && (asset.kind === "controller-glyph" || partial))
+    ? JSON.parse(fs.readFileSync(manifestPath, "utf8")).assets.filter(asset => !rebuilt.has(asset.id) && (asset.kind === "controller-glyph" || (asset.builtBy && asset.builtBy !== "scripts/build-character-assets.mjs") || partial))
     : [];
   const manifest = {
     $schema: "Farshore asset manifest v1",

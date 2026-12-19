@@ -58,7 +58,7 @@ attribution required (credit is given here anyway). The free Standard tier of ea
 | Universal Animation Library | <https://quaternius.com/packs/universalanimationlibrary.html> | <https://quaternius.itch.io/universal-animation-library> | Most clips (idle, walk, jog, sprint, jump, hits, death, sit, interact…) |
 | Universal Animation Library 2 | <https://quaternius.com/packs/universalanimationlibrary2.html> | <https://quaternius.itch.io/universal-animation-library-2> | Slide, knockback, victory, lantern idle, dazed idle, get-up |
 | Universal Base Characters | <https://quaternius.com/packs/universalbasecharacters.html> | <https://quaternius.itch.io/universal-base-characters> | Heads, eyes, brows, hair and beards |
-| Modular Character Outfits – Fantasy | <https://quaternius.com/packs/modularcharacteroutfitsfantasy.html> | <https://quaternius.itch.io/modular-character-outfits-fantasy> | Ranger (Odysseus, Warden) and Peasant (sailor) outfits |
+| Modular Character Outfits – Fantasy | <https://quaternius.com/packs/modularcharacteroutfitsfantasy.html> | <https://quaternius.itch.io/modular-character-outfits-fantasy> | Ranger (Warden) and Peasant (Kael, sailor) outfits |
 
 All four share one humanoid skeleton, so every clip plays on every character.
 
@@ -66,7 +66,11 @@ All four share one humanoid skeleton, so every clip plays on every character.
 
 `scripts/build-character-assets.mjs` records the changes for each file in the manifest. In summary:
 
-- **Odysseus.** Ranger outfit without its hood, in the pack's linen-and-gold colour variant, with its olive trims shifted to bronze. Head, eyes and brows come from the Superhero base (body triangles removed), with parted hair and a beard in dark brown. The red cape is drawn in code (`src/engine/animation/three/cape.ts`), not taken from a pack.
+- **Kael** (`odysseus.glb`, `odysseus-lod1.glb`; the file names are internal). Since 2026-12-18 built by `scripts/build-kael.mjs`, not by the outfit merge above:
+  - From the packs: the Peasant outfit's tunic body and sleeves, re-cut and repainted as the upper sea-coat, with its trousers, boots and hands. From the base characters: the head, eyes and brows, `Hair_Long` gathered into a tied-back tail with one white streak, and `Hair_Beard`.
+  - Generated in code (`scripts/kael/geometry.mjs`, `textures.mjs`), with every texture: the knee-length coat skirt on eleven added bones (four two-bone coat chains, the scabbard, its hilt and the buckler, hung from the pelvis and the left forearm; the clips never key them), the raised collar, the harness, the Wayglass, the ship's-wheel buckler, the sheathed curved sword and the rope wraps.
+  - 14,873 triangles at full detail, 6,814 in the LOD; textures 1024 and 512 px WebP. The references are the M3 paintings in `art-src/m3/` (see [ART-CREDITS.md](ART-CREDITS.md)), which are not in the model.
+  - The red cape drawn in code before (`cape.ts`) is deleted.
 - **Sailor.** Peasant outfit with the base head, buzzed hair and beard.
 - **Warden.** Hooded Ranger outfit, the green cloth shifted to violet and the leather darkened. The lotus staff is drawn in code (`costumes.ts`).
 - **Clips.** In-place versions (no root motion), renamed to Farshore's canonical names. Retargeted to the outfit skeleton: rotations are kept, bone translation and scale tracks are dropped, and the pelvis height is re-based on the character's rest pose. Each clip carries its loop flag and stride length (`metresPerCycle`) in its glTF `extras`.
@@ -82,7 +86,7 @@ The source packs are not committed. To rebuild:
    the script records each archive's sha256.
    If itch.io changes its page, download the four packs by hand from the links
    above into those folders.
-2. `node scripts/build-character-assets.mjs` writes the character GLBs (the arcade's seven and Ithaca's twelve) and the manifest.
+2. `node scripts/build-character-assets.mjs` writes the character GLBs (the arcade's seven and Ithaca's twelve) and the manifest; `node scripts/build-kael.mjs` then rebuilds Kael and his entries in it.
 3. `npm test` checks the result (`tests/character-assets.test.mjs`).
 
 The build-time tools are `@gltf-transform/core`, `@gltf-transform/extensions`,
@@ -110,7 +114,6 @@ All files are served from this site: nothing loads from a CDN at runtime.
 | Poly Haven HDRI `kloofendal_48d_partly_cloudy_puresky` | CC0 1.0 | The sky panorama and its image-based light (a 1K `.hdr` and a WebP of the upper half). |
 | Poly Haven models: `rock_face_01`, `rock_face_02`, `rock_07`, `rock_09`, `dry_branches_medium_01`, `marble_bust_01`, `stone_fire_pit`, `shrub_sorrel_01`, `fern_02` | CC0 1.0 | Cliff-foot and beach boulders, driftwood, the shrine's bust, hearth stones, sorrel and ferns, joined into `props.glb`. |
 | [Quaternius Stylized Nature MegaKit](https://quaternius.com/packs/stylizednaturemegakit.html) (Standard, [itch.io](https://quaternius.itch.io/stylized-nature-megakit)) | CC0 1.0 | 32 models in `nature.glb`: five twisted trees (the olives), two pines (cypresses and pines), bushes, grasses, flowers, ferns, clover, rocks, pebbles and path stones. |
-| Quaternius Modular Character Outfits – Fantasy (through `public/assets/characters/odysseus.glb`, above) | CC0 1.0 | The open world's hero outfit, re-dyed (two textures). |
 | [`@babylonjs/havok` 1.3.14](https://www.npmjs.com/package/@babylonjs/havok) | MIT | `HavokPhysics.wasm`, the physics runtime. |
 
 The hero's body, head, hair and his animation clips are the character files listed
@@ -121,9 +124,10 @@ above (`odysseus.glb`, `farshore-motion.glb`); the open world loads them as they
 - **Textures.** Resized to 1K (or less) and stored as WebP; normal maps kept in
   OpenGL convention (the engine flips X for Babylon). Colour is graded in the
   materials, not baked into the files.
-- **Hero outfit.** The Ranger outfit's brown leather re-dyed as polished bronze,
-  buckles and studs as gold, grey cloth as navy wool, linen brightened (the
-  manifest lists each step). The crimson cape and gold hem are drawn in code.
+- **Hero.** Since 2026-12-18 the open world shows Kael as the character file
+  builds him, with no textures of its own: the two re-dyed outfit textures and the
+  code-drawn cape are deleted. His coat tails, scabbard and buckler swing in code
+  (`src/engine/animation/coat-dynamics.ts`).
 - **Props.** Each Poly Haven model simplified (glTF Transform's meshoptimizer
   simplifier) to at most 5,000 triangles; the fire pit and the sorrel were already
   under budget and kept whole. The manifest gives every count. Textures resized to

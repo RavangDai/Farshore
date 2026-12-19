@@ -10,7 +10,7 @@
 //   - the walls: one merged mesh, masonry sides and a mossy, flowering cap,
 //     only the faces that can be seen; they cast and receive moon shadows;
 //   - an irregular rocky coastline of instanced faceted boulders around a rock
-//     plinth, with olive trees, lotus blooms, broken columns and amphorae,
+//     plinth, with olive trees, lotus blooms, mooring posts, rope and casks,
 //     each placed on purpose;
 //   - a dock on the side nearest the ship's tile, a low balustrade where the
 //     maze wall opens onto it, and the waiting boat;
@@ -23,6 +23,7 @@
 import * as THREE from "three";
 import type { Point } from "../encounters/odyssey-games";
 import { LotusCast } from "./lotus-cast.ts";
+import { paintWayglassCharm } from "./farshore-ornament.ts";
 
 export type LotusActor = { x: number; y: number; facing: number; moving: boolean; phase: number };
 export type LotusWorldView = {
@@ -54,8 +55,7 @@ export type LotusSprites = {
   sailorA: HTMLImageElement | null;
   sailorB: HTMLImageElement | null;
   olive: HTMLImageElement | null;
-  boat: HTMLImageElement | null;
-  laurel: HTMLImageElement | null;
+  boat: HTMLImageElement | HTMLCanvasElement | null;
   lotus: HTMLImageElement | null;
   torch: HTMLImageElement | null;
 };
@@ -387,6 +387,13 @@ function filtered(img: HTMLImageElement, filter: string) {
   return c;
 }
 
+/** A relic: a shard of the Wayglass in its brass setting. */
+function wayglassRelic() {
+  const c = canvas(96, 104);
+  paintWayglassCharm(c.getContext("2d")!, 48, 58, 40);
+  return c;
+}
+
 /** The crew marker over a waiting sailor: a bronze pin with three heads. */
 function crewPin() {
   const c = canvas(96, 128);
@@ -493,9 +500,9 @@ function boulderGeometry(seed: number) {
   return g.toNonIndexed();
 }
 
-/** An amphora, turned on a lathe. */
-function amphoraGeometry() {
-  const pts = [[0, 0], [0.08, 0], [0.12, 0.05], [0.18, 0.2], [0.17, 0.34], [0.1, 0.45], [0.06, 0.5], [0.07, 0.56], [0.0, 0.56]].map(([x, y]) => new THREE.Vector2(x, y));
+/** A cask, turned on a lathe: bellied staves between flat heads. */
+function caskGeometry() {
+  const pts = [[0, 0], [0.13, 0], [0.155, 0.06], [0.175, 0.2], [0.155, 0.34], [0.13, 0.4], [0.0, 0.4]].map(([x, y]) => new THREE.Vector2(x, y));
   return new THREE.LatheGeometry(pts, 14);
 }
 
@@ -967,31 +974,50 @@ export class LotusWorld {
       this.blooms.push({ light, glow, phase: k * 1.7 });
     });
 
-    // Broken columns and amphorae, placed along the outer walk.
-    const column = new THREE.CylinderGeometry(0.16, 0.18, 1, 14);
+    // Mooring posts with rope, and casks, placed along the outer walk.
+    const timber = new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 });
+    const hemp = new THREE.MeshStandardMaterial({ color: 0xb08c5a, roughness: 0.95 });
+    const post = new THREE.CylinderGeometry(0.13, 0.15, 1, 10);
+    const lashing = new THREE.TorusGeometry(0.15, 0.035, 6, 14);
+    const coil = new THREE.TorusGeometry(0.17, 0.05, 6, 16);
     for (const [x, z, hgt] of [[-0.95, cz - 2.4, 0.9], [cols - 0.05, cz + 2.6, 0.55], [cx + 3.2, -0.95, 0.7], [cx - 4.1, rows - 0.05, 0.45]] as const) {
-      const col = new THREE.Mesh(column, marble);
+      const col = new THREE.Mesh(post, timber);
       col.scale.set(1, hgt, 1);
       col.position.set(x, hgt / 2 - 0.02, z);
       col.rotation.z = (hash(x + z) - 0.5) * 0.08;
       col.castShadow = true;
       col.receiveShadow = true;
       this.group.add(col);
-      const drum = new THREE.Mesh(column, marble);
-      drum.scale.set(1, 0.32, 1);
-      drum.rotation.z = Math.PI / 2;
-      drum.position.set(x + 0.45, 0.13, z + 0.25);
-      drum.castShadow = true;
-      this.group.add(drum);
+      const tie = new THREE.Mesh(lashing, hemp);
+      tie.rotation.x = Math.PI / 2;
+      tie.position.set(x, hgt * 0.78, z);
+      this.group.add(tie);
+      // A coil of rope at its foot.
+      const rope = new THREE.Mesh(coil, hemp);
+      rope.rotation.x = Math.PI / 2;
+      rope.scale.set(1, 1, 0.6);
+      rope.position.set(x + 0.42, 0.04, z + 0.25);
+      rope.castShadow = true;
+      this.group.add(rope);
     }
-    const clay = new THREE.MeshStandardMaterial({ color: 0xb4642e, roughness: 0.7 });
-    const amphora = amphoraGeometry();
+    const stave = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 });
+    const iron = new THREE.MeshStandardMaterial({ color: 0x3b3b3e, roughness: 0.5, metalness: 0.6 });
+    const cask = caskGeometry();
+    const hoop = new THREE.TorusGeometry(0.168, 0.012, 4, 18);
     for (const [x, z, tilt] of [[-0.85, 1.2, 0], [-0.8, 1.55, 0.6], [cols - 0.15, 1.4, 0], [cx + 1.5, rows - 0.1, 1.3]] as const) {
-      const a = new THREE.Mesh(amphora, clay);
+      const a = new THREE.Group();
+      const body = new THREE.Mesh(cask, stave);
+      body.castShadow = true;
+      a.add(body);
+      for (const hy of [0.09, 0.31]) {
+        const ring = new THREE.Mesh(hoop, iron);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = hy;
+        a.add(ring);
+      }
       a.scale.setScalar(1.15);
-      a.position.set(x, tilt > 1 ? 0.12 : 0, z);
+      a.position.set(x, tilt > 1 ? 0.18 : 0, z);
       a.rotation.z = tilt > 1 ? Math.PI / 2 : tilt * 0.3;
-      a.castShadow = true;
       this.group.add(a);
     }
 
@@ -1431,10 +1457,11 @@ export class LotusWorld {
       b.shadow.position.set(s.x, 0.012, s.y + 0.05);
       this.pins[i].position.set(s.x, 1.15 + (f.still ? 0 : Math.sin(t * 2.4 + i) * 0.05), s.y + 0.05);
     });
-    // Laurel relics, floating and glinting.
-    while (this.relics.length < view.relics.length && this.laurelImg) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texFor(this.laurelImg), transparent: true, alphaTest: 0.2 }));
-      s.scale.set(0.38, 0.35, 1);
+    // Wayglass relics, floating and glinting.
+    while (this.relics.length < view.relics.length) {
+      this.relicCanvas ??= wayglassRelic();
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texFor(this.relicCanvas), transparent: true, alphaTest: 0.2 }));
+      s.scale.set(0.32, 0.35, 1);
       s.center.set(0.5, 0);
       this.relics.push(s);
       this.group.add(s);
@@ -1468,13 +1495,12 @@ export class LotusWorld {
 
   private sailorImgA: HTMLImageElement | null = null;
   private sailorImgB: HTMLImageElement | null = null;
-  private laurelImg: HTMLImageElement | null = null;
+  private relicCanvas: HTMLCanvasElement | null = null;
   private molyCanvas: HTMLCanvasElement | null = null;
   /** Sprites that may arrive after the world is built. */
   setSprites(s: LotusSprites, wardens: number) {
     this.sailorImgA = s.sailorA;
     this.sailorImgB = s.sailorB;
-    this.laurelImg = s.laurel;
     if (!this.molyCanvas && s.lotus) this.molyCanvas = filtered(s.lotus, "hue-rotate(125deg) saturate(1.8) brightness(1.25)");
     this.ensureWardens(wardens, s.warden);
   }

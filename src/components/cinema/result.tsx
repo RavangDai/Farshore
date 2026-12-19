@@ -6,7 +6,7 @@ import { difficultyNames, trials, type Medal, type TrialId } from "../../lib/arc
 import type { GameState } from "../../lib/arcade/arcade-runtime";
 import { TRIAL_COPY, TRIAL_LOOKS, chapterOf } from "../../lib/cinema/scenes";
 import { Cta, Drawer, Wordmark } from "./chrome";
-import { LaurelWreath } from "./icons";
+import { WayglassCrown } from "./icons";
 import { GlassLayers } from "../glass/liquid";
 import { GAME } from "../../lib/lore/names";
 
@@ -63,8 +63,8 @@ export function ResultScreen(p: Props) {
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
       if (tone === "victory") {
-        tl.from(".cn-wreath-stem", { strokeDasharray: 400, strokeDashoffset: 400, duration: 1.4, ease: "power2.inOut" })
-          .from(".cn-wreath-leaf", { scale: 0, opacity: 0, transformOrigin: "center", duration: 0.6, stagger: 0.035, ease: "back.out(2)" }, "<0.25")
+        tl.from(".cn-crown-ring", { strokeDasharray: 400, strokeDashoffset: 400, duration: 1.4, ease: "power2.inOut" })
+          .from(".cn-crown-point", { scale: 0, opacity: 0, transformOrigin: "center", duration: 0.6, stagger: 0.035, ease: "back.out(2)" }, "<0.25")
           .from(".cn-result-medal", { opacity: 0, scale: 0.6, duration: 0.8, ease: "back.out(1.8)" }, "<0.4");
       }
       tl.from(".cn-result-label", { opacity: 0, y: 6, duration: 0.25 }, 0)
@@ -77,7 +77,7 @@ export function ResultScreen(p: Props) {
     <header className="cn-topbar"><Wordmark onClick={p.onMenu} />{p.corner}</header>
     <section className="cn-result-core cn-glass" data-lg="frosted">
       <GlassLayers preset="frosted" />
-      {tone === "victory" && <div className="cn-result-crown" data-medal={medal ?? undefined}><LaurelWreath size={190} /><span className="cn-result-medal">{medal ? `${medal}` : ""}</span></div>}
+      {tone === "victory" && <div className="cn-result-crown" data-medal={medal ?? undefined}><WayglassCrown size={190} /><span className="cn-result-medal">{medal ? `${medal}` : ""}</span></div>}
       <span className="cn-ceremonial cn-result-label">{chapterOf(id)} · {copy.short}</span>
       <h1 ref={p.headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-result-title">{title}</h1>
       <p className="cn-result-line">{line}</p>
@@ -89,7 +89,7 @@ export function ResultScreen(p: Props) {
         {p.best !== null && !practice && <div><dt>Best</dt><dd><strong>{p.best.toLocaleString()}</strong></dd></div>}
       </dl>
       <div className="cn-result-actions">
-        {!practice && won && <Cta laurels onClick={p.onContinue} sub={p.finale ? undefined : p.next?.title}>{p.finale ? GAME.subtitle : "Continue Voyage"}</Cta>}
+        {!practice && won && <Cta crests onClick={p.onContinue} sub={p.finale ? undefined : p.next?.title}>{p.finale ? GAME.subtitle : "Continue Voyage"}</Cta>}
         {(!won || practice) && <Cta onClick={p.onRetry} disabled={!p.canRetry} icon={<RotateCcw size={18} strokeWidth={1.6} />}>{practice ? "Again" : "Retry"}</Cta>}
         <div className="cn-result-links">
           {won && !practice && <button type="button" onClick={p.onRetry} disabled={!p.canRetry}>Replay</button>}

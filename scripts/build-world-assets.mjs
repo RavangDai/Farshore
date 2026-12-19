@@ -21,7 +21,7 @@ import path from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, meshopt, prune, simplify, textureCompress, weld, mergeDocuments, flatten } from "@gltf-transform/functions";
-import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
+import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -381,78 +381,6 @@ async function greyDetail(png) {
 }
 
 // ------------------------------------------------------------------ runtime
-// ------------------------------------------------------------------ hero outfit
-// The open world's hero wears the Phase 1 Odysseus outfit (Quaternius, CC0)
-// re-dyed as a Greek adventurer: the brown leather armour becomes bronze, the
-// buckles and studs gold, the grey cloth deep navy wool, the linen brighter.
-// Read from the project's own odysseus.glb; written as two textures the open
-// world swaps onto the MI_Ranger material at load.
-const mixc = (a, b, t) => a + (b - a) * t;
-const sstep = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-function hsv(r, g, b) {
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  let h = 0;
-  if (d > 1e-6) {
-    if (mx === r) h = ((g - b) / d) % 6;
-    else if (mx === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-    h *= 60;
-    if (h < 0) h += 360;
-  }
-  return [h, mx > 0 ? d / mx : 0, mx];
-}
-async function buildHeroOutfit() {
-  const dir = path.join(OUT, "characters");
-  mkdir(dir);
-  await MeshoptDecoder.ready;
-  const reader = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
-  const doc = await reader.read(path.join(ROOT, "public", "assets", "characters", "odysseus.glb"));
-  const mat = doc.getRoot().listMaterials().find(m => m.getName() === "MI_Ranger");
-  const base = mat.getBaseColorTexture();
-  const orm = mat.getMetallicRoughnessTexture();
-  const size = 1024;
-  const A = await sharp(Buffer.from(base.getImage())).resize(size, size).removeAlpha().raw().toBuffer();
-  const O = await sharp(Buffer.from(orm.getImage())).resize(size, size, { kernel: "nearest" }).removeAlpha().raw().toBuffer();
-  const outA = Buffer.alloc(size * size * 3);
-  const outO = Buffer.alloc(size * size * 3);
-  const BRONZE = [198, 142, 80], GOLD = [222, 182, 104], LINEN = [232, 220, 192], NAVY = [36, 46, 74];
-  for (let i = 0; i < size * size; i++) {
-    const r = A[i * 3] / 255, g = A[i * 3 + 1] / 255, b = A[i * 3 + 2] / 255;
-    const [h, s, v] = hsv(r, g, b);
-    const ao = O[i * 3], rough = O[i * 3 + 1] / 255, metal = O[i * 3 + 2] / 255;
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    const metalM = sstep(0.45, 0.6, metal);
-    // The atlas's roughness tells the materials apart: leather ~0.78, cloth 1.0, metal is marked metallic.
-    const warm = sstep(4, 14, h) * (1 - sstep(52, 64, h));
-    const cloth = sstep(0.88, 0.95, rough) * (1 - metalM);
-    const leather = warm * (1 - sstep(0.86, 0.93, rough)) * (1 - sstep(0.32, 0.42, v)) * (1 - metalM);
-    const grey = cloth * (1 - sstep(0.2, 0.27, v));
-    const linen = cloth * sstep(0.24, 0.32, v);
-    const keep = Math.max(0, 1 - metalM - leather - linen - grey);
-    const detail = (ref, lo, hi) => Math.min(hi, Math.max(lo, lum / ref));
-    const dB = Math.min(1.15, Math.max(0.78, 0.86 + (lum - 0.1) * 2.2)), dG = detail(0.5, 0.7, 1.25), dL = detail(0.42, 0.78, 1.12), dN = Math.min(1.4, Math.max(0.7, 0.85 + (lum - 0.1) * 3));
-    for (let c = 0; c < 3; c++) {
-      const orig = A[i * 3 + c];
-      const v2 = orig * keep + BRONZE[c] * dB * leather + GOLD[c] * dG * metalM + LINEN[c] * dL * linen + NAVY[c] * dN * grey;
-      outA[i * 3 + c] = Math.max(0, Math.min(255, Math.round(v2)));
-    }
-    // Occlusion kept; bronze is smooth metal dulled in the creases, gold brighter, wool rough.
-    const roughOut = rough * keep + mixc(0.32, 0.5, 1 - Math.min(1, (dB - 0.78) / 0.37)) * leather + 0.28 * metalM + 0.92 * linen + 0.88 * grey;
-    const metalOut = metal * keep + 1 * leather + 1 * metalM;
-    outO[i * 3] = ao;
-    outO[i * 3 + 1] = Math.round(Math.min(1, roughOut) * 255);
-    outO[i * 3 + 2] = Math.round(Math.min(1, metalOut) * 255);
-  }
-  const albedoFile = path.join(dir, "hero_outfit_albedo.webp");
-  const ormFile = path.join(dir, "hero_outfit_orm.webp");
-  await sharp(outA, { raw: { width: size, height: size, channels: 3 } }).webp({ quality: 90 }).toFile(albedoFile);
-  await sharp(outO, { raw: { width: size, height: size, channels: 3 } }).webp({ quality: 92 }).toFile(ormFile);
-  const sources = [{ author: "Quaternius", pack: "Modular Character Outfits - Fantasy (via public/assets/characters/odysseus.glb)", page: "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html", download: "https://quaternius.itch.io/modular-character-outfits-fantasy", file: "Ranger/T_Ranger_3_BaseColor.png and T_Ranger_ORM.png as embedded in odysseus.glb", licence: "CC0-1.0" }];
-  const mods = ["Brown leather re-dyed as polished bronze (metallic), buckles and studs as gold, grey cloth as navy wool, linen brightened", "Resized to 1024 px, WebP"];
-  record({ id: "texture.hero.albedo", kind: "texture", label: "Hero outfit, bronze and linen (base colour)", sources, modifications: mods, use: "MI_Ranger base colour on the open world's hero" }, albedoFile);
-  record({ id: "texture.hero.orm", kind: "texture", label: "Hero outfit, bronze and linen (occlusion, roughness, metallic)", sources, modifications: mods, use: "MI_Ranger occlusion/roughness/metallic on the open world's hero" }, ormFile);
-}
-
 function copyRuntime() {
   const dir = path.join(OUT, "runtime");
   mkdir(dir);
@@ -467,8 +395,8 @@ function copyRuntime() {
   }, file);
 }
 
-// Steps by name; `node scripts/build-world-assets.mjs hero` rebuilds only the named steps and keeps the rest of the manifest.
-const STEPS = { textures: buildTextures, sky: buildSky, props: buildProps, ithaca: buildIthacaProps, nature: buildNature, hero: buildHeroOutfit, runtime: copyRuntime };
+// Steps by name; `node scripts/build-world-assets.mjs sky` rebuilds only the named steps and keeps the rest of the manifest.
+const STEPS = { textures: buildTextures, sky: buildSky, props: buildProps, ithaca: buildIthacaProps, nature: buildNature, runtime: copyRuntime };
 
 async function main() {
   mkdir(OUT);

@@ -6,7 +6,7 @@ import { trials, type ArcadeSave, type TrialId } from "../../lib/arcade/arcade";
 import { TRIAL_COPY } from "../../lib/cinema/scenes";
 import { prologue } from "../../lib/story/prologue";
 import { ChapterTitle, Cta, Wordmark } from "./chrome";
-import { Constellation, LaurelBranch, Rule } from "./icons";
+import { Constellation, Rule, WaveCrest } from "./icons";
 import { FarshoreMark } from "./main-menu";
 import { ChapterArt } from "./trial-carousel";
 import { GlassButton, GlassLayers } from "../glass/liquid";
@@ -21,7 +21,7 @@ export function Prologue({ slide, still, corner, headingRef, onNext, onSkip, onM
       <ChapterTitle lines={s.lines} still={still} headingRef={headingRef} revealKey={`p${slide}`} className="cn-title-prologue" />
       <p className="cn-editorial">{s.text}</p>
       <div className="cn-actions">
-        <Cta onClick={onNext} laurels={slide === prologue.length - 1} sub={s.detail}>{s.next}<ArrowRight size={18} strokeWidth={1.6} /></Cta>
+        <Cta onClick={onNext} crests={slide === prologue.length - 1} sub={s.detail}>{s.next}<ArrowRight size={18} strokeWidth={1.6} /></Cta>
         <button type="button" className="cn-text-btn" onClick={onSkip}>Skip prologue</button>
       </div>
       <div className="cn-pips" role="img" aria-label={`Part ${slide + 1} of ${prologue.length}`}>{prologue.map((_, i) => <i key={i} data-on={i <= slide || undefined} />)}</div>
@@ -80,10 +80,10 @@ export function Ending({ save, corner, headingRef, onMap, onNewVoyage, onMenu }:
       <span className="cn-ceremonial cn-ceremonial-rule">Eight stones, at last</span>
       <h1 ref={headingRef as RefObject<HTMLHeadingElement>} tabIndex={-1} className="cn-page-title">The Veil is parting.</h1>
       <p className="cn-editorial">Eight {WORLD.stones} burn in the prow of {HERO.ship}. Beyond the parting storm, a lighthouse beam sweeps the water: {WORLD.homeland}'s. Whatever sleeps out there has heard the stones wake. For this moment, the sea can wait.</p>
-      <div className="cn-ending-laurels"><LaurelBranch size={34} /><Constellation done={done} className="cn-constellation" /><LaurelBranch size={34} flip /></div>
+      <div className="cn-ending-crests"><WaveCrest size={34} /><Constellation done={done} className="cn-constellation" /><WaveCrest size={34} flip /></div>
       <ul className="cn-ending-list">{trials.map(t => { const r = save.records[t.id]; const medal = (["hard", "normal", "easy"] as const).map(d => r.bests[d]?.medal).find(Boolean); return <li key={t.id}><span>{TRIAL_COPY[t.id].short}</span><b data-medal={medal}>{r.cleared === "assisted" ? "Assisted" : medal ?? (r.cleared === "cleared" ? "Cleared" : "—")}</b></li>; })}</ul>
       <Rule className="cn-rule-wide" />
-      <div className="cn-actions cn-center"><Cta laurels onClick={onMap}>Voyage Map</Cta><GlassButton variant="smoked" className="cn-ghost" onClick={onNewVoyage}><span>New Voyage</span></GlassButton></div>
+      <div className="cn-actions cn-center"><Cta crests onClick={onMap}>Voyage Map</Cta><GlassButton variant="smoked" className="cn-ghost" onClick={onNewVoyage}><span>New Voyage</span></GlassButton></div>
     </section>
   </main>;
 }

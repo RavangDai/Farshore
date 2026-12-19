@@ -6,7 +6,7 @@ import { pointerBinding, useControlLabels } from "../../../systems/input/use-inp
 import { useEffect, useRef, useState } from "react";
 import type { Action, SongState } from "../../../lib/encounters/mythic";
 import { passageProgress, sectionStart } from "../../../lib/encounters/sirens-rhythm";
-import { SPRITE_POINTS, environmentUrl } from "../../../lib/assets/manifest";
+import { SPRITE_POINTS, SPRITES, environmentUrl } from "../../../lib/assets/manifest";
 import { imageFor, sprite, useTrialAssets } from "../../../lib/assets/preload";
 import {
   Particles,
@@ -62,16 +62,25 @@ const saveOffset = (v: number) => {
   }
 };
 
-/** The lyre sprite's string pegs (fraction of its width) and the rows the lanes use (fraction of its height). */
-const PEGS = [0.365, 0.462, 0.552, 0.646];
-const LYRE_ASPECT = 285 / 340;
-const TOP_V = 0.205;
-const HIT_V = 0.725;
-const KEY_V = 0.808;
-/** How far the lanes splay apart between the pegs and the hit line. */
-const SPLAY = 1.7;
-/** The Siren sprite's lips, as fractions of its width and height (she is drawn mirrored, to face the lyre). */
-const LIPS = { x: 0.375, y: 0.15 };
+/**
+ * The Wayharp's four strings are the four lanes: each lane runs down its
+ * painted string, from the yoke to its pin on the soundbox (SPRITE_POINTS.lyre:
+ * the strings are painted out of the sprite and drawn here, lit per lane). The
+ * hit line crosses them just above the pins; the keys sit on the soundbox.
+ */
+const HARP = SPRITE_POINTS.lyre;
+const PEGS = HARP.strings;
+const LYRE_ASPECT = SPRITES.lyre.w / SPRITES.lyre.h;
+const TOP_V = HARP.top;
+const HIT_V = 0.72;
+const KEY_V = 0.875;
+/** The strings are parallel: the lanes do not splay. */
+const SPLAY = 1;
+/** Where a drawn string ends: its pin on the soundbox, in lane units (0 at the yoke, 1 on the hit line). */
+const STRING_END = (HARP.bottom - TOP_V) / (HIT_V - TOP_V);
+/** The Choir wraith's lips and throat glow (she is painted facing left, toward the harp). */
+const LIPS = SPRITE_POINTS.siren.lips;
+const THROAT = SPRITE_POINTS.siren.throat;
 
 /** Where the lyre, its lanes, the hit line and the keys sit in a w x h scene. */
 export function lyreLayout(w: number, h: number) {
@@ -423,7 +432,7 @@ function drawPassage(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, tempta
     glowDot(c, sx + (lamp.x - 0.5) * sw, sy - (1 - lamp.y) * sh, 14, "#ffb763", 0.55);
   }
 
-  // One Siren on the rocks to the right, mirrored so she sings toward the lyre.
+  // One Choir wraith on the rocks to the right, singing toward the harp (painted facing it).
   const siren = sprite("siren");
   const right = L.left + L.lyreW;
   const size = Math.min(h * 0.72, Math.max(h * 0.42, (w - right) * 1.2));
@@ -439,13 +448,13 @@ function drawPassage(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, tempta
       c.globalAlpha = (0.2 + fx.sing * 0.25 + temptation * 0.35) * f.fx;
       c.translate(sp.x, sp.y);
       c.rotate(sway);
-      c.scale(-1, 1);
       c.drawImage(halo, -(halo.width * scale) / 2, -halo.height * scale + 36 * scale, halo.width * scale, halo.height * scale);
       c.restore();
     }
-    drawSprite(c, siren, sp.x, sp.y, size, { flip: true, rot: sway, sy: 1 + (f.still ? 0 : Math.sin(t / 800) * 0.006 * (1 + fx.sing)) });
-    // Mirrored, a point at fraction x of the sprite sits at (0.5 - x) of its width right of the anchor.
-    fx.mouth = { x: sp.x + (0.5 - LIPS.x) * width - size * 0.02, y: sp.y - size * (1 - LIPS.y) + size * 0.01 };
+    drawSprite(c, siren, sp.x, sp.y, size, { rot: sway, sy: 1 + (f.still ? 0 : Math.sin(t / 800) * 0.006 * (1 + fx.sing)) });
+    // The light in her throat swells while she sings.
+    glowDot(c, sp.x + (THROAT.x - 0.5) * width, sp.y - size * (1 - THROAT.y), size * 0.07, "#bfe6ff", (0.35 + fx.sing * 0.5 + temptation * 0.3) * (f.fx > 0 ? 1 : 0.6));
+    fx.mouth = { x: sp.x + (LIPS.x - 0.5) * width, y: sp.y - size * (1 - LIPS.y) };
   } else {
     fx.mouth = { x: right + (w - right) * 0.4, y: h * 0.35 };
   }
@@ -526,7 +535,7 @@ function drawLyre(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, now: numb
   // The four strings, each vibrating and glowing after a strike.
   LANES.forEach((lane, i) => {
     const st = fx.strings[i];
-    const top = L.strings[i].top, bottom = along(L, i, 1.13);
+    const top = L.strings[i].top, bottom = along(L, i, STRING_END);
     const lit = Math.max(st.glow, st.press * 0.6);
     const vibe = f.still ? 0 : st.amp * 9;
     const color = st.miss > 0.05 ? "#b46bff" : lane.color;
@@ -667,38 +676,41 @@ function drawLyre(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, now: numb
     c.fillStyle = p.color;
     c.fillText(word, 0, 0);
     if (p.big) {
-      // Laurel sprigs either side of PERFECT.
+      // Wave crests either side of PERFECT.
       const half = c.measureText(word).width / 2 + L.gem * 0.5;
-      for (const side of [-1, 1]) laurel(c, side * half, 0, side, L.gem * 0.7, p.color);
+      for (const side of [-1, 1]) waveCrest(c, side * half, 0, side, L.gem * 0.7, p.color);
     }
     c.restore();
   }
 }
 
-/** A small laurel sprig: a curved stem with leaves, pointing away from the word. */
-function laurel(c: CanvasRenderingContext2D, x: number, y: number, side: number, size: number, color: string) {
+/** A small breaking wave, curling away from the word (the HUD's crest, drawn on canvas). */
+function waveCrest(c: CanvasRenderingContext2D, x: number, y: number, side: number, size: number, color: string) {
   c.save();
   c.translate(x, y);
   c.scale(side, 1);
   c.strokeStyle = color;
   c.fillStyle = color;
-  c.lineWidth = 1.5;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.lineWidth = Math.max(1.5, size * 0.12);
+  // The swell rises away from the word and curls over at its crest.
   c.beginPath();
-  c.moveTo(0, size * 0.6);
-  c.quadraticCurveTo(size * 0.9, size * 0.3, size * 1.1, -size * 0.7);
+  c.moveTo(0, size * 0.55);
+  c.bezierCurveTo(size * 0.55, size * 0.6, size * 1.05, size * 0.2, size * 1.1, -size * 0.25);
+  c.bezierCurveTo(size * 1.14, -size * 0.6, size * 0.8, -size * 0.8, size * 0.55, -size * 0.6);
+  c.bezierCurveTo(size * 0.38, -size * 0.45, size * 0.5, -size * 0.2, size * 0.7, -size * 0.3);
   c.stroke();
-  for (let k = 0; k < 4; k++) {
-    const u = 0.15 + k * 0.25;
-    const lx = size * 1.1 * u * (2 - u) * 0.9, ly = size * 0.6 - u * size * 1.3;
-    for (const dir of [-1, 1]) {
-      c.save();
-      c.translate(lx, ly);
-      c.rotate(dir * 0.9 - 0.4);
-      c.beginPath();
-      c.ellipse(size * 0.22, 0, size * 0.24, size * 0.09, 0, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-    }
+  // A smaller crest trailing behind, and spray.
+  c.lineWidth = Math.max(1, size * 0.08);
+  c.beginPath();
+  c.moveTo(size * 0.25, size * 0.5);
+  c.quadraticCurveTo(size * 0.5, size * 0.2, size * 0.72, size * 0.25);
+  c.stroke();
+  for (const [sx, sy, r] of [[1.32, -0.55, 0.07], [1.42, -0.2, 0.05]] as const) {
+    c.beginPath();
+    c.arc(size * sx, size * sy, size * r, 0, Math.PI * 2);
+    c.fill();
   }
   c.restore();
 }

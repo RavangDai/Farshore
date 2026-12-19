@@ -3,7 +3,7 @@
 // An actor is a skinned character (shared motion library, NpcRig), a crowd
 // agent on the region's navigation mesh (so it walks around rocks and other
 // people, never through them, and never teleports during play), a physics
-// capsule (so the hero cannot walk through it) and, for fighters, bronze in
+// capsule (so the hero cannot walk through it) and, for fighters, steel in
 // its hands. The campaign's systems tell an actor where to go and what its
 // body does; the actor only carries that out.
 
@@ -15,6 +15,8 @@ import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder"
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
+import { CreateRibbon } from "@babylonjs/core/Meshes/Builders/ribbonBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
@@ -29,7 +31,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ---------------------------------------------------------------- weapons
 
-export type WeaponKind = "xiphos" | "aspis" | "kopis" | "warden-blade" | "warden-shield";
+/** Kael's sabre and ship-wheel buckler (matching his model's own), the scouts' and the Thornwarden's arms. */
+export type WeaponKind = "sabre" | "buckler" | "kopis" | "warden-blade" | "warden-shield";
 
 function pbr(scene: Scene, name: string, hex: string, roughness: number, metallic: number) {
   const m = new PBRMaterial(name, scene);
@@ -40,21 +43,21 @@ function pbr(scene: Scene, name: string, hex: string, roughness: number, metalli
 }
 
 export class Armoury {
-  readonly bronze: PBRMaterial;
+  readonly brass: PBRMaterial;
+  readonly steel: PBRMaterial;
   readonly iron: PBRMaterial;
   readonly leather: PBRMaterial;
   readonly wood: PBRMaterial;
-  readonly paint: PBRMaterial;
   readonly violet: PBRMaterial;
   private scene: Scene;
 
   constructor(scene: Scene) {
     this.scene = scene;
-    this.bronze = pbr(scene, "arms-bronze", "#b98a4a", 0.32, 1);
+    this.brass = pbr(scene, "arms-brass", "#b3893f", 0.42, 1);
+    this.steel = pbr(scene, "arms-steel", "#9aa0a6", 0.34, 1);
     this.iron = pbr(scene, "arms-iron", "#5d5f63", 0.42, 1);
     this.leather = pbr(scene, "arms-leather", "#3b2618", 0.8, 0);
     this.wood = pbr(scene, "arms-wood", "#6e4e30", 0.75, 0);
-    this.paint = pbr(scene, "arms-paint", "#7a2a1c", 0.6, 0);
     this.violet = pbr(scene, "arms-violet", "#4a2c4e", 0.6, 0);
   }
 
@@ -68,9 +71,53 @@ export class Armoury {
       m.receiveShadows = true;
       return m;
     };
-    if (kind === "xiphos" || kind === "kopis" || kind === "warden-blade") {
-      const long = kind === "warden-blade" ? 0.78 : kind === "kopis" ? 0.5 : 0.56;
-      const metal = kind === "xiphos" ? this.bronze : this.iron;
+    if (kind === "sabre") {
+      // Kael's sabre: a curved steel blade, a brass disc guard and knuckle bow, a cord-bound grip.
+      const grip = add(CreateCylinder(`${name}-grip`, { height: 0.12, diameter: 0.028, tessellation: 8 }, s));
+      grip.material = this.leather;
+      const guard = add(CreateCylinder(`${name}-guard`, { height: 0.008, diameter: 0.066, tessellation: 14 }, s));
+      guard.position.y = 0.066;
+      guard.material = this.brass;
+      const pommel = add(CreateSphere(`${name}-pommel`, { diameter: 0.036, segments: 6 }, s));
+      pommel.position.y = -0.068;
+      pommel.material = this.brass;
+      const bow = add(CreateTube(`${name}-bow`, { path: [0, 0.25, 0.5, 0.75, 1].map(t => new Vector3(0, 0.066 - 0.134 * t, 0.03 + 0.024 * Math.sin(t * Math.PI))), radius: 0.0045, tessellation: 6 }, s));
+      bow.material = this.brass;
+      // The blade: a double-sided ribbon from the back (spine) to the edge, curving back toward the point.
+      const spine: Vector3[] = [], edge: Vector3[] = [];
+      for (let k = 0; k <= 12; k++) {
+        const t = k / 12;
+        const y = 0.07 + t * 0.68;
+        const curve = -0.07 * t * t;
+        const width = 0.034 * (1 - Math.pow(t, 6)) + 0.002;
+        spine.push(new Vector3(0, y, curve - 0.008));
+        edge.push(new Vector3(0, y + (t > 0.9 ? (t - 0.9) * 0.2 : 0), curve - 0.008 + width));
+      }
+      const blade = add(CreateRibbon(`${name}-blade`, { pathArray: [spine, edge], sideOrientation: Mesh.DOUBLESIDE }, s));
+      blade.material = this.steel;
+    } else if (kind === "buckler") {
+      // The ship-wheel buckler, face toward +Z: a planked disc in a brass rim, a boss, eight turned handles.
+      const R = 0.2;
+      const face = add(CreateCylinder(`${name}-face`, { height: 0.035, diameter: R * 2, tessellation: 24 }, s));
+      face.rotation.x = Math.PI / 2;
+      face.material = this.wood;
+      const rim = add(CreateTorus(`${name}-rim`, { diameter: R * 2, thickness: 0.026, tessellation: 24 }, s));
+      rim.rotation.x = Math.PI / 2;
+      rim.material = this.brass;
+      const boss = add(CreateSphere(`${name}-boss`, { diameter: 0.09, segments: 8 }, s));
+      boss.position.z = 0.02;
+      boss.scaling.z = 0.6;
+      boss.material = this.brass;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const handle = add(CreateCylinder(`${name}-handle-${k}`, { height: 0.07, diameterTop: 0.016, diameterBottom: 0.026, tessellation: 6 }, s));
+        handle.position.set(Math.cos(a) * (R + 0.035), Math.sin(a) * (R + 0.035), 0);
+        handle.rotation.z = a - Math.PI / 2;
+        handle.material = this.wood;
+      }
+    } else if (kind === "kopis" || kind === "warden-blade") {
+      const long = kind === "warden-blade" ? 0.78 : 0.5;
+      const metal = this.iron;
       // Grip, guard, pommel, then the leaf-shaped blade (a four-sided taper, flattened).
       const grip = add(CreateCylinder(`${name}-grip`, { height: 0.15, diameter: 0.034, tessellation: 8 }, s));
       grip.material = this.leather;
@@ -91,28 +138,28 @@ export class Armoury {
         blade.position.z = 0.04;
       }
     } else {
-      // A round shield, face toward +Z: a dished bronze face on a wooden core, a painted device.
-      const big = kind === "aspis" ? 0.46 : 0.42;
+      // The Thornwarden's round shield, face toward +Z: an iron face and rim, a violet device.
+      const big = 0.42;
       const core = add(CreateCylinder(`${name}-core`, { height: 0.05, diameter: big * 2, tessellation: 28 }, s));
       core.rotation.x = Math.PI / 2;
-      core.material = kind === "aspis" ? this.bronze : this.iron;
+      core.material = this.iron;
       const rim = add(CreateTorus(`${name}-rim`, { diameter: big * 2, thickness: 0.05, tessellation: 28 }, s));
       rim.rotation.x = Math.PI / 2;
-      rim.material = kind === "aspis" ? this.bronze : this.iron;
+      rim.material = this.iron;
       const device = add(CreateCylinder(`${name}-device`, { height: 0.012, diameter: big * 0.9, tessellation: 20 }, s));
       device.rotation.x = Math.PI / 2;
       device.position.z = 0.03;
-      device.material = kind === "aspis" ? this.paint : this.violet;
+      device.material = this.violet;
       const boss = add(CreateSphere(`${name}-boss`, { diameter: 0.13, segments: 8 }, s));
       boss.position.z = 0.04;
       boss.scaling.z = 0.5;
-      boss.material = kind === "aspis" ? this.bronze : this.iron;
+      boss.material = this.iron;
     }
     return root;
   }
 
   dispose() {
-    for (const m of [this.bronze, this.iron, this.leather, this.wood, this.paint, this.violet]) m.dispose();
+    for (const m of [this.brass, this.steel, this.iron, this.leather, this.wood, this.violet]) m.dispose();
   }
 }
 

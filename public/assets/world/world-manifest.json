@@ -9,56 +9,6 @@
   ],
   "assets": [
     {
-      "id": "texture.hero.albedo",
-      "kind": "texture",
-      "label": "Hero outfit, bronze and linen (base colour)",
-      "sources": [
-        {
-          "author": "Quaternius",
-          "pack": "Modular Character Outfits - Fantasy (via public/assets/characters/odysseus.glb)",
-          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
-          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
-          "file": "Ranger/T_Ranger_3_BaseColor.png and T_Ranger_ORM.png as embedded in odysseus.glb",
-          "licence": "CC0-1.0"
-        }
-      ],
-      "modifications": [
-        "Brown leather re-dyed as polished bronze (metallic), buckles and studs as gold, grey cloth as navy wool, linen brightened",
-        "Resized to 1024 px, WebP"
-      ],
-      "use": "MI_Ranger base colour on the open world's hero",
-      "url": "/assets/world/characters/hero_outfit_albedo.webp",
-      "bytes": 114242,
-      "sha256": "5ca266d8f60d66af55ec61c69e262b2d7505354623fe89c9c5d5a0964a165388",
-      "licence": "CC0-1.0",
-      "attributionRequired": false
-    },
-    {
-      "id": "texture.hero.orm",
-      "kind": "texture",
-      "label": "Hero outfit, bronze and linen (occlusion, roughness, metallic)",
-      "sources": [
-        {
-          "author": "Quaternius",
-          "pack": "Modular Character Outfits - Fantasy (via public/assets/characters/odysseus.glb)",
-          "page": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
-          "download": "https://quaternius.itch.io/modular-character-outfits-fantasy",
-          "file": "Ranger/T_Ranger_3_BaseColor.png and T_Ranger_ORM.png as embedded in odysseus.glb",
-          "licence": "CC0-1.0"
-        }
-      ],
-      "modifications": [
-        "Brown leather re-dyed as polished bronze (metallic), buckles and studs as gold, grey cloth as navy wool, linen brightened",
-        "Resized to 1024 px, WebP"
-      ],
-      "use": "MI_Ranger occlusion/roughness/metallic on the open world's hero",
-      "url": "/assets/world/characters/hero_outfit_orm.webp",
-      "bytes": 107644,
-      "sha256": "5b503297914c8aa5fbfbc6f4c16f79b8ccebee7d96b870e58b888a22c6ced6ba",
-      "licence": "CC0-1.0",
-      "attributionRequired": false
-    },
-    {
       "id": "sky.hdr",
       "kind": "hdri",
       "label": "Image-based light (1k Radiance HDR)",

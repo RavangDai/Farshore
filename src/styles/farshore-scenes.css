@@ -157,7 +157,7 @@
 }
 
 /* ------------------------------------------------------------- the HUD -- */
-/* Minimal and in-world: no boxes, only type, laurels and soft shadow over a
+/* Minimal and in-world: no boxes, only type, wave crests and soft shadow over a
    gradient that keeps it readable on any painting. */
 
 .fs-stage-hud { z-index: 4; }
@@ -219,7 +219,7 @@
   -webkit-background-clip: text;
   background-clip: text;
 }
-.hud2-title .hud-laurel { color: #e2b562; flex: none; width: clamp(18px, 3.6cqh, 28px); height: auto; }
+.hud2-title .hud-crest { color: #e2b562; flex: none; width: clamp(18px, 3.6cqh, 28px); height: auto; }
 .hud2-objective {
   font: italic 500 max(11px, 1.9cqh)/1.2 "Cormorant Garamond Variable", serif;
   color: #e9dbbb;
@@ -596,7 +596,7 @@
 @media (max-width: 760px) and (orientation: portrait) {
   .fs-arcade-hud.hud2 { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
   .hud2-title { font-size: 14px; white-space: normal; line-height: 1.15; text-align: center; }
-  .hud2-title .hud-laurel, .hud2-objective, .hud2-chase { display: none; }
+  .hud2-title .hud-crest, .hud2-objective, .hud2-chase { display: none; }
   .hud2-clock strong { font-size: 15px; }
   .hud2-btn { width: 34px; }
   .sc-shield-nudge { right: 3cqw; left: auto; }
@@ -781,10 +781,10 @@
 /* The Sirens' HUD: score and combo, passage progress, temptation and pause. */
 .hud2-song .hud2-captain { gap: 2px; }
 .hud2-song h2.hud2-song-title { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; font: 600 clamp(13px, 2.9cqh, 24px)/1 "Cinzel Variable", "Cinzel", serif; letter-spacing: 0.08em; text-transform: uppercase; color: #f6dfa6; text-shadow: 0 2px 10px #000; white-space: nowrap; }
-.hud2-song h2.hud2-song-title .hud-laurel { color: #e2b562; width: clamp(16px, 3.2cqh, 26px); height: auto; flex: none; }
+.hud2-song h2.hud2-song-title .hud-crest { color: #e2b562; width: clamp(16px, 3.2cqh, 26px); height: auto; flex: none; }
 .hud2-song-score { display: inline-flex; align-items: center; gap: 8px; color: #e2b562; }
 .hud2-combo { display: inline-flex; align-items: center; gap: 2px; font: 600 max(9px, 1.25cqh)/1 var(--fs-font-ui); letter-spacing: 0.2em; text-transform: uppercase; color: #e3cf9f; text-shadow: 0 1px 4px #000; }
-.hud2-combo .hud-laurel { color: #e2b562; width: clamp(14px, 3cqh, 24px); height: auto; }
+.hud2-combo .hud-crest { color: #e2b562; width: clamp(14px, 3cqh, 24px); height: auto; }
 .hud2-combo b { font: italic 600 clamp(17px, 3.8cqh, 32px)/1 "Cinzel Variable", "Cinzel", serif; letter-spacing: 0.02em; color: #fff0cf; font-variant-numeric: tabular-nums; padding: 0 2px; }
 .hud2-combo small { margin-left: 6px; font: inherit; }
 .hud2-combo em { margin-left: 8px; font: 700 max(10px, 1.45cqh)/1 var(--fs-font-ui); font-style: normal; letter-spacing: 0.06em; text-transform: none; padding: 3px 8px; border-radius: 99px; color: #2a1800; background: linear-gradient(#ffe7a3, #e2a640); box-shadow: 0 0 10px #ffc95a88; }
@@ -942,7 +942,7 @@
 .fs-arcade-hud.hud2.hud2-strait { grid-template-columns: auto minmax(0, 1fr) auto; gap: clamp(10px, 2cqw, 28px); }
 .hud2-strait .hud2-captain { gap: 4px; }
 .hud2-strait h2.hud2-strait-title { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 clamp(13px, 2.8cqh, 25px)/1 "Cinzel Variable", "Cinzel", serif; letter-spacing: 0.06em; text-transform: uppercase; color: #f6dfa6; text-shadow: 0 2px 10px #000; white-space: nowrap; }
-.hud2-meander { color: #d9b26a; flex: none; width: clamp(18px, 3.4cqh, 30px); height: auto; }
+.hud2-strait-crest { color: #d9b26a; flex: none; width: clamp(18px, 3.4cqh, 30px); height: auto; }
 .hud2-strait-score { font: 600 max(10px, 1.45cqh)/1 var(--fs-font-ui); letter-spacing: 0.2em; text-transform: uppercase; color: #cfe7e4; text-shadow: 0 1px 4px #000; }
 .hud2-strait-score strong { margin-left: 6px; font: 600 clamp(15px, 2.9cqh, 24px)/1 "Cinzel Variable", "Cinzel", serif; letter-spacing: 0.02em; color: #ffe9b8; font-variant-numeric: tabular-nums; }
 .hud2-strait-centre { display: flex; align-items: center; justify-content: center; gap: clamp(10px, 2cqw, 26px); min-width: 0; }
@@ -963,7 +963,7 @@
   .hud2-strait .hud2-right { grid-area: right; }
   .hud2-strait .hud2-centre { grid-area: centre; justify-content: space-between; }
   .hud2-strait h2.hud2-strait-title { font-size: 14px; }
-  .hud2-strait h2.hud2-strait-title .hud2-meander { display: none; }
+  .hud2-strait h2.hud2-strait-title .hud2-strait-crest { display: none; }
   .hud2-escape { min-width: 0; flex: 1; }
 }
 /* Phones on their side: the strait's title gives way to the score, and the gauges tighten. */

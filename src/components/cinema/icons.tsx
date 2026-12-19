@@ -2,47 +2,66 @@ import type { CSSProperties } from "react";
 
 type IconProps = { size?: number; className?: string; style?: CSSProperties };
 
-export function Trident({ size = 34, className }: IconProps) {
-  return <svg className={className} width={size * 0.6} height={size} viewBox="0 0 30 50" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M15 4v42M15 4l-2.6 5h5.2zM6 10c0 8 3 11 9 11s9-3 9-11M6 10l-2 3M6 10l2 3M24 10l-2 3M24 10l2 3M11 46h8" />
+/**
+ * The Wayglass: Kael's compass of sea-glass in a brass ring, hung from its
+ * bail; the needle's north point is the bright one. The game's crest.
+ */
+export function WayglassMark({ size = 34, className }: IconProps) {
+  return <svg className={className} width={size * 0.8} height={size} viewBox="0 0 40 50" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M17 6.5a3 3 0 1 1 6 0M20 9.5v3.2" />
+    <circle cx="20" cy="29" r="15.5" />
+    <circle cx="20" cy="29" r="12" strokeWidth=".8" opacity=".7" />
+    {Array.from({ length: 16 }, (_, i) => {
+      const a = (i / 16) * Math.PI * 2, r1 = i % 4 ? 13.6 : 13, r2 = 15.5;
+      return <line key={i} x1={20 + Math.sin(a) * r1} y1={29 - Math.cos(a) * r1} x2={20 + Math.sin(a) * r2} y2={29 - Math.cos(a) * r2} strokeWidth=".9" />;
+    })}
+    <path d="M20 18.5l3 10.5h-6z" fill="currentColor" />
+    <path d="M17 29h6l-3 10.5z" opacity=".75" />
+    <path d="M14.5 29h11" strokeWidth=".8" opacity=".6" />
+    <circle cx="20" cy="29" r="1.4" fill="currentColor" stroke="none" />
   </svg>;
 }
 
-/** One branch of laurel. Mirror it with `flip` for the other side. */
-export function LaurelBranch({ size = 28, flip = false, className, style }: IconProps & { flip?: boolean }) {
-  return <svg className={className} style={{ ...style, transform: `${style?.transform ?? ""} ${flip ? "scaleX(-1)" : ""}` }} width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" fill="currentColor">
-    <path d="M33 36C22 33 12 25 9 6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-    {[[10, 9, -40], [12, 15, -30], [15, 21, -20], [19, 26, -10], [24, 30, 0], [29, 33, 10]].map(([x, y, r], i) => <g key={i}>
-      <ellipse cx={x - 4} cy={y} rx="4.2" ry="1.7" transform={`rotate(${r - 35} ${x - 4} ${y})`} />
-      <ellipse cx={x + 2} cy={y - 3} rx="4.2" ry="1.7" transform={`rotate(${r + 40} ${x + 2} ${y - 3})`} />
-    </g>)}
+/** A breaking wave's crest, curling: the flourish either side of a ceremonial title. Mirror it with `flip`. */
+export function WaveCrest({ size = 28, flip = false, className, style }: IconProps & { flip?: boolean }) {
+  return <svg className={className} style={{ ...style, transform: `${style?.transform ?? ""} ${flip ? "scaleX(-1)" : ""}` }} width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M36 33C26 34 16 30 11 20c-2.6-5.2.6-11 6-11.4 4.4-.3 6.6 3.6 4.4 6.4-1.6 2-4.6 1.4-4.8-.8" strokeWidth="1.6" />
+    <path d="M17 26.5c-3.4-1.4-4.6-5-2.6-7" strokeWidth="1.1" opacity=".7" />
+    <path d="M26 31c-2.6.2-4.6-1.4-4.4-3.6 1.6.8 3.2.4 4-1" strokeWidth="1.2" opacity=".85" />
+    <path d="M33 33.4c-1.8-.6-2.6-2-2-3.6 1 .8 2.2.8 3 .2" strokeWidth="1.1" opacity=".7" />
+    <circle cx="25.4" cy="10.6" r="1" fill="currentColor" stroke="none" opacity=".8" />
+    <circle cx="28.4" cy="14.4" r=".75" fill="currentColor" stroke="none" opacity=".6" />
   </svg>;
 }
 
-/** A full victory wreath; every leaf is its own path so the reveal can stagger them. */
-export function LaurelWreath({ size = 180, className }: IconProps) {
-  const leaves: { x: number; y: number; r: number; side: number }[] = [];
-  for (const side of [-1, 1]) for (let i = 0; i < 9; i++) {
-    const a = Math.PI * (0.62 + i * 0.085);
-    leaves.push({ x: 100 + side * Math.cos(a) * -72, y: 104 + Math.sin(a) * 72 - 8, r: side * (i * 11 - 30), side });
-  }
+/**
+ * The victory crown: the Wayglass's brass ring with its eight compass points,
+ * one for each trial. The ring halves (`cn-crown-ring`) draw on and the points
+ * (`cn-crown-point`) spring out one by one when a trial is won.
+ */
+export function WayglassCrown({ size = 180, className }: IconProps) {
+  const points = Array.from({ length: 8 }, (_, i) => ({ angle: i * 45, long: i % 2 === 0 }));
   return <svg className={className} width={size} height={size} viewBox="0 0 200 200" aria-hidden="true">
-    <defs><linearGradient id="cn-wreath" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f7e2a8" /><stop offset=".55" stopColor="#e4bf79" /><stop offset="1" stopColor="#9a6d34" /></linearGradient></defs>
-    <path className="cn-wreath-stem" d="M64 168C30 140 26 82 54 46M136 168c34-28 38-86 10-122" fill="none" stroke="url(#cn-wreath)" strokeWidth="2.2" strokeLinecap="round" />
-    {leaves.map((l, i) => <g key={i} className="cn-wreath-leaf" transform={`translate(${l.x} ${l.y}) rotate(${l.r + (l.side < 0 ? 200 : -20)})`}>
-      <path d="M0 0c8-6 20-6 26 0-6 6-18 6-26 0z" fill="url(#cn-wreath)" />
-      <path d="M0 0c-4-10-2-20 6-26 4 10 2 20-6 26z" fill="url(#cn-wreath)" opacity=".85" />
+    <defs><linearGradient id="cn-crown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f7e2a8" /><stop offset=".55" stopColor="#e4bf79" /><stop offset="1" stopColor="#9a6d34" /></linearGradient></defs>
+    <path className="cn-crown-ring" d="M100 34a66 66 0 0 0 0 132" fill="none" stroke="url(#cn-crown)" strokeWidth="2.4" strokeLinecap="round" />
+    <path className="cn-crown-ring" d="M100 34a66 66 0 0 1 0 132" fill="none" stroke="url(#cn-crown)" strokeWidth="2.4" strokeLinecap="round" />
+    <circle cx="100" cy="100" r="58" fill="none" stroke="url(#cn-crown)" strokeWidth=".9" strokeDasharray="1.5 5.2" opacity=".75" />
+    {points.map(({ angle, long }, i) => <g key={i} className="cn-crown-point" transform={`rotate(${angle} 100 100)`}>
+      <path d={long ? "M100 6l7 26h-14z" : "M100 18l5 15h-10z"} fill="url(#cn-crown)" />
+      <path d={long ? "M100 6v26" : "M100 18v15"} stroke="#5b3f1c" strokeWidth=".8" opacity=".45" />
     </g>)}
-    <path d="M86 172l14-10 14 10" fill="none" stroke="url(#cn-wreath)" strokeWidth="2" strokeLinecap="round" />
   </svg>;
 }
 
-/** A Corinthian helmet: the difficulty mark. */
-export function Helmet({ size = 18, className }: IconProps) {
+/** A ship's wheel, like the buckler on Kael's arm: the difficulty mark. */
+export function WheelMark({ size = 18, className }: IconProps) {
   return <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
-    <path d="M5 13c0-5 3-9 7.5-9S20 7 20 12v6l-3 2v-6h-2.5v6H11v-6H8.5" />
-    <path d="M12.5 4c-1-2 1-3 3-2.5 3 1 5 4 5.5 7" />
-    <path d="M5 13l3 1M14.5 9.5h4" />
+    <circle cx="12" cy="12" r="6.4" />
+    <circle cx="12" cy="12" r="1.8" />
+    {Array.from({ length: 8 }, (_, i) => {
+      const a = (i / 8) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      return <line key={i} x1={12 + c * 1.8} y1={12 + sn * 1.8} x2={12 + c * 10.4} y2={12 + sn * 10.4} />;
+    })}
   </svg>;
 }
 

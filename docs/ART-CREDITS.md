@@ -32,11 +32,38 @@ The paintings are in `art-src/m3/sprites/`, each the generator's file byte for b
 - it scales every subject to the same cell;
 - it draws Kael's three poses at one scale.
 
+## Trial sprites, atlas B, and Kael's sheets (M3, 2026-12-18)
+
+Eleven more trial sprites, from the same owner, generator and briefs (§4 B), one painting per sprite:
+- Vessaline's crucible and the potion flask;
+- the Wayharp and a Hollow Choir wraith;
+- Vhorrak's tendril head and the Gullet whirlpool;
+- the salvage bundle, the raft and the Veilstorm bolt;
+- Kael's bow and a ring target.
+
+Two character references came with them in `art-src/m3/sheets/`:
+- `sheet-kael-back-run.png` (1254 × 1254), Kael running seen from behind;
+- `portrait-kael.png` (1086 × 1448, opaque), his head and shoulders.
+
+Every file keeps its C2PA manifest (OpenAI, `gpt-image`), byte for byte. The atlas B delivery note is `art-src/m3/M3-ATLAS-B-README.md`.
+
+`scripts/build-sprite-atlas.mjs` builds them as it does atlas A:
+- it writes atlas B (`public/art/cinematic/GAMEPLAY/art 2.png`), replacing the 2026-11 sheet;
+- it cuts the eleven WebPs;
+- it takes the Wayharp's painted strings off the sprite, because the game draws them;
+- it cuts the HUD medallion `public/art/farshore/portrait-kael.webp` from the portrait.
+
+The potion colours are a code recolour of the flask's blue liquid (`src/lib/render/potion-tint.ts`).
+
+Kael's 3D model and the Gullet Strait's repaint both use these sheets and `kael-stand.png`, `kael-run.png` and `farshore-side.png` as references (see the sections below).
+
 The originals are never rewritten. The points the renderers hang light and props on (Gorrath's raised palm and glow-worms, the brazier flame, the prow lantern, the bloom's throat, the compass pivot) are measured on the built sprites in `SPRITE_POINTS` (`src/lib/assets/manifest.ts`).
 
 ## 3D characters and motion (2026-12-09)
 
-The rigged Odysseus, Ithacan sailor and Lotus Warden in the Cyclops' Cave and the Lotus garden, and their animation, are built from Quaternius' CC0 packs (Universal Animation Library 1 and 2, Universal Base Characters, Modular Character Outfits – Fantasy). Sources, changes, sizes and checksums are listed in [ASSET_LICENSES.md](ASSET_LICENSES.md) and `public/assets/asset-manifest.json`. Odysseus' cape and the Warden's lotus staff are drawn in code.
+The rigged hero, sailor and warden in the 3D trials, and their animation, are built from Quaternius' CC0 packs (Universal Animation Library 1 and 2, Universal Base Characters, Modular Character Outfits – Fantasy). Sources, changes, sizes and checksums are listed in [ASSET_LICENSES.md](ASSET_LICENSES.md) and `public/assets/asset-manifest.json`. The Warden's lotus staff is drawn in code.
+
+Since 2026-12-18 the hero is Kael, built by `scripts/build-kael.mjs` from CC0 Quaternius parts. The M3 sheets above are his reference. His coat skirt, collar, harness, Wayglass, buckler, sword, rope wraps and all their textures are generated in code (`scripts/kael/`). The red cape drawn in code before is gone.
 
 ## Island of Aeolus (2026-12-01)
 
@@ -89,14 +116,21 @@ Several of the painted images listed on this page were made with image generatio
 
 There are 24 trial sprites in `public/assets/farshore/` (characters, enemies, objects, effects):
 - Nine come from the M3 atlas A above.
-- Twelve were cut by `scripts/build-gameplay-assets.py` from atlas B (`public/art/cinematic/GAMEPLAY/art 2.png`), the second of the two sprite atlases the project owner supplied in 2026-11.
+- Eleven come from the M3 atlas B above.
+- One, the shield, keeps its cut from the 2026-11 atlas B, which is in git history before the M3 art. It is never shown.
 - Three (sailor, maze wall, wind bag) were cut from the first, the 2026-11 atlas A, which is in git history before the M3 art. They were not repainted and are not shown in a trial; only the Hushbloom's no-WebGL board still draws the sailor.
 
 The loading-film plates are the owner's eight gameplay paintings in the same folder.
 
-The Lotus-Eaters' illustrated cast and props (the Lotus Warden, Odysseus with his shield, the two bound sailors, the olive tree, the rowboat, the laurel relic, the lotus bloom and the torch stand) were cut by the same script, with OpenCV GrabCut, from the target reference image supplied by the project owner (`public/e6a230f9-31d4-4649-9d7f-e02557ea7030.png`); `public/assets/farshore/sprites.json` records each one's crop box.
+The Lotus-Eaters' illustrated cast and props (the Lotus Warden, the hero with his shield, the two bound sailors, the olive tree, the rowboat, the laurel relic, the lotus bloom and the torch stand) were cut by the same script, with OpenCV GrabCut, from the target reference image supplied by the project owner (`public/e6a230f9-31d4-4649-9d7f-e02557ea7030.png`); `public/assets/farshore/sprites.json` records each one's crop box. Since 2026-12-18 the game no longer loads the hero (Kael's M3 run sprite stands in until his 3D model loads) or the laurel relic (a code-drawn Wayglass charm). The letter on the rowboat's sail is painted over in code with a compass rose (`farshoreRowboat` in `src/lib/render/farshore-ornament.ts`).
 
-Scylla & Charybdis is built from layers cut from its own target reference, supplied by the project owner (`public/Odysseus shields against Scylla.png`), by `scripts/scylla_cutouts.py` (called from the same build script). The layers are the angled hull with Odysseus on deck, the owl sail, the pennant, the six heads (each cut at the jaw) and the rocks at the cliff foot. The painted oars were removed from the hull with OpenCV inpainting so the scene can draw oars that row. The sky, sea, whirlpool, crag, necks, wreckage, shield, bolts and weather are drawn in code: the sea, the whirlpool and the crag in a WebGL shader (`src/lib/render/strait-sea.ts`), the neck skins, wreckage and near crests in `src/lib/render/strait-art.ts`.
+Scylla & Charybdis is built from layers cut from its own target reference, supplied by the project owner (`public/Odysseus shields against Scylla.png`), by `scripts/scylla_cutouts.py` (called from the same build script). The layers are the angled hull, the sail, the pennant, the six heads (each cut at the jaw) and the rocks at the cliff foot. The painted oars were removed from the hull with OpenCV inpainting so the scene can draw oars that row. Since 2026-12-18:
+- the reference's hero is painted out of the hull: the sky above the far rail is cleared, and the deck and rail below it are rebuilt from a strip of the painting's own planking;
+- the eye on the bow is filled from the bow's red planking and covered by a code-drawn brass compass rose;
+- the sail layer is repainted from the M3 `farshore-side.png` (Kael's compass rose), warped onto the reference's sail;
+- Kael himself is his M3 stand sprite, drawn on the deck by `src/components/play/scenes/strait-scene.tsx`.
+
+`sprites.json` notes both changes (`paintedOut` on the hull, `repaint` on the sail). The sky, sea, whirlpool, crag, necks, wreckage, ship's-wheel ward, bolts and weather are drawn in code: the sea, the whirlpool and the crag in a WebGL shader (`src/lib/render/strait-sea.ts`), the neck skins, wreckage and near crests in `src/lib/render/strait-art.ts`.
 
 Every material in the 3D ruin (`src/lib/render/lotus-world.ts`: limestone paving, masonry, mossy coping, rock, the sea shader, fog, glows and particles) is generated in code at run time, with normal maps derived from the same painted height fields. No third-party textures or models are used.
 

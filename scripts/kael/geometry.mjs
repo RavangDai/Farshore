@@ -377,8 +377,8 @@ export function strap(part, surface, guides, { width, lift, thick, step = 0.025,
     void v;
   }
   for (let k = 0; k < n - 1; k++) {
-    // Top face normal = side x tan... wound so it faces +nrm.
-    part.quad(top[k][1], top[k][0], top[k + 1][0], top[k + 1][1]);
+    // The top face: (R - L) x (along) = -side x tan = +nrm, facing out.
+    part.quad(top[k][0], top[k][1], top[k + 1][1], top[k + 1][0]);
     part.quad(edgeL[k][0], edgeL[k][1], edgeL[k + 1][1], edgeL[k + 1][0]);
     part.quad(edgeR[k][0], edgeR[k][1], edgeR[k + 1][1], edgeR[k + 1][0]);
   }

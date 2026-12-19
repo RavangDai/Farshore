@@ -4,7 +4,7 @@ import { ChevronDown, CircleUser, FlaskConical, Settings, Volume2, VolumeX, X } 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type MouseEventHandler, type ReactNode, type RefObject } from "react";
 import { difficultyNames, type Difficulty } from "../../lib/arcade/arcade";
-import { Helmet, LaurelBranch } from "./icons";
+import { WaveCrest, WheelMark } from "./icons";
 import { uiSound } from "../../lib/audio/ui-bus";
 import { GlassLayers, GlassNavbar, WELL } from "../glass/liquid";
 import { GAME } from "../../lib/lore/names";
@@ -26,14 +26,14 @@ export function CornerIcons({ sound, onSound, onLab, account, onSettings }: { so
   </GlassNavbar>;
 }
 
-/** The call to action: champagne-tinted glass, the strongest button on its screen. Laurels for the ceremonial ones. */
-export function Cta({ children, sub, icon, onClick, disabled, laurels, className = "", kbd, wide, sfx }: { children: ReactNode; sub?: ReactNode; icon?: ReactNode; onClick: MouseEventHandler<HTMLButtonElement>; disabled?: boolean; laurels?: boolean; className?: string; kbd?: string; wide?: boolean; /** The interface sound this button makes (voyage-audio.ts UI_SOUNDS). */ sfx?: string }) {
-  return <button type="button" className={`cn-cta ${className}`} data-lg="crystal" data-tint="champagne" data-lg-fade="" data-laurels={laurels || undefined} data-wide={wide || undefined} data-sfx={sfx} onClick={onClick} disabled={disabled}>
+/** The call to action: champagne-tinted glass, the strongest button on its screen. Wave crests for the ceremonial ones. */
+export function Cta({ children, sub, icon, onClick, disabled, crests, className = "", kbd, wide, sfx }: { children: ReactNode; sub?: ReactNode; icon?: ReactNode; onClick: MouseEventHandler<HTMLButtonElement>; disabled?: boolean; crests?: boolean; className?: string; kbd?: string; wide?: boolean; /** The interface sound this button makes (voyage-audio.ts UI_SOUNDS). */ sfx?: string }) {
+  return <button type="button" className={`cn-cta ${className}`} data-lg="crystal" data-tint="champagne" data-lg-fade="" data-crests={crests || undefined} data-wide={wide || undefined} data-sfx={sfx} onClick={onClick} disabled={disabled}>
     <GlassLayers preset="crystal" state={disabled ? "disabled" : "rest"} tune={CTA} />
-    {laurels && <LaurelBranch className="cn-cta-laurel" size={30} />}
+    {crests && <WaveCrest className="cn-cta-crest" size={30} />}
     {icon}
     <span className="cn-cta-text"><b>{children}</b>{sub && <small>{sub}</small>}</span>
-    {laurels && <LaurelBranch className="cn-cta-laurel" size={30} flip />}
+    {crests && <WaveCrest className="cn-cta-crest" size={30} flip />}
     {kbd && <kbd className="cn-kbd" aria-hidden="true">{kbd}</kbd>}
   </button>;
 }
@@ -60,7 +60,7 @@ export function ChapterTitle({ lines, still, className = "", headingRef, revealK
 export function DifficultySelect({ value, onChange, compact, bare }: { value: Difficulty; onChange: (d: Difficulty) => void; compact?: boolean; bare?: boolean }) {
   return <label className="cn-select" data-lg="crystal" data-compact={compact || undefined} data-bare={bare || undefined}>
     <GlassLayers preset="crystal" tune={WELL} />
-    {!bare && <Helmet size={18} />}
+    {!bare && <WheelMark size={18} />}
     <span className="sr-only">Difficulty</span>
     <select value={value} onChange={e => { uiSound("difficulty"); onChange(e.target.value as Difficulty); }}>
       {(["easy", "normal", "hard"] as Difficulty[]).map(d => <option key={d} value={d}>{difficultyNames[d]}</option>)}

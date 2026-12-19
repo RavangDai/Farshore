@@ -35,6 +35,8 @@ const PAINTED: Record<number, number> = { 0: 8, 5: 11, 6: 0, 7: 9, 9: 2, 11: 10,
  * bronze medallion with the character's initial. Never pixel art.
  */
 export function CharacterPortrait({ tile = 0, label = HERO.first, large = false }: { tile?: number; label?: string; large?: boolean }) {
+  // Kael has his own portrait (M3): the atlas tile is the 2026-11 painting.
+  if (tile === 0) return <span role="img" aria-label={label} className={`a-portrait fs-portrait${large ? " large" : ""}`} style={{ backgroundImage: `url('${ART.hd.kael}')`, backgroundSize: "cover", backgroundPosition: "50% 50%" }}/>;
   const atlas = PAINTED[tile];
   if (atlas === undefined) return <span role="img" aria-label={label} className={`a-portrait fs-portrait cn-medallion${large ? " large" : ""}`}>{label.replace(/^The /, "").charAt(0)}</span>;
   const [x, y] = [(atlas % 4) * 100 / 3, Math.floor(atlas / 4) * 50];

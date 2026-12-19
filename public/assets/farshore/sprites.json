@@ -154,69 +154,74 @@
  },
  "cauldron": {
   "folder": "objects",
-  "w": 308,
-  "h": 337,
+  "w": 415,
+  "h": 596,
   "atlas": "art 2.png",
   "cell": [
    0,
    0,
-   400,
-   355
-  ]
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/crucible.png"
  },
  "potion": {
   "folder": "objects",
-  "w": 194,
-  "h": 345,
+  "w": 344,
+  "h": 596,
   "atlas": "art 2.png",
   "cell": [
-   400,
+   640,
    0,
-   290,
-   355
-  ]
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/flask.png"
  },
  "lyre": {
   "folder": "objects",
-  "w": 285,
-  "h": 340,
+  "w": 580,
+  "h": 596,
   "atlas": "art 2.png",
   "cell": [
-   690,
+   1280,
    0,
-   393,
-   355
-  ]
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/wayharp.png"
  },
  "siren": {
   "folder": "characters",
-  "w": 315,
-  "h": 342,
+  "w": 392,
+  "h": 596,
   "atlas": "art 2.png",
   "cell": [
-   1083,
+   1920,
    0,
-   365,
-   355
-  ]
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/choir-wraith.png"
  },
  "scylla-head": {
   "folder": "enemies",
-  "w": 349,
-  "h": 340,
+  "w": 596,
+  "h": 421,
   "atlas": "art 2.png",
   "cell": [
    0,
-   355,
-   400,
-   352
-  ]
+   640,
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/vhorrak-head.png"
  },
  "shield": {
   "folder": "objects",
   "w": 206,
   "h": 340,
-  "atlas": "art 2.png",
+  "atlas": "art 2.png (2026-11)",
   "cell": [
    400,
    355,
@@ -226,75 +231,81 @@
  },
  "whirlpool": {
   "folder": "effects",
-  "w": 348,
-  "h": 338,
+  "w": 596,
+  "h": 577,
   "atlas": "art 2.png",
   "cell": [
-   690,
-   355,
-   393,
-   352
-  ]
+   640,
+   640,
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/gullet.png"
  },
  "driftwood": {
   "folder": "objects",
-  "w": 342,
-  "h": 326,
+  "w": 596,
+  "h": 424,
   "atlas": "art 2.png",
   "cell": [
-   1083,
-   355,
-   365,
-   352
-  ]
+   1280,
+   640,
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/salvage.png"
  },
  "raft": {
   "folder": "objects",
-  "w": 357,
-  "h": 338,
+  "w": 596,
+  "h": 458,
   "atlas": "art 2.png",
   "cell": [
-   0,
-   707,
-   400,
-   379
-  ]
+   1920,
+   640,
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/raft.png"
  },
  "lightning": {
   "folder": "effects",
-  "w": 190,
-  "h": 347,
+  "w": 373,
+  "h": 596,
   "atlas": "art 2.png",
   "cell": [
-   400,
-   707,
-   290,
-   379
-  ]
+   0,
+   1280,
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/veilstorm-bolt.png"
  },
  "bow": {
   "folder": "objects",
-  "w": 126,
-  "h": 363,
+  "w": 104,
+  "h": 596,
   "atlas": "art 2.png",
   "cell": [
-   690,
-   707,
-   393,
-   379
-  ]
+   640,
+   1280,
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/kael-bow.png"
  },
  "axe-target": {
   "folder": "objects",
-  "w": 258,
-  "h": 360,
+  "w": 254,
+  "h": 596,
   "atlas": "art 2.png",
   "cell": [
-   1083,
-   707,
-   365,
-   379
-  ]
+   1280,
+   1280,
+   640,
+   640
+  ],
+  "original": "art-src/m3/sprites/ring-target.png"
  },
  "lotus-warden": {
   "folder": "enemies",
@@ -414,7 +425,8 @@
    264,
    683,
    844
-  ]
+  ],
+  "paintedOut": "the reference's hero and the eye on the bow (2026-12-18)"
  },
  "ship-sail": {
   "folder": "objects",
@@ -426,7 +438,8 @@
    317,
    472,
    584
-  ]
+  ],
+  "repaint": "art-src/m3/sprites/farshore-side.png"
  },
  "ship-pennant": {
   "folder": "objects",

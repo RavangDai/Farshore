@@ -169,6 +169,7 @@ export class FarshoreShip {
   private readonly meshes: AbstractMesh[] = [];
   private readonly owned: { dispose(): void }[] = [];
   private readonly oars: AbstractMesh[] = [];
+  private readonly steering: TransformNode;
   private readonly stoneMaterials = new Map<TrialId, PBRMaterial>();
   private readonly sheets: Mesh;
   private readonly sheetPos: Float32Array;
@@ -237,6 +238,17 @@ export class FarshoreShip {
     this.meshes.push(this.sheets);
 
     this.buildOars(scene, M);
+    this.steering = new TransformNode("farshore-steering-oar", scene);
+    this.steering.parent = this.root;
+    this.steering.position.set(1.43, FARSHORE.castle.deck + 0.64, -9.36);
+    const steeringLoom = new Geo(), steeringBlade = new Geo();
+    steeringLoom.tube([[-0.47, 0.17, 0.46], [0, 0, 0], [0.37, -1.7, -0.78], [0.50, -3.3, -1.55]], [0.044, 0.063, 0.071, 0.052], 9, 1, true);
+    steeringBlade.tube([[0.35, -2.55, -1.19], [0.41, -2.90, -1.45], [0.51, -3.62, -1.80], [0.54, -3.83, -1.91]], [0.055, 0.16, 0.19, 0.082], 5, 1, true);
+    const collar = new Geo();
+    collar.tube([[-0.13, 0.046, 0.12], [0.12, -0.05, -0.10]], 0.074, 8, 1, true);
+    this.meshes.push(toMesh(steeringLoom, "farshore-steering-loom", scene, M.timber, this.steering));
+    this.meshes.push(toMesh(steeringBlade, "farshore-steering-blade", scene, M.hull, this.steering));
+    this.meshes.push(toMesh(collar, "farshore-steering-collar", scene, M.brass, this.steering));
     const lantern = this.buildLantern(scene, M, opts.marks);
     this.lantern = lantern.node;
     this.flame = lantern.flame;
@@ -286,6 +298,18 @@ export class FarshoreShip {
           // Outward: +x on the starboard side, -x on the port side.
           if (side > 0) geo.quad(a, d, c, b);
           else geo.quad(a, b, c, d);
+        }
+        // Stagger the scarf joints between strakes. The recessed joint shadows
+        // and paired bronze heads follow the real hull surface.
+        if (this.detail !== "low") for (let joint = 1; joint <= 4; joint++) {
+          const u = (joint + (s % 3 - 1) * 0.27 + side * 0.10) / 5;
+          const lower = hullPoint(u - 0.0012, v0 + 0.005, side);
+          const upper = hullPoint(u + 0.0012, v1 - 0.006, side);
+          G.dark.tube([[lower[0] + side * 0.029, lower[1], lower[2]], [upper[0] + side * 0.007, upper[1], upper[2]]], 0.007, 4, 1);
+          for (const dz of [-0.006, 0.006]) {
+            const p = hullPoint(u + dz, (v0 + v1) * 0.5, side);
+            G.brass.tube([[p[0] + side * 0.014, p[1], p[2]], [p[0] + side * 0.021, p[1], p[2]]], 0.017, 5, 1, true);
+          }
         }
       }
       // The bulwark's inner face, from the deck to the sheer (frames stand against it).
@@ -511,6 +535,7 @@ export class FarshoreShip {
     }
     // The forestay to the stem's head, the halyard down the mast.
     G.rope.tube(ropePath(head, [0, FARSHORE.stem.top - 0.2, FARSHORE.stem.z + 0.25], 0.06, 10), 0.03, 5, 1);
+    G.rope.tube([[-0.85, 2.81, 8.45], [-0.76, 3.02, 8.84], [-0.69, 3.26, 9.22], [-0.40, 3.43, 9.78]], 0.033, 6, 1);
     G.rope.tube([[0.12, FARSHORE.yard.height + 0.1, mz + 0.2], [0.14, FARSHORE.mast.height, mz + 0.05], [0.25, FARSHORE.deck + 0.82, mz - 0.38]], 0.018, 4, 1);
   }
 
@@ -848,16 +873,19 @@ export class FarshoreShip {
     for (const side of [-1, 1]) for (let i = 0; i < 9; i++) {
       const u = 0.86 + rnd() * 0.12, v = 0.45 + rnd() * 0.5;
       const p = hullPoint(u, v, side);
-      const h = 0.12 + rnd() * 0.3;
-      geo.lathe([[0.001, 0], [0.04 + rnd() * 0.03, h * 0.25], [0.001, h]], 4, p[0] + side * 0.03, p[1], p[2], 1);
+      const h = 0.085 + rnd() * 0.16, r = 0.025 + rnd() * 0.035;
+      const [x, y, z] = p;
+      geo.tube([[x - side * 0.025, y, z], [x + side * 0.022, y + h * 0.25, z + h * 0.12],
+        [x + side * 0.047, y + h * 0.78, z + h * 0.38], [x + side * 0.059, y + h, z + h * 0.51]],
+      [r * 0.71, r, r * 0.72, 0.002], 5, 1, true);
     }
     const mat = new PBRMaterial("farshore-glass-growth", scene);
     mat.albedoColor = lin("#b9a6f0");
     mat.alpha = 0.6;
-    mat.roughness = 0.05;
+    mat.roughness = 0.19;
     mat.metallic = 0;
     mat.emissiveColor = lin("#5a3a9a");
-    mat.emissiveIntensity = 0.4;
+    mat.emissiveIntensity = 0.12;
     this.owned.push(mat);
     this.meshes.push(toMesh(geo, "farshore-glass", scene, mat, this.root));
   }
@@ -892,6 +920,7 @@ export class FarshoreShip {
   update(t: number, wind: SailWind, pitch: number, roll: number) {
     this.sail.update(t, wind);
     this.pennant?.update(t, wind);
+    this.steering.rotation.set(-pitch * 0.6, 0.16 * Math.sin(t * 0.72) + roll * 0.65, 0.05 * Math.sin(t * 1.1));
     // Sheets: from each clew (yard frame, through the yard's pose) to the rail.
     this.yard.computeWorldMatrix(true);
     this.root.computeWorldMatrix(true);
@@ -928,6 +957,19 @@ export class FarshoreShip {
   world(x: number, y: number, z: number, out = new Vector3()) {
     this.root.computeWorldMatrix(true);
     return Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, this.root.getWorldMatrix(), out);
+  }
+
+  steeringGrip(out: Vector3) {
+    return Vector3.TransformCoordinatesFromFloatsToRef(-0.44, 0.16, 0.43, this.steering.computeWorldMatrix(true), out);
+  }
+
+  halyardGrip(y: number, out: Vector3) {
+    const f = (y - FARSHORE.deck - 0.82) / (FARSHORE.mast.height - FARSHORE.deck - 0.82);
+    return this.world(0.25 - 0.11 * f, y, FARSHORE.mast.z - 0.38 + 0.43 * f, out);
+  }
+
+  bowGrip(out: Vector3) {
+    return this.world(-0.70, 3.23, 9.18, out);
   }
 
   /** Every mesh (for the shadow map's casters). */

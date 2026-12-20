@@ -25,7 +25,7 @@ export type TierBudget = {
   /** Multisampling of the post-process target (1: none). */
   msaa: number;
   fxaa: boolean;
-  /** Rowers each side (one skinned body each side; the rest instanced). */
+  /** Rowers each side, instanced from two separately posed bodies. */
   rowers: number;
   /** The helmsman and the hand at the mast. */
   hands: boolean;
@@ -66,7 +66,7 @@ export type TierBudget = {
 };
 
 export const VOYAGE_TIERS: Record<VoyageTier, TierBudget> = {
-  low: { dpr: 1, ocean: { segments: 96, rings: 72 }, ship: "low", islands: 0, shadows: 0, bloom: false, dof: false, msaa: 1, fxaa: false, rowers: 4, hands: false, coat: false, rain: 700, spray: 120, probe: 64,
+  low: { dpr: 1, ocean: { segments: 96, rings: 72 }, ship: "low", islands: 0, shadows: 0, bloom: false, dof: false, msaa: 1, fxaa: false, rowers: 8, hands: false, coat: false, rain: 700, spray: 120, probe: 64,
     surface: 0, displace: 0, cascades: 0, contactHardening: false, ssao: false, gi: false, mirror: 0, godRays: false, flares: false, clouds: 0, particles: 0, foliage: 0 },
   medium: { dpr: 1, renderScale: 0.9, ocean: { segments: 160, rings: 100 }, ship: "medium", islands: 1, shadows: 1024, bloom: true, dof: false, msaa: 1, fxaa: true, rowers: 8, hands: true, coat: true, rain: 1400, spray: 260, probe: 128,
     surface: 1, displace: 1, cascades: 0, contactHardening: false, ssao: false, gi: false, mirror: 0, godRays: false, flares: true, clouds: 1, particles: 0.5, foliage: 0.5 },

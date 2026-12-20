@@ -144,32 +144,53 @@
   text-shadow: 0 1px 2px #000, 0 0 16px #000d;
 }
 
-/* M4.5: the voyage's captions sit in the lower third, one at a time, on a restrained dark glass card
-   (the close-up frames Kael's face in the middle of the picture; nothing covers it). No header bar. */
+.fs-voyage-edge {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(to top, #04070ceb 0%, #04070c80 10%, #04070c22 21%, transparent 33%);
+}
 .fs-voyage .fs-voyage-caption {
-  top: auto; bottom: calc(6% + 22px); left: clamp(18px, 4vw, 64px); right: auto;
-  justify-items: start; text-align: left; padding: 0; max-width: min(560px, calc(100% - 36px));
+  position: absolute; z-index: 4; inset: auto 17% calc(6% + 29px);
+  text-align: center; pointer-events: none;
+  color: #fff6e9; text-shadow: 0 2px 4px #08090c, 0 2px 18px #08090c;
 }
-.fs-voyage .fs-voyage-card {
-  display: grid; justify-items: start; gap: 6px; padding: 12px 18px 14px;
-  border-left: 2px solid #c9a466; border-radius: 2px 10px 10px 2px;
-  background: linear-gradient(90deg, #060b12d9, #060b1299 70%, #060b1200);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-  animation: fs-mythic-rise 0.7s var(--fs-cine, ease) both;
+.fs-voyage-type { animation: fs-voyage-type-in 620ms ease-out both; }
+.fs-voyage-type h2 {
+  margin: 0; font: 600 clamp(28px, 4.15vw, 64px)/0.97 var(--cn-font-serif, Georgia, serif);
+  letter-spacing: 0.026em; text-wrap: balance;
+  animation: fs-voyage-title-in 860ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
 }
-.fs-voyage .fs-voyage-caption h1 {
-  font-size: clamp(20px, 2.4vw, 34px); letter-spacing: 0.04em;
-  text-shadow: 0 0 1px #fff4d8, 0 0 14px #e9b85c66, 0 3px 14px #000c;
-  animation-duration: 1.1s;
+.fs-voyage .fs-voyage-line, .fs-voyage-revelation {
+  font: 450 max(var(--fs-font-floor, 0px), clamp(14px, 1.05vw, 19px))/1.48 var(--cn-font-ui, system-ui);
+  color: #faf4ec; text-wrap: balance; letter-spacing: 0.006em;
+  text-shadow: 0 2px 4px #08090c, 0 2px 13px #08090c;
 }
-.fs-voyage .fs-mythic-eyebrow { font-size: max(var(--fs-font-floor,0px),11px); letter-spacing: 0.26em; }
-.fs-voyage .fs-voyage-caption p { font-size: max(var(--fs-font-floor,0px),12px); letter-spacing: 0.14em; }
-.fs-voyage .fs-voyage-caption p.fs-mythic-story { max-width: 520px; font-size: clamp(14px, 1.2vw, 17px); }
-.fs-voyage .fs-voyage-line { width: min(640px, calc(100% - 360px)); font-size: clamp(13px, 1.1vw, 15px); }
-.fs-voyage .fs-voyage-skip { padding: 5px 10px; font-size: 11px; opacity: 0.78; right: clamp(14px, 2.5vw, 32px); }
-.fs-voyage .fs-voyage-skip:hover, .fs-voyage .fs-voyage-skip:focus-visible { opacity: 1; }
-:root[data-glass="solid"] .fs-voyage .fs-voyage-card { background: #060b12; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.fs-voyage .fs-voyage-revelation { max-width: 47ch; margin: 0 auto; }
+.fs-voyage-stones {
+  font: 550 max(var(--fs-font-floor, 0px), 11px)/1.3 var(--cn-font-ui, system-ui);
+  margin: 0 0 6px; letter-spacing: 0.11em; color: #f0d6af;
+}
+.fs-voyage .fs-voyage-line {
+  z-index: 4; width: min(51ch, calc(100% - 64px)); bottom: calc(6% + 29px);
+  background: none; border: 0; box-shadow: none; backdrop-filter: none;
+  padding: 0; filter: none; animation: fs-voyage-type-in 400ms ease-out both;
+}
+.fs-voyage .fs-voyage-skip {
+  z-index: 5; min-height: 44px; padding: 8px 12px; gap: 7px;
+  font: 550 12px/1 var(--cn-font-ui, system-ui); letter-spacing: 0.02em;
+  color: #f8f2e8; background: transparent; border: 1px solid transparent; box-shadow: none;
+  text-shadow: 0 1px 6px #050609; right: clamp(10px, 2.5vw, 36px);
+}
+.fs-voyage .fs-voyage-skip:hover, .fs-voyage .fs-voyage-skip:focus-visible { background: #070a11ae; }
+.fs-voyage .fs-voyage-skip:focus-visible { outline: 2px solid #f9e6bf; outline-offset: 2px; }
+@keyframes fs-voyage-type-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fs-voyage-title-in {
+  from { opacity: 0; letter-spacing: 0.065em; transform: translateY(4px); }
+  to { opacity: 1; letter-spacing: 0.026em; transform: none; }
+}
 @media (max-width: 760px) {
-  .fs-voyage .fs-voyage-caption { bottom: calc(6% + 58px); left: 14px; }
-  .fs-voyage .fs-voyage-line { width: calc(100% - 28px); bottom: calc(6% + 14px); }
+  .fs-voyage .fs-voyage-caption { inset: auto 22px calc(6% + 62px); }
+  .fs-voyage .fs-voyage-line { width: calc(100% - 44px); bottom: calc(6% + 62px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-voyage-type, .fs-voyage-type h2, .fs-voyage .fs-voyage-line { animation: none; }
 }

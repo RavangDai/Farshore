@@ -37,6 +37,7 @@ export function OnlineShell({ hosted = false, arcadeOnly = false }: { hosted?: b
   const [accountOpen, setAccountOpen] = useState(false), [authView, setAuthView] = useState<AuthView>("login");
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [displayName, setDisplayName] = useState(""), [authBusy, setAuthBusy] = useState(false), [authMessage, setAuthMessage] = useState(""), [authTone, setAuthTone] = useState<Tone>("warn");
   const record = useRef<OnlineRecord | null>(null), queue = useRef<Pending[]>([]), flushing = useRef(false), generation = useRef(0), active = useRef<AbortController | null>(null);
+  const sessionRequest = useRef<ReturnType<typeof api> | null>(null);
   const storageKey = player ? `farshore-online:${player.id}` : "farshore-guest", pendingKey = `${storageKey}:pending`;
   const persist = useCallback(() => { try { localStorage.setItem(pendingKey, JSON.stringify(queue.current)); setCacheError(""); } catch { setCacheError("This device cannot keep pending saves after reload. Keep this tab open until the voyage is saved."); } }, [pendingKey]);
 
@@ -80,7 +81,8 @@ export function OnlineShell({ hosted = false, arcadeOnly = false }: { hosted?: b
     const note = params.get("auth"), linkError = params.get("error");
     const googleNotes: Record<string, string> = { access_denied: "Google sign-in was cancelled.", account_not_linked: `This email has a ${GAME.name} account that isn't confirmed yet. Confirm it from your email, then continue with Google.` };
     if (note || linkError) { setAccountOpen(true); setAuthTone(note === "confirmed" && !linkError ? "ok" : "err"); setAuthMessage(note === "google" ? googleNotes[linkError || ""] || "Google sign-in didn't finish. Try again." : note === "confirmed" && !linkError ? "Email confirmed. You can sign in." : "That link is unavailable or expired. Sign in or request a new reset link."); }
-    void api("/api/auth/session").then(({ response, data }) => {
+    sessionRequest.current ??= api("/api/auth/session");
+    void sessionRequest.current.then(({ response, data }) => {
       if (!alive) return;
       if (!response.ok) { setAuthTone("err"); setAuthMessage(data.error); setConfigured(true); }
       else { setPlayer(data.player); setConfigured(data.configured); setLocal(data.local); setMethods(data.methods); setInbox(data.inbox); }

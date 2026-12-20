@@ -5,6 +5,7 @@ import path from "node:path";
 import { PROW, VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_SHOTS, VOYAGE_WEATHER, lightningAt, routeWeather, sunDirection, voyageCaptions, voyageCues, voyageRoute, voyageShot } from "../src/lib/story/voyage.ts";
 import { FARSHORE, deckHeightAt, halfWidthAt } from "../src/systems/ship/farshore-layout.ts";
 import { kaelAt, rowerSeat } from "../src/lib/story/voyage-deck.ts";
+import { crossingDirection } from "../src/lib/story/crossing-direction.ts";
 import { seaState } from "../src/engine/voyage/ocean/gerstner.ts";
 import { VOYAGE_CHARACTERS } from "../src/lib/story/voyage-assets.ts";
 import { REVELATIONS } from "../src/lib/lore/chronicle.ts";
@@ -89,9 +90,11 @@ test("the close shot holds Kael's face and the lantern with its stone ring as th
   }
 });
 
-test("over his shoulder, the Wayglass is in frame and his head never covers it while the needle turns", () => {
+test("the Wayglass routes frame the glass clear of Kael and the lantern while the needle turns", () => {
   const head = [PROW.face[0], PROW.face[1] + 0.02, PROW.face[2] - 0.1];
   for (const r of routes) {
+    const { action } = crossingDirection(r.to);
+    if (action !== "medallion" && action !== "survey") continue;
     for (let t = VOYAGE_BEATS.needle[0] - 0.4; t <= VOYAGE_BEATS.needle[1]; t += 0.1) {
       const cam = voyageShot(t, true, r).camera;
       assert.ok(inFrame(cam, PROW.wayglass, 0.8), `${r.to} t=${t.toFixed(1)}: the glass is off frame`);
@@ -124,9 +127,11 @@ test("the reveal never looks through the sail, and the island ahead is in frame 
 
 test("each route films its own way: the side, the variants, and seven different skies in story order", () => {
   const skies = routes.map(r => routeWeather(r.to).label);
-  assert.deepEqual(skies, ["Violet dusk", "Grey coastal drizzle", "Clear windy daylight", "Crimson sunset", "Moonlit mist", "Violet thunderstorm", "Green-white supernatural storm"]);
+  assert.deepEqual(skies, ["Violet dusk", "Cold Gale front", "Clear windy daylight", "Crimson sunset", "Moonlit mist", "Driftwreck Crossing moonlight", "Green-white supernatural storm"]);
   assert.ok(new Set(routes.map(r => `${r.side}${r.variant}`)).size >= 5, "the routes repeat each other's framing");
-  for (const r of routes) assert.equal(routeWeather(r.to), VOYAGE_WEATHER[STORY_ORDER[STORY_ORDER.indexOf(r.to) - 1]]);
+  assert.equal(new Set(routes.map(r => crossingDirection(r.to).action)).size, routes.length);
+  assert.ok(routeWeather("aeolus").storm > 0.65);
+  assert.ok(routeWeather("calypso").stars && routeWeather("calypso").mist > 0.75);
 });
 
 test("the beats: the stone catches only when it was won, the needle swings once, the film fades out at the end", () => {

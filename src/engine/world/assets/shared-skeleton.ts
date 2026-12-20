@@ -81,6 +81,8 @@ export function shareSkeleton(container: AssetContainer): number {
   const base = skinned[0].skeleton!;
   const dropped = new Set<Skeleton>();
   for (const mesh of skinned) {
+    // A facial morph's positions use its original bind frame.
+    if (mesh.morphTargetManager) continue;
     const own = mesh.skeleton!;
     if (own === base) continue;
     const d = offsetBetween(base, own);

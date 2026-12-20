@@ -26,12 +26,14 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
+import type { MorphTarget } from "@babylonjs/core/Morph/morphTarget";
 import { PoseSampler, qmul, qrot, type BoneSkeleton, type ClipData, type Layer, type Track } from "../world/character/pose-sampler.ts";
 import { glbJson } from "../world/assets/asset-manager.ts";
 import { COAT_BONES, COAT_CHAINS, CoatDynamics, SCABBARD_BONE, coatTurn, createCoatSample } from "../animation/coat-dynamics.ts";
 import { FARSHORE } from "../../systems/ship/farshore-layout.ts";
 import { STORY_ORDER } from "../../systems/ship/voyage-marks.ts";
-import { DRIVE, handleAt, oarAt, rowerLean, rowerSeat, type KaelOnDeck } from "../../lib/story/voyage-deck.ts";
+import { benchGroup, handleAt, oarAt, rowerLean, rowerSeat, seatStroke, type KaelOnDeck } from "../../lib/story/voyage-deck.ts";
+import { smooth, span } from "../../lib/story/cinema.ts";
 import type { TrialId } from "../../lib/arcade/arcade.ts";
 import { Geo } from "../ships/geo.ts";
 import type { FarshoreShip } from "../ships/farshore-ship.ts";
@@ -72,6 +74,20 @@ class Rig {
 
   bone(name: string) {
     return this.sampler.index.get(name) ?? -1;
+  }
+
+  readonly fingerChains = new Map<string, [number, number, number][]>();
+
+  fingers(side: string) {
+    let chain = this.fingerChains.get(side);
+    if (!chain) {
+      chain = ["index", "middle", "ring", "pinky"].flatMap(finger => [1, 2, 3].map((n): [number, number, number] => [
+        this.bone(`${finger}_0${n}_${side}`),
+        this.bone(n === 3 ? `${finger}_04_leaf_${side}` : `${finger}_0${n + 1}_${side}`), n,
+      ]));
+      this.fingerChains.set(side, chain);
+    }
+    return chain;
   }
 
   /** The motion library's clips, re-pointed at this rig's bones by name. */
@@ -214,6 +230,34 @@ const FOREARM_ROLL = -1.25;
 const RIGHT_ARM = ["upperarm_r", "lowerarm_r", "hand_r"] as const;
 const LEFT_ARM = ["upperarm_l", "lowerarm_l", "hand_l"] as const;
 
+function curl(rig: Rig, side: "l" | "r", weight: number, contact?: ArrayLike<number>) {
+  if (weight < 0.001) return;
+  const S = rig.sampler;
+  const fingers = rig.fingers(side), positions = S.model.pos;
+  const hand = rig.bone(`hand_${side}`), middle = fingers[3][0], pinky = fingers[9][0];
+  if (hand < 0 || middle < 0 || pinky < 0) return;
+  sub3(_a, positions, middle, positions, hand * 3);
+  if (contact) {
+    sub3(_b, positions, hand, contact, 0);
+    cross3(_n, _b, _a);
+    const length = len3(_n);
+    if (length > 1e-5) {
+      _b[0] *= -1; _b[1] *= -1; _b[2] *= -1;
+      S.turn(hand, _n[0] / length, _n[1] / length, _n[2] / length, Math.min(1.35, angle3(_a, _b)) * weight);
+    }
+    sub3(_a, positions, middle, positions, hand * 3);
+  }
+  sub3(_b, positions, pinky, positions, middle * 3);
+  cross3(_c, _a, _b);
+  for (const [joint, child, segment] of fingers) {
+    if (joint < 0 || child < 0) continue;
+    sub3(_a, positions, child, positions, joint * 3);
+    cross3(_n, _a, _c);
+    const length = len3(_n) || 1;
+    S.turn(joint, _n[0] / length, _n[1] / length, _n[2] / length, (side === "r" ? 1 : -1) * weight * (segment === 1 ? 0.43 : 0.73));
+  }
+}
+
 /** Rig the hierarchy of an instantiated or added model: its Armature and its skinned meshes. */
 function rigOf(nodes: TransformNode[], meshes: AbstractMesh[]) {
   const armature = nodes.find(n => n.name === "Armature" || n.name.endsWith("Armature"));
@@ -321,11 +365,13 @@ export class KaelOnShip {
   private readonly sample = createCoatSample();
   private readonly layers: Layer[] = [];
   private readonly b: Record<string, number>;
+  private readonly expressions = new Map<string, MorphTarget>();
   private readonly container: AssetContainer;
-  private lastT = -1;
+  private readonly windCloth: boolean;
 
   constructor(scene: Scene, container: AssetContainer, motion: AssetContainer, motionBytes: Uint8Array, ship: FarshoreShip, simulateCloth: boolean) {
     this.container = container;
+    this.windCloth = simulateCloth;
     container.addAllToScene();
     this.root = new TransformNode("kael", scene);
     this.root.parent = ship.root;
@@ -340,6 +386,22 @@ export class KaelOnShip {
     }
     this.chestGlass = meshes.filter(m => /wayglass/i.test(m.name) || /wayglass/i.test(m.material?.name ?? ""));
     this.rig = rigOf(container.transformNodes, meshes);
+    for (const mesh of meshes) {
+      const morphs = mesh.morphTargetManager;
+      if (morphs) {
+        morphs.optimizeInfluencers = false;
+        for (let i = 0; i < morphs.numTargets; i++) {
+          const morph = morphs.getTarget(i);
+          this.expressions.set(morph.name, morph);
+        }
+      }
+      if (mesh.material instanceof PBRMaterial && mesh.material.name === "MI_Eyes") {
+        mesh.material.roughness = 0.23;
+        mesh.material.clearCoat.isEnabled = true;
+        mesh.material.clearCoat.roughness = 0.12;
+        mesh.material.clearCoat.intensity = 0.6;
+      }
+    }
     this.rig.readClips(motion, motionBytes);
     const names = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", ...RIGHT_ARM, ...LEFT_ARM];
     this.b = Object.fromEntries(names.map(n => [n, this.rig.bone(n)]));
@@ -356,7 +418,11 @@ export class KaelOnShip {
   }
 
   private readonly _w = new Vector3();
-  private readonly _m = new Matrix();
+
+  private expression(name: string, weight: number) {
+    const target = this.expressions.get(name);
+    if (target) target.influence = weight;
+  }
 
   /**
    * Pose him for time `t` from the deck script. `stone`: the story index of
@@ -364,9 +430,6 @@ export class KaelOnShip {
    * ship's frame (radians); `wind`: the apparent wind on deck (ship frame).
    */
   update(t: number, k: KaelOnDeck, ship: FarshoreShip, stone: number, needle: number, wind: readonly [number, number, number], roll: number, pitch: number) {
-    const dt = this.lastT < 0 || t < this.lastT ? 0 : Math.min(0.1, t - this.lastT);
-    if (t < this.lastT) this.coat?.dyn.reset();
-    this.lastT = t;
     this.root.position.set(k.x, k.y, k.z);
     this.root.rotation.y = k.yaw;
     const S = this.rig.sampler, R = this.rig;
@@ -387,6 +450,19 @@ export class KaelOnShip {
     S.turn(b.spine_01, 1, 0, 0, -pitch * 0.4 + k.brace * 0.06);
     // Reaching for the lantern he leans in a little.
     S.turn(b.spine_02, 1, 0, 0, k.reach * 0.18 + k.hold * 0.06);
+    S.turn(b.spine_03, 1, 0, 0, Math.sin(t * 1.9 + 0.4) * 0.013 * (1 - w) + k.grip * 0.05);
+    let blink = 0;
+    for (const at of [0.88, 3.57, 6.32, 8.77, 10.92, 13.53, 16.38]) {
+      blink = Math.max(blink, smooth(span(t, at - 0.068, at)) * (1 - smooth(span(t, at + 0.025, at + 0.15))));
+    }
+    const glance = Math.sin(t * 2.07 + Math.sin(t * 1.61)) * 0.15 + k.lookYaw * 0.6;
+    this.expression("Blink", blink);
+    this.expression("LidCover", blink);
+    this.expression("Squint", (0.12 + k.brace * 0.57) * (1 - blink));
+    this.expression("LookLeft", Math.max(0, glance));
+    this.expression("LookRight", Math.max(0, -glance));
+    this.expression("LookDown", Math.max(0, -k.lookPitch * 1.8));
+    this.expression("Concern", k.brace * 0.55 + k.hold * 0.28);
 
     // The look: yaw about up (Babylon's +yaw is the model's turn toward -X), pitch about his left.
     if (Math.abs(k.lookYaw) > 1e-3) {
@@ -420,13 +496,15 @@ export class KaelOnShip {
       // Out in front of his left side at his chest, clear of the stone ring to his right (PROW.wayglass in lib/story/voyage.ts).
       // Outboard of his left shoulder, the forearm pointing forward so the buckler on it faces port, away
       // from the camera over his right shoulder.
-      const gx = k.x - 0.22, gy = k.y + 1.05 + 0.04 * k.hold, gz = k.z + 0.5;
+      const gx = k.x - 0.22 * k.hold + 0.09 * k.inspect;
+      const gy = k.y + 1.08 + 0.13 * k.hold + 0.14 * k.inspect;
+      const gz = k.z + 0.18 + k.hold * 0.26;
       this.wayglass.node.position.set(gx, gy, gz);
       // Face up, tipped back and in toward him, so he (and the camera over his shoulder) reads the needle.
       this.wayglass.node.rotation.set(-0.42, 0, -0.32);
       this.wayglass.needle.rotation.y = needle;
       // The wrist at the glass's port rim (behind it from the camera over his right shoulder).
-      ship.world(gx - 0.06, gy - 0.03, gz - 0.02, this._w);
+      ship.world(gx - 0.098, gy - 0.044, gz - 0.105, this._w);
       R.toModel(this._w, _t);
       _p[0] = 0.8; _p[1] = -1; _p[2] = -0.3;
       twoBoneIK(S, b.upperarm_l, b.lowerarm_l, b.hand_l, _t, _p, k.hold);
@@ -435,15 +513,36 @@ export class KaelOnShip {
       if (b.lowerarm_l >= 0 && b.hand_l >= 0) {
         const P = S.model.pos, e3 = b.lowerarm_l * 3, h3 = b.hand_l * 3;
         const ax = P[h3] - P[e3], ay = P[h3 + 1] - P[e3 + 1], az = P[h3 + 2] - P[e3 + 2], al = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
-        S.turn(b.lowerarm_l, ax / al, ay / al, az / al, FOREARM_ROLL * k.hold);
+        S.turn(b.lowerarm_l, ax / al, ay / al, az / al, FOREARM_ROLL * k.hold * (1 - 0.38 * k.inspect));
+      }
+      ship.world(gx - 0.039, gy - 0.022, gz - 0.023, this._w);
+      R.toModel(this._w, _t);
+      curl(R, "l", k.hold * 0.71, _t);
+      if (k.inspect > 0.01) {
+        ship.world(gx + 0.140, gy - 0.028, gz - 0.11, this._w);
+        R.toModel(this._w, _t);
+        _p[0] = -0.50; _p[1] = -1; _p[2] = -0.20;
+        twoBoneIK(S, b.upperarm_r, b.lowerarm_r, b.hand_r, _t, _p, k.inspect);
+        ship.world(gx + 0.044, gy + 0.012, gz - 0.022, this._w);
+        R.toModel(this._w, _t);
+        curl(R, "r", k.inspect * 0.57, _t);
       }
     }
+    if (k.grip > 0.01 || k.signal > 0.01) {
+      if (k.grip > 0.01) ship.bowGrip(this._w);
+      else ship.world(k.x - 0.55, k.y + 1.47, k.z + 0.34, this._w);
+      R.toModel(this._w, _t);
+      _t[2] -= 0.05;
+      _p[0] = 0.45; _p[1] = -1; _p[2] = -0.36;
+      twoBoneIK(S, b.upperarm_l, b.lowerarm_l, b.hand_l, _t, _p, Math.max(k.grip, k.signal));
+    }
+    curl(R, "l", k.grip * 0.76);
+    curl(R, "r", k.reach * 0.26);
 
     // The coat in the wind across the deck (ship frame) and his own walking speed.
     if (this.coat) {
       const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
       const s = this.sample;
-      s.dt = dt;
       // Airspeed along his facing: his walk plus the wind coming at him (wind blows toward +x, +z...).
       s.forward = k.speed + (-(wind[0] * fx + wind[2] * fz)) * 7;
       // And across him: positive when the air comes at him from his left (as if he moved to his left).
@@ -457,7 +556,7 @@ export class KaelOnShip {
       qrot(_g, 0, _cq, 0, _down, 0);
       s.gx = _g[0]; s.gy = _g[1]; s.gz = _g[2];
       s.footfall = 0;
-      coat.dyn.update(s);
+      coat.dyn.update(s, this.windCloth ? t : 0);
       const o = coat.dyn.out, rest = S.skeleton.restRot, rot = S.local.rot;
       coat.chains.forEach(([b1, b2], i) => {
         coatTurn(o.pitch1[i], o.roll1[i], _turn);
@@ -471,7 +570,6 @@ export class KaelOnShip {
       }
     }
     R.write();
-    void this._m;
   }
 
   dispose() {
@@ -487,10 +585,20 @@ export class KaelOnShip {
 
 // ------------------------------------------------------------------ crew --
 
-type Body = { rig: Rig; root: TransformNode; instances: AbstractMesh[] };
+type Body = { rig: Rig; root: TransformNode; instances: AbstractMesh[]; seed: number; materials: PBRMaterial[] };
+type Rower = Body & { side: -1 | 1; seat: number };
+
+const UNIFORMS = [
+  ["#626f83", "#634639", "#f0d8be", 1.07, 1.00, 1.06],
+  ["#9c785a", "#48424b", "#b89077", 0.94, 0.98, 0.93],
+  ["#aab298", "#817467", "#e3c9b4", 1.11, 1.03, 1.10],
+  ["#8d5850", "#49352b", "#b39887", 0.97, 1.04, 0.96],
+  ["#647680", "#c2b6a3", "#ccb2a0", 1.10, 1.04, 1.08],
+  ["#baa17a", "#413027", "#b89172", 0.95, 0.985, 1.02],
+] as const;
 
 /** One sailor model instantiated (its own skeleton), parented to `parent`. */
-function sailor(container: AssetContainer, parent: TransformNode, name: string, motion: AssetContainer, motionBytes: Uint8Array): Body {
+function sailor(container: AssetContainer, parent: TransformNode, name: string, motion: AssetContainer, motionBytes: Uint8Array, style: number, authored = false): Body {
   const entries = container.instantiateModelsToScene(n => `${name}-${n}`, false, { doNotInstantiate: true });
   const root = new TransformNode(name, parent.getScene());
   root.parent = parent;
@@ -505,7 +613,25 @@ function sailor(container: AssetContainer, parent: TransformNode, name: string, 
     }
   }
   for (const g of entries.animationGroups) g.dispose();
+  const [cloth, hair, skin, width, height, face] = UNIFORMS[style];
+  const materials = new Map<PBRMaterial, PBRMaterial>();
   for (const m of meshes) {
+    if (!authored && (style === 1 || style === 5) && /beard/i.test(m.name)) {
+      m.setEnabled(false);
+      continue;
+    }
+    const source = m.material;
+    if (!authored && source instanceof PBRMaterial) {
+      let material = materials.get(source);
+      if (!material) {
+        material = source.clone(`${name}-${source.name}`);
+        if (/peasant/i.test(source.name)) material.albedoColor = Color3.FromHexString(cloth).toLinearSpace().scale(2.1);
+        else if (/hair/i.test(source.name)) material.albedoColor = Color3.FromHexString(hair).toLinearSpace().scale(0.65);
+        else if (/male/i.test(source.name)) material.albedoColor = Color3.FromHexString(skin).toLinearSpace().scale(1.3);
+        materials.set(source, material);
+      }
+      m.material = material;
+    }
     m.isPickable = false;
     m.receiveShadows = true;
     m.alwaysSelectAsActiveMesh = true;
@@ -514,48 +640,59 @@ function sailor(container: AssetContainer, parent: TransformNode, name: string, 
   for (const n of nodes) n.name = n.name.slice(name.length + 1);
   const rig = rigOf(nodes, meshes);
   rig.readClips(motion, motionBytes);
-  return { rig, root, instances: [] };
+  root.scaling.set(width, height, 1);
+  if (!authored) rig.nodes[rig.bone("Head")]?.scaling.set(face, 1 + (1 - face) * 0.46, (1 + face) * 0.5);
+  return { rig, root, instances: [], seed: (style * 0.61803398875 + 0.173) % 1, materials: [...materials.values()] };
 }
 
 const _h = new Vector3(), _h2 = new Vector3();
 
 export class Crew {
-  private readonly rowers: [Body, Body];
+  private readonly rowers: Rower[] = [];
   private readonly hands: Body[];
   private readonly seats: TransformNode[] = [];
   private readonly container: AssetContainer;
+  private readonly foreground: AssetContainer | null;
+  private readonly gale: readonly AssetContainer[];
   private readonly layers: Layer[] = [];
 
   /**
    * `side`: the route's side (lib/story/voyage.ts voyageRoute). The deckhand at the halyard works the gangway on
    * that side of the mast, so the reveal's camera, which dollies up the other side, never passes through him.
    */
-  constructor(scene: Scene, container: AssetContainer, motion: AssetContainer, motionBytes: Uint8Array, ship: FarshoreShip, rowersPerSide: number, hands = true, side: 1 | -1 = -1) {
+  constructor(scene: Scene, container: AssetContainer, foreground: AssetContainer | null, motion: AssetContainer, motionBytes: Uint8Array, ship: FarshoreShip, rowersPerSide: number, hands = true, side: 1 | -1 = -1, gale: readonly AssetContainer[] = []) {
     this.container = container;
-    const make = (n: string) => sailor(container, ship.root, n, motion, motionBytes);
-    this.rowers = [make("rower-port"), make("rower-starboard")];
-    this.hands = hands ? [make("helmsman"), make("hauler")] : [];
-    // Rowers: the body at bench 0, instanced bodies at the other benches (they share its pose).
-    const O = FARSHORE.oars;
+    this.foreground = foreground;
+    this.gale = gale;
+    const make = (name: string, style: number, close = false, role = style) => {
+      const model = gale[role];
+      return sailor(model ?? (close && foreground ? foreground : container), ship.root, name, motion, motionBytes, style, !!model);
+    };
+    this.hands = hands ? [make("helmsman", 4, true), make("hauler", 5, true), make("deckhand", 2, false, 3)] : [];
+    if (hands && gale.length) this.hands.push(make("lookout", 3, true, 2));
     // The sitting pose puts his hips behind his feet (the body's origin): set the origin forward of the
     // bench by that much, so he sits on it. Facing aft, his forward is the ship's -z.
-    const hipsBack = this.rowers[0] ? this.hipsBehindFeet(this.rowers[0]) : 0;
-    this.rowers.forEach((body, si) => {
-      const side = si === 0 ? -1 : 1;
-      const seat = rowerSeat(0, side);
-      body.root.position.set(seat[0], seat[1] - 0.46, seat[2] - hipsBack);
+    for (const rail of [-1, 1] as const) for (const startingBench of [0, 1]) {
+      if (startingBench >= rowersPerSide) continue;
+      const body: Rower = { ...make(`rower-${rail}-${startingBench}`, (rail > 0 ? 2 : 0) + startingBench, false, (startingBench + (rail > 0 ? 1 : 0)) % 2), side: rail, seat: startingBench };
+      this.rowers.push(body);
+      const hipsBack = this.hipsBehindFeet(body);
+      const seat = rowerSeat(startingBench, rail);
+      body.root.position.set(seat[0], seat[1] - 0.46 * body.root.scaling.y, seat[2] - hipsBack);
       body.root.rotation.y = Math.PI;
       body.root.computeWorldMatrix(true);
       const inv = body.root.getWorldMatrix().clone().invert();
-      for (let k = 1; k < Math.min(O.count, rowersPerSide); k++) {
-        const s = rowerSeat(k, side);
-        const node = new TransformNode(`rower-${side}-${k}`, scene);
+      for (let k = startingBench + 1; k < Math.min(FARSHORE.oars.count, rowersPerSide); k++) {
+        if (benchGroup(k) !== startingBench) continue;
+        const s = rowerSeat(k, rail);
+        const node = new TransformNode(`rower-${rail}-${k}`, scene);
         node.parent = ship.root;
-        node.position.set(s[0], s[1] - 0.46, s[2] - hipsBack);
+        node.position.set(s[0], s[1] - 0.46 * body.root.scaling.y, s[2] - hipsBack);
+        node.scaling.copyFrom(body.root.scaling);
         node.rotation.y = Math.PI;
         this.seats.push(node);
         for (const m of body.rig.meshes) {
-          if (!(m instanceof Mesh)) continue;
+          if (!(m instanceof Mesh) || !m.isEnabled()) continue;
           const inst = m.createInstance(`${m.name}-${k}`);
           m.computeWorldMatrix(true);
           const local = m.getWorldMatrix().multiply(inv);
@@ -570,20 +707,28 @@ export class Crew {
           body.instances.push(inst);
         }
       }
-    });
+    }
     // The helmsman on the castle, the hauler by the mast.
-    const [helm, hauler] = this.hands;
-    if (helm && hauler) {
-      helm.root.position.set(1.0, FARSHORE.castle.deck, -8.4);
-      helm.root.rotation.y = -0.2;
+    const [helm, hauler, deckhand, lookout] = this.hands;
+    if (helm && hauler && deckhand) {
+      helm.root.position.set(0.88, FARSHORE.castle.deck, -8.58);
+      helm.root.rotation.y = 2.91;
       hauler.root.position.set(side * 0.55, FARSHORE.deck, FARSHORE.mast.z - 0.75);
       hauler.root.rotation.y = -side * 0.35;
+      deckhand.root.position.set(-side * 1.28, FARSHORE.castle.deck, -8.38);
+      deckhand.root.rotation.y = side * 1.63;
+      if (lookout) {
+        deckhand.root.position.set(-side * .50, FARSHORE.castle.deck, -8.42);
+        deckhand.root.rotation.y = Math.PI;
+        lookout.root.position.set(side * 1.48, FARSHORE.deck, 6.95);
+        lookout.root.rotation.y = side * .38;
+      }
     }
   }
 
   /** Every crew mesh (for shadows), instances included. */
   meshes(): AbstractMesh[] {
-    return [...this.rowers, ...this.hands].flatMap(b => [...b.rig.meshes, ...b.instances]);
+    return [...this.rowers, ...this.hands].flatMap(b => [...b.rig.meshes.filter(mesh => mesh.isEnabled()), ...b.instances]);
   }
 
   /** How far behind his feet (the body's origin) the sitting pose puts his hips, metres. */
@@ -596,11 +741,11 @@ export class Crew {
     return pelvis >= 0 ? Math.max(0, -S.model.pos[pelvis * 3 + 2]) : 0;
   }
 
-  update(t: number, phase: number, ship: FarshoreShip, brace: number) {
-    const pose = oarAt(phase);
+  update(t: number, period: number, ship: FarshoreShip, brace: number) {
     // Rowers: seated, leaning with the stroke, both hands on the handle.
-    this.rowers.forEach((body, si) => {
-      const side = si === 0 ? -1 : 1;
+    this.rowers.forEach(body => {
+      const { side, seat, seed } = body;
+      const phase = seatStroke(t, period, seat), pose = oarAt(phase);
       const R = body.rig, S = R.sampler;
       const sit = R.clips.get("sit") ?? R.clip("idle");
       this.layers.length = 0;
@@ -612,12 +757,13 @@ export class Crew {
       S.turn(R.bone("spine_01"), 1, 0, 0, lean * 0.6 + brace * 0.1);
       S.turn(R.bone("spine_02"), 1, 0, 0, lean * 0.4);
       S.turn(R.bone("Head"), 1, 0, 0, -lean * 0.5);
+      S.turn(R.bone("Head"), 0, 1, 0, Math.sin(t * (0.71 + seed * 0.15) + seed * 13) * 0.19);
       body.root.computeWorldMatrix(true);
-      const h = handleAt(0, side, pose);
+      const h = handleAt(seat, side, pose);
       // Hands either side of the loom's end.
       const along = side * 0.13;
-      ship.world(h[0] - along, h[1] + 0.01, h[2], _h);
-      ship.world(h[0] + along * 0.2, h[1] + 0.01, h[2], _h2);
+      ship.world(h[0] - along, h[1] + 0.03, h[2] + 0.057, _h);
+      ship.world(h[0] + along * 0.2, h[1] + 0.03, h[2] + 0.057, _h2);
       // The handle is in the ship frame at bench 0; his body sits there too. Facing aft, his right hand is
       // toward port: outboard on the port benches (_h2), inboard on the starboard ones (_h).
       R.toModel(side < 0 ? _h2 : _h, _t);
@@ -626,35 +772,51 @@ export class Crew {
       R.toModel(side < 0 ? _h : _h2, _t);
       _p[0] = 0.7; _p[1] = -1; _p[2] = 0;
       twoBoneIK(S, R.bone("upperarm_l"), R.bone("lowerarm_l"), R.bone("hand_l"), _t, _p, 1);
+      ship.world(h[0] - along, h[1] - 0.009, h[2], _h);
+      ship.world(h[0] + along * 0.2, h[1] - 0.009, h[2], _h2);
+      R.toModel(side < 0 ? _h2 : _h, _t);
+      curl(R, "r", 0.86, _t);
+      R.toModel(side < 0 ? _h : _h2, _t);
+      curl(R, "l", 0.86, _t);
       R.write();
-      void DRIVE;
     });
     // The helmsman stands his watch; the hauler takes up the halyard in long pulls.
-    const [helm, hauler] = this.hands;
-    if (!helm || !hauler) return;
-    for (const [body, clip, offset] of [[helm, "idle", 0], [hauler, "idle", 1.3]] as const) {
+    const [helm, hauler, navigator, lookout] = this.hands;
+    for (const body of this.hands) {
       const R = body.rig, S = R.sampler;
-      const c = R.clips.get(clip) ?? R.clip("idle");
+      const c = R.clip("idle"), offset = body.seed * 2.7;
       this.layers.length = 0;
       this.layers.push({ clip: c, weight: 1, time: (t + offset) % c.duration });
       if (brace > 0.05 && R.clips.has("crouch_idle")) this.layers.push({ clip: R.clip("crouch_idle"), weight: brace * 0.4, time: (t + offset) % R.clip("crouch_idle").duration });
       S.blend(this.layers);
       S.solve();
+      body.root.computeWorldMatrix(true);
+      const glance = Math.sin(t * 0.58 + offset) * 0.29;
+      S.turn(R.bone("Head"), 0, 1, 0, body === lookout ? Math.sin(t * .36 + offset) * .49 : glance);
+      S.turn(R.bone("spine_01"), 0, 0, 1, Math.sin(t * 1.32 + offset) * 0.035 + brace * 0.04);
       if (body === hauler) {
-        body.root.computeWorldMatrix(true);
-        const pull = 0.5 - 0.5 * Math.cos(t * 2.1);
+        const pull = 0.5 - 0.5 * Math.cos(t * (2.13 + brace * 0.4) + offset);
         const y = FARSHORE.deck + 1.95 - pull * 0.55;
-        ship.world(0.0, y, FARSHORE.mast.z - 0.25, _h);
+        S.turn(R.bone("spine_02"), 1, 0, 0, -0.12 + pull * 0.2);
+        ship.halyardGrip(y, _h);
         R.toModel(_h, _t);
         _p[0] = -0.5; _p[1] = -1; _p[2] = 0;
         twoBoneIK(S, R.bone("upperarm_r"), R.bone("lowerarm_r"), R.bone("hand_r"), _t, _p, 1);
-        ship.world(0.0, y - 0.32, FARSHORE.mast.z - 0.27, _h);
+        ship.halyardGrip(y - 0.26, _h);
         R.toModel(_h, _t);
         _p[0] = 0.5;
         twoBoneIK(S, R.bone("upperarm_l"), R.bone("lowerarm_l"), R.bone("hand_l"), _t, _p, 1);
-        S.turn(R.bone("spine_01"), 1, 0, 0, -0.12 + pull * 0.2);
+        curl(R, "r", 0.68);
+        curl(R, "l", 0.68);
       } else {
-        S.turn(R.bone("Head"), 0, 1, 0, 0.25 * Math.sin(t * 0.4));
+        if (body === helm) ship.steeringGrip(_h);
+        else if (body === lookout) ship.world(body.root.position.x * 1.18, FARSHORE.deck + .92, 7.38, _h);
+        else if (body === navigator && this.gale.length) ship.world(body.root.position.x + .16, 4.24, -8.91 + .04 * Math.sin(t * 1.85), _h);
+        else ship.world(body.root.position.x * 1.04, FARSHORE.castle.deck + 0.96, -8.99 + 0.16 * Math.sin(t * 1.85), _h);
+        R.toModel(_h, _t);
+        _p[0] = -0.55; _p[1] = -1; _p[2] = 0;
+        twoBoneIK(S, R.bone("upperarm_r"), R.bone("lowerarm_r"), R.bone("hand_r"), _t, _p, 0.96);
+        curl(R, "r", body === helm || body === lookout ? 0.73 : 0.24);
       }
       R.write();
     }
@@ -662,8 +824,15 @@ export class Crew {
 
   dispose() {
     for (const n of this.seats) n.dispose();
-    for (const b of [...this.rowers, ...this.hands]) b.root.dispose();
+    for (const b of [...this.rowers, ...this.hands]) {
+      const skeletons = new Set(b.rig.meshes.map(mesh => mesh.skeleton));
+      for (const skeleton of skeletons) skeleton?.dispose();
+      b.root.dispose();
+      for (const material of b.materials) material.dispose();
+    }
     this.container.dispose();
+    this.foreground?.dispose();
+    for (const container of this.gale) container.dispose();
   }
 }
 

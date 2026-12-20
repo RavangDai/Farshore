@@ -38,7 +38,7 @@
   --fs-glass-shadow: 0 20px 60px rgb(0 0 0 / 0.28), var(--fs-glass-inset);
   --fs-glass-control: rgb(255 255 255 / 0.075);
   --fs-glass-recess: rgb(9 11 14 / 0.15);
-  --fs-glass-dim: rgb(3 5 8 / 0.20);
+  --fs-glass-dim: rgba(3, 5, 8, 0.20);
   --cn-glass-bg: var(--fs-glass-clear);
   --cn-glass-edge: var(--fs-glass-rim);
   --cn-glass-shadow: var(--fs-glass-shadow);

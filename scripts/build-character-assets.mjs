@@ -543,7 +543,7 @@ export function triangles(doc) {
   return Math.round(n);
 }
 
-async function buildCharacter(id, spec, lod) {
+export async function buildCharacter(id, spec, lod) {
   const doc = await readGltf(FILES.outfit(spec.outfit));
   for (const node of doc.getRoot().listNodes()) if (spec.drop.includes(node.getName())) node.dispose();
   for (const part of spec.parts) await addPart(doc, part);
@@ -562,6 +562,7 @@ async function buildCharacter(id, spec, lod) {
   }
   // The base kit's hair texture is near-white and tinted per character.
   if (spec.hair) for (const m of materials) if (/^MI_Hair/.test(m.getName())) m.setBaseColorFactor([...spec.hair, 1]);
+  await spec.customize?.(doc);
   // One scene, named after the character, with the armature at its root.
   const scene = doc.getRoot().listScenes()[0];
   scene.setName(id);

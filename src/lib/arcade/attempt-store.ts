@@ -27,6 +27,7 @@ export class AttemptStore {
   private unsynced: string[];
   private listeners = new Set<() => void>();
   private operation = Promise.resolve();
+  private connecting: Promise<void> | null = null;
   private readonly player: string;
   private readonly key: string;
   private readonly storage: Store | null;
@@ -73,8 +74,9 @@ export class AttemptStore {
 
   /** Reads the database's copy, merges it with this device's, and sends what it lacks. */
   connect() {
-    return this.enqueue(async () => {
-      if (!this.fetcher) return;
+    if (!this.fetcher) return Promise.resolve();
+    if (this.connecting) return this.connecting;
+    this.connecting = this.enqueue(async () => {
       try {
         const body = await this.request("GET");
         if (!Array.isArray(body.attempts)) throw new Error("MongoDB did not return your round history.");
@@ -89,7 +91,8 @@ export class AttemptStore {
         this.set({ history: addAttempts(emptyHistory(), [...remote, ...local]), storage: "mongodb", player: body.player ?? null, note: "" });
         await this.sendPending();
       } catch (error) { this.offline(error); }
-    });
+    }).finally(() => { this.connecting = null; });
+    return this.connecting;
   }
 
   private offline(error: unknown) {

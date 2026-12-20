@@ -6,8 +6,9 @@
  * keep their old names so every screen gets it. They carry no game logic.
  */
 import { Info, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { AnimatePresence, MotionConfigContext, motion } from "motion/react";
+import { useContext, useEffect, useId, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useSystemReducedMotion } from "../use-system-reduced-motion";
 import { GlassLayers, GlassSlider, GlassTabs, GlassToggle, GlassTooltip } from "./liquid";
 
 export { GlassButton, GlassInput, GlassLayers, GlassNavbar, GlassSlider, GlassTabs, GlassToggle, GlassTooltip, LiquidGlassSurface } from "./liquid";
@@ -19,6 +20,13 @@ export const FADED = { "--lg-fade": 0 } as unknown as { opacity: number };
 export const SHOWN = { "--lg-fade": 1 } as unknown as { opacity: number };
 
 const FOCUSABLE = "button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex='-1'])";
+const CLEAR_SCRIM = "rgba(3, 5, 8, 0)";
+
+function useStillGlass() {
+  const { skipAnimations } = useContext(MotionConfigContext);
+  const system = useSystemReducedMotion();
+  return !!skipAnimations || system;
+}
 
 /** Keeps Tab inside `root` while `active`, closes on Escape, and gives focus back on close. */
 export function useFocusTrap(root: RefObject<HTMLElement | null>, active: boolean, onEscape: () => void, initial?: string, returnFocus?: RefObject<HTMLElement | null>) {
@@ -72,18 +80,21 @@ export function GlassDialog({ open, onClose, title, label, width = 560, children
   returnFocus?: RefObject<HTMLElement | null>;
   showTitle?: boolean;
 }) {
-  const panel = useRef<HTMLElement>(null), reduce = useReducedMotion(), titleId = useId(), descriptionId = useId();
+  const panel = useRef<HTMLElement>(null), reduce = useStillGlass(), titleId = useId(), descriptionId = useId();
   useFocusTrap(panel, open, onClose, initialFocus, returnFocus);
-  return <AnimatePresence>{open && <motion.div key="scrim" className="gl-scrim" data-skin="cinema" initial={{ backgroundColor: "transparent" }} animate={{ backgroundColor: "var(--fs-glass-dim)" }} exit={{ backgroundColor: "transparent" }} transition={{ duration: reduce ? 0.01 : 0.28 }} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-    <motion.section ref={panel} className={`gl gl-dialog ${className}`} data-lg="frosted" data-lg-fade="" style={{ "--gl-w": `${width}px` } as CSSProperties} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-describedby={description ? descriptionId : undefined} aria-label={label} tabIndex={-1}
-      initial={reduce ? FADED : { ...FADED, y: 22, scale: 0.955 }} animate={{ ...SHOWN, y: 0, scale: 1 }} exit={reduce ? FADED : { ...FADED, y: 10, scale: 0.975, transition: { duration: 0.18 } }} transition={reduce ? { duration: 0.01 } : { ...GLASS_SPRING, "--lg-fade": { duration: 0.24, ease: "easeOut" } }}>
+  const Scrim = reduce ? "div" : motion.div;
+  const Panel = reduce ? "section" : motion.section;
+  const scrimMotion = reduce ? {} : { initial: { backgroundColor: CLEAR_SCRIM }, animate: { backgroundColor: "var(--fs-glass-dim)" }, exit: { backgroundColor: CLEAR_SCRIM }, transition: { duration: 0.28 } };
+  const panelMotion = reduce ? {} : { initial: { ...FADED, y: 22, scale: 0.955 }, animate: { ...SHOWN, y: 0, scale: 1 }, exit: { ...FADED, y: 10, scale: 0.975, transition: { duration: 0.18 } }, transition: { ...GLASS_SPRING, "--lg-fade": { duration: 0.24, ease: "easeOut" as const } } };
+  return <AnimatePresence>{open && <Scrim key="scrim" className="gl-scrim" data-skin="cinema" {...scrimMotion} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <Panel ref={panel} className={`gl gl-dialog ${className}`} data-lg="frosted" data-lg-fade="" style={{ "--gl-w": `${width}px` } as CSSProperties} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-describedby={description ? descriptionId : undefined} aria-label={label} tabIndex={-1} {...panelMotion}>
       <GlassLayers preset="frosted" />
       {showTitle && <header className="gl-dialog-head"><h2 id={titleId}>{title}</h2>{headExtra}<button type="button" className="gl-icon" onClick={onClose} aria-label="Close"><X size={22} strokeWidth={1.5} /></button></header>}
       {description && <p id={descriptionId} className="gl-dialog-description">{description}</p>}
       {children}
       {footer && <footer className="gl-dialog-foot">{footer}</footer>}
-    </motion.section>
-  </motion.div>}</AnimatePresence>;
+    </Panel>
+  </Scrim>}</AnimatePresence>;
 }
 
 /** An accessible on/off switch: a liquid switch whose thumb is a glass bead (liquid.tsx GlassToggle). */
@@ -97,7 +108,7 @@ export const Segmented = GlassTabs;
 
 /** Vertical tab navigation with a glass pill that glides to the chosen tab. */
 export function GlassNav<T extends string>({ value, items, onChange, label, idPrefix }: { value: T; items: readonly { id: T; label: string; icon: ReactNode }[]; onChange: (v: T) => void; label: string; idPrefix: string }) {
-  const reduce = useReducedMotion();
+  const reduce = useStillGlass();
   const move = (e: React.KeyboardEvent, i: number) => {
     const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -108,7 +119,9 @@ export function GlassNav<T extends string>({ value, items, onChange, label, idPr
   };
   return <div className="gl-nav" role="tablist" aria-orientation="vertical" aria-label={label}>
     {items.map((it, i) => <button key={it.id} id={`${idPrefix}-tab-${it.id}`} type="button" role="tab" aria-selected={value === it.id} aria-controls={`${idPrefix}-panel`} tabIndex={value === it.id ? 0 : -1} onKeyDown={e => move(e, i)} onClick={() => onChange(it.id)}>
-      {value === it.id && <motion.span className="gl-nav-pill" data-lg="crystal" data-tint="champagne" layoutId={`${idPrefix}-pill`} transition={reduce ? { duration: 0 } : GLASS_SPRING} aria-hidden="true"><GlassLayers preset="crystal" tune={NAV_PILL} /></motion.span>}
+      {value === it.id && (reduce
+        ? <span className="gl-nav-pill" data-lg="crystal" data-tint="champagne" aria-hidden="true"><GlassLayers preset="crystal" tune={NAV_PILL} /></span>
+        : <motion.span className="gl-nav-pill" data-lg="crystal" data-tint="champagne" layoutId={`${idPrefix}-pill`} transition={GLASS_SPRING} aria-hidden="true"><GlassLayers preset="crystal" tune={NAV_PILL} /></motion.span>)}
       {it.icon}<span>{it.label}</span>
     </button>)}
   </div>;

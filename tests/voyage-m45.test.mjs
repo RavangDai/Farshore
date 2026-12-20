@@ -284,7 +284,7 @@ test("animated meshes write straight into their GPU buffers, nothing re-dirties 
   assert.match(read("src/engine/voyage/voyage-scene.ts"), /this\.veilTexture\.uOffset = 0\.001 \+ t \* 0\.004;/);
 });
 
-test("the build pre-rolls every shot and waits for the engine's shaders, then ends at t = 0 with the coat at rest", () => {
+test("the build pre-rolls every shot and waits for the engine's shaders, then ends at t = 0", () => {
   const scene = read("src/engine/voyage/voyage-scene.ts");
   const start = scene.indexOf("const preRoll =");
   assert.ok(start > 0, "voyage-scene.ts has the pre-roll");
@@ -296,12 +296,12 @@ test("the build pre-rolls every shot and waits for the engine's shaders, then en
   // A first frame inside every shot, and the beats (ignite, the needle, the reveal's title, the fade).
   for (const shot of VOYAGE_SHOTS) assert.ok(times.some(t => t > shot.from && t < shot.to), `the pre-roll draws a frame inside the ${shot.name} shot`);
   for (const t of [VOYAGE_BEATS.ignite, VOYAGE_BEATS.needle[0], VOYAGE_BEATS.reveal, VOYAGE_BEATS.fade[0]]) assert.ok(times.some(at => Math.abs(at - t) < 0.5), `a pre-roll frame near ${t} s`);
-  // It ends on 0 (running time backwards resets the coat's springs), and it waits on the engine, not only the
+  // It ends on 0, and it waits on the engine, not only the
   // meshes (hot-swapped shaders report ready on the old program while the new one compiles).
   assert.equal(times.at(-1), 0);
   assert.match(body, /engine\.areAllEffectsReady\(\) && scene\.isReady\(\)/);
   assert.match(body, /if \(!this\.scene\) throw new Error\("disposed"\);/);
-  assert.match(read("src/engine/voyage/crew.ts"), /if \(t < this\.lastT\) this\.coat\?\.dyn\.reset\(\);/);
+  assert.match(read("src/engine/voyage/crew.ts"), /coat\.dyn\.update\(s, this\.windCloth \? t : 0\);/);
 });
 
 test("the film's sounds are rendered before its first frame: the result screen starts on them and the film waits for the rest", () => {

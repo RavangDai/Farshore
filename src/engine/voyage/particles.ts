@@ -266,7 +266,7 @@ export class Air {
     if (s.stone && s.t >= s.ignite) {
       const since = s.t - s.ignite;
       const c = s.stone;
-      const burst = Math.round(70 * Math.max(0.4, this.density));
+      const burst = Math.round(23 * Math.max(0.4, this.density));
       for (let k = 0; k < burst && since < 1.6; k++) {
         const age = since - rand(k, 15, 4) * 0.25;
         if (age < 0 || age > 1.3) continue;
@@ -276,7 +276,7 @@ export class Air {
         const a = (1 - age / 1.3) * 0.9;
         this.glow.quad(x, y, z, 0.007 + 0.006 * rand(k, 19, 4), c.r * 2.4, c.g * 2.4, c.b * 2.4, a, Math.cos(th) * out, up + G * 0.25 * age, Math.sin(th) * out, 0.05);
       }
-      const motes = Math.round(36 * Math.max(0.5, this.density));
+      const motes = since < 3.2 ? Math.round(8 * Math.max(0.5, this.density)) : 0;
       const moteLife = 3.2;
       for (let k = 0; k < motes; k++) {
         // The first of each slot rises soon after the catch (staggered), then one every `moteLife`.
@@ -287,7 +287,7 @@ export class Air {
         const x = s.lantern.x + (rand(k, 21, 5) - 0.5) * 0.25 + sway + wx * 0.2 * age;
         const z = s.lantern.z + (rand(k, 22, 5) - 0.5) * 0.25 + wz * 0.2 * age;
         const y = s.lantern.y + 0.03 + age * (0.18 + rand(k, 23, 5) * 0.2);
-        const a = Math.sin((age / moteLife) * Math.PI) * 0.55;
+        const a = Math.sin((age / moteLife) * Math.PI) * 0.35 * Math.min(1, (3.2 - since) * 1.8);
         this.glow.quad(x, y, z, 0.006 + 0.007 * rand(k, 24, 5), c.r * 1.8, c.g * 1.8, c.b * 1.8, a);
       }
     }

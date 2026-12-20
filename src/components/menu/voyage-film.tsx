@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { SkipForward } from "lucide-react";
 import { trials, type TrialId } from "../../lib/arcade/arcade";
 import { captionAt, cuesBetween, type Caption } from "../../lib/story/cinema";
-import { VOYAGE_DURATION, voyageCaptions, voyageCues, voyageShot, voyageSounds } from "../../lib/story/voyage";
+import { voyageCaptions, voyageCues, voyageDuration, voyageFade, voyageNarration, voyageSounds } from "../../lib/story/voyage";
 import { TIER_KEY, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier, type VoyageTier } from "../../lib/story/voyage-quality";
 import { crossingLines } from "../../lib/story/crossing";
 import type { SoundName } from "../../lib/audio/sounds";
@@ -34,15 +34,13 @@ type Props = {
   quality: VoyageQuality;
   preview?: boolean;
   headingRef?: Ref<HTMLElement>;
-  onSound: (name: SoundName, gain?: number, pan?: number) => void;
+  onSound: (name: SoundName, gain?: number, pan?: number, distance?: number) => void;
   /** Renders the film's sounds ahead (they are made in code the first time they play, up to a third of a second each). */
   onPrepare?: (names: SoundName[]) => Promise<void> | void;
   onDone: () => void;
   onFail: () => void;
 };
 
-/** The narrator's line about the island ahead: under the hull shot, between the first two captions. */
-const LINE = [3.3, 6.5] as const;
 /** How long the scene may take to load before the painted film is shown instead. */
 const LOAD_LIMIT = 20000;
 
@@ -70,7 +68,7 @@ export function VoyageFilm(props: Props) {
   const toIndex = trials.findIndex(t => t.id === to), trial = trials[toIndex];
   const fromIndex = trials.findIndex(t => t.id === from);
   const hasStone = cleared.includes(from);
-  const captions = useRef(voyageCaptions({ id: from, number: fromIndex + 1, title: trials[fromIndex].title }, { number: toIndex + 1, title: trial.title, kind: trial.kind, place: TRIAL_LORE[to]?.island }, hasStone ? cleared.length : 0));
+  const captions = useRef(voyageCaptions({ id: from, number: fromIndex + 1, title: trials[fromIndex].title }, { number: toIndex + 1, title: trial.title, kind: trial.kind, place: TRIAL_LORE[to]?.island }, hasStone ? cleared.length : 0, to));
 
   function finish() {
     if (finished.current) return;
@@ -92,7 +90,10 @@ export function VoyageFilm(props: Props) {
 
   useEffect(() => {
     let world: VoyageScene | null = null, frame = 0, cancelled = false;
+    let deadline = 0;
     const cues = voyageCues(to, hasStone);
+    const duration = voyageDuration(to);
+    const narration = voyageNarration(to);
     const tier = chooseTier(quality);
     const frames: number[] = [];
     let t = 0, last = 0, shown: Caption | null = null, lineShown = false, held = false;
@@ -124,7 +125,10 @@ export function VoyageFilm(props: Props) {
       try {
         world = new VoyageScene(host.current, { from, to, cleared, quality, tier });
         // Everything loads and compiles before the first frame is shown: never a half-built ship.
-        await Promise.race([Promise.all([world.ready, sounds]), new Promise((_, reject) => window.setTimeout(() => reject(new Error("The voyage took too long to load.")), LOAD_LIMIT))]);
+        await Promise.race([
+          Promise.all([world.ready, sounds]),
+          new Promise((_, reject) => { deadline = window.setTimeout(() => reject(new Error("The voyage took too long to load.")), LOAD_LIMIT); }),
+        ]);
       } catch (error) {
         // Development builds say why the 3D voyage gave way to the painted film.
         if (process.env.NODE_ENV !== "production") console.error("[voyage] could not be built:", error);
@@ -132,19 +136,22 @@ export function VoyageFilm(props: Props) {
         world = null;
         if (!cancelled) live.current.onFail();
         return;
+      } finally {
+        clearTimeout(deadline);
       }
       if (cancelled || !world) return;
       setReady(true);
       // Development builds expose the voyage, so a browser check can hold it and seek it frame by frame.
-      if (process.env.NODE_ENV !== "production") (window as unknown as { farshoreVoyage?: unknown }).farshoreVoyage = { world, tier, duration: VOYAGE_DURATION, stats: () => world?.stats(), seek: (to: number) => { t = Math.max(0, Math.min(VOYAGE_DURATION, to)); }, hold: (on: boolean) => { held = on; }, time: () => t };
+      const debug = window as unknown as { farshoreVoyage?: unknown };
+      if (process.env.NODE_ENV !== "production") debug.farshoreVoyage = { world, tier, duration, stats: () => world?.stats(), seek: (at: number) => { t = Math.max(0, Math.min(duration, at)); }, hold: (on: boolean) => { held = on; }, time: () => t };
       const tick = (now: number) => {
-        if (!world) return;
+        if (!world || finished.current) return;
         // At most a tenth of a second per frame: a hidden tab or a stall pauses the voyage rather than skipping it.
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
         if (last && !held && document.visibilityState === "visible") frames.push(now - last);
         last = now;
         const before = t;
-        if (!held) t = Math.min(VOYAGE_DURATION, t + dt);
+        if (!held && !document.hidden) t = Math.min(duration, t + dt);
         try {
           world.render(t);
         } catch (error) {
@@ -152,14 +159,17 @@ export function VoyageFilm(props: Props) {
           live.current.onFail();
           return;
         }
-        for (const cue of cuesBetween(cues, before, t)) live.current.onSound(cue.sound, cue.gain, cue.pan);
+        for (const cue of cuesBetween(cues, before, t)) {
+          const spatial = cue.emitter ? world.soundPosition(cue.emitter) : undefined;
+          live.current.onSound(cue.sound, cue.gain, spatial?.pan ?? cue.pan, spatial?.distance);
+        }
         const next = captionAt(captions.current, t);
         if (next !== shown) { shown = next; setCaption(next); }
-        const lineNow = t >= LINE[0] && t < LINE[1];
+        const lineNow = t >= narration[0] && t < narration[1];
         if (lineNow !== lineShown) { lineShown = lineNow; setLine(lineNow); }
-        if (fade.current) fade.current.style.opacity = String(voyageShot(t, hasStone).fade);
+        if (fade.current) fade.current.style.opacity = String(voyageFade(t, to));
         if (pad()) { finish(); return; }
-        if (t >= VOYAGE_DURATION) { finish(); return; }
+        if (t >= duration) { finish(); return; }
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
@@ -170,7 +180,9 @@ export function VoyageFilm(props: Props) {
     return () => {
       cancelled = true;
       clearTimeout(slow);
+      clearTimeout(deadline);
       cancelAnimationFrame(frame);
+      if (process.env.NODE_ENV !== "production") delete (window as unknown as { farshoreVoyage?: unknown }).farshoreVoyage;
       // A crossing that ran slow here sails the next one a tier lower (the player's setting stays the ceiling).
       const next = noteFrameTimes(tier, frames);
       if (next !== tier) { try { localStorage.setItem(TIER_KEY, next); } catch { /* Storage is optional. */ } }
@@ -185,21 +197,23 @@ export function VoyageFilm(props: Props) {
   return (
     <main className="fs-mythic fs-voyage" data-kind="voyage" data-ready={ready || undefined} tabIndex={-1} aria-labelledby="fs-voyage-title" ref={headingRef}>
       <div ref={host} className="fs-mythic-stage" aria-hidden="true" />
+      <div className="fs-voyage-edge" aria-hidden="true" />
       <span className="fs-letterbox fs-letterbox-top fs-mythic-bar" aria-hidden="true" />
       <span className="fs-letterbox fs-letterbox-bottom fs-mythic-bar" aria-hidden="true" />
       {!ready && <p className="fs-mythic-loading" role="status">{late ? `${cap(HERO.ship)} is putting to sea…` : ""}</p>}
       {line && <p className="fs-mythic-line fs-voyage-line" aria-live="polite">{crossingLines[to]}</p>}
-      <section className="fs-mythic-caption fs-voyage-caption" data-show={caption ? "" : undefined} data-story={caption?.story ? "" : undefined} aria-live="polite">
-        {caption && <div className="fs-voyage-card" key={caption.title + caption.eyebrow}>
-          <span className="fs-mythic-eyebrow">{caption.eyebrow}</span>
-          <h1 id="fs-voyage-title">{caption.title}</h1>
-          {caption.line && <p className={caption.story ? "fs-mythic-story" : undefined}>{caption.line}</p>}
+      <h1 id="fs-voyage-title" className="sr-only">{cap(HERO.ship)} sails on to {trial.title}</h1>
+      <section className="fs-voyage-caption" aria-live="polite">
+        {caption && <div className="fs-voyage-type" key={caption.title + caption.eyebrow}>
+          {caption.story ? <>
+            <p className="fs-voyage-stones">{caption.eyebrow}</p>
+            <p className="fs-voyage-revelation">{caption.line}</p>
+          </> : <h2>{caption.title}</h2>}
         </div>}
-        {!caption && <h1 id="fs-voyage-title" className="sr-only">{cap(HERO.ship)} sails on to {trial.title}</h1>}
       </section>
       <div ref={fade} className="fs-mythic-flash" data-kind="journey" aria-hidden="true" />
       <button className="fs-crossing-skip fs-mythic-skip fs-voyage-skip" onClick={finish} aria-label={skipLabel}>
-        Skip <SkipForward size={13} /><kbd>Enter</kbd>
+        Skip <SkipForward size={14} aria-hidden="true" />
       </button>
     </main>
   );

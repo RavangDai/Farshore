@@ -98,10 +98,11 @@ export class CoatDynamics {
     }
   }
 
-  update(s: CoatSample) {
-    if (s.dt <= 0 && this.primed) return;
+  update(s: CoatSample, timelineTime?: number) {
+    if (timelineTime === undefined && s.dt <= 0 && this.primed) return;
     const dt = Math.min(0.1, Math.max(0, s.dt));
-    this.clock += dt;
+    if (timelineTime === undefined) this.clock += dt;
+    const solveSprings = this.simulate && this.primed && timelineTime === undefined;
     // Angles that hang a tail plumb, from gravity in its frame.
     const hangPitch = Math.atan2(-s.gz, -s.gy);
     const hangRoll = Math.atan2(s.gx, -s.gy);
@@ -110,7 +111,7 @@ export class CoatDynamics {
     const fall = clamp(-s.vertical / 5, 0, 1);
     const rise = clamp(s.vertical / 5, 0, 1);
     const slide = s.slide >= 0 ? Math.sin(Math.min(1, s.slide * 3) * Math.PI * 0.5) * (1 - Math.max(0, s.slide - 0.8) * 2.5) : 0;
-    const t = this.clock;
+    const t = timelineTime ?? this.clock;
     COAT_CHAINS.forEach((id, k) => {
       const c = CHAIN[id];
       const loose = c.back ? 1 : 0.6;
@@ -124,7 +125,7 @@ export class CoatDynamics {
       // The tip curls further the same way, and lags its root.
       const tipPitch = (pitch - hangPitch * loose) * 0.45;
       const tipRoll = (roll - hangRoll * loose) * 0.35;
-      if (!this.simulate || !this.primed) {
+      if (!solveSprings) {
         this.p1[k].a = pitch;
         this.r1[k].a = roll;
         this.p2[k].a = tipPitch;
@@ -139,7 +140,7 @@ export class CoatDynamics {
     // The sword: a stiff pendulum from the belt, kicked by each footfall.
     const swordPitch = 0.45 * hangPitch + 0.22 * wind + 0.15 * fall + 0.5 * slide;
     const swordRoll = 0.45 * hangRoll + 0.06 - 0.012 * s.lateral;
-    if (!this.simulate || !this.primed) {
+    if (!solveSprings) {
       this.sp.a = swordPitch;
       this.sr.a = swordRoll;
     } else {

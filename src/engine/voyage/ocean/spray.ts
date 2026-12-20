@@ -16,7 +16,7 @@ import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { Scene } from "@babylonjs/core/scene";
 import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { paintedTexture } from "../../world/environment/world-materials.ts";
-import { DRIVE, bladeAt, catchesBetween, oarAt } from "../../../lib/story/voyage-deck.ts";
+import { DRIVE, bladeAt, lastOarCatch, oarAt } from "../../../lib/story/voyage-deck.ts";
 import { FARSHORE } from "../../../systems/ship/farshore-layout.ts";
 import { writeVertices } from "../../ships/write-vertices.ts";
 
@@ -39,6 +39,7 @@ export type SprayState = {
   speed: number;
   storm: number;
   plunge: number;
+  water(x: number, z: number, at: number): number;
 };
 
 export class Spray {
@@ -130,41 +131,34 @@ export class Spray {
     this.shipM.copyFrom(ship);
     const t = s.t;
     const perBlade = Math.max(2, Math.round(7 * density));
-    // The splash at each catch: a crown of drops flung up and outboard.
-    for (const tc of catchesBetween(t - 1.0, t, s.period)) {
-      const age = t - tc;
-      const n = Math.round(tc * 100);
-      const pose = oarAt(0.02);
-      for (const side of [-1, 1])
-        for (let k = 0; k < s.oars; k++) {
-          const b = bladeAt(k, side, pose);
-          for (let j = 0; j < perBlade; j++) {
-            const r1 = rand(n, k * 2 + (side > 0 ? 1 : 0), j), r2 = rand(n + 7, k, j * 3 + 1), r3 = rand(n + 13, j, k + 5);
-            const vx = side * (0.4 + r1 * 1.4), vy = 1.3 + r2 * 2.0, vz = -0.9 + r3 * 1.4;
-            const life = 0.55 + r2 * 0.45;
-            if (age > life) continue;
-            const y = b[1] + 0.1 + vy * age + 0.5 * G * age * age;
-            if (y < b[1] - 0.15) continue;
-            Vector3.TransformCoordinatesFromFloatsToRef(b[0] + vx * age, y, b[2] + vz * age - s.speed * age, this.shipM, this.p);
-            this.drop(this.p.x, this.p.y, this.p.z, 0.07 + r3 * 0.1, 0.85 * (1 - age / life));
+    const entry = oarAt(0.04), exit = oarAt(DRIVE - 0.01);
+    for (let k = 0; k < s.oars; k++) {
+      const caught = lastOarCatch(t, s.period, k), age = t - caught, seed = Math.round(caught * 100);
+      const released = caught + (DRIVE - 0.05) * s.period, afterRelease = t - released;
+      for (const side of [-1, 1]) {
+        if (age < 1) {
+          const b = bladeAt(k, side, entry);
+          Vector3.TransformCoordinatesFromFloatsToRef(b[0], b[1], b[2], this.shipM, this.p);
+          const x = this.p.x, z = this.p.z - s.speed * age;
+          const crest = s.water(x, z, caught);
+          for (let i = 0; i < perBlade; i++) {
+            const lateral = rand(seed, k * 2 + (side > 0 ? 1 : 0), i);
+            const lift = rand(seed + 7, k, i * 3 + 1);
+            const spread = rand(seed + 13, i, k + 5);
+            const life = 0.55 + lift * 0.45;
+            const dy = (1.4 + lift * 2.1) * age + 0.5 * G * age * age;
+            if (age > life || dy < -0.04) continue;
+            this.drop(x + side * (0.4 + lateral * 1.4) * age, crest + 0.06 + dy, z + (spread - 0.65) * age, 0.045 + spread * 0.09, 0.82 * (1 - age / life));
           }
         }
-      // And the drip as each blade leaves, a stroke's drive later.
-      const out = tc + DRIVE * s.period;
-      const dAge = t - out;
-      if (dAge > 0 && dAge < 0.6) {
-        const lift = oarAt(DRIVE - 0.01);
-        for (const side of [-1, 1])
-          for (let k = 0; k < s.oars; k += 1) {
-            const b = bladeAt(k, side, lift);
-            for (let j = 0; j < 2; j++) {
-              const r1 = rand(n + 31, k, j);
-              const y = b[1] + 0.35 + (0.4 + r1) * dAge + 0.5 * G * dAge * dAge;
-              if (y < b[1] - 0.1) continue;
-              Vector3.TransformCoordinatesFromFloatsToRef(b[0] + side * 0.3 * dAge, y, b[2] - s.speed * dAge - 0.2, this.shipM, this.p);
-              this.drop(this.p.x, this.p.y, this.p.z, 0.05, 0.6 * (1 - dAge / 0.6));
-            }
-          }
+        if (afterRelease > 0 && afterRelease < 0.43) {
+          const b = bladeAt(k, side, exit);
+          Vector3.TransformCoordinatesFromFloatsToRef(b[0], b[1], b[2], this.shipM, this.p);
+          const x = this.p.x, z = this.p.z - s.speed * afterRelease;
+          const crest = s.water(x, z, released);
+          const y = Math.max(crest + 0.18, this.p.y + 0.10) - 4.9 * afterRelease ** 2;
+          if (y > crest) this.drop(x + side * 0.21 * afterRelease, y, z, 0.035, 0.6 * (1 - afterRelease / 0.43));
+        }
       }
     }
     // Bow spray: a steady feather off the stem, heavier as she drives down into a sea.
@@ -182,7 +176,7 @@ export class Spray {
         const vx = side * (1.2 + r1 * 2.6) * strength, vy = (1.0 + r2 * 2.8) * strength, vz = 0.4 + r1 * 1.2;
         const y = 0.35 + vy * age + 0.5 * G * age * age;
         if (y < -0.2) continue;
-        Vector3.TransformCoordinatesFromFloatsToRef(side * (0.35 + vx * age), y, stemZ - 0.6 + vz * age - s.speed * age, this.shipM, this.p);
+        Vector3.TransformCoordinatesFromFloatsToRef(side * 0.35 + vx * age, y, stemZ - 0.6 + vz * age - s.speed * age, this.shipM, this.p);
         this.drop(this.p.x, this.p.y, this.p.z, 0.12 + r2 * 0.22 + age * 0.2, 0.75 * (1 - age / life));
       }
     }

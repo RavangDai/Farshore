@@ -108,7 +108,7 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
   // The in-game setting decides. It starts from the device's reduced-motion preference
   // (see loadPrefs), but a player who turns it off gets the cinematics even when the
   // device asks for less motion; data-motion tells the stylesheets the same.
-  const sceneStill = prefs.still;
+  const sceneStill = prefs.still || systemStill;
   useEffect(() => { const media = window.matchMedia("(prefers-reduced-motion: reduce)"); const update = () => setSystemStill(media.matches); media.addEventListener("change", update); return () => media.removeEventListener("change", update); }, []);
   const [selected, setSelected] = useState<TrialId>("lotus"), [intro, setIntro] = useState(0);
   const [settings, setSettings] = useState(false), [settingsTab, setSettingsTab] = useState<SettingsTab>("sound"), [restart, setRestart] = useState(false), [assistance, setAssistance] = useState(false);
@@ -547,7 +547,7 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
       <span>Story encounter · {GAME.subtitle}</span>
       <GlassButton size="sm" variant="smoked" onClick={() => returnToJourney("quit", null)}>Return to the journey</GlassButton>
     </div>}
-    <MotionConfig reducedMotion={sceneStill ? "always" : "never"}>
+    <MotionConfig reducedMotion="never" skipAnimations={sceneStill}>
       {world && <CinemaBackdrop world={world} quality={quality} still={sceneStill} paused={!!gate} />}
       {world && <div className="cn-grade" aria-hidden="true" />}
       {view && <div className="cn-view" key={screen} inert={blocked}>{view}</div>}
@@ -557,7 +557,7 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
         cleared={crossing.cleared ?? trials.filter(t => save.records[t.id].cleared !== "pending").map(t => t.id)}
         quality={quality}
         headingRef={heading}
-        onSound={(name, gain, pan) => audio.current?.play([{ sound: name, gain, pan }])}
+        onSound={(name, gain, pan, distance) => audio.current?.play([{ sound: name, gain, pan, distance }])}
         onPrepare={names => audio.current?.prepare(names)}
         onDone={landed}
         onFail={() => setVoyageFailed(true)}

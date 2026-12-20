@@ -1,7 +1,8 @@
 "use client";
 
 import { memo, useEffect, useId, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { AnimatePresence, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { useSystemReducedMotion } from "../use-system-reduced-motion";
 import { Gamepad2, Mouse } from "lucide-react";
 import { keysFor } from "../../systems/input/bindings";
 import { hudSound, useHudPreferences, type HudPreferences } from "../../systems/input/hud-preferences";
@@ -150,7 +151,7 @@ export const CinematicControlsHUD = memo(function CinematicControlsHUD({ input, 
   const mechanic = prompt?.mechanic ?? promptId;
   const priority = prompt?.priority;
   const automatic = prefs.visibility === "expanded" && prefs.minimize;
-  const reduced = useReducedMotion();
+  const reduced = useSystemReducedMotion();
   const narrow = useSyncExternalStore(watchTouchViewport, narrowTouch, desktopSnapshot);
   const auto = prefs.position === "auto";
   const touchTab = narrow && auto && automatic && touchFold.has(input.profile) && device !== "gamepad";

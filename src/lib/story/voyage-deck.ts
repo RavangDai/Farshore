@@ -11,6 +11,7 @@
 
 import { FARSHORE, deckHeightAt, oarPort } from "../../systems/ship/farshore-layout.ts";
 import { smooth, span } from "./cinema.ts";
+import type { DeckAction } from "./crossing-direction.ts";
 
 /** The motion library's walk: metres covered per cycle (two steps). Kael's feet are timed by distance, so they never slide. */
 export const WALK_CYCLE = 1.346;
@@ -80,10 +81,13 @@ export type KaelOnDeck = {
   hold: number;
   /** Bracing against the sea (a wider, lower stance), 0 - 1. */
   brace: number;
+  grip: number;
+  signal: number;
+  inspect: number;
 };
 
 /** Where the island astern lies from the ship (world x, z), so he can look back at it. */
-export function kaelAt(t: number, side: 1 | -1, shipZ = 0, from: readonly [number, number] = [side * 170, -400], lightning: readonly number[] = [], storm = 0): KaelOnDeck {
+export function kaelAt(t: number, side: 1 | -1, shipZ = 0, from: readonly [number, number] = [side * 170, -400], lightning: readonly number[] = [], storm = 0, action: DeckAction = "survey"): KaelOnDeck {
   const d = walked(t);
   const [x, z, heading] = along(d);
   const moving = t > WALK.start && t < WALK.end;
@@ -98,14 +102,28 @@ export function kaelAt(t: number, side: 1 | -1, shipZ = 0, from: readonly [numbe
   if (!moving && t >= WALK.end) yaw = 0;
   const lookBack = Math.max(-1.25, Math.min(1.25, wrap(back - startYaw))) * (1 - smooth(span(t, WALK.start - 0.3, WALK.start + 0.35)));
   const reach = smooth(span(t, 6.15, 6.75)) * (1 - smooth(span(t, 8.3, 8.95)));
-  const hold = smooth(span(t, 8.75, 9.0)) * (1 - smooth(span(t, 12.9, 13.6)));
+  const beat = smooth(span(t, 8.65, 9.45)) * (1 - smooth(span(t, 11.75, 13.3)));
+  const hold = action === "survey" || action === "medallion" ? smooth(span(t, 8.72, 9.0)) * (1 - smooth(span(t, 12.25, 13.35))) : 0;
   // At the lantern he looks down at the stones; reading the glass, down at his hand; at the end, out to the island ahead.
-  const lookPitch = -0.32 * reach - 0.3 * hold + 0.04 * smooth(span(t, 13.2, 14.2));
-  const lookYaw = lookBack + -side * 0.18 * smooth(span(t, 13.0, 14.4));
+  let lookPitch = -0.25 * reach - 0.30 * hold + 0.05 * smooth(span(t, 13.2, 14.2));
+  let lookYaw = lookBack - side * 0.18 * smooth(span(t, 13.0, 14.4));
+  if (action === "farewell") {
+    yaw -= 1.22 * beat;
+    lookYaw -= 0.96 * beat;
+    lookPitch += 0.11 * beat;
+  } else if (action === "listen") {
+    lookYaw += 0.65 * beat;
+    lookPitch += (0.11 + 0.04 * Math.sin(t * 2.6)) * beat;
+  } else if (action === "signal" || action === "homeward") {
+    lookYaw += (action === "signal" ? -0.36 : 0.24) * beat;
+    lookPitch += 0.14 * beat;
+  }
   // He braces as he arrives on the foredeck, harder on a storm route, and flinches at every strike.
   let brace = storm * 0.6 * smooth(span(t, 6.0, 7.0));
   for (const s of lightning) if (t >= s) brace = Math.max(brace, Math.exp(-(t - s) * 2.5) * 0.9);
-  return { x, y: deckHeightAt(x, z), z, yaw, speed, phase: d / WALK_CYCLE, lookYaw, lookPitch, reach, hold, brace: Math.min(1, brace) };
+  const grip = action === "brace" ? beat : 0;
+  const signal = action === "signal" ? beat : 0;
+  return { x, y: deckHeightAt(x, z), z, yaw, speed, phase: d / WALK_CYCLE, lookYaw, lookPitch: lookPitch - 0.08 * grip, reach, hold, brace: Math.min(1, Math.max(brace, 0.88 * grip)), grip, signal, inspect: action === "medallion" ? beat : 0 };
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -140,6 +158,15 @@ export const strokePhase = (t: number, period: number, k = 0) => {
   const p = (t + 0.35 * period - 0.35 - k * 0.012 * period) / period;
   return p - Math.floor(p);
 };
+
+/** Alternating benches share two skinning palettes while trailing the catch slightly. */
+const BENCH_GROUPS = [0, 1, 1, 0, 1, 0, 0, 1] as const;
+export const benchGroup = (k: number) => BENCH_GROUPS[k % BENCH_GROUPS.length];
+export const seatStroke = (t: number, period: number, k: number) => strokePhase(t, period, benchGroup(k) * 2);
+
+export function lastOarCatch(t: number, period: number, k: number) {
+  return t - seatStroke(t - period * 0.04, period, k) * period;
+}
 
 /** The drive (blade in the water) takes this share of the stroke. */
 export const DRIVE = 0.44;
@@ -196,9 +223,10 @@ export function handleAt(k: number, side: number, pose: OarPose): [number, numbe
 /** The catches (blade entering the water) between two times, for the splashes and the sound. */
 export function catchesBetween(from: number, to: number, period: number): number[] {
   const out: number[] = [];
-  const first = Math.ceil((from + 0.35 - 0.35 * period) / period - 1e-9);
+  const offset = 0.35 - 0.31 * period;
+  const first = Math.ceil((from - offset) / period - 1e-9);
   for (let n = first; ; n++) {
-    const t = n * period + 0.35 - 0.35 * period + 0.04 * period;
+    const t = n * period + offset;
     if (t >= to) break;
     if (t >= from) out.push(t);
   }

@@ -144,7 +144,7 @@ export function cinemaCues(kind: CinemaKind): CinemaCue[] {
 }
 
 /** The cues whose time falls in (from, to]: each plays once even when a frame is late or the clock jumps. */
-export function cuesBetween(cues: readonly CinemaCue[], from: number, to: number) {
+export function cuesBetween<Cue extends CinemaCue>(cues: readonly Cue[], from: number, to: number) {
   return cues.filter(c => c.t > from && c.t <= to);
 }
 

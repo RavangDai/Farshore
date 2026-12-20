@@ -19,7 +19,7 @@
   --fs-glass-frosted-filter: blur(min(var(--glass-blur-limit), calc(15px + var(--glass-frost) * 26px))) saturate(119%) brightness(calc(0.91 - var(--glass-transparency) * 0.20));
   --fs-glass-readable-filter: blur(min(var(--glass-blur-limit), calc(18px + var(--glass-frost) * 25px))) saturate(114%) brightness(0.77);
   --fs-glass-rim: rgb(247 246 241 / calc(0.25 * var(--glass-reflections)));
-  --fs-glass-dim: rgb(3 5 8 / 0.14);
+  --fs-glass-dim: rgba(3, 5, 8, 0.14);
   /* Colour. */
   --gl-text: #f4ead6;
   --gl-text-2: rgba(244, 234, 214, 0.88);

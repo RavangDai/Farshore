@@ -1,6 +1,6 @@
 // M4.5 voyage: whole-film frame times per quality tier, measured in a real browser.
 //
-// For each tier and route the film plays from its first frame to its last (15.5 s) and every
+// For each tier and route the film plays through the fade and every
 // requestAnimationFrame interval is recorded, with the GPU time of each frame
 // (EXT_disjoint_timer_query_webgl2), the most draw calls and active triangles in one frame, every stall
 // over 100 ms (with the film time it happened at), and every shader effect created during playback
@@ -15,6 +15,7 @@
 //     FARSHORE_PLAYWRIGHT=<path to playwright-core index.mjs>  (default: playwright-core)
 //     FARSHORE_EDGE=<browser executable>  default: Microsoft Edge on Windows
 //     VSYNC=1                       keep the display's frame cap (default: uncapped, to measure headroom)
+//     FARSHORE_VIEWPORT=1920x1080    override the default 1366x768 capture
 //     OUT=<file>                    default .tmp/m45-review/perf-voyage[-vsync].json
 //
 // Needs a development build: it drives the film through window.__farshore.voyage and window.farshoreVoyage,
@@ -29,6 +30,8 @@ const [tierArg = "low,medium,high,cinematic", routeArg = "cyclops,aeolus,scylla,
 const BASE = process.env.FARSHORE_BASE ?? "http://localhost:3000";
 const VSYNC = !!process.env.VSYNC;
 const OUT = process.env.OUT ?? path.resolve(import.meta.dirname, "..", ".tmp", "m45-review", `perf-voyage${VSYNC ? "-vsync" : ""}.json`);
+const viewport = (process.env.FARSHORE_VIEWPORT ?? "1366x768").split("x").map(Number);
+if (viewport.length !== 2 || viewport.some(size => !Number.isInteger(size) || size <= 0)) throw new Error("Expected a viewport like 1920x1080");
 const ORDER = ["lotus", "cyclops", "aeolus", "circe", "sirens", "scylla", "calypso", "bow"];
 
 const browser = await chromium.launch({
@@ -36,11 +39,11 @@ const browser = await chromium.launch({
   headless: true,
   args: ["--autoplay-policy=no-user-gesture-required", ...(VSYNC ? [] : ["--disable-gpu-vsync", "--disable-frame-rate-limit"])],
 });
-const out = { when: new Date().toISOString(), base: BASE, vsync: VSYNC, viewport: [1366, 768], renderer: null, runs: [] };
+const out = { when: new Date().toISOString(), base: BASE, vsync: VSYNC, viewport, renderer: null, runs: [] };
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 
 for (const tier of tierArg.split(",")) {
-  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const context = await browser.newContext({ viewport: { width: viewport[0], height: viewport[1] } });
   // The attempts API needs a database; the film does not.
   await context.route("**/api/attempts**", route => route.fulfill({ status: 200, contentType: "application/json", body: "{\"attempts\":[]}" }));
   await context.addInitScript(t => { window.__farshoreVoyageTier = t; }, tier);
@@ -112,7 +115,7 @@ for (const tier of tierArg.split(",")) {
           if (now - last > 100) stalls.push([+v.time().toFixed(2), Math.round(now - last)]);
         }
         last = now;
-        if (v.time() < 15.3) { requestAnimationFrame(tick); return; }
+        if (v.time() < v.duration - 0.2) { requestAnimationFrame(tick); return; }
         world.render = render;
         engine.createEffect = createEffect;
         resolve({
@@ -123,6 +126,7 @@ for (const tier of tierArg.split(",")) {
           gpuMedian: at(gpu, 0.5), gpuP95: at(gpu, 0.95),
           draws, tris, effectsCreated: effects, newPrograms: Object.keys(engine._compiledEffects).length - cachedEffectCount,
           effectRequests, stalls, stats: v.stats?.(),
+          heapMB: performance.memory?.usedJSHeapSize ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
         });
       };
       requestAnimationFrame(tick);

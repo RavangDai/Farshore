@@ -25,6 +25,7 @@ import type { Material } from "@babylonjs/core/Materials/material";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Scene } from "@babylonjs/core/scene";
+import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { paintedTexture } from "../../world/environment/world-materials.ts";
 import type { TrialId } from "../../../lib/arcade/arcade.ts";
 import type { ShipMaterials } from "../../ships/ship-materials.ts";
@@ -47,6 +48,7 @@ export type IslandEnv = {
   foliage: FoliageKit | null;
   foliageDensity: number;
   wind: number;
+  galeLand?: AssetContainer;
 };
 
 export type Island = {
@@ -472,9 +474,7 @@ function windRibbons(b: Builder, count: number, R: number) {
   });
 }
 
-async function gale(b: Builder) {
-  const shape: TerrainShape = { radius: 108, height: 72, seed: 31, profile: PROFILES.plateau(0.9), ragged: 0.34 };
-  const chalk = await b.ground("gale-ground", "limestone", "grass", { tintA: "#ebe7df", tintB: "#7b9a52", cover: [0.78, 0.92, 50, 0.9] });
+async function legacyGaleLand(b: Builder, shape: TerrainShape, chalk: Material) {
   const land = new Geo();
   b.terrain(land, shape, chalk);
   // Sea stacks before the cliffs: slender chalk spires, four to seven times as tall as they are wide, each
@@ -499,6 +499,35 @@ async function gale(b: Builder) {
   b.mesh(roof, "gale-tower-roof", b.env.ship.dark);
   b.mesh(lamp, "gale-tower-lamp", lampMat);
   b.glow("warm", tx, ty + 35, tz, 18);
+}
+
+async function gale(b: Builder) {
+  const shape: TerrainShape = { radius: 108, height: 72, seed: 31, profile: PROFILES.plateau(0.9), ragged: 0.34 };
+  const authored = b.env.galeLand;
+  const shoreRadius = authored ? 146 : shape.radius;
+  if (authored) {
+    authored.addAllToScene();
+    const rock = authored.materials.find(material => material.name === "Gale limestone");
+    if (rock instanceof PBRMaterial && b.env.detail > 0) {
+      const { normal } = await b.env.ground.get("limestone");
+      normal.level = .28;
+      rock.bumpTexture = normal;
+    }
+    for (const node of authored.rootNodes) node.parent = b.root;
+    for (const mesh of authored.meshes) {
+      if (!mesh.getTotalVertices()) continue;
+      mesh.receiveShadows = true;
+      mesh.isPickable = false;
+      b.list.push(mesh);
+    }
+    b.glow("warm", 46, 149, -39, 12);
+    b.glow("warm", -77, 107, 20, 8);
+    b.glow("warm", 107, 65, 74, 7);
+  } else {
+    const chalk = await b.ground("gale-ground", "limestone", "grass", { tintA: "#ebe7df", tintB: "#7b9a52", cover: [0.78, 0.92, 50, 0.9] });
+    await legacyGaleLand(b, shape, chalk);
+    b.shoreRocks(shape, chalk, b.env.detail ? 22 : 12, [3, 5], ["coastal-cliff", "round-cliff"], 31);
+  }
   // Buoys marking the approach, riding the swell.
   const buoyGeo = new Geo();
   buoyGeo.lathe([[0.05, -1.4], [1.3, -0.8], [1.5, 0.2], [0.7, 0.9], [0.35, 3.2], [0.6, 3.3]], 10, 0, 0, 0, 1);
@@ -509,7 +538,7 @@ async function gale(b: Builder) {
   const buoys: { node: AbstractMesh; x: number; z: number; glow: AbstractMesh; phase: number }[] = [];
   const w = new Vector3();
   for (let i = 0; i < (b.env.detail ? 7 : 4); i++) {
-    const lx = (i % 2 ? 1 : -1) * (36 + i * 4), lz = shape.radius + 60 + i * 42;
+    const lx = (i % 2 ? 1 : -1) * (36 + i * 4), lz = shoreRadius + 60 + i * 42;
     const inst = template.createInstance(`gale-buoy-${i}`);
     Vector3.TransformCoordinatesFromFloatsToRef(lx, 0, lz, b.root.getWorldMatrix(), w);
     inst.position.copyFrom(w);
@@ -524,10 +553,9 @@ async function gale(b: Builder) {
       q.node.rotation.set(Math.sin(t * 1.1 + q.phase) * 0.12, 0, Math.cos(t * 0.9 + q.phase) * 0.1);
     }
   });
-  skyRay(b, [0, 105, 30], 150);
-  windRibbons(b, b.env.detail ? 5 : 3, shape.radius);
-  b.shoreRocks(shape, chalk, b.env.detail ? 22 : 12, [3, 5], ["coastal-cliff", "round-cliff"], 31);
-  return b.finish("aeolus", shape.radius * 1.1, shape.radius * 1.4);
+  skyRay(b, [0, authored ? 165 : 105, 30], 150);
+  if (!authored) windRibbons(b, b.env.detail ? 5 : 3, shoreRadius);
+  return b.finish("aeolus", shoreRadius * 1.1, shoreRadius * 1.4);
 }
 
 async function conservatory(b: Builder) {
@@ -791,7 +819,7 @@ async function gullet(b: Builder) {
 }
 
 /** A wreck: a broken hull's ribs and keel, a few planks, a snapped mast, lying in the shallows. */
-function wreck(timber: Geo, dark: Geo, x: number, z: number, yaw: number, roll: number, len: number) {
+export function wreck(timber: Geo, dark: Geo, x: number, z: number, yaw: number, roll: number, len: number) {
   const o = mark(timber), od = mark(dark);
   const ribs = Math.round(len / 1.6);
   timber.tube([[0, 0, -len / 2], [0, -0.2, 0], [0, 0.6, len / 2 + 1]], 0.45, 6, 1, true);

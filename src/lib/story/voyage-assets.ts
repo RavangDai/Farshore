@@ -20,7 +20,11 @@ export const ISLAND_GROUND: Record<TrialId, readonly string[]> = {
   bow: ["limestone", "grass", "masonry"],
 };
 
-export const VOYAGE_CHARACTERS = ["/assets/characters/odysseus.glb", "/assets/characters/sailor-lod1.glb", "/assets/animations/farshore-motion.glb"] as const;
+export const VOYAGE_CHARACTERS = ["/assets/characters/kael-crossing.glb", "/assets/characters/sailor-lod1.glb", "/assets/animations/farshore-motion.glb", "/assets/characters/sailor.glb"] as const;
+export const GALE_LAND = `${VOYAGE_ROOT}/gale-headland.glb`;
+export const GALE_DECK = `${VOYAGE_ROOT}/gale-deck.glb`;
+export const GALE_KAEL = "/assets/characters/kael-gale.glb";
+export const GALE_CREW = ["oarsman", "riveter", "lookout", "deckhand", "helmswoman", "rigger"].map(role => `/assets/characters/gale-${role}.glb`);
 
 /** The files a crossing to `to` from `from` needs. */
 export function voyageAssetUrls(from: TrialId | null, to: TrialId): string[] {
@@ -31,7 +35,8 @@ export function voyageAssetUrls(from: TrialId | null, to: TrialId): string[] {
     `${VOYAGE_ROOT}/textures/${s}_normal.webp`,
     `${VOYAGE_ROOT}/textures/${s}_height.bin`,
   ]);
-  return [...ship, ...ground, `${VOYAGE_ROOT}/voyage-props.glb`, `${VOYAGE_ROOT}/voyage-rocks.glb`, `${VOYAGE_ROOT}/voyage-rocks-balanced.glb`, ...VOYAGE_CHARACTERS];
+  const characterFiles = to === "aeolus" ? [GALE_KAEL, ...VOYAGE_CHARACTERS.slice(1, 3), GALE_LAND, GALE_DECK, ...GALE_CREW] : VOYAGE_CHARACTERS;
+  return [...ship, ...ground, `${VOYAGE_ROOT}/voyage-props.glb`, `${VOYAGE_ROOT}/voyage-rocks.glb`, `${VOYAGE_ROOT}/voyage-rocks-balanced.glb`, ...characterFiles];
 }
 
 const warmed = new Set<string>();

@@ -15,7 +15,7 @@ RUN npm run build
 RUN if [ "$FARSHORE_DEPLOYMENT_MODE" = "arcade" ]; then \
       cd public/assets && rm -rf world \
       && find characters animations -type f -name '*.glb' \
-        ! -name odysseus.glb ! -name odysseus-lod1.glb ! -name sailor-lod1.glb ! -name warden-lod1.glb ! -name farshore-motion.glb \
+        ! -name odysseus.glb ! -name odysseus-lod1.glb ! -name kael-crossing.glb ! -name kael-gale.glb ! -name 'gale-*.glb' ! -name sailor.glb ! -name sailor-lod1.glb ! -name warden-lod1.glb ! -name farshore-motion.glb \
         -delete; \
     fi
 

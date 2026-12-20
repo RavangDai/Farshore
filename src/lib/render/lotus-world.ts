@@ -497,7 +497,10 @@ function boulderGeometry(seed: number) {
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
-  return g.toNonIndexed();
+  if (!g.index) return g;
+  const nonIndexed = g.toNonIndexed();
+  g.dispose();
+  return nonIndexed;
 }
 
 /** A cask, turned on a lathe: bellied staves between flat heads. */
@@ -759,7 +762,7 @@ export class LotusWorld {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(0x060b1c);
     this.scene.fog = new THREE.Fog(0x070d22, 28, 62);
     this.scene.add(this.hemi, this.moon, this.moon.target, this.fill, this.group);

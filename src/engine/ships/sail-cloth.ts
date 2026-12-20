@@ -275,7 +275,7 @@ export class SailCloth {
     const head = S.top - Y.height, foot = S.foot - Y.height;
     for (let i = 0; i <= rows; i++) {
       const v = i / rows;
-      const half = S.halfTop + (S.halfFoot - S.halfTop) * v;
+      const half = S.halfTop + (S.halfFoot - S.halfTop) * v - 0.24 * Math.sin(Math.PI * v);
       for (let j = 0; j <= cols; j++) {
         const u = j / cols;
         const k = i * (cols + 1) + j;
@@ -327,7 +327,7 @@ export class SailCloth {
     m.environmentIntensity = 0.75;
     // Canvas lets the light through: lit from behind, the cloth glows and the emblem shows through.
     m.subSurface.isTranslucencyEnabled = true;
-    m.subSurface.translucencyIntensity = 0.85;
+    m.subSurface.translucencyIntensity = 0.58;
     m.subSurface.tintColor = new Color3(0.55, 0.62, 0.78);
     m.subSurface.minimumThickness = 0.02;
     m.subSurface.maximumThickness = 0.3;
@@ -340,7 +340,7 @@ export class SailCloth {
     const w = Math.max(0.05, Math.min(1, wind.strength));
     // Gusts: slow swells of pressure with a quicker shiver on top.
     const gust = 1 + 0.16 * Math.sin(t * 0.73 + 0.4) + 0.08 * Math.sin(t * 1.91 + 1.3) + 0.05 * Math.sin(t * 3.7);
-    const depth = (0.55 + 1.05 * w) * gust;
+    const depth = (0.83 + 1.30 * w) * gust;
     const lateral = wind.side * (0.18 + 0.35 * w) * gust;
     const flutter = 0.025 + 0.11 * w * w;
     for (let i = 0; i <= rows; i++) {
@@ -352,16 +352,18 @@ export class SailCloth {
         const k = (i * (cols + 1) + j) * 3;
         const across = Math.sin(Math.PI * u);
         // The belly: fullest at the centre, leaning toward the lee side.
-        const lee = 1 + 0.18 * wind.side * (0.5 - u);
+        const lee = 1 + 0.36 * wind.side * (0.5 - u);
         const belly = depth * across * prof * lee;
         // Free edges flutter: the leeches (u near 0 or 1) and the foot, in waves running aft-down the cloth.
         const edge = Math.max(Math.pow(1 - across, 2.2), Math.pow(v, 6) * 0.6) * v;
         const ripple = flutter * edge * (Math.sin(t * 9.5 - u * 14 + v * 6) + 0.5 * Math.sin(t * 15.3 - v * 11 + u * 3.1));
         // The head scallops between robands; the clews are held by the sheets.
         const scallop = i === 0 ? -0.035 * Math.abs(Math.sin(u * Math.PI * 16)) : 0;
-        pos[k] = rest[k] - lateral * across * prof * 0.25 + ripple * 0.2;
-        pos[k + 1] = rest[k + 1] + scallop + belly * 0.06 * v - Math.abs(ripple) * 0.1;
-        pos[k + 2] = belly + ripple;
+        const tension = Math.sin((u * 11.5 + v * 1.9) * Math.PI) * across * v * v * (0.025 + 0.055 * w);
+        const footLift = across * Math.pow(v, 2.4) * (0.31 + 0.26 * w) * gust;
+        pos[k] = rest[k] - lateral * across * prof * 0.48 + ripple * 0.20;
+        pos[k + 1] = rest[k + 1] + scallop + footLift - Math.abs(ripple) * 0.1;
+        pos[k + 2] = belly + ripple + tension;
       }
     }
     this.normals();

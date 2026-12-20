@@ -47,7 +47,8 @@ export const ENVIRONMENTS: Record<EnvId, Environment> = {
   home: {
     file: "00-home", focus: [0.76, 0.32], card: 76,
     fx: {
-      emitters: [e("motes", 26, "#ffd48a", 2.2, [44, 18, 100, 72], [0.25, -0.15]), e("spray", 28, "#e4ecff", 1.6, [43, 64, 96, 74]), e("mist", 6, "#9fb3d8", 150, [0, 52, 62, 82], [0.6, 0])],
+      // Its fog, storm light, lanterns and swell are detail layers (detail-layers.ts).
+      emitters: [e("motes", 26, "#ffd48a", 2.2, [44, 18, 100, 72], [0.25, -0.15]), e("spray", 28, "#e4ecff", 1.6, [43, 64, 96, 74])],
       glows: [g(43.6, 48.8, 1.6, "#ffb347", 0.45), g(54.1, 52.1, 1.1, "#ffb347", 0.45), g(70.6, 54.7, 1.1, "#ffb347", 0.45), g(82.1, 52.4, 1.1, "#ffb347", 0.45), g(95.6, 11.7, 3.6, "#ffcf87", 0.15)],
       shimmer: { area: [34, 66, 100, 95], count: 40, color: "#fff1cf" },
     },
@@ -124,9 +125,9 @@ export const ENVIRONMENTS: Record<EnvId, Environment> = {
   },
 };
 
-/** The voyage chart's own atmosphere: petals off the garden isle, mist over the Narrows, glints on the sea, island lights. */
+/** The voyage chart's own atmosphere: petals off the garden isle, glints on the sea, island lights. Its fog, storm light and route are detail layers (detail-layers.ts). */
 export const MAP_FX: FxSpec = {
-  emitters: [e("petals", 16, "#f39cc0", 6, [0, 14, 24, 46], [0.8, 0.9]), e("mist", 5, "#b9c6dc", 170, [72, 8, 104, 70], [-0.4, 0])],
+  emitters: [e("petals", 16, "#f39cc0", 6, [0, 14, 24, 46], [0.8, 0.9])],
   glows: [g(19.5, 60, 3.4, "#ffcf87", 0.2), g(12.4, 33, 4, "#ff9ad0", 0.18), g(27.4, 24.5, 2, "#ffa040", 0.45), g(65, 22.5, 4, "#ffd27a", 0.14), g(41.5, 68.5, 2.2, "#ffb050", 0.35), g(86, 40, 4, "#7fd8ff", 0.15), g(79.7, 71, 5, "#5fe0e0", 0.12)],
   shimmer: { area: [14, 26, 96, 96], count: 54, color: "#ffe2b0" },
 };

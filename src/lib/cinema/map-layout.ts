@@ -34,6 +34,13 @@ export const CHECKPOINTS: Record<TrialId, { id: string; number: string; x: numbe
   bow: { id: "ithaca", number: "08", x: 17.7, y: 65.9 },
 };
 
+/**
+ * The sea route as drawn in route.svg (painting pixels). The chart draws it
+ * itself (the glow as SVG, the dashes flowing on the effects canvas), so the
+ * path lives here; tests/menu-details.test.mjs keeps route.svg in step.
+ */
+export const ROUTE_PATH = "M196 370 C280 382 342 371 365 324 S389 298 420 295 C530 285 545 396 685 384 S830 369 887 340 S950 303 1065 313 C1190 310 1240 342 1173 396 S1248 452 1332 419 C1168 433 1242 518 1260 553 S1180 629 1070 634 C955 610 943 714 809 703 S695 681 637 721 C512 714 465 727 405 684 S331 638 296 661";
+
 /** The route, island to island in voyage order. */
 export const ROUTE: TrialId[] = trials.map(t => t.id);
 

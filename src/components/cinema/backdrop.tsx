@@ -4,6 +4,14 @@ import { ENVIRONMENTS, envFor, envSrc, type EnvId } from "../../lib/cinema/art";
 import { QUALITY_BUDGET, type Quality } from "../../lib/cinema/quality";
 import type { WorldSpec } from "../../lib/cinema/scenes";
 import { AmbientFx } from "./ambient-fx";
+import type { FxDetailFactory } from "./fx-kit";
+import { SeaSwell } from "./sea-swell";
+import { titleDetails } from "./title-details";
+
+/** Paintings with their own detail layers over the shared atmosphere: the title's storm, fog and lantern light. */
+const DETAILS: Partial<Record<EnvId, FxDetailFactory>> = { home: titleDetails };
+/** Paintings whose sea is redrawn with a live swell (sea-swell.tsx measures the home painting's outlines). */
+const SWELLS: ReadonlySet<EnvId> = new Set(["home"]);
 
 const loaded = new Set<string>();
 /** Fetches and decodes a painting before it is shown, so a cut never flashes an empty frame. */
@@ -29,7 +37,8 @@ function ArtStage({ env, framing, fx }: { env: EnvId; framing: Framing; fx: { de
     <div className="cn-art-cam" data-framing={framing}>
       <div className="cn-art-drift">
         <img className="cn-art-img" src={envSrc(env)} alt="" decoding="async" draggable={false} />
-        {fx && fx.density > 0 && <AmbientFx spec={art.fx} density={fx.density} dpr={fx.dpr} paused={fx.paused} />}
+        {fx && fx.density > 0 && SWELLS.has(env) && <SeaSwell src={envSrc(env)} paused={fx.paused} />}
+        {fx && fx.density > 0 && <AmbientFx spec={art.fx} density={fx.density} dpr={fx.dpr} paused={fx.paused} detail={DETAILS[env]} />}
       </div>
     </div>
   </div>;

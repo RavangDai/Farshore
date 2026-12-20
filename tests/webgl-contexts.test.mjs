@@ -27,6 +27,7 @@ const creators = sources
 
 test("the game's WebGL contexts are made in known places", () => {
   assert.deepEqual(creators.map(c => c.file).sort(), [
+    "src/components/cinema/sea-swell.tsx",
     "src/engine/voyage/voyage-scene.ts",
     "src/engine/world/core/engine-manager.ts",
     "src/lib/render/cave-world.ts",

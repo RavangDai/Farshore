@@ -19,6 +19,8 @@
 @keyframes cn-drift { from { transform: scale(1.03) translate3d(0, 0, 0); } to { transform: scale(1.07) translate3d(-0.8%, -0.5%, 0); } }
 @keyframes cn-oracle-pulse { 0%, 100% { filter: drop-shadow(0 0 1px #efbc64); } 50% { filter: drop-shadow(0 0 9px rgba(239, 188, 100, 0.75)); } }
 @keyframes cn-letterbox { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+/* A turn on the sea plane: unsquash to a circle, rotate, squash back (--k is the plane's height:width). */
+@keyframes cn-whirl { from { transform: scaleY(var(--k)) rotate(0deg) scaleY(calc(1 / var(--k))); } to { transform: scaleY(var(--k)) rotate(360deg) scaleY(calc(1 / var(--k))); } }
 .cn-app .cn-spin { animation: cn-spin 1s linear infinite; }
 
 /* ============================================================ backdrop == */
@@ -36,6 +38,8 @@
 .cn-app .cn-backdrop[data-moving] .cn-art-drift { animation: cn-drift 46s ease-in-out infinite alternate; }
 .cn-app .cn-art-img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
 .cn-app .cn-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* The title's live swell (sea-swell.tsx): a WebGL pass between the painting and its effects canvas. */
+.cn-app :is(.cn-swell, .cn-swell > canvas) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cn-app .cn-backdrop[data-mood="defeat"] .cn-art-stage { filter: saturate(0.5) brightness(0.78) contrast(1.05); }
 .cn-app .cn-backdrop[data-mood="victory"] .cn-art-stage { filter: saturate(1.08) brightness(1.04); }
 .cn-app[data-motion="reduced"] :is(.cn-art-stage, .cn-art-cam) { animation: none; transition: none; }
@@ -235,9 +239,15 @@ button.cn-sigil:hover { background: rgba(228, 191, 121, 0.08); }
 .cn-app .cn-map-viewport { position: absolute; inset: 0; overflow: hidden; container-type: size; background: var(--cn-obsidian); }
 .cn-app .cn-map-stage { --sw: max(100cqw, 100cqh * 1672 / 941); --sh: calc(var(--sw) * 941 / 1672); position: absolute; left: calc((100cqw - var(--sw)) / 2); top: calc((100cqh - var(--sh)) * 0.7); width: var(--sw); height: var(--sh); isolation: isolate; }
 .cn-app :is(.cn-map-art, .cn-map-route) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; }
-.cn-app .cn-map-stage .cn-fx { z-index: 1; }
-.cn-app .cn-map-route { z-index: 2; }
-.cn-app .cn-markers { position: absolute; inset: 0; z-index: 3; pointer-events: none; container-type: size; }
+/* Over the painting, back to front: the turning whirlpool, the faint chart, the route's glow, the effects canvas, the markers. */
+.cn-app .cn-whirl { position: absolute; z-index: 1; pointer-events: none; }
+.cn-app .cn-whirl-band { position: absolute; inset: 0; background-repeat: no-repeat; will-change: transform; animation: cn-whirl 60s linear infinite; }
+.cn-app .cn-map-chart { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; color: #f6e6c4; opacity: 0.44; mix-blend-mode: soft-light; }
+.cn-app .cn-map-chart text { font-family: var(--cn-font-serif); font-style: italic; font-weight: 500; }
+.cn-app .cn-chart-rose text { font-family: var(--cn-font-title); font-style: normal; font-weight: 600; letter-spacing: 0.1em; }
+.cn-app .cn-map-route { z-index: 3; }
+.cn-app .cn-map-stage .cn-fx { z-index: 4; }
+.cn-app .cn-markers { position: absolute; inset: 0; z-index: 5; pointer-events: none; container-type: size; }
 .cn-app .cn-marker { position: absolute; display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: transparent; color: var(--cn-ivory); cursor: pointer; pointer-events: auto; font-family: var(--cn-font-ui); transform: translate(-50%, -50%); -webkit-tap-highlight-color: transparent; }
 .cn-app .cn-marker-medallion { position: relative; display: grid; place-items: center; width: clamp(40px, 4.4cqw, 74px); aspect-ratio: 1; transition: transform 0.4s var(--cn-ease), filter 0.4s; }
 .cn-app .cn-marker-medallion img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

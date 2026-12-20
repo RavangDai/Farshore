@@ -1,12 +1,14 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { ArcadeSave, TrialId } from "../../lib/arcade/arcade";
 import { ENVIRONMENTS, MAP_FX, envCard } from "../../lib/cinema/art";
 import { CHECKPOINTS, MAP_ART, MARKER_ART, ROUTE, markerStateLabel, markerStates, type MarkerState } from "../../lib/cinema/map-layout";
 import { QUALITY_BUDGET, type Quality } from "../../lib/cinema/quality";
 import { TRIAL_COPY, TRIAL_LOOKS, chapterOf } from "../../lib/cinema/scenes";
 import { AmbientFx } from "./ambient-fx";
+import { ChartOverlay, MapRoute, Whirlpool } from "./chart-overlay";
+import { mapDetails } from "./map-details";
 import { FADED, SHOWN } from "../glass/glass";
 import { Cta, Wordmark } from "./chrome";
 import { WaveCrest, WheelMark } from "./icons";
@@ -43,9 +45,12 @@ const PLAQUE = { refraction: 10, bezel: 0.5, chroma: 0.14, specular: 0.5 };
 
 /**
  * The voyage chart: the painted map in a stage with its exact 1672:941 ratio,
- * the sample sea route over it, and one real button per checkpoint at the
- * layout's anchors. Art, route, effects and markers share the stage, so any
- * crop or pan moves them together and the markers never drift off their islands.
+ * the sea route over it, and one real button per checkpoint at the layout's
+ * anchors. Over the painting, back to front: the turning whirlpool, a faint
+ * nautical chart (rhumb lines, rose, contours, soundings), the route's glow,
+ * and the effects canvas (the Veil's storm light, water light, the flowing
+ * route, fog). Art, route, effects and markers share the stage, so any crop or
+ * pan moves them together and the markers never drift off their islands.
  */
 
 export function VoyageMap({ save, selected, quality, still, corner, headingRef, onSelect, onEnter, onTrials, onMenu }: Props) {
@@ -57,6 +62,9 @@ export function VoyageMap({ save, selected, quality, still, corner, headingRef, 
   const budget = QUALITY_BUDGET[quality];
   const moving = !still && budget.drift && budget.particles > 0;
   const status = statusOf(states[selected], save.records[selected]);
+  // The leg into the island the player sails for next burns brighter on the route.
+  const next = ROUTE.findIndex(id => states[id] === "current");
+  const detail = useMemo(() => mapDetails(next), [next]);
 
   // On a narrow screen the chart pans sideways: keep the chosen island in view, also after a resize.
   useEffect(() => {
@@ -84,8 +92,10 @@ export function VoyageMap({ save, selected, quality, still, corner, headingRef, 
     <div className="cn-map-viewport" ref={viewport}>
       <div className="cn-map-stage">
         <img className="cn-map-art" src={MAP_ART.src} alt="" decoding="async" draggable={false} />
-        {moving && <AmbientFx spec={MAP_FX} density={budget.particles} dpr={budget.dpr} paused={false} />}
-        <img className="cn-map-route" src={MAP_ART.route} alt="" draggable={false} />
+        {moving && <Whirlpool />}
+        <ChartOverlay />
+        <MapRoute flowing={moving} />
+        {moving && <AmbientFx spec={MAP_FX} density={budget.particles} dpr={budget.dpr} paused={false} detail={detail} />}
         <div className="cn-markers" role="group" aria-label="Islands of the voyage. Use the arrow keys to move between them." onKeyDown={keys}>
           {ROUTE.map(id => {
             const cp = CHECKPOINTS[id], state = states[id], on = id === selected, numbered = state === "available" || state === "current";

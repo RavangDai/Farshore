@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { ART_WIDTH, type FxEmitter, type FxSpec } from "../../lib/cinema/art";
+import { dialogOpen, glowSprite, petalSprite, rand, ringSprite, streakSprite, type FxDetailFactory, type FxFrame } from "./fx-kit";
 
 /**
  * The atmosphere over a painted environment: drifting petals, embers off a
@@ -8,57 +9,14 @@ import { ART_WIDTH, type FxEmitter, type FxSpec } from "../../lib/cinema/art";
  * the odd distant flash. One 2D canvas laid exactly over the painting (it sits
  * in the same stage box), so every position is a percentage of the painting.
  * The art itself is never redrawn or blurred. Not mounted in still mode or on
- * the Lite tier; pauses while hidden or while a film has the screen.
+ * the Lite tier; pauses while hidden or while a film has the screen, and draws
+ * nothing while a dialog covers the screen. A screen's own detail layers
+ * (`detail`: the title's storm and fog, the chart's route and whirlpool) draw
+ * in the same canvas, behind and in front of the particles.
  */
 
 type Particle = { e: FxEmitter; x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; rot: number; spin: number; phase: number; alpha: number };
 type Spark = { x: number; y: number; age: number; life: number; size: number };
-
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
-
-function rgba(hex: string, a: number) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-}
-function lighten(hex: string, k: number) {
-  const n = parseInt(hex.slice(1), 16), mix = (c: number) => Math.round(c + (255 - c) * k);
-  return `rgb(${mix((n >> 16) & 255)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
-}
-
-const sprites = new Map<string, HTMLCanvasElement>();
-function sprite(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
-  let s = sprites.get(key);
-  if (!s) {
-    s = document.createElement("canvas");
-    s.width = w; s.height = h;
-    draw(s.getContext("2d")!);
-    sprites.set(key, s);
-  }
-  return s;
-}
-const glowSprite = (color: string) => sprite(`glow${color}`, 64, 64, c => {
-  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, rgba(color, 1)); g.addColorStop(0.3, rgba(color, 0.5)); g.addColorStop(1, rgba(color, 0));
-  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
-});
-const petalSprite = (color: string) => sprite(`petal${color}`, 48, 26, c => {
-  c.translate(24, 13);
-  const g = c.createRadialGradient(-7, -3, 1, 0, 0, 24);
-  g.addColorStop(0, lighten(color, 0.55)); g.addColorStop(1, color);
-  c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, 22, 11, 0, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = rgba("#ffffff", 0.3); c.lineWidth = 1.2; c.beginPath(); c.moveTo(-16, 0); c.quadraticCurveTo(0, -2, 16, 0); c.stroke();
-});
-const streakSprite = (color: string) => sprite(`streak${color}`, 256, 8, c => {
-  const g = c.createLinearGradient(0, 0, 256, 0);
-  g.addColorStop(0, rgba(color, 0)); g.addColorStop(0.55, rgba(color, 0.9)); g.addColorStop(1, rgba(color, 0));
-  c.fillStyle = g;
-  c.globalAlpha = 0.35; c.fillRect(0, 1, 256, 6);
-  c.globalAlpha = 1; c.fillRect(0, 3, 256, 2);
-});
-const ringSprite = (color: string) => sprite(`ring${color}`, 32, 32, c => {
-  c.strokeStyle = rgba(color, 0.85); c.lineWidth = 1.6; c.beginPath(); c.arc(16, 16, 13, 0, Math.PI * 2); c.stroke();
-  c.fillStyle = rgba("#ffffff", 0.7); c.beginPath(); c.arc(11, 11, 2.4, 0, Math.PI * 2); c.fill();
-});
 
 const outside = (p: Particle, m = 6) => { const [x0, y0, x1, y1] = p.e.area; return p.x < x0 - m || p.x > x1 + m || p.y < y0 - m || p.y > y1 + m; };
 
@@ -94,7 +52,7 @@ function update(p: Particle, dt: number, t: number) {
 /** 0..1 envelope that fades a short-lived particle in and out. */
 const envelope = (p: Particle) => (Number.isFinite(p.life) ? Math.sin(Math.PI * Math.min(1, p.age / p.life)) : 1);
 
-export function AmbientFx({ spec, density, dpr, paused }: { spec: FxSpec; density: number; dpr: number; paused: boolean }) {
+export function AmbientFx({ spec, density, dpr, paused, detail }: { spec: FxSpec; density: number; dpr: number; paused: boolean; detail?: FxDetailFactory }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const pausedRef = useRef(paused);
   const wake = useRef<() => void>(() => {});
@@ -130,12 +88,23 @@ export function AmbientFx({ spec, density, dpr, paused }: { spec: FxSpec; densit
     if (shimmer) for (let i = 0; i < Math.round(shimmer.count * density); i++) { const s = {} as Spark; newSpark(s, true); sparks.push(s); }
     const glowPhase = spec.glows.map(() => rand(0, 100));
     const rain = particles.filter(p => p.e.kind === "rain");
+    const layer = detail?.({ density });
+    const frame = { ctx, el: canvas } as FxFrame;
+    const run = (part: "back" | "front") => {
+      const f = layer?.[part];
+      if (!f) return;
+      f.call(layer, frame);
+      ctx!.globalAlpha = 1;
+      ctx!.globalCompositeOperation = "source-over";
+    };
 
     function draw(dt: number) {
       t += dt;
       const sx = W / 100, sy = H / 100, k = W / ART_WIDTH;
       ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx!.clearRect(0, 0, W, H);
+      Object.assign(frame, { W, H, sx, sy, k, t, dt });
+      run("back");
 
       // Firelight and lanterns: soft additive pools that breathe.
       ctx!.globalCompositeOperation = "lighter";
@@ -215,23 +184,25 @@ export function AmbientFx({ spec, density, dpr, paused }: { spec: FxSpec; densit
       }
       ctx!.globalAlpha = 1;
       ctx!.globalCompositeOperation = "source-over";
+      run("front");
     }
 
-    const frame = (now: number) => {
+    const tick = (now: number) => {
       raf = 0;
       if (pausedRef.current || document.hidden) return;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
       last = now;
-      draw(dt);
-      raf = requestAnimationFrame(frame);
+      // Behind a dialog the canvas is hidden (liquid-glass.css): skip the drawing, keep the clock.
+      if (!dialogOpen()) draw(dt);
+      raf = requestAnimationFrame(tick);
     };
-    const start = () => { if (!raf && !pausedRef.current && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } };
+    const start = () => { if (!raf && !pausedRef.current && !document.hidden) { last = 0; raf = requestAnimationFrame(tick); } };
     wake.current = start;
     const visibility = () => start();
     document.addEventListener("visibilitychange", visibility);
     start();
-    return () => { cancelAnimationFrame(raf); resize.disconnect(); document.removeEventListener("visibilitychange", visibility); wake.current = () => {}; };
-  }, [spec, density, dpr]);
+    return () => { cancelAnimationFrame(raf); resize.disconnect(); document.removeEventListener("visibilitychange", visibility); wake.current = () => {}; layer?.dispose?.(); };
+  }, [spec, density, dpr, detail]);
 
   return <canvas ref={ref} className="cn-fx" aria-hidden="true" />;
 }

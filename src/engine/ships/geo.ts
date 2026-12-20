@@ -3,12 +3,15 @@
 // handed to Babylon as one mesh per material.
 
 export type V3 = readonly [number, number, number];
+export const EDGE_ATTRIBUTE = "fsEdge";
 
 export class Geo {
   positions: number[] = [];
   normals: number[] = [];
   uvs: number[] = [];
   indices: number[] = [];
+  /** Face-local s, t, width and height in metres. Zero dimensions mark an untracked face. */
+  edges: number[] = [];
 
   get count() {
     return this.positions.length / 3;
@@ -18,7 +21,17 @@ export class Geo {
     this.positions.push(x, y, z);
     this.normals.push(nx, ny, nz);
     this.uvs.push(u, v);
+    if (this.edges.length) this.edges.push(0, 0, 0, 0);
     return this.count - 1;
+  }
+
+  setEdge(vertex: number, s: number, t: number, width: number, height: number) {
+    if (!this.edges.length) this.edges = Array(this.count * 4).fill(0);
+    const i = vertex * 4;
+    this.edges[i] = s;
+    this.edges[i + 1] = t;
+    this.edges[i + 2] = width;
+    this.edges[i + 3] = height;
   }
 
   tri(a: number, b: number, c: number) {
@@ -39,6 +52,19 @@ export class Geo {
     for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
       const [x, y, z, u, v] = at(i, j);
       this.vertex(x, y, z, u, v);
+    }
+    if (rows === 0 || cols === 0) return o;
+    const stride = cols + 1;
+    const midRow = o + Math.floor(rows / 2) * stride;
+    const midCol = o + Math.floor(cols / 2);
+    const distance = (a: number, b: number) => Math.hypot(
+      this.positions[b * 3] - this.positions[a * 3],
+      this.positions[b * 3 + 1] - this.positions[a * 3 + 1],
+      this.positions[b * 3 + 2] - this.positions[a * 3 + 2],
+    );
+    const width = distance(midRow, midRow + cols), height = distance(midCol, midCol + rows * stride);
+    for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+      this.setEdge(o + i * stride + j, width * j / cols, height * i / rows, width, height);
     }
     for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
       const a = o + i * (cols + 1) + j, b = a + 1, c = a + cols + 2, d = a + cols + 1;
@@ -65,7 +91,8 @@ export class Geo {
       const o = this.count;
       for (const [k, p] of [a, b, cc, dd].entries()) {
         const q = P(p[0], p[1], p[2]);
-        this.vertex(q[0], q[1], q[2], (k === 1 || k === 2 ? fu : 0) / tile, (k >= 2 ? fv : 0) / tile);
+        const u = k === 1 || k === 2 ? fu : 0, v = k >= 2 ? fv : 0;
+        this.setEdge(this.vertex(q[0], q[1], q[2], u / tile, v / tile), u, v, fu, fv);
       }
       this.indices.push(o, o + 2, o + 1, o, o + 3, o + 2);
     }
@@ -148,6 +175,10 @@ export class Geo {
     this.positions.push(...other.positions);
     this.normals.push(...other.normals);
     this.uvs.push(...other.uvs);
+    if (other.edges.length && !this.edges.length) this.edges = Array(o * 4).fill(0);
+    if (other.edges.length || this.edges.length) {
+      for (let i = 0; i < other.count * 4; i++) this.edges.push(other.edges[i] ?? 0);
+    }
     for (const i of other.indices) this.indices.push(i + o);
     return this;
   }

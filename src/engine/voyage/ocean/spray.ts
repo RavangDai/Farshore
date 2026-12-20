@@ -90,7 +90,8 @@ export class Spray {
     m.diffuseTexture = this.texture;
     m.useAlphaFromDiffuseTexture = true;
     m.diffuseColor = tint;
-    m.emissiveColor = Color3.Black();
+    m.emissiveColor = Color3.White();
+    m.linkEmissiveWithDiffuse = true;
     m.specularColor = Color3.Black();
     m.disableDepthWrite = true;
     m.backFaceCulling = false;

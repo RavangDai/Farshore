@@ -20,7 +20,10 @@ import { RegisterClass } from "@babylonjs/core/Misc/typeStore";
 import type { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import type { Scene } from "@babylonjs/core/scene";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { fetchBytes, textureFromBytes } from "../world/assets/asset-manager.ts";
+import { FARSHORE } from "../../systems/ship/farshore-layout.ts";
+import { EDGE_ATTRIBUTE } from "./geo.ts";
 
 export type TextureSet = { albedo: Texture; normal: Texture; arm: Texture };
 export const SHIP_SETS = ["hull", "deck", "timber", "canvas", "iron"] as const;
@@ -53,11 +56,13 @@ const NAME = "FarshoreShipWear";
 
 class WearDefines extends MaterialDefines {
   FS_WEAR = false;
+  FS_EDGE = false;
 }
 
 const UNIFORMS = [
   { name: "fs_paint", size: 4, type: "vec4" },
   { name: "fs_wear", size: 4, type: "vec4" },
+  { name: "fs_wearDetail", size: 4, type: "vec4" },
 ];
 
 const NOISE = `
@@ -75,10 +80,17 @@ const VERTEX_DEFS = `
 #ifdef FS_WEAR
 varying vec3 vFsLocal;
 #endif
+#ifdef FS_EDGE
+attribute vec4 fsEdge;
+varying vec4 vFsEdge;
+#endif
 `;
 const VERTEX_WORLD = `
 #ifdef FS_WEAR
 vFsLocal = positionUpdated;
+#endif
+#ifdef FS_EDGE
+vFsEdge = fsEdge;
 #endif
 `;
 const FRAGMENT_DEFS = `
@@ -87,6 +99,11 @@ varying vec3 vFsLocal;
 ${NOISE}
 float fsWet = 0.0;
 float fsRoughPaint = 0.0;
+float fsCavity = 1.0;
+float fsPolish = 0.0;
+#endif
+#ifdef FS_EDGE
+varying vec4 vFsEdge;
 #endif
 `;
 
@@ -95,11 +112,25 @@ const FRAGMENT_SURFACE = `
 #ifdef FS_WEAR
 {
   vec3 p = vFsLocal;
+  float edgeWear = 0.0;
+  float edgeCavity = 0.0;
+#ifdef FS_EDGE
+  vec2 edge = min(vFsEdge.xy, vFsEdge.zw - vFsEdge.xy);
+  float dist = min(edge.x, edge.y);
+  float hasEdge = step(0.001, min(vFsEdge.z, vFsEdge.w));
+  float width = mix(0.006, 0.032, fsWNoise(p * 28.0));
+  edgeWear = hasEdge * (1.0 - smoothstep(width * 0.4, width, dist));
+  edgeCavity = hasEdge * (1.0 - smoothstep(0.015, 0.16, dist));
+#endif
+  float underRail = exp(-abs(p.y - ${FARSHORE.deck.toFixed(3)}) * 8.0) * fs_wearDetail.z;
+  fsCavity = 1.0 - max(edgeCavity * fs_wearDetail.x, underRail);
+  fsPolish = edgeWear * fs_wearDetail.y;
+  surfaceAlbedo = mix(surfaceAlbedo, surfaceAlbedo * 1.4, fsPolish);
   float lum = dot(surfaceAlbedo, vec3(0.299, 0.587, 0.114));
   if (fs_paint.w > 0.0) {
     // Chips where the grain is darkest and the noise says so (about a fifth of the band, so it still reads
     // as one cream stripe on the dark planks); the paint is grimy in the seams.
-    float chips = smoothstep(0.5, 0.58, fsWFbm(p * vec3(5.0, 9.0, 1.6)) * 0.75 + (0.1 - lum) * 1.2);
+    float chips = smoothstep(0.5, 0.58, fsWFbm(p * vec3(5.0, 9.0, 1.6)) * 0.75 + (0.1 - lum) * 1.2 + edgeWear * 0.38);
     vec3 paint = fs_paint.rgb * (0.62 + lum * 1.6) * (0.88 + 0.12 * fsWNoise(p * 3.0));
     surfaceAlbedo = mix(paint, surfaceAlbedo, clamp(chips + (1.0 - fs_paint.w), 0.0, 1.0));
     fsRoughPaint = (1.0 - chips) * fs_paint.w;
@@ -125,7 +156,7 @@ const FRAGMENT_SURFACE = `
 
 const ROUGHNESS = `
 #ifdef FS_WEAR
-float roughness=clamp(mix(reflectivityOut.roughness, 0.18, fsWet * 0.8) + fsRoughPaint * 0.08, 0.04, 1.0);float microSurface=1.0-roughness;
+float roughness=clamp(mix(reflectivityOut.roughness, 0.18, fsWet * 0.8) + fsRoughPaint * 0.08 - fsPolish * 0.28, 0.04, 1.0);float microSurface=1.0-roughness;
 #else
 float microSurface=reflectivityOut.microSurface;float roughness=reflectivityOut.roughness;
 #endif
@@ -135,6 +166,9 @@ export class WearPlugin extends MaterialPluginBase {
   paint: [number, number, number, number] = [0, 0, 0, 0];
   /** Salt and algae (hull planking: 1), wetness, grime. */
   wear: [number, number, number, number] = [0, 0, 0, 0];
+  surface: 0 | 1 | 2 = 0;
+  /** Cavity at face boundaries, polished metal, and cavity under the rails. */
+  detail: [number, number, number] = [0, 0, 0];
 
   constructor(material: PBRMaterial) {
     super(material, NAME, 240, new WearDefines(), true, true);
@@ -145,8 +179,21 @@ export class WearPlugin extends MaterialPluginBase {
   isCompatible(shaderLanguage: ShaderLanguage) {
     return shaderLanguage === ShaderLanguage.GLSL;
   }
-  prepareDefines(defines: WearDefines) {
+  prepareDefines(defines: WearDefines, _scene: Scene, mesh: AbstractMesh) {
     defines.FS_WEAR = true;
+    defines.FS_EDGE = this.surface > 0 && mesh.isVerticesDataPresent(EDGE_ATTRIBUTE);
+  }
+  getAttributes(attributes: string[], _scene: Scene, mesh: AbstractMesh) {
+    if (this.surface > 0 && mesh.isVerticesDataPresent(EDGE_ATTRIBUTE)) attributes.push(EDGE_ATTRIBUTE);
+  }
+  copyTo(plugin: MaterialPluginBase) {
+    super.copyTo(plugin);
+    if (plugin instanceof WearPlugin) {
+      plugin.paint = [...this.paint];
+      plugin.wear = [...this.wear];
+      plugin.surface = this.surface;
+      plugin.detail = [...this.detail];
+    }
   }
   getUniforms() {
     const decl = UNIFORMS.map(u => `uniform ${u.type} ${u.name};`).join("\n");
@@ -155,12 +202,21 @@ export class WearPlugin extends MaterialPluginBase {
   bindForSubMesh(ubo: UniformBuffer) {
     ubo.updateFloat4("fs_paint", ...this.paint);
     ubo.updateFloat4("fs_wear", ...this.wear);
+    ubo.updateFloat4("fs_wearDetail", ...this.detail, 0);
   }
   getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType === "vertex") return { CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFS, CUSTOM_VERTEX_UPDATE_WORLDPOS: VERTEX_WORLD };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFS,
       CUSTOM_FRAGMENT_UPDATE_ALPHA: FRAGMENT_SURFACE,
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+#ifdef FS_WEAR
+finalAmbient *= fsCavity;
+#if defined(REFLECTION) && !defined(UNLIT)
+finalIrradiance *= fsCavity;
+#endif
+#endif
+`,
       "!float microSurface=reflectivityOut\\.microSurface;float roughness=reflectivityOut\\.roughness;": ROUGHNESS,
     };
   }
@@ -208,7 +264,7 @@ export type ShipMaterials = {
 };
 
 /** The ship's material palette. `wet` (0 - 1): the weather's rain on the deck. */
-export function shipMaterials(scene: Scene, tex: ShipTextures, wet: number): ShipMaterials {
+export function shipMaterials(scene: Scene, tex: ShipTextures, wet: number, surface: 0 | 1 | 2 = 0): ShipMaterials {
   const hull = texturedMaterial("farshore-hull", scene, tex.hull, { tint: "#c8b8a6" });
   hull.wear.wear = [1, 0, 0, 0.6];
   const paint = texturedMaterial("farshore-paint", scene, tex.hull);
@@ -219,7 +275,8 @@ export function shipMaterials(scene: Scene, tex: ShipTextures, wet: number): Shi
   const timber = texturedMaterial("farshore-timber", scene, tex.timber, { tint: "#bba48a" });
   timber.wear.wear = [0, 0, wet * 0.5, 0.25];
   const dark = texturedMaterial("farshore-dark-wood", scene, tex.timber, { tint: "#4a3a2e" });
-  const iron = texturedMaterial("farshore-iron", scene, tex.iron, { tint: "#7a6a60" }).material;
+  const ironSet = texturedMaterial("farshore-iron", scene, tex.iron, { tint: "#7a6a60" });
+  const iron = ironSet.material;
   // Aged brass: a warm metal, polished where hands touch it, the iron set's normal for pitting.
   const brass = new PBRMaterial("farshore-brass", scene);
   brass.albedoColor = lin("#b48a4e");
@@ -229,7 +286,21 @@ export function shipMaterials(scene: Scene, tex: ShipTextures, wet: number): Shi
   brass.invertNormalMapX = true;
   brass.environmentIntensity = 1;
   const rope = texturedMaterial("farshore-rope", scene, tex.canvas, { tint: "#9c8458", metallic: 0, roughness: 1 }).material;
-  const canvas = texturedMaterial("farshore-canvas", scene, tex.canvas, { tint: "#a89a80", metallic: 0 }).material;
+  const canvasSet = texturedMaterial("farshore-canvas", scene, tex.canvas, { tint: "#a89a80", metallic: 0 });
+  const canvas = canvasSet.material;
+  if (surface > 0) {
+    for (const { wear } of [hull, paint, deck, timber, dark, ironSet, canvasSet]) wear.surface = surface;
+    deck.wear.detail = [0.24, 0, 0];
+    timber.wear.detail = [0.14, 0, 0.18];
+    ironSet.wear.detail = [0.08, 1, 0];
+  }
+  if (surface === 2) {
+    for (const [material, depth] of [[hull.material, 0.021], [paint.material, 0.021], [deck.material, 0.018], [timber.material, 0.013], [dark.material, 0.013], [iron, 0.009], [canvas, 0.006]] as const) {
+      material.useParallax = true;
+      material.useParallaxOcclusion = true;
+      material.parallaxScaleBias = depth;
+    }
+  }
   const all = [hull.material, paint.material, deck.material, timber.material, dark.material, iron, brass, rope, canvas];
   return {
     hull: hull.material, paint: paint.material, deck: deck.material, timber: timber.material, dark: dark.material, iron, brass, rope, canvas,

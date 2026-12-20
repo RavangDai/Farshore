@@ -26,8 +26,12 @@ export const VOYAGE_CHARACTERS = ["/assets/characters/odysseus.glb", "/assets/ch
 export function voyageAssetUrls(from: TrialId | null, to: TrialId): string[] {
   const ship = SHIP_SETS.flatMap(s => ["albedo", "normal", "arm"].map(k => `${VOYAGE_ROOT}/textures/${s}_${k}.webp`));
   const sets = new Set([...(from ? ISLAND_GROUND[from] : []), ...ISLAND_GROUND[to]]);
-  const ground = [...sets].flatMap(s => [`${VOYAGE_ROOT}/textures/${s}_albedo.webp`, `${VOYAGE_ROOT}/textures/${s}_normal.webp`]);
-  return [...ship, ...ground, `${VOYAGE_ROOT}/voyage-props.glb`, `${VOYAGE_ROOT}/voyage-rocks.glb`, ...VOYAGE_CHARACTERS];
+  const ground = [...sets].flatMap(s => [
+    `${VOYAGE_ROOT}/textures/${s}_albedo.webp`,
+    `${VOYAGE_ROOT}/textures/${s}_normal.webp`,
+    `${VOYAGE_ROOT}/textures/${s}_height.bin`,
+  ]);
+  return [...ship, ...ground, `${VOYAGE_ROOT}/voyage-props.glb`, `${VOYAGE_ROOT}/voyage-rocks.glb`, `${VOYAGE_ROOT}/voyage-rocks-balanced.glb`, ...VOYAGE_CHARACTERS];
 }
 
 const warmed = new Set<string>();

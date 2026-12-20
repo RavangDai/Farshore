@@ -2,12 +2,12 @@
 //
 // Every source is CC0 (Poly Haven):
 //   - texture sets (1k JPG: albedo, OpenGL normal, AO/roughness/metal) -> WebP:
-//       ship sets carry albedo, normal and an ARM map;
-//       terrain sets (the islands, drawn triplanar) carry roughness in the albedo's alpha;
+//       ship sets carry albedo, normal with height in alpha, and an ARM map;
+//       terrain sets carry roughness in the albedo's alpha and a small raw height tile;
 //   - cargo (a wine barrel, a crate, a bucket) -> simplified, 512 px WebP textures, voyage-props.glb;
 //   - rock scans (rock faces, a mountainside, a coastal cliff, boulders) -> simplified geometry only
 //     (the islands draw them with their own triplanar rock, so the scans' textures are dropped),
-//     voyage-rocks.glb;
+//     voyage-rocks.glb and a lighter Balanced pack;
 //   - Saltspire's wooden pier joins the cargo pack.
 //
 // The ship, the sail, the lanterns, the Wayglass, the trees, the sky and the sea are generated in
@@ -18,7 +18,7 @@
 // which tests/voyage-assets.test.mjs checks. FARSHORE ARCADE ships this folder (the Dockerfile
 // removes only the open world's assets).
 //
-// Run with:  node scripts/build-voyage-assets.mjs [textures] [props] [rocks]
+// Run with:  node scripts/build-voyage-assets.mjs [textures] [props] [rocks] [rocks-balanced]
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -109,10 +109,10 @@ async function buildTextures() {
   for (const t of TEXTURES) {
     const files = await filesOf(t.id);
     const jpg = key => files[key]["1k"].jpg;
-    const diff = await fetchCached(jpg("Diffuse").url, path.join(CACHE, t.id, "diff_1k.jpg"));
-    const nor = await fetchCached(jpg("nor_gl").url, path.join(CACHE, t.id, "nor_gl_1k.jpg"));
-    const arm = await fetchCached(jpg("arm").url, path.join(CACHE, t.id, "arm_1k.jpg"));
-    downloads.push({ id: t.id, files: [jpg("Diffuse").url, jpg("nor_gl").url, jpg("arm").url] });
+    const maps = [["Diffuse", "diff"], ["nor_gl", "nor_gl"], ["arm", "arm"], ["Displacement", "disp"]];
+    const [diff, nor, arm, disp] = await Promise.all(maps.map(([key, name]) =>
+      fetchCached(jpg(key).url, path.join(CACHE, t.id, `${name}_1k.jpg`))));
+    downloads.push({ id: t.id, files: maps.map(([key]) => jpg(key).url) });
     const albedoFile = path.join(dir, `${t.slug}_albedo.webp`), normalFile = path.join(dir, `${t.slug}_normal.webp`), armFile = path.join(dir, `${t.slug}_arm.webp`);
     const base = { kind: "texture", sources: [PH(t.id, "texture")], use: t.use };
     if (t.terrain) {
@@ -120,12 +120,21 @@ async function buildTextures() {
       const rough = await sharp(arm).resize(t.size, t.size).extractChannel("green").toBuffer();
       await sharp(diff).resize(t.size, t.size).removeAlpha().joinChannel(rough).webp({ quality: 80, alphaQuality: 70 }).toFile(albedoFile);
       record({ ...base, id: `voyage.texture.${t.slug}.albedo`, label: `${t.use}: albedo (roughness in alpha)`, modifications: [`1k JPG albedo resized to ${t.size}px; the ARM map's roughness channel stored as alpha; WebP`] }, albedoFile);
+      const heightFile = path.join(dir, `${t.slug}_height.bin`);
+      const height = await sharp(disp).resize(64, 64).toColourspace("b-w").raw().toBuffer();
+      fs.writeFileSync(heightFile, height);
+      record({ ...base, id: `voyage.texture.${t.slug}.height`, label: `${t.use}: terrain height`, modifications: ["Displacement map resampled to a 64 × 64 row-major tile of unsigned height bytes"] }, heightFile);
     } else {
       await sharp(diff).resize(t.size, t.size).removeAlpha().webp({ quality: 82 }).toFile(albedoFile);
       record({ ...base, id: `voyage.texture.${t.slug}.albedo`, label: `${t.use}: albedo`, modifications: [`1k JPG albedo resized to ${t.size}px; WebP`] }, albedoFile);
     }
-    await sharp(nor).resize(t.size, t.size).webp({ quality: 88 }).toFile(normalFile);
-    record({ ...base, id: `voyage.texture.${t.slug}.normal`, label: `${t.use}: OpenGL normal map`, modifications: [`1k OpenGL normal map resized to ${t.size}px; WebP`] }, normalFile);
+    const normal = sharp(nor).resize(t.size, t.size);
+    if (!t.terrain) {
+      const height = await sharp(disp).resize(t.size, t.size).toColourspace("b-w").png().toBuffer();
+      normal.joinChannel(height);
+    }
+    await normal.webp({ quality: 88, alphaQuality: 100 }).toFile(normalFile);
+    record({ ...base, id: `voyage.texture.${t.slug}.normal`, label: `${t.use}: OpenGL normal map`, modifications: [`1k OpenGL normal map resized to ${t.size}px; WebP`, ...(!t.terrain ? ["Poly Haven displacement map stored as alpha for parallax occlusion"] : [])] }, normalFile);
     if (t.arm) {
       await sharp(arm).resize(t.size / 2, t.size / 2).webp({ quality: 80 }).toFile(armFile);
       record({ ...base, id: `voyage.texture.${t.slug}.arm`, label: `${t.use}: AO, roughness, metal`, modifications: [`1k ARM map resized to ${t.size / 2}px; WebP`] }, armFile);
@@ -227,14 +236,15 @@ async function buildProps() {
   record({ id: "voyage.model.props", kind: "model", label: "Cargo (a barrel, a crate, a bucket) and a wooden pier", sources, triangles, use: "Cargo lashed on the Farshore's deck; Saltspire's docks", modifications: [...mods, "Joined into one GLB, one root node per model; textures resized to 512px WebP; meshopt-compressed"] }, file);
 }
 
-async function buildRocks() {
+async function buildRocks(balanced = false) {
   mkdir(OUT);
-  const file = path.join(OUT, "voyage-rocks.glb");
-  const { sources, mods, triangles } = await buildPack(ROCKS, file, { geometryOnly: true });
-  record({ id: "voyage.model.rocks", kind: "model", label: "Rock scans (geometry only)", sources, triangles, use: "Cliffs, peaks, stacks and boulders for the eight islands, drawn with the voyage's triplanar rock", modifications: [...mods, "Materials, textures and UV sets removed (the islands texture them triplanar); joined into one GLB, one root node per model; meshopt-compressed"] }, file);
+  const file = path.join(OUT, balanced ? "voyage-rocks-balanced.glb" : "voyage-rocks.glb");
+  const models = balanced ? ROCKS.map(rock => ({ ...rock, tris: Math.round(rock.tris * 0.34) })) : ROCKS;
+  const { sources, mods, triangles } = await buildPack(models, file, { geometryOnly: true });
+  record({ id: balanced ? "voyage.model.rocks-balanced" : "voyage.model.rocks", kind: "model", label: balanced ? "Balanced rock scans (geometry only)" : "Rock scans (geometry only)", sources, triangles, use: "Cliffs, peaks, stacks and boulders for the eight islands, drawn with the voyage's triplanar rock", modifications: [...mods, "Materials, textures and UV sets removed (the islands texture them triplanar); joined into one GLB, one root node per model; meshopt-compressed"] }, file);
 }
 
-const STEPS = { textures: buildTextures, props: buildProps, rocks: buildRocks };
+const STEPS = { textures: buildTextures, props: buildProps, rocks: buildRocks, "rocks-balanced": () => buildRocks(true) };
 
 async function main() {
   mkdir(OUT);
@@ -257,7 +267,7 @@ async function main() {
     built: TODAY,
     licencesAllowed: ["CC0-1.0"],
     assets: manifest.sort((a, b) => a.url.localeCompare(b.url)),
-    downloads,
+    downloads: [...new Map(downloads.map(entry => [entry.id, entry])).values()],
   };
   fs.writeFileSync(manifestFile, JSON.stringify(out, null, 2) + "\n");
   const total = manifest.reduce((n, a) => n + a.bytes, 0);

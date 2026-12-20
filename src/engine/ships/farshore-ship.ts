@@ -40,8 +40,9 @@ import type { TrialId } from "../../lib/arcade/arcade.ts";
 import { FARSHORE, deckHeightAt, halfBeamAt, halfWidthAt, hullPoint, hullU, keelAt, oarPort, ringTurn, sectionAt, sheerAt, stoneSocket } from "../../systems/ship/farshore-layout.ts";
 import { STONE_COLOURS, STORY_ORDER, type ShipMarks } from "../../systems/ship/voyage-marks.ts";
 import { oarFrame, rowerSeat, type OarPose } from "../../lib/story/voyage-deck.ts";
-import { Geo, ropePath, type V3 } from "./geo.ts";
+import { EDGE_ATTRIBUTE, Geo, ropePath, type V3 } from "./geo.ts";
 import { SailCloth, type SailWind } from "./sail-cloth.ts";
+import { Pennant } from "./pennant.ts";
 import { shipMaterials, type ShipMaterials, type ShipTextures } from "./ship-materials.ts";
 import { writeVertices } from "./write-vertices.ts";
 
@@ -50,6 +51,7 @@ export type ShipDetail = "low" | "medium" | "high";
 export type FarshoreShipOptions = {
   marks: ShipMarks;
   detail: ShipDetail;
+  surface: 0 | 1 | 2;
   /** The side the wind fills her from (+1 her starboard quarter): the yard is braced to it. */
   side: 1 | -1;
   /** The weather's rain on her deck, 0 - 1. */
@@ -71,6 +73,7 @@ function toMesh(geo: Geo, name: string, scene: Scene, material: Material, parent
   data.uvs = geo.uvs;
   data.indices = geo.indices;
   data.applyToMesh(mesh, updatable);
+  if (geo.edges.length) mesh.setVerticesData(EDGE_ATTRIBUTE, geo.edges, false, 4);
   mesh.material = material;
   mesh.parent = parent;
   mesh.isPickable = false;
@@ -155,6 +158,7 @@ export class FarshoreShip {
   readonly root: TransformNode;
   readonly yard: TransformNode;
   readonly sail: SailCloth;
+  private readonly pennant: Pennant | null;
   readonly materials: ShipMaterials;
   /** The prow lantern (its chain swings it) and the glow of its flame. */
   readonly lantern: TransformNode;
@@ -176,7 +180,7 @@ export class FarshoreShip {
     this.detail = opts.detail;
     this.root = new TransformNode("farshore", scene);
     this.root.rotationQuaternion = null;
-    const M = (this.materials = shipMaterials(scene, textures, opts.wet));
+    const M = (this.materials = shipMaterials(scene, textures, opts.wet, opts.surface));
     this.owned.push(...M.all);
     const stations = opts.detail === "high" ? 64 : opts.detail === "medium" ? 46 : 30;
 
@@ -205,9 +209,13 @@ export class FarshoreShip {
     for (const x of [-Y.half + 0.25, -1.8, 1.8, Y.half - 0.25]) yardIron.tube([[x - 0.06, 0, 0], [x + 0.06, 0, 0]], 0.125, 8, 1, false);
     this.meshes.push(toMesh(yardIron, "farshore-yard-iron", scene, M.iron, this.yard));
 
-    this.sail = new SailCloth(scene, this.yard, opts.detail === "high" ? { cols: 30, rows: 24 } : opts.detail === "medium" ? { cols: 22, rows: 18 } : { cols: 14, rows: 11 }, textures.canvas.normal, { patches: opts.marks.patches });
+    this.sail = new SailCloth(scene, this.yard, opts.detail === "high" ? { cols: 30, rows: 24 } : opts.detail === "medium" ? { cols: 22, rows: 18 } : { cols: 14, rows: 11 }, textures.canvas.normal, { patches: opts.marks.patches, frayed: opts.surface > 0 });
     this.sail.mesh.position.z = 0.16;
     this.owned.push(this.sail);
+    this.pennant = opts.surface > 0 ? new Pennant(scene, this.root) : null;
+    if (this.pennant) {
+      this.owned.push(this.pennant);
+    }
 
     this.buildRigging(G);
 
@@ -259,6 +267,8 @@ export class FarshoreShip {
         const v0 = s / STRAKES, v1 = (s + 1) / STRAKES;
         const shift = ((s * 7919) % 13) / 13;
         const o = geo.count;
+        const bottom = hullPoint(0.5, v0, side), top = hullPoint(0.5, v1, side);
+        const width = Math.hypot(top[0] - bottom[0], top[1] - bottom[1]);
         for (let m = 0; m <= stations; m++) {
           const u = us[m];
           for (let r = 0; r <= 2; r++) {
@@ -267,7 +277,8 @@ export class FarshoreShip {
             // The lower edge laps outside the strake below it.
             const out = lap * (1 - r / 2) * Math.min(1, halfBeamAt(u) * 2);
             const dy = r === 0 ? -0.012 : 0;
-            geo.vertex(p[0] + side * out, p[1] + dy, p[2], arc(u) / 2.3 + shift, (s + 0.08 + (r / 2) * 0.84) / 9);
+            const vertex = geo.vertex(p[0] + side * out, p[1] + dy, p[2], arc(u) / 2.3 + shift, (s + 0.08 + (r / 2) * 0.84) / 9);
+            geo.setEdge(vertex, u * FARSHORE.length, width * r / 2, FARSHORE.length, width);
           }
         }
         for (let m = 0; m < stations; m++) for (let r = 0; r < 2; r++) {
@@ -880,6 +891,7 @@ export class FarshoreShip {
   /** The cloth, the sheets that hold it, and the lantern's swing on its chain. */
   update(t: number, wind: SailWind, pitch: number, roll: number) {
     this.sail.update(t, wind);
+    this.pennant?.update(t, wind);
     // Sheets: from each clew (yard frame, through the yard's pose) to the rail.
     this.yard.computeWorldMatrix(true);
     this.root.computeWorldMatrix(true);
@@ -920,7 +932,9 @@ export class FarshoreShip {
 
   /** Every mesh (for the shadow map's casters). */
   allMeshes(): AbstractMesh[] {
-    return [...this.meshes, this.sail.mesh];
+    const meshes = [...this.meshes, this.sail.mesh];
+    if (this.pennant) meshes.push(this.pennant.mesh);
+    return meshes;
   }
 
   get triangles() {

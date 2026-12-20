@@ -30,8 +30,9 @@ import type { TrialId } from "../../../lib/arcade/arcade.ts";
 import type { ShipMaterials } from "../../ships/ship-materials.ts";
 import { Geo, type V3 } from "../../ships/geo.ts";
 import { groundMaterial, type GroundLibrary, type GroundSet } from "./terrain.ts";
+import type { FoliageKit } from "./foliage.ts";
 import { GlowKit, RockKit, SwayPlugin, emissive, meshFrom, plain, type GlowColour, type RockGroup } from "./kit.ts";
-import { PROFILES, arcade, shoreAt, crystal, fbm, funnel, horn, lump, mark, place, portal, smoothstep, terrain, terrainHeight, tilt, tower, type TerrainShape } from "./shapes.ts";
+import { HORIZON_ATTRIBUTE, PROFILES, arcade, shoreAt, crystal, fbm, funnel, horn, lump, mark, place, portal, smoothstep, terrain, terrainHeight, tilt, tower, type TerrainRelief, type TerrainShape } from "./shapes.ts";
 import { writeVertices } from "../../ships/write-vertices.ts";
 
 export type IslandEnv = {
@@ -42,6 +43,10 @@ export type IslandEnv = {
   ship: ShipMaterials;
   /** 0 low, 1 medium, 2 high: how much small dressing. */
   detail: 0 | 1 | 2;
+  displace: 0 | 1 | 2;
+  foliage: FoliageKit | null;
+  foliageDensity: number;
+  wind: number;
 };
 
 export type Island = {
@@ -65,6 +70,10 @@ class Builder {
   readonly list: AbstractMesh[] = [];
   readonly updates: ((t: number, sea: (x: number, z: number) => number) => void)[] = [];
   readonly materials: Material[] = [];
+  private readonly relief = new Map<Material, TerrainRelief>();
+  private readonly horizon = new Map<Geo, number[]>();
+  private readonly vegetation = new Map<Material, number>();
+  private readonly land = new Map<Geo, TerrainShape>();
   hole: [number, number, number, number] | null = null;
 
   constructor(env: IslandEnv, id: TrialId, at: readonly [number, number], facing: readonly [number, number]) {
@@ -89,15 +98,43 @@ class Builder {
   mesh(geo: Geo, name: string, material: Material, parent: TransformNode = this.root) {
     if (!geo.indices.length) return null;
     const m = meshFrom(geo, name, this.env.scene, material, parent);
+    const horizon = this.horizon.get(geo);
+    if (horizon) m.setVerticesData(HORIZON_ATTRIBUTE, horizon, false, 1);
     m.freezeWorldMatrix();
     this.owned.push(m);
     this.list.push(m);
+    const land = this.land.get(geo);
+    const fertility = this.vegetation.get(material);
+    if (land && fertility !== undefined && this.env.foliage) {
+      const count = Math.round((fertility > 0.5 ? 190 : 68) * this.env.foliageDensity);
+      const plants = this.env.foliage.plant(`${name}-foliage`, parent, geo, land.seed, count, fertility, this.env.wind);
+      if (plants) {
+        this.owned.push(plants.mesh);
+        this.list.push(plants.mesh);
+        this.updates.push(plants.update);
+      }
+    }
     return m;
   }
 
   async ground(name: string, a: GroundSet, b: GroundSet | null, options: Parameters<typeof groundMaterial>[4] = {}) {
     const [A, B] = await Promise.all([this.env.ground.get(a), b ? this.env.ground.get(b) : Promise.resolve(null)]);
-    return this.mat(groundMaterial(name, this.env.scene, A, B, options));
+    const material = this.mat(groundMaterial(name, this.env.scene, A, B, options));
+    this.vegetation.set(material, b === "grass" ? 0.55 : b === "sand" ? 0.07 : 0.22);
+    if (A.height && this.env.displace) {
+      const mean = A.height.reduce((sum, h) => sum + h, 0) / A.height.length;
+      this.relief.set(material, { tile: A.height, mean, detail: this.env.displace });
+    }
+    return material;
+  }
+
+  terrain(geo: Geo, shape: TerrainShape, material: Material) {
+    if (!this.land.has(geo)) this.land.set(geo, shape);
+    const relief = this.relief.get(material);
+    if (!relief) return terrain(geo, shape);
+    const horizon = this.horizon.get(geo) ?? [];
+    this.horizon.set(geo, horizon);
+    terrain(geo, shape, relief, horizon);
   }
 
   rock(group: RockGroup, material: Material, x: number, y: number, z: number, yaw = 0, scale = 1, tiltX = 0) {
@@ -192,7 +229,7 @@ async function hushbloom(b: Builder) {
   const leaves = await b.ground("hushbloom-leaves", "grass", null, { tintA: "#2f4a2c", tiles: [2.5, 2.5, 1] });
   const lamp = b.mat(emissive("hushbloom-lamp", b.env.scene, "#ffb35c", 2.2));
   const land = new Geo();
-  terrain(land, shape);
+  b.terrain(land, shape, rock);
   b.mesh(land, "hushbloom-land", rock);
   const walls = new Geo(), petals = new Geo(), trees = new Geo(), lamps = new Geo();
   // Three arcaded terraces climbing the front slope, each standing on its terrace.
@@ -277,7 +314,7 @@ async function hollow(b: Builder) {
   const shape: TerrainShape = { radius: 128, height: 96, seed: 23, profile: PROFILES.crag(), ragged: 0.3, inlet: { at: 0, width: 0.4, depth: 0.5 }, carve };
   const rock = await b.ground("hollow-ground", "basalt", "grass", { tintA: "#6f6a66", tintB: "#4a5a34", cover: [0.72, 0.9, 30, 0.55] });
   const land = new Geo();
-  terrain(land, shape);
+  b.terrain(land, shape, rock);
   b.mesh(land, "hollow-land", rock);
   // The cave: a mouth in the back of the inlet (its shore at half the radius), its tunnel running into the crag.
   const face = new Geo();
@@ -439,7 +476,7 @@ async function gale(b: Builder) {
   const shape: TerrainShape = { radius: 108, height: 72, seed: 31, profile: PROFILES.plateau(0.9), ragged: 0.34 };
   const chalk = await b.ground("gale-ground", "limestone", "grass", { tintA: "#ebe7df", tintB: "#7b9a52", cover: [0.78, 0.92, 50, 0.9] });
   const land = new Geo();
-  terrain(land, shape);
+  b.terrain(land, shape, chalk);
   // Sea stacks before the cliffs: slender chalk spires, four to seven times as tall as they are wide, each
   // just off the ragged shore at its bearing (radians from the face the ship sees), clear of the approach.
   const stacks: [number, number, number, number][] = [[-0.42, 18, 9, 64], [-0.68, 8, 6.5, 46], [-1.02, 14, 8, 56], [0.46, 12, 10, 76], [0.74, 22, 7, 46], [1.1, 9, 6, 40], [-0.3, 46, 5, 30]];
@@ -447,7 +484,7 @@ async function gale(b: Builder) {
     const out = shoreAt(shape, bearing) + r + gap;
     const x = Math.sin(bearing) * out, z = Math.cos(bearing) * out;
     const o = mark(land);
-    terrain(land, { radius: r, height: h, seed: 31 + x, profile: PROFILES.spire(), ragged: 0.3, rings: 14, segments: 28 });
+    b.terrain(land, { radius: r, height: h, seed: 31 + x, profile: PROFILES.spire(), ragged: 0.3, rings: 14, segments: 28 }, chalk);
     place(land, o, x, 0, z);
   }
   b.mesh(land, "gale-land", chalk);
@@ -498,7 +535,7 @@ async function conservatory(b: Builder) {
   const rock = await b.ground("vitrine-ground", "cliff", "grass", { tintA: "#a2938a", tintB: "#5c6b3e", cover: [0.8, 0.95, 18, 0.8] });
   const stone = await b.ground("vitrine-masonry", "masonry", null, { tintA: "#b3a698", tiles: [3, 3, 0.9] });
   const land = new Geo();
-  terrain(land, shape);
+  b.terrain(land, shape, rock);
   b.mesh(land, "vitrine-land", rock);
   const y0 = ground(shape, 0, 20) - 0.5;
   // The stone base and the hall's low walls.
@@ -589,10 +626,10 @@ async function narrows(b: Builder) {
   const pale = await b.ground("choir-stone", "limestone", null, { tintA: "#9aa6b3", tiles: [4, 4, 0.8] });
   const land = new Geo();
   let o = mark(land);
-  terrain(land, left);
+  b.terrain(land, left, rock);
   place(land, o, -78, 0, 0);
   o = mark(land);
-  terrain(land, right);
+  b.terrain(land, right, rock);
   place(land, o, 74, 0, -10);
   b.mesh(land, "choir-land", rock);
   // The Choir: tall hooded figures on the rocks at the mouth of the narrows, faces lit pale.
@@ -642,7 +679,7 @@ async function gullet(b: Builder) {
   const shape: TerrainShape = { radius: 112, height: 88, seed: 61, profile: PROFILES.crag(), ragged: 0.34 };
   const rock = await b.ground("gullet-ground", "cliff", null, { tintA: "#58525c" });
   const land = new Geo();
-  terrain(land, shape);
+  b.terrain(land, shape, rock);
   b.mesh(land, "gullet-land", rock);
   // The tower on the crag with its stair down the cliff.
   const stone = await b.ground("gullet-masonry", "masonry", null, { tintA: "#867e78", tiles: [3, 3, 0.9] });
@@ -789,9 +826,9 @@ async function driftwreck(b: Builder) {
   const rock = await b.ground("drift-ground", "limestone", "sand", { tintA: "#77746b", tintB: "#b4a78a", cover: [0.6, 0.85, 1, 0.9] });
   const stone = await b.ground("drift-masonry", "masonry", null, { tintA: "#9c968c", tiles: [3, 3, 0.9] });
   const land = new Geo();
-  terrain(land, main);
+  b.terrain(land, main, rock);
   const o = mark(land);
-  terrain(land, islet);
+  b.terrain(land, islet, rock);
   place(land, o, 150, 0, 20);
   b.mesh(land, "drift-land", rock);
   // The causeway between them, arched, broken through in two places.
@@ -843,7 +880,7 @@ async function saltspire(b: Builder) {
   const salt = await b.ground("salt-ground", "limestone", "grass", { tintA: "#dcd6cd", tintB: "#6f8a58", cover: [0.75, 0.92, 12, 0.6] });
   const stone = await b.ground("salt-masonry", "masonry", null, { tintA: "#d2cbc0", tiles: [3, 3, 0.9] });
   const land = new Geo();
-  terrain(land, shape);
+  b.terrain(land, shape, salt);
   b.mesh(land, "salt-land", salt);
   // The Hall of Twelve Rings: an arcade of twelve bays open to the sea, roofed in slate.
   const hall = new Geo(), slate = new Geo(), rings = new Geo(), lamps = new Geo();

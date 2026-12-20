@@ -1,7 +1,7 @@
 {
   "$schema": "Farshore voyage asset manifest v1",
   "note": "The voyage's runtime assets (the crossing between islands). Rebuild with scripts/build-voyage-assets.mjs; licences are summarised in docs/ASSET_LICENSES.md. The ship, sail, lanterns, Wayglass, sky and sea are generated in code.",
-  "built": "2026-12-19",
+  "built": "2026-12-20",
   "licencesAllowed": [
     "CC0-1.0"
   ],
@@ -27,6 +27,30 @@
       "url": "/assets/voyage/textures/basalt_albedo.webp",
       "bytes": 80028,
       "sha256": "af7b2722eb90dfa88003674b04e6570f0c64f5b6f2e5c191dcc4680ae4c0070d",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "lichen_rock (texture)",
+          "page": "https://polyhaven.com/a/lichen_rock",
+          "download": "https://api.polyhaven.com/files/lichen_rock",
+          "file": "lichen_rock",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Dark rock: basalt, sea cliffs, the strait's walls (tinted per island)",
+      "id": "voyage.texture.basalt.height",
+      "label": "Dark rock: basalt, sea cliffs, the strait's walls (tinted per island): terrain height",
+      "modifications": [
+        "Displacement map resampled to a 64 × 64 row-major tile of unsigned height bytes"
+      ],
+      "url": "/assets/voyage/textures/basalt_height.bin",
+      "bytes": 4096,
+      "sha256": "d4733443c83043ae746c1bb29c0ba798403c482644fdcef28b96f08bdd68dc51",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -118,11 +142,12 @@
       "id": "voyage.texture.canvas.normal",
       "label": "The sail's weave (normal and roughness) and cargo tarps: OpenGL normal map",
       "modifications": [
-        "1k OpenGL normal map resized to 512px; WebP"
+        "1k OpenGL normal map resized to 512px; WebP",
+        "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/canvas_normal.webp",
-      "bytes": 38474,
-      "sha256": "a48fab4b57f4a92d893182b03484652958eba4fb40d9fe4c4feb293c1b9b495e",
+      "bytes": 231524,
+      "sha256": "5c01d40d8ea01dfd6f21ba01bfabf3629c90ecba38d5310f96b6724d05757f23",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -147,6 +172,30 @@
       "url": "/assets/voyage/textures/cliff_albedo.webp",
       "bytes": 43388,
       "sha256": "a2c57c705366c32359d8d38073b4c689cbe5680ee994260fa9cea6d9042a5c40",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "cliff_side (texture)",
+          "page": "https://polyhaven.com/a/cliff_side",
+          "download": "https://api.polyhaven.com/files/cliff_side",
+          "file": "cliff_side",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Layered cliff faces (tinted per island)",
+      "id": "voyage.texture.cliff.height",
+      "label": "Layered cliff faces (tinted per island): terrain height",
+      "modifications": [
+        "Displacement map resampled to a 64 × 64 row-major tile of unsigned height bytes"
+      ],
+      "url": "/assets/voyage/textures/cliff_height.bin",
+      "bytes": 4096,
+      "sha256": "8b1c2fa5fc77cc088c90ace61184945a6a96ce2cda53b9b21e7bb88fe102b7bb",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -238,11 +287,12 @@
       "id": "voyage.texture.deck.normal",
       "label": "The Farshore's deck, benches and stair treads: OpenGL normal map",
       "modifications": [
-        "1k OpenGL normal map resized to 1024px; WebP"
+        "1k OpenGL normal map resized to 1024px; WebP",
+        "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/deck_normal.webp",
-      "bytes": 148690,
-      "sha256": "b504acac4369aa2f15e462e5ad6027373523b79b2f066cc1e01dcb791943b2fd",
+      "bytes": 389776,
+      "sha256": "9128dc46bf1fe763af2b8f06f5ca63d1869a6e45074129ed810a0cd29817465f",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -267,6 +317,30 @@
       "url": "/assets/voyage/textures/grass_albedo.webp",
       "bytes": 81778,
       "sha256": "6769a4c0418b6af78d3440a13f36c4eaf1e5a02d21ec2f368cb9a006700ee392",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "leafy_grass (texture)",
+          "page": "https://polyhaven.com/a/leafy_grass",
+          "download": "https://api.polyhaven.com/files/leafy_grass",
+          "file": "leafy_grass",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Grass and undergrowth on the islands' slopes",
+      "id": "voyage.texture.grass.height",
+      "label": "Grass and undergrowth on the islands' slopes: terrain height",
+      "modifications": [
+        "Displacement map resampled to a 64 × 64 row-major tile of unsigned height bytes"
+      ],
+      "url": "/assets/voyage/textures/grass_height.bin",
+      "bytes": 4096,
+      "sha256": "68e8a81b88cd088dedf7eea68f059671940ae741e3337803e90e7e44e49d9bed",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -358,11 +432,12 @@
       "id": "voyage.texture.hull.normal",
       "label": "The Farshore's hull strakes, wales and stern castle: OpenGL normal map",
       "modifications": [
-        "1k OpenGL normal map resized to 1024px; WebP"
+        "1k OpenGL normal map resized to 1024px; WebP",
+        "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/hull_normal.webp",
-      "bytes": 106226,
-      "sha256": "39918b6acab7d4f34236b576d3b3d93ce1b34d9ae7b72340342a5c05d975c4b6",
+      "bytes": 273376,
+      "sha256": "d58f26f4fab6a98c9aa3c2b8e94572b92094b903d3491ddec74a1dfb5282b39f",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -430,11 +505,12 @@
       "id": "voyage.texture.iron.normal",
       "label": "Iron straps, chains and hoops: OpenGL normal map",
       "modifications": [
-        "1k OpenGL normal map resized to 512px; WebP"
+        "1k OpenGL normal map resized to 512px; WebP",
+        "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/iron_normal.webp",
-      "bytes": 13328,
-      "sha256": "ebbab5be9fd8b90423cecc2c4f26cf8ae479a5c9155165f6041b36105e4867ce",
+      "bytes": 107064,
+      "sha256": "2cc0f958ad821c0d64480b6903e8daaa6fc620a6d8f0b1a75a3a630e89fda41f",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -459,6 +535,30 @@
       "url": "/assets/voyage/textures/limestone_albedo.webp",
       "bytes": 75026,
       "sha256": "042642a08df26f135f4b01e7eac3fe7b192fa0342ca57e87b016796d9a74fcf0",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rocks_ground_06 (texture)",
+          "page": "https://polyhaven.com/a/rocks_ground_06",
+          "download": "https://api.polyhaven.com/files/rocks_ground_06",
+          "file": "rocks_ground_06",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Pale rock: limestone terraces, chalk stacks, the harbour hill (tinted per island)",
+      "id": "voyage.texture.limestone.height",
+      "label": "Pale rock: limestone terraces, chalk stacks, the harbour hill (tinted per island): terrain height",
+      "modifications": [
+        "Displacement map resampled to a 64 × 64 row-major tile of unsigned height bytes"
+      ],
+      "url": "/assets/voyage/textures/limestone_height.bin",
+      "bytes": 4096,
+      "sha256": "9c6c69517ef7363da800117399dbba0e56a864a175d79a2e380ee998e89414f1",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -523,6 +623,30 @@
         }
       ],
       "use": "Dressed stone: garden ruins, arches, quays, towers, the Great Hall",
+      "id": "voyage.texture.masonry.height",
+      "label": "Dressed stone: garden ruins, arches, quays, towers, the Great Hall: terrain height",
+      "modifications": [
+        "Displacement map resampled to a 64 × 64 row-major tile of unsigned height bytes"
+      ],
+      "url": "/assets/voyage/textures/masonry_height.bin",
+      "bytes": 4096,
+      "sha256": "65d2b411854ee706bcf5ab437fbe22e3a85d430dae194ea823823f17647a0c02",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "seaworn_sandstone_brick (texture)",
+          "page": "https://polyhaven.com/a/seaworn_sandstone_brick",
+          "download": "https://api.polyhaven.com/files/seaworn_sandstone_brick",
+          "file": "seaworn_sandstone_brick",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Dressed stone: garden ruins, arches, quays, towers, the Great Hall",
       "id": "voyage.texture.masonry.normal",
       "label": "Dressed stone: garden ruins, arches, quays, towers, the Great Hall: OpenGL normal map",
       "modifications": [
@@ -555,6 +679,30 @@
       "url": "/assets/voyage/textures/sand_albedo.webp",
       "bytes": 58276,
       "sha256": "4ce9df3f1618214b70e57c56853f10c3a002b3e6c530d6db61ea0699eb5ffb1a",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "kind": "texture",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "coast_sand_01 (texture)",
+          "page": "https://polyhaven.com/a/coast_sand_01",
+          "download": "https://api.polyhaven.com/files/coast_sand_01",
+          "file": "coast_sand_01",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "use": "Beaches and shoals",
+      "id": "voyage.texture.sand.height",
+      "label": "Beaches and shoals: terrain height",
+      "modifications": [
+        "Displacement map resampled to a 64 × 64 row-major tile of unsigned height bytes"
+      ],
+      "url": "/assets/voyage/textures/sand_height.bin",
+      "bytes": 4096,
+      "sha256": "c68ba2daa5b659ba89f5d75b57e8e6b7021f0b217431ab06ffdbaf5715a168e5",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -646,11 +794,12 @@
       "id": "voyage.texture.timber.normal",
       "label": "Mast, yard, oars, rails, posts, crates' frames and wrecks: OpenGL normal map",
       "modifications": [
-        "1k OpenGL normal map resized to 512px; WebP"
+        "1k OpenGL normal map resized to 512px; WebP",
+        "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/timber_normal.webp",
-      "bytes": 18394,
-      "sha256": "98a951293cb1e35559acd94365503a01efbb7412ca1ed0cb8c15c84332d0b355",
+      "bytes": 73882,
+      "sha256": "524b722603f9f543634639cc30322029f9df8571217a11cb91ca69cc2b45c8e4",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -704,6 +853,77 @@
       "url": "/assets/voyage/voyage-props.glb",
       "bytes": 751964,
       "sha256": "f34b095c24179113aa670a159d051cae94f140277acf95c13d7595251c72ea38",
+      "licence": "CC0-1.0",
+      "attributionRequired": false
+    },
+    {
+      "id": "voyage.model.rocks-balanced",
+      "kind": "model",
+      "label": "Balanced rock scans (geometry only)",
+      "sources": [
+        {
+          "author": "Poly Haven",
+          "pack": "rock_face_01 (model)",
+          "page": "https://polyhaven.com/a/rock_face_01",
+          "download": "https://api.polyhaven.com/files/rock_face_01",
+          "file": "rock_face_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "rock_face_02 (model)",
+          "page": "https://polyhaven.com/a/rock_face_02",
+          "download": "https://api.polyhaven.com/files/rock_face_02",
+          "file": "rock_face_02",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "mountainside (model)",
+          "page": "https://polyhaven.com/a/mountainside",
+          "download": "https://api.polyhaven.com/files/mountainside",
+          "file": "mountainside",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "coastal_cliff_02 (model)",
+          "page": "https://polyhaven.com/a/coastal_cliff_02",
+          "download": "https://api.polyhaven.com/files/coastal_cliff_02",
+          "file": "coastal_cliff_02",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "rock_moss_set_01 (model)",
+          "page": "https://polyhaven.com/a/rock_moss_set_01",
+          "download": "https://api.polyhaven.com/files/rock_moss_set_01",
+          "file": "rock_moss_set_01",
+          "licence": "CC0-1.0"
+        },
+        {
+          "author": "Poly Haven",
+          "pack": "namaqualand_cliff_01 (model)",
+          "page": "https://polyhaven.com/a/namaqualand_cliff_01",
+          "download": "https://api.polyhaven.com/files/namaqualand_cliff_01",
+          "file": "namaqualand_cliff_01",
+          "licence": "CC0-1.0"
+        }
+      ],
+      "triangles": 10019,
+      "use": "Cliffs, peaks, stacks and boulders for the eight islands, drawn with the voyage's triplanar rock",
+      "modifications": [
+        "rock-face-a: rock_face_01 simplified from 20174 to 1699 triangles (Cliff faces, scaled into sea cliffs)",
+        "rock-face-b: rock_face_02 simplified from 29566 to 1699 triangles (Layered cliff faces)",
+        "mountainside: mountainside simplified from 153472 to 2380 triangles (Peaks and island cores)",
+        "coastal-cliff: coastal_cliff_02 simplified from 943284 to 1699 triangles (Shore cliffs and ledges)",
+        "moss-rocks: rock_moss_set_01 simplified from 63127 to 1012 triangles (Rock clusters at the waterline)",
+        "round-cliff: namaqualand_cliff_01 simplified from 94369 to 1530 triangles (Rounded rock masses)",
+        "Materials, textures and UV sets removed (the islands texture them triplanar); joined into one GLB, one root node per model; meshopt-compressed"
+      ],
+      "url": "/assets/voyage/voyage-rocks-balanced.glb",
+      "bytes": 86540,
+      "sha256": "dff6bee1c24a2ae4852e6f711579dbdb25dc06b224ddfc878b4d9971cc3e824a",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -845,7 +1065,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_disp_1k.jpg"
       ]
     },
     {
@@ -853,7 +1074,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_wood_floor/old_wood_floor_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_wood_floor/old_wood_floor_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_wood_floor/old_wood_floor_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_wood_floor/old_wood_floor_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_wood_floor/old_wood_floor_disp_1k.jpg"
       ]
     },
     {
@@ -861,7 +1083,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_disp_1k.jpg"
       ]
     },
     {
@@ -869,7 +1092,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_disp_1k.jpg"
       ]
     },
     {
@@ -877,7 +1101,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rust_coarse_01/rust_coarse_01_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rust_coarse_01/rust_coarse_01_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rust_coarse_01/rust_coarse_01_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rust_coarse_01/rust_coarse_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rust_coarse_01/rust_coarse_01_disp_1k.jpg"
       ]
     },
     {
@@ -885,7 +1110,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lichen_rock/lichen_rock_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lichen_rock/lichen_rock_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lichen_rock/lichen_rock_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lichen_rock/lichen_rock_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lichen_rock/lichen_rock_disp_1k.jpg"
       ]
     },
     {
@@ -893,7 +1119,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_06/rocks_ground_06_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_06/rocks_ground_06_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_06/rocks_ground_06_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_06/rocks_ground_06_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_06/rocks_ground_06_disp_1k.jpg"
       ]
     },
     {
@@ -901,7 +1128,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaworn_sandstone_brick/seaworn_sandstone_brick_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaworn_sandstone_brick/seaworn_sandstone_brick_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaworn_sandstone_brick/seaworn_sandstone_brick_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaworn_sandstone_brick/seaworn_sandstone_brick_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaworn_sandstone_brick/seaworn_sandstone_brick_disp_1k.jpg"
       ]
     },
     {
@@ -909,7 +1137,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_disp_1k.jpg"
       ]
     },
     {
@@ -917,7 +1146,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_disp_1k.jpg"
       ]
     },
     {
@@ -925,7 +1155,8 @@
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_arm_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_disp_1k.jpg"
       ]
     },
     {

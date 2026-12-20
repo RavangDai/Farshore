@@ -63,7 +63,7 @@ import { bladeAt, catchesBetween, kaelAt, oarAt, strokePhase } from "../../lib/s
 import { FarshoreShip, PropKit } from "../ships/farshore-ship.ts";
 import { loadShipTextures, type ShipTextures } from "../ships/ship-materials.ts";
 import { buildOcean, type Ocean } from "./ocean/ocean.ts";
-import { floatShip, seaState, waterHeight, type Float, type SeaState } from "./ocean/gerstner.ts";
+import { floatShip, pitchAt, seaState, waterHeight, type Float, type SeaState } from "./ocean/gerstner.ts";
 import { Spray } from "./ocean/spray.ts";
 import { Crew, KaelOnShip } from "./crew.ts";
 import { buildIsland, type Island } from "./islands/islands.ts";
@@ -75,6 +75,7 @@ import { SunShafts, bounce, occlusion, softShadows } from "./effects.ts";
 import { seaMirror } from "./ocean/mirror.ts";
 import { SkyCloudPlugin, cloudState, disposeClouds, shadeUnderClouds, type CloudState } from "./clouds.ts";
 import { Air, type AirState } from "./particles.ts";
+import { FoliageKit } from "./islands/foliage.ts";
 
 export type VoyageQuality = "cinematic" | "balanced";
 
@@ -160,7 +161,7 @@ export class VoyageScene {
   private readonly scratch = {
     a: new Vector3(), b: new Vector3(), c: new Vector3(), m: new Matrix(), float: { heave: 0, pitch: 0, roll: 0 } as Float,
     // The camera feel: its own frame (forward, right, up), the pitch history the bow's slam reads, the result.
-    fwd: new Vector3(), right: new Vector3(), up: new Vector3(), pitches: new Array<number>(SLAM_SAMPLES).fill(0), past: { heave: 0, pitch: 0, roll: 0 } as Float,
+    fwd: new Vector3(), right: new Vector3(), up: new Vector3(), pitches: new Array<number>(SLAM_SAMPLES).fill(0),
     feel: { right: 0, up: 0, forward: 0, yaw: 0, pitch: 0, roll: 0 } as CameraFeel,
   };
 
@@ -192,7 +193,7 @@ export class VoyageScene {
       throw error;
     }
     this.engine = engine;
-    engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, B.dpr));
+    engine.setHardwareScalingLevel(1 / (Math.min(window.devicePixelRatio || 1, B.dpr) * (B.renderScale ?? 1)));
 
     // The sky dome's shading comes from the world plugin (the sun's glow, the haze at the horizon), with this
     // route's weather in the shared values (put back on dispose).
@@ -255,7 +256,7 @@ export class VoyageScene {
     const below = this.seaBelow(scene, w);
 
     // The sea.
-    const ocean = (this.ocean = buildOcean(scene, B.ocean, w.storm));
+    const ocean = (this.ocean = buildOcean(scene, B.ocean, w.storm, B.displace));
     ocean.plugin.mirror = this.route.side;
     ocean.plugin.deep = lin(w.sea);
     ocean.plugin.shallow = lin(w.shallow);
@@ -343,17 +344,18 @@ export class VoyageScene {
   private async build(opts: VoyageOptions, caught: AbstractMesh[], seed: number) {
     const started = performance.now();
     const scene = this.scene!, B = this.budget, w = this.weather, signal = this.abort.signal;
+    const rockFile = this.tier === "medium" ? "voyage-rocks-balanced.glb" : "voyage-rocks.glb";
     const [textures, propBytes, rockBytes, heroBytes, sailorBytes, motionBytes] = await Promise.all([
       loadShipTextures(scene, signal),
       fetchBytes(`${VOYAGE_ROOT}/voyage-props.glb`, undefined, signal),
-      fetchBytes(`${VOYAGE_ROOT}/voyage-rocks.glb`, undefined, signal),
+      fetchBytes(`${VOYAGE_ROOT}/${rockFile}`, undefined, signal),
       ...VOYAGE_CHARACTERS.map(u => fetchBytes(u, undefined, signal)),
     ]);
     if (!this.scene) throw new Error("disposed");
     this.textures = textures;
     const [propC, rockC, heroC, sailorC, motionC] = await Promise.all([
       loadContainer(propBytes, scene, "voyage-props.glb"),
-      loadContainer(rockBytes, scene, "voyage-rocks.glb"),
+      loadContainer(rockBytes, scene, rockFile),
       loadContainer(heroBytes, scene, "odysseus.glb"),
       loadContainer(sailorBytes, scene, "sailor-lod1.glb"),
       loadContainer(motionBytes, scene, "farshore-motion.glb"),
@@ -364,7 +366,7 @@ export class VoyageScene {
     if (!this.rocks.count) throw new Error("The voyage's rock scans did not load.");
 
     // The Farshore, wearing the marks of every island cleared, braced to the route's wind.
-    const ship = (this.ship = new FarshoreShip(scene, textures, { marks: shipMarks(opts.cleared), detail: B.ship, side: this.route.side, wet: Math.max(w.rain, w.storm * 0.6), props: this.props }));
+    const ship = (this.ship = new FarshoreShip(scene, textures, { marks: shipMarks(opts.cleared), detail: B.ship, surface: B.surface, side: this.route.side, wet: Math.max(w.rain, w.storm * 0.6), props: this.props }));
     for (const id of opts.cleared) ship.setStoneLight(id, id === this.newStone ? 0 : 1);
     // The ring has turned the new stone's socket to his hand (with no new stone, the last one won).
     const turnTo = this.newStone ?? opts.cleared[opts.cleared.length - 1];
@@ -381,8 +383,10 @@ export class VoyageScene {
 
     // The islands: the one just left astern, the one ahead, each facing the course.
     this.glows = new GlowKit(scene);
-    this.ground = new GroundLibrary(scene, signal);
-    const env = { scene, ground: this.ground, rocks: this.rocks, glow: this.glows, ship: ship.materials, detail: B.islands };
+    this.ground = new GroundLibrary(scene, signal, B.displace > 0);
+    const foliage = B.foliage > 0 ? new FoliageKit(scene) : null;
+    if (foliage) this.owned.push(foliage);
+    const env = { scene, ground: this.ground, rocks: this.rocks, glow: this.glows, ship: ship.materials, detail: B.islands, displace: B.displace, foliage, foliageDensity: B.foliage, wind: w.wind };
     const builds = [buildIsland(env, opts.to, this.route.toIsland, [0, VOYAGE_SHIP.speed * 8])];
     if (opts.from && opts.from !== opts.to) builds.push(buildIsland(env, opts.from, this.route.fromIsland, [0, 30]));
     this.islands = await Promise.all(builds);
@@ -441,7 +445,8 @@ export class VoyageScene {
     const ashore = this.islands.flatMap(i => i.meshes());
     if (B.shadows > 0) {
       this.shadows = softShadows(this.sun, B, aboard, B.cascades > 0 ? ashore : []);
-      this.ocean.mesh.receiveShadows = true;
+      // Keep the contact-hardening filter on solid receivers. The water already carries cloud shade and the mirror.
+      this.ocean.mesh.receiveShadows = !B.contactHardening;
     }
 
     // The sea's mirror: the ship, the crew, Kael and the islands standing on the water (set before anything compiles).
@@ -473,13 +478,15 @@ export class VoyageScene {
     // Post-processing runs in the order it is made: occlusion and the sun's shafts in linear light, before
     // the bloom, the depth of field and the grade.
     if (B.ssao) this.ssao = occlusion(scene, this.camera);
+    const geometryBuffer = scene.geometryBufferRenderer?.getGBuffer();
+    if (geometryBuffer) geometryBuffer.renderList = aboard.filter(m => m.material && !m.material.needAlphaBlendingForMesh(m));
     const sunInSky = smoothCover(w.clouds) < 0.5 && w.sun.elevation > -1;
     if (sunInSky && (B.godRays || B.flares)) {
       const blockers = [...ship.allMeshes().filter(m => /sail|hull|castle/i.test(m.name)), ...this.kael.meshes, ...ashore.filter(m => m instanceof Mesh)];
       this.shafts = new SunShafts(scene, this.camera, {
         dir: sunDirection(w), colour: lin(w.sun.colour), shafts: w.shafts, rays: B.godRays && w.shafts > 0, flare: B.flares,
         // The air's and the spray's quads are not solid: they must not hide the sun from its rays.
-        excluded: [...caught, ...[this.air?.soft.mesh, this.air?.glow.mesh, this.spray?.mesh].filter((m): m is Mesh => !!m)], blockers,
+        excluded: [...caught, ...[this.air?.soft.mesh, this.air?.glow.mesh, this.air?.rings.mesh, this.spray?.mesh].filter((m): m is Mesh => !!m)], blockers,
       });
     }
 
@@ -494,7 +501,12 @@ export class VoyageScene {
       pipeline.bloomKernel = 48;
       pipeline.bloomScale = 0.5;
       pipeline.depthOfFieldEnabled = B.dof;
-      if (B.dof) pipeline.depthOfFieldBlurLevel = DepthOfFieldEffectBlurLevel.Medium;
+      if (B.dof) {
+        pipeline.depthOfFieldBlurLevel = DepthOfFieldEffectBlurLevel.Low;
+        // Only the ship and nearby water cross the focus plane. Clear depth already places the
+        // distant islands and sky on the far side of it, without drawing the islands a second time.
+        scene.enableDepthRenderer(this.camera).getDepthMap().renderList = [...aboard, this.ocean.mesh];
+      }
       pipeline.imageProcessingEnabled = true;
     }
 
@@ -694,8 +706,6 @@ export class VoyageScene {
       const stone = this.newStone ? STORY_ORDER.indexOf(this.newStone) : -1;
       this.kael?.update(t, deck, ship, stone, needle, wind, roll, pitch);
       this.crew?.update(t, phase, ship, Math.max(w.storm * 0.4, flash));
-      // White water: the oars' splashes and the bow's spray.
-      if (this.spray) this.spray.update({ t, period, oars: FARSHORE.oars.count, speed: VOYAGE_SHIP.speed, storm: w.storm, plunge: Math.max(0, pitch * 8) }, root.getWorldMatrix(), this.camera, this.budget.spray / 400);
       for (const island of this.islands) island.update(t, (x, zz) => waterHeight(this.sea, x, zz, time));
     }
 
@@ -715,7 +725,7 @@ export class VoyageScene {
     const { fwd, right, up, pitches } = this.scratch;
     for (let k = 0; k < SLAM_SAMPLES; k++) {
       const at = t - k * SLAM_STEP;
-      pitches[k] = k === 0 ? pitch : Math.max(-0.12, Math.min(0.12, floatShip(this.sea, 0, z - k * SLAM_STEP * VOYAGE_SHIP.speed, 37 + at, VOYAGE_SHIP.length, VOYAGE_SHIP.beam, this.scratch.past).pitch));
+      pitches[k] = k === 0 ? pitch : Math.max(-0.12, Math.min(0.12, pitchAt(this.sea, z - k * SLAM_STEP * VOYAGE_SHIP.speed, 37 + at, VOYAGE_SHIP.length, VOYAGE_SHIP.beam)));
     }
     const feel = cameraFeel(t, VOYAGE_SHOTS[shotAt(t)].name, { storm: w.storm, strikes: w.lightning?.at ?? [], slam: bowSlam(pitches, w.storm) }, this.scratch.feel);
     b.subtractToRef(a, fwd).normalize();
@@ -734,6 +744,11 @@ export class VoyageScene {
     this.camera.rotation.x += feel.pitch;
     this.camera.rotation.y += feel.yaw;
     this.camera.rotation.z = feel.roll;
+    const shipMatrix = ship?.root.getWorldMatrix();
+    // Face the current shot's camera even on the first frame after a seek.
+    if (shipMatrix && this.spray) {
+      this.spray.update({ t, period, oars: FARSHORE.oars.count, speed: VOYAGE_SHIP.speed, storm: w.storm, plunge: Math.max(0, pitch * 8) }, shipMatrix, this.camera, this.budget.spray / 400);
+    }
     // The air moves past the camera where it now stands.
     if (this.air && this.airState) {
       const st = this.airState;
@@ -744,7 +759,7 @@ export class VoyageScene {
       if (this.newStone && ship) ship.socketWorld(STORY_ORDER.indexOf(this.newStone), st.lantern);
       else st.lantern.copyFrom(this.lantern.position);
       this.base.air.scaleToRef(1 + flash * 2.2, st.light);
-      this.air.update(st, this.camera);
+      this.air.update(st, this.camera, shipMatrix);
     }
     this.camera.fov = cam.fov;
     if (this.pipeline?.depthOfFieldEnabled) {

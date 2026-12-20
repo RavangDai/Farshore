@@ -83,7 +83,8 @@ export function seaMirror(scene: Scene, ratio: number, meshes: AbstractMesh[], l
   // Ready when the stand-ins are. The default check (Mesh.isReady, complete) also asks every shadow generator for
   // its shadow-map shader, under this pass's clip plane: variants no frame ever draws, compiled before the film
   // could start.
-  mirror.customIsReadyFunction = (mesh: AbstractMesh) => {
+  mirror.customIsReadyFunction = (mesh: AbstractMesh, _refreshRate, preWarm) => {
+    if (!preWarm) return true;
     const source: AbstractMesh = mesh.isAnInstance ? (mesh as InstancedMesh).sourceMesh : mesh;
     const m = source.material && made.get(source.material);
     if (!m || !source.subMeshes) return true;

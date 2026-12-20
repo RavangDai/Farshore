@@ -16,7 +16,7 @@
 
 import type { Scene } from "@babylonjs/core/scene";
 import type { Camera } from "@babylonjs/core/Cameras/camera";
-import type { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
@@ -65,23 +65,36 @@ export function softShadows(sun: DirectionalLight, B: TierBudget, near: Abstract
       csm.contactHardeningLightSizeUVRatio = 0.04;
       csm.penumbraDarkness = 0.92;
     } else csm.usePercentageCloserFiltering = true;
-    csm.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+    csm.filteringQuality = B.contactHardening ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
+    const nearCasters = near.filter(m => !m.material?.disableDepthWrite);
+    const farCasters = far.filter(m => !m.material?.disableDepthWrite);
+    for (const m of [...nearCasters, ...farCasters]) csm.addShadowCaster(m, false);
     for (const m of [...near, ...far]) {
-      csm.addShadowCaster(m, false);
       receive(m);
+    }
+    // The islands are hundreds of metres away. Draw them in the distant cascade only.
+    const shadowMap = csm.getShadowMap();
+    if (shadowMap) {
+      shadowMap.getCustomRenderList = layer => {
+        if (layer < B.cascades - 1) return nearCasters;
+        return B.cascades === 3 ? farCasters : null;
+      };
     }
     return csm;
   }
   const gen = new ShadowGenerator(B.shadows, sun);
   gen.usePercentageCloserFiltering = true;
-  gen.filteringQuality = B.surface > 0 ? ShadowGenerator.QUALITY_HIGH : ShadowGenerator.QUALITY_MEDIUM;
+  gen.filteringQuality = ShadowGenerator.QUALITY_LOW;
   gen.bias = 0.0015;
   gen.normalBias = 0.02;
   sun.shadowMinZ = 1;
   sun.shadowMaxZ = 120;
   sun.autoCalcShadowZBounds = true;
   for (const m of near) {
-    gen.addShadowCaster(m, false);
+    if (!m.material?.disableDepthWrite &&
+        (m.material?.needAlphaTesting() || m.getBoundingInfo().boundingSphere.radiusWorld > 0.24)) {
+      gen.addShadowCaster(m, false);
+    }
     receive(m);
   }
   return gen;
@@ -94,17 +107,17 @@ export function softShadows(sun: DirectionalLight, B: TierBudget, near: Abstract
  * it ("input array signature parameter cannot be indexed dynamically"), so it never becomes ready.
  */
 export function occlusion(scene: Scene, camera: Camera) {
-  const ssao = new SSAO2RenderingPipeline("voyage-ssao", scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera], true, Constants.TEXTURETYPE_HALF_FLOAT);
+  const ssao = new SSAO2RenderingPipeline("voyage-ssao", scene, { ssaoRatio: 0.38, blurRatio: 0.38 }, [camera], true, Constants.TEXTURETYPE_HALF_FLOAT);
   // In metres: the scale of a bench, a coil of rope, the gap between strakes; nothing past the ship's length.
   ssao.radius = 0.85;
   ssao.totalStrength = 1.05;
   ssao.base = 0.12;
-  ssao.samples = 12;
+  ssao.samples = 8;
   ssao.maxZ = 80;
   ssao.minZAspect = 0.4;
   ssao.epsilon = 0.02;
-  ssao.expensiveBlur = true;
-  ssao.bilateralSamples = 12;
+  ssao.expensiveBlur = false;
+  ssao.bilateralSamples = 8;
   ssao.bilateralSoften = 0.6;
   ssao.bilateralTolerance = 0.35;
   return ssao;
@@ -116,7 +129,15 @@ export function occlusion(scene: Scene, camera: Camera) {
  * an island a kilometre off.
  */
 export function bounce(scene: Scene, sun: DirectionalLight, sources: AbstractMesh[], receivers: Iterable<Material>, strength: number) {
-  const rsm = new ReflectiveShadowMap(scene, sun, { width: 512, height: 512 });
+  // Babylon toggles the RSM light's shadowEnabled every draw. A separate light keeps it from
+  // invalidating the real sun's shadow defines on all scene materials every frame.
+  const light = new DirectionalLight("voyage-bounce-sun", sun.direction.clone(), scene);
+  light.position.copyFrom(sun.position);
+  light.diffuse.copyFrom(sun.diffuse);
+  light.intensity = sun.intensity;
+  light.shadowEnabled = false;
+  light.setEnabled(false);
+  const rsm = new ReflectiveShadowMap(scene, light, { width: 256, height: 256 });
   for (const m of sources) rsm.addMesh(m);
   // Its targets are the light's view of the planking only: rain and spray drawn into them write no flux or
   // normal ("active draw buffers with missing fragment shader outputs").
@@ -126,22 +147,26 @@ export function bounce(scene: Scene, sun: DirectionalLight, sources: AbstractMes
     mrt.renderSprites = false;
   }
   const gi = new GIRSM(rsm);
-  gi.numSamples = 320;
+  gi.numSamples = 64;
   gi.radius = 0.12;
   gi.intensity = 0.32 * strength;
   gi.edgeArtifactCorrection = 0.12;
   gi.rotateSample = true;
   gi.noiseFactor = 120;
   const engine = scene.getEngine();
-  const size = () => ({ width: Math.max(2, Math.floor(engine.getRenderWidth() / 2)), height: Math.max(2, Math.floor(engine.getRenderHeight() / 2)) });
-  const manager = new GIRSMManager(scene, size(), { width: 192, height: 108 }, 1024);
+  const size = () => ({ width: Math.max(2, Math.floor(engine.getRenderWidth() * 0.4)), height: Math.max(2, Math.floor(engine.getRenderHeight() * 0.4)) });
+  const manager = new GIRSMManager(scene, size(), { width: 128, height: 72 }, 256);
   manager.addGIRSM(gi);
   for (const material of receivers) manager.addMaterial(material);
   manager.enableBlur = true;
-  manager.useQualityBlur = true;
-  manager.useQualityUpsampling = true;
+  manager.blurKernel = 8;
   manager.enable = true;
-  const resize = engine.onResizeObservable.add(() => manager.setOutputDimensions(size()));
+  const resize = engine.onResizeObservable.add(() => {
+    const renderList = scene.geometryBufferRenderer?.getGBuffer().renderList ?? null;
+    manager.setOutputDimensions(size());
+    const buffer = scene.geometryBufferRenderer?.getGBuffer();
+    if (buffer) buffer.renderList = renderList;
+  });
   return {
     manager,
     rsm,
@@ -150,6 +175,7 @@ export function bounce(scene: Scene, sun: DirectionalLight, sources: AbstractMes
       manager.dispose();
       gi.dispose();
       rsm.dispose();
+      light.dispose();
     },
   };
 }

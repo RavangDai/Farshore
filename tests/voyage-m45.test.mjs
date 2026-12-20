@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { WAVES, floatShip, sampleWaves, seaState, waterHeight } from "../src/engine/voyage/ocean/gerstner.ts";
+import { WAVES, floatShip, pitchAt, sampleWaves, seaState, waterHeight } from "../src/engine/voyage/ocean/gerstner.ts";
 import { radialGridData } from "../src/engine/voyage/ocean/grid.ts";
 import { FARSHORE, deckHeightAt, halfWidthAt, ringTurn, stoneSocket } from "../src/systems/ship/farshore-layout.ts";
 import { DRIVE, WALK_LENGTH, catchesBetween, handleAt, kaelAt, kaelSteps, oarAt, rowerLean, rowerSeat, strokePhase } from "../src/lib/story/voyage-deck.ts";
@@ -34,6 +34,13 @@ test("the waves: bounded by their summed heights, mirrored routes mirror the sea
       const x = (i * 7.3) % 180 - 90, z = (i * 13.1) % 240 - 120, t = i * 0.173;
       const h = waterHeight(s, x, z, t);
       assert.ok(Math.abs(h) <= peak + 1e-9, `storm ${storm}: ${h} beyond the waves' sum`);
+      let originX = x, originZ = z;
+      for (let step = 0; step < 3; step++) {
+        const [dx, , dz] = sampleWaves(s, originX, originZ, t);
+        originX = x - dx;
+        originZ = z - dz;
+      }
+      assert.equal(h, sampleWaves(s, originX, originZ, t)[1]);
       // The mirrored field at (-x, z) is the same water as the plain one at (x, z).
       assert.ok(Math.abs(sampleWaves(m, -x, z, t)[1] - sampleWaves(s, x, z, t)[1]) < 1e-9, "the mirror is not a mirror");
       assert.ok(Math.abs(sampleWaves(m, -x, z, t)[0] + sampleWaves(s, x, z, t)[0]) < 1e-9);
@@ -42,6 +49,7 @@ test("the waves: bounded by their summed heights, mirrored routes mirror the sea
     for (let i = 0; i < 60; i++) {
       const f = floatShip(s, 0, i * 3, i * 0.25, FARSHORE.length, FARSHORE.beam);
       assert.ok(Math.abs(f.heave) <= peak && Math.abs(f.pitch) < 0.3 && Math.abs(f.roll) < 0.35, `storm ${storm}: ${JSON.stringify(f)}`);
+      assert.equal(pitchAt(s, i * 3, i * 0.25, FARSHORE.length, FARSHORE.beam), f.pitch);
     }
   }
   // A storm is rougher than a calm.
@@ -278,10 +286,13 @@ test("animated meshes write straight into their GPU buffers, nothing re-dirties 
 
 test("the build pre-rolls every shot and waits for the engine's shaders, then ends at t = 0 with the coat at rest", () => {
   const scene = read("src/engine/voyage/voyage-scene.ts");
-  const start = scene.indexOf("// Pre-roll:");
+  const start = scene.indexOf("const preRoll =");
   assert.ok(start > 0, "voyage-scene.ts has the pre-roll");
   const body = scene.slice(start, scene.indexOf("this.built = true;", start));
-  const times = JSON.parse(body.match(/for \(const at of (\[[^\]]+\])\)/)[1]);
+  const schedule = body.match(/const preRoll = (\[[^\]]+\]);/);
+  assert.ok(schedule);
+  assert.match(body, /for \(const at of preRoll\)/);
+  const times = JSON.parse(schedule[1]);
   // A first frame inside every shot, and the beats (ignite, the needle, the reveal's title, the fade).
   for (const shot of VOYAGE_SHOTS) assert.ok(times.some(t => t > shot.from && t < shot.to), `the pre-roll draws a frame inside the ${shot.name} shot`);
   for (const t of [VOYAGE_BEATS.ignite, VOYAGE_BEATS.needle[0], VOYAGE_BEATS.reveal, VOYAGE_BEATS.fade[0]]) assert.ok(times.some(at => Math.abs(at - t) < 0.5), `a pre-roll frame near ${t} s`);

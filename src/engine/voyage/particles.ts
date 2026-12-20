@@ -12,8 +12,8 @@
 //     from the lantern for the rest of the film;
 //   - rain splashes: rings and droplets where the rain hits the sea.
 //
-// Two batches of camera-facing quads, rebuilt in place each frame (writeVertices,
-// no allocation): soft (alpha-blended) and glow (additive).
+// Billboard batches for soft particles and sparks, and a horizontal batch for rain rings.
+// All rewrite their buffers in place with writeVertices.
 
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -21,12 +21,13 @@ import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Vector3, type Matrix } from "@babylonjs/core/Maths/math.vector";
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { Scene } from "@babylonjs/core/scene";
 import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { paintedTexture } from "../world/environment/world-materials.ts";
 import { writeVertices } from "../ships/write-vertices.ts";
+import { deckHeightAt, halfWidthAt } from "../../systems/ship/farshore-layout.ts";
 import { rand } from "./ocean/spray.ts";
 
 const G = -9.8;
@@ -45,7 +46,8 @@ export class QuadBatch {
   private readonly s = new Vector3();
   private readonly w = new Vector3();
 
-  constructor(scene: Scene, name: string, readonly capacity: number, glow: boolean) {
+  constructor(scene: Scene, name: string, readonly capacity: number, private readonly style: "soft" | "glow" | "ring") {
+    const glow = style === "glow";
     const n = capacity;
     this.pos = new Float32Array(n * 12);
     this.col = new Float32Array(n * 16);
@@ -68,8 +70,13 @@ export class QuadBatch {
     this.texture = paintedTexture(name, scene, 64, 64, (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
       const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-      g.addColorStop(0, "rgba(255,255,255,1)");
-      g.addColorStop(glow ? 0.18 : 0.4, `rgba(255,255,255,${glow ? 0.55 : 0.6})`);
+      if (style === "ring") {
+        g.addColorStop(0.42, "rgba(255,255,255,0)");
+        g.addColorStop(0.73, "rgba(255,255,255,1)");
+      } else {
+        g.addColorStop(0, "rgba(255,255,255,1)");
+        g.addColorStop(glow ? 0.18 : 0.4, `rgba(255,255,255,${glow ? 0.55 : 0.6})`);
+      }
       g.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
@@ -80,13 +87,15 @@ export class QuadBatch {
     m.diffuseTexture = this.texture;
     m.useAlphaFromDiffuseTexture = true;
     m.diffuseColor = Color3.White();
-    m.emissiveColor = Color3.Black();
+    // Unlit StandardMaterial needs emission. Link it to the diffuse term so the vertex tint still applies.
+    m.emissiveColor = Color3.White();
+    m.linkEmissiveWithDiffuse = true;
     m.specularColor = Color3.Black();
     m.disableDepthWrite = true;
     m.backFaceCulling = false;
     if (glow) m.alphaMode = Constants.ALPHA_ADD;
     this.mesh.material = m;
-    this.mesh.alphaIndex = glow ? 9 : 7;
+    this.mesh.alphaIndex = glow ? 9 : style === "ring" ? 6 : 7;
   }
 
   /** Start a frame: the camera's right, up and position in the world. */
@@ -95,6 +104,10 @@ export class QuadBatch {
     const view = camera.getViewMatrix();
     this.right.set(view.m[0], view.m[4], view.m[8]);
     this.up.set(view.m[1], view.m[5], view.m[9]);
+    if (this.style === "ring") {
+      this.right.set(1, 0, 0);
+      this.up.set(0, 0, 1);
+    }
     this.eye.copyFrom(camera.globalPosition);
   }
 
@@ -182,14 +195,19 @@ const wrap = (v: number, h: number) => ((((v + h) % (2 * h)) + 2 * h) % (2 * h))
 export class Air {
   readonly soft: QuadBatch;
   readonly glow: QuadBatch;
+  readonly rings: QuadBatch;
+  private readonly deck = new Vector3();
+
   constructor(scene: Scene, readonly density: number) {
-    this.soft = new QuadBatch(scene, "voyage-air", Math.round(900 * density) + 60, false);
-    this.glow = new QuadBatch(scene, "voyage-sparks", Math.round(260 * density) + 40, true);
+    this.soft = new QuadBatch(scene, "voyage-air", Math.round(780 * density) + 60, "soft");
+    this.glow = new QuadBatch(scene, "voyage-sparks", Math.round(260 * density) + 40, "glow");
+    this.rings = new QuadBatch(scene, "voyage-rain-rings", Math.round(260 * density), "ring");
   }
 
-  update(s: AirState, camera: Camera) {
+  update(s: AirState, camera: Camera, ship?: Matrix) {
     this.soft.begin(camera);
     this.glow.begin(camera);
+    this.rings.begin(camera);
     const eye = camera.globalPosition;
     const L = s.light;
     const [wx, , wz] = s.wind;
@@ -276,25 +294,40 @@ export class Air {
 
     // Rain splashes: a ring and a fleck where each drop hits the sea, round the camera.
     if (s.rain > 0) {
-      const drops = Math.round(320 * s.rain * this.density);
+      const drops = Math.round(250 * s.rain * this.density);
       const dLife = 0.32;
       for (let k = 0; k < drops; k++) {
         const phase = rand(k, 25, 6) * dLife;
         const cycle = Math.floor((s.t + phase) / dLife), age = s.t + phase - cycle * dLife;
         const x = eye.x + (rand(k, cycle, 26) - 0.5) * 34, z = eye.z + (rand(k, cycle, 27) - 0.5) * 34;
+        const dx = x - eye.x, dz = z - eye.z;
+        if (dx * dx + dz * dz < 2.25) continue;
         const y = s.water(x, z);
-        if (Math.hypot(x - eye.x, z - eye.z) < 1.5 || y > eye.y) continue;
+        if (y > eye.y) continue;
         const a = 0.45 * (1 - age / dLife);
-        this.soft.quad(x, y + 0.03 + age * 0.4, z, 0.04 + age * 0.35, L.r, L.g, L.b, a * 0.6);
+        this.rings.quad(x, y + 0.055, z, 0.055 + age * 0.53, L.r, L.g, L.b, a);
         this.soft.quad(x, y + 0.08 + age * 1.6 - 4 * age * age, z, 0.025, L.r * 1.2, L.g * 1.2, L.b * 1.2, a);
+      }
+      const deckDrops = ship ? Math.round(52 * s.rain * this.density) : 0;
+      for (let k = 0; k < deckDrops; k++) {
+        const ageOffset = rand(k, 29, 6) * dLife;
+        const cycle = Math.floor((s.t + ageOffset) / dLife), age = s.t + ageOffset - cycle * dLife;
+        const z = -10 + rand(k, cycle, 30) * 20;
+        const width = halfWidthAt(z, deckHeightAt(0, z));
+        const x = (rand(k, cycle, 31) - 0.5) * width * 1.85;
+        const y = deckHeightAt(x, z) + 0.055 + 0.55 * age - 1.4 * age * age;
+        Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, ship!, this.deck);
+        this.soft.quad(this.deck.x, this.deck.y, this.deck.z, 0.024 + age * 0.05, L.r * 1.25, L.g * 1.25, L.b * 1.25, 0.6 * (1 - age / dLife));
       }
     }
     this.soft.end();
     this.glow.end();
+    this.rings.end();
   }
 
   dispose() {
     this.soft.dispose();
     this.glow.dispose();
+    this.rings.dispose();
   }
 }

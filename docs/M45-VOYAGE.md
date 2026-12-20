@@ -53,20 +53,22 @@ Each route is mirrored (`voyageRoute(to).side`) so the sail always faces the est
 - **Materials.**
   - Every surface is PBR: albedo, normal, and occlusion/roughness/metal maps from Poly Haven CC0 sets, with no flat colours.
   - The wear plugin (`FS_WEAR`) works in the ship's own frame, so the waterline stays on the hull as she rolls.
+  - Balanced and higher track the edges of strakes, boxes and grids in metres. The wear shader chips paint at exposed edges, polishes iron and darkens the ambient light at deck edges and under the rails. High and Cinematic use Poly Haven height maps for parallax occlusion on wood, iron and canvas fittings.
 - **Sail.**
   - Indigo canvas `#22344D` with cream borders `#E2D3AE`, sewn in vertical cloths, carrying Kael's compass rose in a ring with a wave curling over its lower right.
   - The head is tied to the yard and the clews are held by the sheets. The cloth bellies with the wind and flutters along the leech and foot.
+  - Balanced and higher cut out the frayed leeches and foot and fly a swallow-tail pennant from the masthead. The same alpha masks shape the silhouettes in the sun's shadow map.
   - **UV orientation (spec §13):** u runs from the starboard edge to the port edge and v from head to foot, so the emblem reads true from ahead, where the establishing shots look from. From astern, lit through, it reads mirrored, as real canvas would. This was checked in the final captures from both sides (`final/x6-sail-front-cyclops.png`, `final/06-sail-cyclops.png`).
 
 ## Sea
 
 - **Waves.** One Gerstner table (`gerstner.ts`) drives both the vertex shader and the buoyancy. `floatShip` samples twelve points under the hull for heave, pitch and roll, so the ship rides the waves the water draws. Storms raise the sea state, and mirrored routes mirror it.
 - **Grid.** A radial grid follows the camera. Its rings widen toward the horizon, and the last ring lands exactly at 5,200 m on every tier (the ring spacing is found by bisection).
-- **Surface.** Per-pixel wave normals plus three scrolling ripple layers. Deep water, turquoise shallows round the islands, and light scattered through thin crests.
+- **Surface.** Per-pixel wave normals plus three scrolling ripple layers. Balanced and higher also sample the ripple height in the nearest 18 m of the sea grid. These centimetre-scale ripples sit on top of the Gerstner waves that drive buoyancy. Cinematic adds a half-resolution planar reflection of the ship and islands.
 - **Foam and wake.**
   - Foam forms on pinching crests, as whitecaps with the storm, in the hull's wash, in a Kelvin wake astern, in rings where the oars bite, and as surf at the shore.
   - The sea is cut away inside the waterline, so it never shows through the deck.
-- **Spray.** Oar splashes at the catch, drips as the blades leave, and bow spray. Each droplet is a pure function of time, so a seek shows exactly what a smooth run would.
+- **Spray and air.** Oar splashes at the catch, drips as the blades leave, and bow spray. Balanced and higher add wind streaks, spindrift, mist, Veilstone sparks and motes, rain rings on the sea, and splashes on the deck. Their trajectories and the pennant shape are functions of film time, so they can be sought directly.
 
 ## Kael and the crew
 
@@ -96,11 +98,13 @@ Each island is built in code from a terrain shape and dressed with CC0 rock scan
 | 7 | The Driftwreck Crossing (The Still Isle) | `driftwreck` | Two low islets joined by an arched causeway broken in two places, a storm lantern tower, wrecks in the shallows, and the pilings of an old pier. |
 | 8 | The Hall of Twelve Rings (Saltspire) | `saltspire` | A salt spire rising from a plateau. In front stands the hall: an arcade of twelve bays open to the sea under a slate roof, with a ring standing in each bay. |
 
-The coast fades the surface noise to zero, so the land meets the sea without a step. Terrain shapes can carve (`carve(x, z)`), and the Hollow uses that to cut its tunnel and approach.
+The coast fades surface noise and texture displacement to zero, so the land meets the sea without a step. Terrain shapes can carve (`carve(x, z)`), and the Hollow uses that to cut its tunnel and approach. Balanced and higher bake small height-map offsets and horizon occlusion into the island meshes. Grass and fern cards sway over eligible slopes and cast cutout shadows in the High and Cinematic cascades.
 
 ## Weather
 
 A crossing sails under the sky of the island it leaves (`routeWeather`), so the seven crossings get seven different skies in story order. Saltspire's cold clear dawn is the eighth island's own sky and is never a crossing sky.
+
+On Balanced and higher, a procedural cloud deck drifts with the wind, lights up around the sun and flashes from within during lightning. Lightning forks beneath the cloud base. High and Cinematic clouds cast moving shadows that dim direct sunlight. Each shot adds small handheld motion, bow-impact shake from the pitch rate, and a rumble after thunder. All three are timed to the scene.
 
 | Crossing to | Sky |
 | --- | --- |
@@ -114,17 +118,34 @@ A crossing sails under the sky of the island it leaves (`routeWeather`), so the 
 
 ## Quality tiers
 
-| Tier | DPR cap | Sea grid | Islands | Shadows | Post | Rowers a side | Coat springs | Rain / spray | Probe |
+| Tier | DPR cap × render scale | Sea grid | Islands | Shadows | Post | Rowers a side | Coat springs | Rain / spray | Probe |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | LOW | 1 | 96 × 72 | about half the rocks and dressing | none | none | 4 | off | 700 / 120 | 64 |
-| MEDIUM | 1 | 160 × 100 | all | 1024 | bloom, FXAA | 8 | on | 1400 / 260 | 128 |
-| HIGH | 1.25 | 224 × 128 | all | 2048 | bloom, MSAA 4× | 8 | on | 2200 / 400 | 256 |
-| CINEMATIC | 1.5 | 256 × 144 | all | 2048 | bloom, MSAA 4×, depth of field | 8 | on | 2800 / 520 | 256 |
+| MEDIUM | 1 × 0.90 | 160 × 100 | simplified scans, full dressing | 1024 PCF | bloom, FXAA | 8 | on | 1400 / 260 | 128 |
+| HIGH | 1.25 | 224 × 128 | all | 2 × 1536 PCF | bloom, MSAA 4× | 8 | on | 2200 / 400 | 256 |
+| CINEMATIC | 1.5 × 0.85 | 256 × 144 | all | 3 × 1536 PCSS | bloom, MSAA 2×, depth of field, SSAO | 8 | on | 2800 / 520 | 256 |
 
 - **Which tier plays.** The game's Cinematic setting plays CINEMATIC, and Balanced plays MEDIUM. Lite shows the painted film. With reduced motion the crossing is skipped and the game goes straight to the briefing.
-- **Step-down.** A crossing whose median frame ran slower than 20 ms, or whose slowest tenth ran slower than 33 ms, makes the next crossing one tier lower (`noteFrameTimes`). This is how HIGH is reached. A tier is never raised automatically, because the player's setting is the ceiling.
+- **Lighting.** Cinematic adds near-field sun bounce from the ship's planking, screen-space ambient occlusion from the geometry buffer, the sea mirror and sun shafts on clear routes. The geometry buffer draws the ship and crew, and the islands enter the far shadow cascade. The sea takes cloud shade and planar reflections. A lens flare is available from Balanced upward when the sun is visible.
+- **Balanced performance.** The sea interpolates Gerstner normals from the grid and still shades fine ripples and foam per pixel. The single PCF map covers the ship.
+- **Step-down.** LOW, MEDIUM and HIGH step down after a median frame over 20 ms or a 90th percentile over 33 ms. CINEMATIC targets 30 FPS and steps down at 33.4 ms median or 50 ms at the 90th percentile (`noteFrameTimes`). The player's choice sets the ceiling.
 
 ## Performance
+
+### Graphics upgrade, 2026-12-20
+
+Four complete crossings per tier in headless Edge at 1366 × 768 on Intel Arc integrated graphics (ANGLE Direct3D 11). The development build ran with audio and the harness requested uncapped presentation. The routes were Hollow, Gale Reaches, Gullet Strait and Saltspire.
+
+| Tier | Median frame (ms) | 95th percentile (ms) | Mean FPS | GPU median (ms) | Peak draw calls | Submitted triangles |
+| --- | --- | --- | --- | --- | --- | --- |
+| MEDIUM | 14.3–17.1 | 29.9–33.5 | 57.5–66.8 | 8.3–9.8 | 143–155 | 459–500 k |
+| CINEMATIC | 30.4–36.8 | 48.4–51.4 | 27.4–31.9 | 23.8–27.7 | 497–628 | 2.06–3.13 M |
+
+Balanced's 95th percentile exceeded its 16.7 ms target on all four routes. Cinematic met its 33.3 ms median target on Hollow and exceeded it on the other three. The lighter rock pack and shadow caster list reduced Balanced's draw count by about 30 per frame. Cinematic's first crossing in the page took 16.9 s to show its first frame, and subsequent crossings took 7.4–7.9 s. Balanced took 10.3 s for the first crossing and 5.5 s for later ones.
+
+Across the eight runs there were zero newly compiled shader programs during playback, zero browser warnings and zero stalls over 100 ms. Three geometry effect requests during the Cinematic Saltspire crossing reused cached programs. The per-route data is in `.tmp/voyage-upgrade/perf.json`.
+
+### Baseline before the graphics upgrade
 
 Measured in headless Microsoft Edge 159 on Windows 11 with an Intel Arc integrated GPU (Core Ultra 5 125H; ANGLE, Direct3D 11) at 1366 × 768, with a development build and the audio running. `scripts/measure-voyage-performance.mjs` plays each film from its first frame to its last and records every requestAnimationFrame interval, the GPU time per frame from timer queries, the most draw calls and triangles in one frame, stalls over 100 ms, and any shader effect created during playback. The four routes cover a clear sky (Hollow), drizzle with stacks and ribbons (Gale Reaches), night mist (Gullet Strait) and the supernatural storm (Saltspire). The ranges are over those routes.
 
@@ -162,6 +183,9 @@ The BEFORE baseline is the M4 scene on the same machine: 31 – 43 draw calls, 9
 
 Browser QA found these. None of them would show in TypeScript or the unit tests.
 
+- **Invisible spray and sparks.** Both used an unlit StandardMaterial with black emission. White emission linked to the diffuse term keeps the texture and vertex tint and preserves their alpha. The spray faces the current camera immediately after a seek.
+- **Every bounce-map draw invalidated shadow shaders.** Babylon's reflective shadow map temporarily disables shadows on its light. Using the voyage sun made the draw recheck every shadowed material each frame. The bounce map now has a dedicated light, and the mirror's stand-in readiness check runs during pre-roll.
+
 - **The foredeck's face was built facing the bow.** It is a single-sided quad, so from the main deck it was culled. Any low camera looking forward saw under the foredeck, out through the single-sided hull, to the sea and the glass mark on the outside. It shows plainly in the reveal on the crossing to the Gullet Strait. The quad now faces aft.
 
 - **Per-frame vertex uploads re-dirtied materials.** `Mesh.updateVerticesData` marks every material on the mesh as having dirty attributes. That rebuilt the shader defines of the sail, the sheets, the spray and the Sky-Ray on every frame. These meshes now have updatable buffers written with `VertexBuffer.updateDirectly` (`write-vertices.ts`).
@@ -185,13 +209,14 @@ This was checked by blocking `/assets/voyage/**` in the browser: 17 requests wer
 
 ## Assets and licences
 
-- **Voyage assets.** 29 files, 2.51 MiB in all, every one Poly Haven CC0 and hosted locally in `public/assets/voyage/`:
+- **Voyage assets.** 36 files, 3.33 MiB in all, from Poly Haven and hosted locally in `public/assets/voyage/`. [Poly Haven CC0 licence](https://polyhaven.com/license)
   - `voyage-props.glb`: 734 KiB (barrels, crates, buckets).
   - `voyage-rocks.glb`: 212 KiB (rock scans).
-  - 27 WebP texture maps: 1.59 MiB.
+  - `voyage-rocks-balanced.glb`: simplified meshes for the same rock groups and placements.
+  - 27 WebP texture maps and six 64 × 64 terrain height tiles. The ship normal maps carry height in their alpha channels.
 - **Manifest.** `voyage-manifest.json` records the source, licence, size and sha256 of every file. A test checks every byte of each file against it.
 - **Characters.** Kael and the crew are the game's own rigged characters and are not counted here.
-- **Painted in code.** The sky, the Veil, the sail's painting and the ripple maps are drawn in code.
+- **Painted in code.** The sky, the Veil, cloud density, the sail and pennant, foliage cards, spray masks, and ripple maps are drawn in code.
 
 See `docs/ASSET_LICENSES.md` and `docs/ART-CREDITS.md`.
 
@@ -214,9 +239,8 @@ See `docs/ASSET_LICENSES.md` and `docs/ART-CREDITS.md`.
 ## Known limitations
 
 - **One long frame as the film appears.** The first frame after the scene is ready can take 120 – 410 ms. It falls in the first third of the stage's 0.7 s fade-in from black. It is not a shader compile, a sound or a garbage collection (each was measured), and the browser attributes no script to it, so its cause is not identified.
-- **Loading.** In a development build a crossing loads in 3.7 – 6.1 s, and the first in a page in 6.4 – 13 s, since it also fetches the scene's code and renders the film's sounds when the result screen has not had time to. Production builds were not timed. Rendering those sounds on the result screen blocks the page for up to about 0.4 s at a time while it is read.
+- **Loading.** The first crossing also fetches the scene code and prepares audio when the result screen has not had time to. The latest development-build timings are in [Performance](#performance). Rendering sounds on the result screen blocks the page for up to about 0.4 s at a time.
 - **One machine.** All numbers come from one integrated GPU in headless Edge, and they vary from run to run with the laptop's power state (see [Performance](#performance)). Weaker GPUs, mobile devices, Firefox and Safari were not measured, so the step-down after a slow crossing is the safety net there.
-- **CINEMATIC does not hold 60 FPS here.** About one frame in seven goes over 16.7 ms uncapped, from depth of field and MSAA at 1.5 DPR. A crossing that runs slow steps the next one down a tier; its threshold (median over 20 ms, or the slowest tenth over 33 ms) is not crossed on this machine, so CINEMATIC keeps playing as chosen.
 - **Steep views of the sea.** Seen steeply from close above, the ripple normal map reads as a cellular pattern. Only an inspection camera sees the water like that; the film's shots do not.
 - **The rowers row in unison.** Each side shares one pose across its instanced bodies. They row in time by design, with no individual variation.
 - **Memory.** The first film leaves about 110 MB of code and module state resident. It stays flat across later films, measured over five crossings in one page, so it is not a leak.
@@ -229,6 +253,6 @@ See `docs/ASSET_LICENSES.md` and `docs/ART-CREDITS.md`.
 
 ## Verifying
 
-- `node --experimental-strip-types --test tests/voyage.test.mjs tests/voyage-m45.test.mjs` runs the pure parts: timeline, cameras, deck script, waves, grid, islands, tiers, the manifest, the route, and the frame-cost guards.
+- `node --experimental-strip-types --test tests/voyage*.test.mjs` covers the timeline, cameras, motion, deck script, waves, grid, islands, tiers, manifest, routes, and frame-cost guards.
 - `node scripts/measure-voyage-performance.mjs` measures performance against a running development server. Set `FARSHORE_BASE` to its URL.
 - The comparison gallery is `.tmp/m45-review/index.html`, an untracked folder with the BEFORE and AFTER captures per category, per route and per tier.

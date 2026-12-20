@@ -11,6 +11,8 @@ export const VOYAGE_TIER_ORDER: readonly VoyageTier[] = ["low", "medium", "high"
 export type TierBudget = {
   /** The canvas's device-pixel-ratio cap. */
   dpr: number;
+  /** Internal render scale, applied after the device-pixel-ratio cap. */
+  renderScale?: number;
   ocean: { segments: number; rings: number };
   ship: ShipDetail;
   /** Island dressing: 0 about half the rocks and small props, 1 or 2 all of them (the builders test it as on or off). */
@@ -49,7 +51,7 @@ export type TierBudget = {
   ssao: boolean;
   /** Bounce light from the sun (reflective shadow maps). */
   gi: boolean;
-  /** The sea's planar reflection of the ship, crew and islands: its resolution against the screen (0: none). */
+  /** The sea's planar reflection of the ship and islands, at this fraction of the canvas size (0: none). */
   mirror: number;
   /** Shafts of light round the sail, the rigging and the islands when the sun or moon is in the sky. */
   godRays: boolean;
@@ -66,13 +68,13 @@ export type TierBudget = {
 export const VOYAGE_TIERS: Record<VoyageTier, TierBudget> = {
   low: { dpr: 1, ocean: { segments: 96, rings: 72 }, ship: "low", islands: 0, shadows: 0, bloom: false, dof: false, msaa: 1, fxaa: false, rowers: 4, hands: false, coat: false, rain: 700, spray: 120, probe: 64,
     surface: 0, displace: 0, cascades: 0, contactHardening: false, ssao: false, gi: false, mirror: 0, godRays: false, flares: false, clouds: 0, particles: 0, foliage: 0 },
-  medium: { dpr: 1, ocean: { segments: 160, rings: 100 }, ship: "medium", islands: 1, shadows: 1024, bloom: true, dof: false, msaa: 1, fxaa: true, rowers: 8, hands: true, coat: true, rain: 1400, spray: 260, probe: 128,
+  medium: { dpr: 1, renderScale: 0.9, ocean: { segments: 160, rings: 100 }, ship: "medium", islands: 1, shadows: 1024, bloom: true, dof: false, msaa: 1, fxaa: true, rowers: 8, hands: true, coat: true, rain: 1400, spray: 260, probe: 128,
     surface: 1, displace: 1, cascades: 0, contactHardening: false, ssao: false, gi: false, mirror: 0, godRays: false, flares: true, clouds: 1, particles: 0.5, foliage: 0.5 },
-  high: { dpr: 1.25, ocean: { segments: 224, rings: 128 }, ship: "high", islands: 2, shadows: 2048, bloom: true, dof: false, msaa: 4, fxaa: false, rowers: 8, hands: true, coat: true, rain: 2200, spray: 400, probe: 256,
+  high: { dpr: 1.25, ocean: { segments: 224, rings: 128 }, ship: "high", islands: 2, shadows: 1536, bloom: true, dof: false, msaa: 4, fxaa: false, rowers: 8, hands: true, coat: true, rain: 2200, spray: 400, probe: 256,
     surface: 2, displace: 2, cascades: 2, contactHardening: false, ssao: false, gi: false, mirror: 0, godRays: false, flares: true, clouds: 2, particles: 0.75, foliage: 0.75 },
   // The heavy set (AO, bounce light, the sea's mirror, god rays, cascaded soft shadows) is the Cinematic
   // setting's alone: it is filmed for 30 fps on an integrated GPU (see noteFrameTimes), the others for 60.
-  cinematic: { dpr: 1.5, ocean: { segments: 256, rings: 144 }, ship: "high", islands: 2, shadows: 2048, bloom: true, dof: true, msaa: 4, fxaa: false, rowers: 8, hands: true, coat: true, rain: 2800, spray: 520, probe: 256,
+  cinematic: { dpr: 1.5, renderScale: 0.85, ocean: { segments: 256, rings: 144 }, ship: "high", islands: 2, shadows: 1536, bloom: true, dof: true, msaa: 2, fxaa: false, rowers: 8, hands: true, coat: true, rain: 2800, spray: 520, probe: 256,
     surface: 2, displace: 2, cascades: 3, contactHardening: true, ssao: true, gi: true, mirror: 0.5, godRays: true, flares: true, clouds: 2, particles: 1, foliage: 1 },
 };
 

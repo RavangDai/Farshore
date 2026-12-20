@@ -37,6 +37,7 @@ const browser = await chromium.launch({
   args: ["--autoplay-policy=no-user-gesture-required", ...(VSYNC ? [] : ["--disable-gpu-vsync", "--disable-frame-rate-limit"])],
 });
 const out = { when: new Date().toISOString(), base: BASE, vsync: VSYNC, viewport: [1366, 768], renderer: null, runs: [] };
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
 
 for (const tier of tierArg.split(",")) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -44,6 +45,11 @@ for (const tier of tierArg.split(",")) {
   await context.route("**/api/attempts**", route => route.fulfill({ status: 200, contentType: "application/json", body: "{\"attempts\":[]}" }));
   await context.addInitScript(t => { window.__farshoreVoyageTier = t; }, tier);
   const page = await context.newPage();
+  const warnings = [];
+  page.on("console", message => {
+    if (message.type() === "warning" || message.type() === "error") warnings.push(message.text());
+  });
+  page.on("pageerror", error => warnings.push(error.message));
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded", timeout: 240000 });
   await page.waitForFunction(() => !!window.__farshore, null, { timeout: 240000 });
   await page.keyboard.press("Shift");
@@ -55,18 +61,29 @@ for (const tier of tierArg.split(",")) {
   for (const to of routeArg.split(",")) {
     const i = ORDER.indexOf(to);
     if (i < 1) throw new Error(`No crossing ends at "${to}"`);
+    const firstWarning = warnings.length;
     const started = Date.now();
     await page.evaluate(([from, dest, cleared]) => { delete window.farshoreVoyage; window.__farshore.voyage(from, dest, cleared); }, [ORDER[i - 1], to, ORDER.slice(0, i)]);
-    await page.waitForFunction(() => !!window.farshoreVoyage, null, { timeout: 90000 });
+    await page.waitForFunction(() => !!window.farshoreVoyage, null, { timeout: 45000 }).catch(error => {
+      throw new Error(`${tier} / ${to} never entered the 3D voyage. ${warnings.slice(firstWarning).join("\n")}`, { cause: error });
+    });
     const readyMs = Date.now() - started;
     const audio = await page.evaluate(() => window.__farshore.audio?.()?.state ?? null);
     const run = await page.evaluate(() => new Promise(resolve => {
       const v = window.farshoreVoyage, world = v.world, scene = world.scene, engine = scene.getEngine(), gl = engine._gl;
       const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
-      const gpu = [], pending = [];
+      const gpu = [], pending = [], effectRequests = [];
       let draws = 0, tris = 0, effects = 0;
+      const cachedEffectCount = Object.keys(engine._compiledEffects).length;
       const createEffect = engine.createEffect.bind(engine);
-      engine.createEffect = (...args) => { effects++; return createEffect(...args); };
+      engine.createEffect = (...args) => {
+        effects++;
+        if (effectRequests.length < 8) {
+          const [shader, options] = args;
+          effectRequests.push({ time: +v.time().toFixed(3), shader: shader?.vertex ?? shader, defines: options?.defines });
+        }
+        return createEffect(...args);
+      };
       const render = world.render.bind(world);
       world.render = t => {
         let query = null;
@@ -104,19 +121,19 @@ for (const tier of tierArg.split(",")) {
           median: at(frames, 0.5), p95: at(frames, 0.95), p99: at(frames, 0.99), max: at(frames, 1),
           over16: frames.filter(x => x > 16.7).length, over33: frames.filter(x => x > 33.4).length,
           gpuMedian: at(gpu, 0.5), gpuP95: at(gpu, 0.95),
-          draws, tris, effectsCreated: effects, stalls, stats: v.stats?.(),
+          draws, tris, effectsCreated: effects, newPrograms: Object.keys(engine._compiledEffects).length - cachedEffectCount,
+          effectRequests, stalls, stats: v.stats?.(),
         });
       };
       requestAnimationFrame(tick);
     }));
-    out.runs.push({ tier, to, readyMs, audio, ...run });
-    console.log(`${tier.padEnd(9)} ${to.padEnd(8)} median ${run.median} ms  p95 ${run.p95}  p99 ${run.p99}  max ${run.max}  GPU ${run.gpuMedian}/${run.gpuP95}  draws ${run.draws}  tris ${run.tris}  effects ${run.effectsCreated}  audio ${audio}  ready ${readyMs} ms  stalls ${JSON.stringify(run.stalls)}`);
+    out.runs.push({ tier, to, readyMs, audio, warnings: warnings.slice(firstWarning), ...run });
+    fs.writeFileSync(OUT, JSON.stringify(out, null, 2));
+    console.log(`${tier.padEnd(9)} ${to.padEnd(8)} median ${run.median} ms  p95 ${run.p95}  p99 ${run.p99}  max ${run.max}  GPU ${run.gpuMedian}/${run.gpuP95}  draws ${run.draws}  tris ${run.tris}  new programs ${run.newPrograms} (${run.effectsCreated} effect requests)  audio ${audio}  ready ${readyMs} ms  stalls ${JSON.stringify(run.stalls)}`);
     await page.keyboard.press("Escape");
     await page.waitForSelector(".fs-voyage", { state: "detached", timeout: 15000 }).catch(() => {});
   }
   await context.close();
 }
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, JSON.stringify(out, null, 2));
 console.log(`Wrote ${OUT}`);
 await browser.close();

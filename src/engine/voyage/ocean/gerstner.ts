@@ -94,20 +94,42 @@ export function sampleWaves(s: SeaState, x: number, z: number, t: number, out: F
   return out;
 }
 
-const _w = new Float64Array(4);
-
 /** The water's height at a world point (x, z): the displaced surface found by fixed-point iteration (3 steps). */
 export function waterHeight(s: SeaState, x: number, z: number, t: number) {
   let x0 = x, z0 = z;
-  for (let i = 0; i < 3; i++) {
-    sampleWaves(s, x0, z0, t, _w);
-    x0 = x - _w[0];
-    z0 = z - _w[2];
+  const { dx, dz, k, w, a, qa, ph } = s;
+  // The inverse steps only need horizontal displacement. The final sample only needs height.
+  for (let step = 0; step < 3; step++) {
+    let px = 0, pz = 0;
+    for (let i = 0; i < k.length; i++) {
+      const c = Math.cos(k[i] * (dx[i] * x0 + dz[i] * z0) - w[i] * t + ph[i]);
+      px += qa[i] * dx[i] * c;
+      pz += qa[i] * dz[i] * c;
+    }
+    x0 = x - px;
+    z0 = z - pz;
   }
-  return sampleWaves(s, x0, z0, t, _w)[1];
+  let height = 0;
+  for (let i = 0; i < k.length; i++) {
+    height += a[i] * Math.sin(k[i] * (dx[i] * x0 + dz[i] * z0) - w[i] * t + ph[i]);
+  }
+  return height;
 }
 
 export type Float = { heave: number; pitch: number; roll: number };
+
+/** The bow-to-stern pitch alone, for samples of the camera's bow-impact history. */
+export function pitchAt(s: SeaState, z: number, t: number, length: number, beam: number) {
+  const L = length * 0.38, halfSpan = beam * 0.42 * 0.5;
+  let bow = 0, stern = 0;
+  for (let i = -1; i <= 1; i++) {
+    bow += waterHeight(s, i * halfSpan, z + L, t);
+    stern += waterHeight(s, i * halfSpan, z - L, t);
+  }
+  return bowPitch(bow, stern, L);
+}
+
+const bowPitch = (bow: number, stern: number, length: number) => -Math.atan2((bow - stern) / 3, 2 * length) * 0.75;
 
 /**
  * How the Farshore rides the sea at (x, z): heave from the mean of the water
@@ -132,7 +154,7 @@ export function floatShip(s: SeaState, x: number, z: number, t: number, length: 
   }
   out.heave = (sum / 12) * 0.85;
   // Bow up (bow water higher) is a negative pitch about +x in Babylon's left-handed frame.
-  out.pitch = -Math.atan2((bow - stern) / 3, 2 * L) * 0.75;
+  out.pitch = bowPitch(bow, stern, L);
   // Starboard side lifted leans her to port: positive roll about +z.
   out.roll = Math.atan2((star - port) / 3, 2 * B) * 0.6;
   return out;

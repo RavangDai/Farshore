@@ -12,12 +12,14 @@ import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
 import type { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import type { Scene } from "@babylonjs/core/scene";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { fetchBytes, textureFromBytes } from "../../world/assets/asset-manager.ts";
+import { HORIZON_ATTRIBUTE } from "./shapes.ts";
 
 import { GROUND_MEAN, GROUND_SETS, groundTint, type GroundSet } from "./ground-tint.ts";
 
 export { GROUND_MEAN, GROUND_SETS, groundTint, type GroundSet };
-export type GroundTextures = { set: GroundSet; albedo: Texture; normal: Texture };
+export type GroundTextures = { set: GroundSet; albedo: Texture; normal: Texture; height?: Uint8Array };
 
 export const groundUrls = (set: GroundSet) => [`/assets/voyage/textures/${set}_albedo.webp`, `/assets/voyage/textures/${set}_normal.webp`];
 
@@ -27,18 +29,26 @@ export class GroundLibrary {
   private loaded: GroundTextures[] = [];
   private readonly scene: Scene;
   private readonly signal?: AbortSignal;
-  constructor(scene: Scene, signal?: AbortSignal) {
+  private readonly relief: boolean;
+  constructor(scene: Scene, signal?: AbortSignal, relief = false) {
     this.scene = scene;
     this.signal = signal;
+    this.relief = relief;
   }
 
   get(set: GroundSet): Promise<GroundTextures> {
     let p = this.sets.get(set);
     if (!p) {
       p = (async () => {
-        const [a, n] = await Promise.all(groundUrls(set).map(u => fetchBytes(u, undefined, this.signal)));
+        const [albedoUrl, normalUrl] = groundUrls(set);
+        const [a, n, height] = await Promise.all([
+          fetchBytes(albedoUrl, undefined, this.signal),
+          fetchBytes(normalUrl, undefined, this.signal),
+          this.relief ? fetchBytes(`/assets/voyage/textures/${set}_height.bin`, undefined, this.signal) : Promise.resolve(undefined),
+        ]);
+        if (height && height.length !== 64 * 64) throw new Error(`Invalid voyage terrain height tile: ${set}`);
         const [albedo, normal] = await Promise.all([textureFromBytes(a, `${set}_albedo.webp`, this.scene), textureFromBytes(n, `${set}_normal.webp`, this.scene, { srgb: false })]);
-        const t: GroundTextures = { set, albedo, normal };
+        const t: GroundTextures = { set, albedo, normal, height };
         this.loaded.push(t);
         return t;
       })();
@@ -60,6 +70,7 @@ export class GroundLibrary {
 const NAME = "FarshoreIslandGround";
 class GroundDefines extends MaterialDefines {
   FS_GROUND = false;
+  FS_HORIZON = false;
 }
 
 const UNIFORMS = [
@@ -168,8 +179,12 @@ export class GroundPlugin extends MaterialPluginBase {
   isCompatible(lang: ShaderLanguage) {
     return lang === ShaderLanguage.GLSL;
   }
-  prepareDefines(d: GroundDefines) {
+  prepareDefines(d: GroundDefines, _scene: Scene, mesh: AbstractMesh) {
     d.FS_GROUND = true;
+    d.FS_HORIZON = mesh.isVerticesDataPresent(HORIZON_ATTRIBUTE);
+  }
+  getAttributes(attributes: string[], _scene: Scene, mesh: AbstractMesh) {
+    if (mesh.isVerticesDataPresent(HORIZON_ATTRIBUTE)) attributes.push(HORIZON_ATTRIBUTE);
   }
   isReadyForSubMesh() {
     return this.a.albedo.isReady() && this.a.normal.isReady() && (!this.b || (this.b.albedo.isReady() && this.b.normal.isReady()));
@@ -192,10 +207,34 @@ export class GroundPlugin extends MaterialPluginBase {
     ubo.setTexture("fs_norB", (this.b ?? this.a).normal);
   }
   getCustomCode(shaderType: string): Record<string, string> | null {
-    if (shaderType === "vertex") return null;
+    if (shaderType === "vertex") return {
+      CUSTOM_VERTEX_DEFINITIONS: `
+#ifdef FS_HORIZON
+attribute float fsHorizon;
+varying float vFsHorizon;
+#endif
+`,
+      CUSTOM_VERTEX_UPDATE_WORLDPOS: `
+#ifdef FS_HORIZON
+vFsHorizon = fsHorizon;
+#endif
+`,
+    };
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFS,
+      CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFS + `
+#ifdef FS_HORIZON
+varying float vFsHorizon;
+#endif
+`,
       CUSTOM_FRAGMENT_UPDATE_ALPHA: FRAGMENT_SURFACE,
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+#ifdef FS_HORIZON
+finalAmbient *= vFsHorizon;
+#if defined(REFLECTION) && !defined(UNLIT)
+finalIrradiance *= vFsHorizon;
+#endif
+#endif
+`,
       "!float microSurface=reflectivityOut\\.microSurface;float roughness=reflectivityOut\\.roughness;": ROUGHNESS,
     };
   }

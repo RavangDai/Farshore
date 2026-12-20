@@ -85,8 +85,25 @@ export function heightAt(t: TerrainShape, s: number, a: number, n: number) {
 }
 const COAST_DROP = 6;
 
-export function terrain(geo: Geo, t: TerrainShape) {
-  const rings = t.rings ?? 44, segs = t.segments ?? 96;
+export const HORIZON_ATTRIBUTE = "fsHorizon";
+
+export type TerrainRelief = { tile: Uint8Array; mean: number; detail: 1 | 2 };
+
+function reliefHeight(relief: TerrainRelief, x: number, z: number) {
+  const u = x * (64 / 27), v = z * (64 / 27);
+  const i = Math.floor(u), j = Math.floor(v);
+  const a = u - i, b = v - j;
+  const { tile, mean } = relief;
+  const k = (j & 63) * 64, l = ((j + 1) & 63) * 64;
+  const left = i & 63, right = (i + 1) & 63;
+  const top = tile[k + left] * (1 - a) + tile[k + right] * a;
+  const bottom = tile[l + left] * (1 - a) + tile[l + right] * a;
+  return (top * (1 - b) + bottom * b - mean) / 255;
+}
+
+export function terrain(geo: Geo, t: TerrainShape, relief?: TerrainRelief, horizon?: number[]) {
+  const fine = relief?.detail === 2;
+  const rings = t.rings ?? (fine ? 54 : 44), segs = t.segments ?? (fine ? 112 : 96);
   const [ax, az] = t.aspect ?? [1, 1];
   const base = geo.positions.length / 3;
   for (let i = 0; i <= rings; i++) {
@@ -95,7 +112,11 @@ export function terrain(geo: Geo, t: TerrainShape) {
       const a = (j / segs) * Math.PI * 2;
       const R = shoreAt(t, a);
       const x = Math.sin(a) * R * s * ax, z = Math.cos(a) * R * s * az;
-      const h = heightAt(t, s, a, fbm(x / 38, z / 38, t.seed, 5));
+      let h = heightAt(t, s, a, fbm(x / 38, z / 38, t.seed, 5));
+      if (relief && s < 0.94) {
+        const strength = Math.min(2.4, t.height * 0.035) * (fine ? 1 : 0.65);
+        h += reliefHeight(relief, x, z) * strength * (1 - smoothstep(0.8, 0.94, s));
+      }
       const y = t.carve ? Math.min(h, t.carve(x, z)) : h;
       geo.vertex(x, y, z, j / segs, s, 0, 1, 0);
     }
@@ -105,6 +126,22 @@ export function terrain(geo: Geo, t: TerrainShape) {
       const a = base + i * (segs + 1) + j, b = a + 1, c = a + segs + 1, d = c + 1;
       geo.quad(a, b, d, c);
     }
+  if (horizon) {
+    const p = geo.positions;
+    const directions = [[-1, -2], [-1, 0], [-1, 2], [0, -2], [0, 2], [1, -2], [1, 0], [1, 2]];
+    for (let i = 0; i <= rings; i++) for (let j = 0; j <= segs; j++) {
+      const a = (base + i * (segs + 1) + j) * 3;
+      let occlusion = 0;
+      for (const [di, dj] of directions) {
+        const ring = Math.max(0, Math.min(rings, i + di));
+        const spoke = (j + dj + segs) % segs;
+        const b = (base + ring * (segs + 1) + spoke) * 3;
+        const run = Math.hypot(p[b] - p[a], p[b + 2] - p[a + 2]);
+        occlusion += smoothstep(0.05, 1.5, (p[b + 1] - p[a + 1]) / Math.max(0.25, run));
+      }
+      horizon.push(1 - occlusion * 0.045);
+    }
+  }
 }
 
 export const smoothstep = (a: number, b: number, x: number) => {

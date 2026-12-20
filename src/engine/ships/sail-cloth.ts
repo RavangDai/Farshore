@@ -225,6 +225,26 @@ export type SailWind = {
   side: 1 | -1;
 };
 
+/** The head and the clews stay intact, where the sail is tied to the rig. */
+function fraySail(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = "#fff";
+  for (let y = 20; y < height - 15; y++) {
+    const fade = Math.min(1, (y - 20) / 36, (height - 15 - y) / 25);
+    const left = fade * (2 + 2 * Math.sin(y * 0.09) ** 2 + 4 * Math.sin(y * 1.64) ** 8);
+    const right = fade * (2 + 3 * Math.sin(y * 0.12) ** 2 + 3 * Math.cos(y * 1.21) ** 8);
+    ctx.fillRect(0, y, left, 1);
+    ctx.fillRect(width - right, y, right, 1);
+  }
+  for (let x = 16; x < width - 16; x++) {
+    const fade = Math.min(1, (x - 16) / 30, (width - 16 - x) / 30);
+    const depth = fade * (2 + 3 * Math.cos(x * 0.051) ** 2 + 5 * Math.sin(x * 1.69) ** 10);
+    ctx.fillRect(x, height - depth, 1, depth);
+  }
+  ctx.restore();
+}
+
 /**
  * The cloth. Grid u (0 starboard edge - 1 port edge) by v (0 head - 1 foot),
  * in the yard's frame: x across, y up, z forward (the belly pushes +z).
@@ -240,7 +260,7 @@ export class SailCloth {
   private readonly rest: Float32Array;
   private readonly weave: Texture;
 
-  constructor(scene: Scene, parent: TransformNode, detail: { cols: number; rows: number }, canvasNormal: Texture, options: { patches?: boolean } = {}) {
+  constructor(scene: Scene, parent: TransformNode, detail: { cols: number; rows: number }, canvasNormal: Texture, options: { patches?: boolean; frayed?: boolean } = {}) {
     const { cols, rows } = detail;
     this.cols = cols;
     this.rows = rows;
@@ -283,13 +303,20 @@ export class SailCloth {
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true;
 
-    this.texture = paintedTexture("farshore-sail-paint", scene, 1024, 768, (ctx, w, h) => paintSail(ctx, w, h, options));
+    this.texture = paintedTexture("farshore-sail-paint", scene, 1024, 768, (ctx, w, h) => {
+      paintSail(ctx, w, h, options);
+      if (options.frayed) fraySail(ctx, w, h);
+    }, options.frayed);
     this.texture.anisotropicFilteringLevel = 8;
     this.weave = canvasNormal.clone();
     this.weave.uScale = 7;
     this.weave.vScale = 5;
     const m = (this.material = new PBRMaterial("farshore-sail", scene));
     m.albedoTexture = this.texture;
+    if (options.frayed) {
+      m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+      m.alphaCutOff = 0.48;
+    }
     m.bumpTexture = this.weave;
     m.bumpTexture.level = 0.55;
     m.invertNormalMapX = true;

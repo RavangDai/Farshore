@@ -36,6 +36,8 @@ const NAME = "FarshoreVoyageOcean";
 class OceanDefines extends MaterialDefines {
   FS_OCEAN = false;
   FS_MIRROR = false;
+  FS_RIPPLE_HEIGHT = false;
+  FS_VERTEX_WAVES = false;
 }
 
 /** Ripple rings at most (the oars' blades: eight a side). */
@@ -85,6 +87,12 @@ float fsHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453
 const VERTEX_DEFS = `
 #ifdef FS_OCEAN
 varying vec4 vFsBase;
+#ifdef FS_VERTEX_WAVES
+varying vec4 vFsWaveNormal;
+#endif
+#ifdef FS_RIPPLE_HEIGHT
+uniform sampler2D fs_ripple;
+#endif
 ${COMMON}
 #endif
 `;
@@ -99,6 +107,17 @@ const VERTEX_WORLD = `
   // fs_time.z mirrors the field across the course (the CPU's seaState(storm, mirror)).
   vec4 fsD = fsWaves(vec2(fsP.x * fs_time.z, fsP.y), fs_time.x, fs_sea.x * fsFar, fs_sea.y * fsFar, fsNrm);
   fsD.x *= fs_time.z;
+#ifdef FS_VERTEX_WAVES
+  vFsWaveNormal = vec4(fsNrm, fsD.w);
+#endif
+#ifdef FS_RIPPLE_HEIGHT
+  float fsDistance = length(fsP - vEyePosition.xz);
+  if (fsDistance < 18.0) {
+    vec2 fsWind = vec2(-0.6 * fs_time.z, 0.8);
+    float fsRippleHeight = texture2D(fs_ripple, fsP / 11.0 + fsWind * fs_time.x * 0.021).b * 2.0 - 1.0;
+    fsD.y += fsRippleHeight * (1.0 - smoothstep(6.0, 18.0, fsDistance)) * fs_sea.w * 0.085;
+  }
+#endif
   worldPos.xyz += fsD.xyz;
   vPositionW = worldPos.xyz;
   vFsBase = vec4(fsP, fsD.y, fsFar);
@@ -109,6 +128,9 @@ const VERTEX_WORLD = `
 const FRAGMENT_DEFS = `
 #ifdef FS_OCEAN
 varying vec4 vFsBase;
+#ifdef FS_VERTEX_WAVES
+varying vec4 vFsWaveNormal;
+#endif
 uniform sampler2D fs_ripple;
 uniform sampler2D fs_foam;
 #ifdef FS_MIRROR
@@ -129,9 +151,13 @@ const FRAGMENT_SURFACE = `
   vec2 fsP = vFsBase.xy;
   float fsFar = vFsBase.w;
   float fsDist = length(vEyePosition.xyz - vPositionW);
+#ifdef FS_VERTEX_WAVES
+  vec3 fsN = normalize(vFsWaveNormal.xyz);
+  vec4 fsD = vec4(0.0, vFsBase.z, 0.0, vFsWaveNormal.w);
+#else
   vec3 fsN;
   vec4 fsD = fsWaves(vec2(fsP.x * fs_time.z, fsP.y), fs_time.x, fs_sea.x * fsFar, fs_sea.y * fsFar, fsN);
-  fsD.x *= fs_time.z;
+#endif
   fsN.x *= fs_time.z;
 
   // Ship-local position (her heading and position on the water; roll and pitch are small).
@@ -157,15 +183,22 @@ const FRAGMENT_SURFACE = `
 
   // Oar rings: an expanding ripple and a little white water where each blade bit.
   float fsRing = 0.0;
-  for (int i = 0; i < ${RIPPLES}; i++) {
-    vec4 r = fs_ripples[i];
-    if (r.w <= 0.0) continue;
-    vec2 d = vPositionW.xz - r.xy;
-    float dist = length(d);
-    float radius = 0.35 + r.z * 1.25;
-    float band = exp(-pow((dist - radius) / (0.16 + r.z * 0.1), 2.0)) * exp(-r.z * 1.1) * r.w;
-    fsSlope += (d / max(dist, 0.01)) * band * 0.35 * sin((dist - radius) * 18.0);
-    fsRing += band * 0.55 + exp(-dist * dist / 0.22) * exp(-r.z * 2.4) * r.w * 0.8;
+  if (dot(fsRel, fsRel) < 2500.0) {
+    for (int i = 0; i < ${RIPPLES}; i++) {
+      vec4 r = fs_ripples[i];
+      if (r.w <= 0.0) continue;
+      vec2 d = vPositionW.xz - r.xy;
+      float radius = 0.35 + r.z * 1.25;
+      float sigma = 0.16 + r.z * 0.1;
+      float reach = max(1.6, radius + 3.5 * sigma);
+      float d2 = dot(d, d);
+      if (d2 > reach * reach) continue;
+      float dist = sqrt(d2);
+      float q = (dist - radius) / sigma;
+      float band = exp(-q * q - r.z * 1.1) * r.w;
+      fsSlope += (d / max(dist, 0.01)) * band * 0.35 * sin((dist - radius) * 18.0);
+      fsRing += band * 0.55 + exp(-d2 / 0.22 - r.z * 2.4) * r.w * 0.8;
+    }
   }
 
   normalW = normalize(vec3(fsN.x - fsSlope.x, fsN.y, fsN.z - fsSlope.y));
@@ -296,7 +329,7 @@ export class OceanPlugin extends MaterialPluginBase {
   mirrorStrength = 1;
   mirrorDistortion = 0.035;
 
-  constructor(material: PBRMaterial, rippleMap: Texture, foamMap: Texture) {
+  constructor(material: PBRMaterial, rippleMap: Texture, foamMap: Texture, private readonly detail: 0 | 1 | 2) {
     super(material, NAME, 230, new OceanDefines(), true, true);
     this.rippleMap = rippleMap;
     this.foamMap = foamMap;
@@ -313,6 +346,8 @@ export class OceanPlugin extends MaterialPluginBase {
   prepareDefines(defines: OceanDefines) {
     defines.FS_OCEAN = true;
     defines.FS_MIRROR = !!this.mirrorTexture;
+    defines.FS_RIPPLE_HEIGHT = this.detail > 0;
+    defines.FS_VERTEX_WAVES = this.detail === 1;
   }
 
   isReadyForSubMesh() {
@@ -393,27 +428,30 @@ export function rippleSlopes(size = 256, seed = 11) {
     waves.push({ fx, fz, a: 1 / Math.pow(Math.hypot(fx, fz), 1.35), p: random() * Math.PI * 2 });
   }
   const data = new Uint8Array(size * size * 4);
-  const sx = new Float32Array(size * size), sz = new Float32Array(size * size);
-  let max = 1e-6;
+  const sx = new Float32Array(size * size), sz = new Float32Array(size * size), height = new Float32Array(size * size);
+  let max = 1e-6, maxHeight = 1e-6;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      let dx = 0, dz = 0;
+      let dx = 0, dz = 0, h = 0;
       for (const w of waves) {
         const th = 2 * Math.PI * ((w.fx * x) / size + (w.fz * y) / size) + w.p;
         const c = Math.cos(th) * w.a * 2 * Math.PI;
         dx += c * w.fx;
         dz += c * w.fz;
+        h += Math.sin(th) * w.a;
       }
       const i = y * size + x;
       sx[i] = dx;
       sz[i] = dz;
+      height[i] = h;
       max = Math.max(max, Math.abs(dx), Math.abs(dz));
+      maxHeight = Math.max(maxHeight, Math.abs(h));
     }
   }
   for (let i = 0; i < size * size; i++) {
     data[i * 4] = Math.round((sx[i] / max) * 127.5 + 127.5);
     data[i * 4 + 1] = Math.round((sz[i] / max) * 127.5 + 127.5);
-    data[i * 4 + 2] = 255;
+    data[i * 4 + 2] = Math.round((height[i] / maxHeight) * 127.5 + 127.5);
     data[i * 4 + 3] = 255;
   }
   return data;
@@ -484,10 +522,13 @@ export function radialGrid(name: string, scene: Scene, segments: number, rings: 
 
 export type Ocean = { mesh: Mesh; material: PBRMaterial; plugin: OceanPlugin; dispose(): void };
 
+let ripplePixels: Uint8Array | undefined;
+let foamPixels: Uint8Array | undefined;
+
 /** The sea: its material, its textures and its grid (segments and rings by quality). */
-export function buildOcean(scene: Scene, detail: { segments: number; rings: number }, storm: number): Ocean {
-  const rippleMap = mapTexture(scene, rippleSlopes(), 256, "voyage-ripples");
-  const foamMap = mapTexture(scene, foamLace(), 256, "voyage-foam");
+export function buildOcean(scene: Scene, detail: { segments: number; rings: number }, storm: number, displacement: 0 | 1 | 2 = 0): Ocean {
+  const rippleMap = mapTexture(scene, ripplePixels ??= rippleSlopes(), 256, "voyage-ripples");
+  const foamMap = mapTexture(scene, foamPixels ??= foamLace(), 256, "voyage-foam");
   const material = new PBRMaterial("voyage-ocean", scene);
   material.metallic = 0;
   material.roughness = 0.08;
@@ -501,7 +542,7 @@ export function buildOcean(scene: Scene, detail: { segments: number; rings: numb
   // horizon and radiance occlusion would black out every wave face turned from the camera.
   material.useHorizonOcclusion = false;
   material.useRadianceOcclusion = false;
-  const plugin = new OceanPlugin(material, rippleMap, foamMap);
+  const plugin = new OceanPlugin(material, rippleMap, foamMap, displacement);
   const sea = seaUniforms(storm);
   plugin.height = sea.height;
   plugin.chop = sea.chop;

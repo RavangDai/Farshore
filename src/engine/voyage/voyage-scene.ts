@@ -56,7 +56,8 @@ import { Rain } from "../../campaign/fx.ts";
 import { STONE_COLOURS, STORY_ORDER, shipMarks } from "../../systems/ship/voyage-marks.ts";
 import { FARSHORE, lanternAt } from "../../systems/ship/farshore-layout.ts";
 import type { TrialId } from "../../lib/arcade/arcade.ts";
-import { VOYAGE_DURATION, VOYAGE_SHIP, apparentWind, routeWeather, lightningAt, strokePeriod, sunDirection, voyageRoute, voyageShot, type VoyageRoute, type VoyageWeather } from "../../lib/story/voyage.ts";
+import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHIP, VOYAGE_SHOTS, apparentWind, routeWeather, lightningAt, shotAt, strokePeriod, sunDirection, voyageRoute, voyageShot, type VoyageRoute, type VoyageWeather } from "../../lib/story/voyage.ts";
+import { SLAM_SAMPLES, SLAM_STEP, bowSlam, cameraFeel, type CameraFeel } from "../../lib/story/voyage-motion.ts";
 import { VOYAGE_ROOT, VOYAGE_CHARACTERS } from "../../lib/story/voyage-assets.ts";
 import { bladeAt, catchesBetween, kaelAt, oarAt, strokePhase } from "../../lib/story/voyage-deck.ts";
 import { FarshoreShip, PropKit } from "../ships/farshore-ship.ts";
@@ -72,6 +73,8 @@ import { VOYAGE_TIERS, type TierBudget, type VoyageTier } from "../../lib/story/
 import { seeded, skyDome, veilRing } from "./sky.ts";
 import { SunShafts, bounce, occlusion, softShadows } from "./effects.ts";
 import { seaMirror } from "./ocean/mirror.ts";
+import { SkyCloudPlugin, cloudState, disposeClouds, shadeUnderClouds, type CloudState } from "./clouds.ts";
+import { Air, type AirState } from "./particles.ts";
 
 export type VoyageQuality = "cinematic" | "balanced";
 
@@ -113,6 +116,9 @@ export class VoyageScene {
   private kael: KaelOnShip | null = null;
   private crew: Crew | null = null;
   private spray: Spray | null = null;
+  /** The air: wind streaks, spindrift, mist, the Veilstone's sparks, rain splashes (particles.ts). */
+  private air: Air | null = null;
+  private airState: AirState | null = null;
   private islands: Island[] = [];
   private glows: GlowKit | null = null;
   private rocks: RockKit | null = null;
@@ -121,6 +127,13 @@ export class VoyageScene {
   private textures: ShipTextures | null = null;
   private owned: { dispose(): void }[] = [];
   private bolts: Mesh[] = [];
+  /** Where each strike leaves the cloud (its bolt's top), for the flash inside the deck. */
+  private strikes: Vector3[] = [];
+  private clouds: CloudState | null = null;
+  /** The cloud deck's height, m: lower in a storm (where the lightning leaves it). */
+  private get cloudBase() {
+    return 900 - 480 * this.weather.storm;
+  }
   private birds: { mesh: AbstractMesh; r: number; h: number; speed: number; phase: number }[] = [];
   private rain: Rain | null = null;
   private sun: DirectionalLight;
@@ -143,8 +156,13 @@ export class VoyageScene {
   private readonly abort = new AbortController();
   private readonly from: TrialId | null;
   private readonly to: TrialId;
-  private readonly base = { hemi: 0, sun: 0, haze: new Color3(), veil: new Color3(), lightning: new Color3(1, 1, 1) };
-  private readonly scratch = { a: new Vector3(), b: new Vector3(), c: new Vector3(), m: new Matrix(), float: { heave: 0, pitch: 0, roll: 0 } as Float };
+  private readonly base = { hemi: 0, sun: 0, haze: new Color3(), veil: new Color3(), lightning: new Color3(1, 1, 1), air: new Color3() };
+  private readonly scratch = {
+    a: new Vector3(), b: new Vector3(), c: new Vector3(), m: new Matrix(), float: { heave: 0, pitch: 0, roll: 0 } as Float,
+    // The camera feel: its own frame (forward, right, up), the pitch history the bow's slam reads, the result.
+    fwd: new Vector3(), right: new Vector3(), up: new Vector3(), pitches: new Array<number>(SLAM_SAMPLES).fill(0), past: { heave: 0, pitch: 0, roll: 0 } as Float,
+    feel: { right: 0, up: 0, forward: 0, yaw: 0, pitch: 0, roll: 0 } as CameraFeel,
+  };
 
   constructor(host: HTMLElement, opts: VoyageOptions) {
     this.from = opts.from;
@@ -383,6 +401,42 @@ export class VoyageScene {
     if (w.birds) this.flock(scene, seed);
 
     // Shadows from the sun on the deck, the crew and the water round her; with cascades, the islands' too.
+    // The moving sky: a procedural cloud deck over the painted one, and (HIGH and up) the shade it throws on the
+    // sea, the islands and the ship, through the sun's light only (clouds.ts).
+    if (B.clouds > 0) {
+      const sunUp = w.sun.elevation > 0 ? 1 : 0;
+      const cover = w.clouds;
+      const [ax, , az] = apparentWind(w, this.route.side);
+      const speed = 6 + 22 * w.wind, len = Math.hypot(ax, az) || 1;
+      const lit = lin(w.sun.colour).scale(Math.min(1.6, 0.5 * w.sun.intensity) * (1 - 0.45 * smoothCover(cover))).add(lin(w.ambient.sky).scale(0.8 * w.ambient.intensity));
+      const dark = lin(w.cloudColour).scale(0.3 + 0.25 * w.ambient.intensity);
+      const [sx, sy, sz] = sunDirection(w);
+      this.clouds = cloudState(scene, seed + 21, {
+        scale: 2600,
+        height: this.cloudBase,
+        cover,
+        drift: [(ax / len) * speed, (az / len) * speed],
+        sun: [sx, sy, sz, sunUp],
+        lit: [lit.r, lit.g, lit.b, 0.85 + 0.1 * cover],
+        dark: [dark.r, dark.g, dark.b],
+        shade: B.clouds > 1 ? 0.6 * sunUp * (1 - Math.min(1, Math.max(0, (cover - 0.7) / 0.25))) : 0,
+      });
+      new SkyCloudPlugin(this.skyMaterial);
+      // On every route of the tier, even where the strength is 0 (an overcast sky): the same shaders on every
+      // crossing, so the second crossing finds them in the browser's shader cache.
+      if (B.clouds > 1) shadeUnderClouds(scene.materials);
+    }
+    if (B.particles > 0) {
+      this.air = new Air(scene, B.particles);
+      const airLight = lin(w.sun.colour).scale(0.3 * w.sun.intensity * (1 - 0.5 * smoothCover(w.clouds))).add(lin(w.ambient.sky).scale(0.6 * w.ambient.intensity));
+      this.airState = {
+        t: 0, time: 0, water: (x, zz) => waterHeight(this.sea, x, zz, this.airState?.time ?? 0),
+        wind: apparentWind(w, this.route.side), speed: VOYAGE_SHIP.speed, shipZ: 0,
+        storm: w.storm, rain: w.rain, mist: w.mist,
+        light: airLight, lantern: new Vector3(), stone: this.newStone ? lin(STONE_COLOURS[this.newStone]) : null, ignite: VOYAGE_BEATS.ignite,
+      };
+      this.base.air = airLight.clone();
+    }
     const aboard = [...ship.allMeshes(), ...this.kael.meshes, ...this.crew.meshes()];
     const ashore = this.islands.flatMap(i => i.meshes());
     if (B.shadows > 0) {
@@ -392,19 +446,20 @@ export class VoyageScene {
 
     // The sea's mirror: the ship, the crew, Kael and the islands standing on the water (set before anything compiles).
     if (B.mirror > 0) {
-      // The stand-ins are unlit: light them as the sun (where the sky lets it through) and the sky would.
-      const light = 0.25 * w.sun.intensity * (1 - 0.6 * smoothCover(w.clouds)) + 0.7 * w.ambient.intensity;
-      const mirror = seaMirror(scene, B.mirror, [...aboard, ...ashore], light);
+      // The stand-ins are unlit: the colour the sun (through the cloud) and the sky light a typical face with.
+      const light = lin(w.sun.colour).scale(0.2 * w.sun.intensity * (1 - 0.6 * smoothCover(w.clouds))).add(lin(w.ambient.sky).scale(0.45 * w.ambient.intensity));
+      const mirror = seaMirror(scene, B.mirror, [...ship.allMeshes(), ...ashore], light);
       this.mirror = mirror;
       this.ocean.plugin.mirrorTexture = mirror.texture;
       // A storm's sea is broken water: it mirrors less, and more broken up.
-      this.ocean.plugin.mirrorStrength = 1 - 0.55 * w.storm;
-      this.ocean.plugin.mirrorDistortion = 0.03 + 0.04 * w.storm;
+      this.ocean.plugin.mirrorStrength = 0.75 * (1 - 0.8 * w.storm);
+      this.ocean.plugin.mirrorDistortion = 0.02 + 0.03 * w.storm;
       this.ocean.material.markAsDirty(1);
     }
 
     // The sun's light thrown back off the deck, the hull and the sail onto everything aboard.
-    if (B.gi && w.sun.intensity > 0.5) {
+    // On every route of the tier, weak where the sun is (the same shaders on every crossing; see the clouds).
+    if (B.gi) {
       const receivers = new Set<Material>();
       for (const m of aboard) if (m.material) receivers.add(m.material);
       // The light comes off her planking (hull, paint, decks, timbers). The light's map draws a clone of each
@@ -423,7 +478,8 @@ export class VoyageScene {
       const blockers = [...ship.allMeshes().filter(m => /sail|hull|castle/i.test(m.name)), ...this.kael.meshes, ...ashore.filter(m => m instanceof Mesh)];
       this.shafts = new SunShafts(scene, this.camera, {
         dir: sunDirection(w), colour: lin(w.sun.colour), shafts: w.shafts, rays: B.godRays && w.shafts > 0, flare: B.flares,
-        excluded: caught, blockers,
+        // The air's and the spray's quads are not solid: they must not hide the sun from its rays.
+        excluded: [...caught, ...[this.air?.soft.mesh, this.air?.glow.mesh, this.spray?.mesh].filter((m): m is Mesh => !!m)], blockers,
       });
     }
 
@@ -461,7 +517,11 @@ export class VoyageScene {
     }
 
     // Compile every shader now (lightning and hidden things included) so the film never stalls on a first use.
-    this.render(0);
+    // First a sweep: one frame of every shot, without waiting, so every pass (the shadow cascades, the
+    // mirror, the bounce light, the occlusion buffer) asks for every variant it will need at once. The browser
+    // compiles them side by side; asked for shot by shot, they would compile in turn (seconds on a cold cache).
+    const preRoll = [0.15, 3.05, 6.05, 7.0, 9.05, 10.0, 12.05, 13.7, 15.3, 0];
+    for (const at of preRoll) this.render(at);
     const hidden = this.bolts.map(b => b.material!.forceCompilationAsync(b));
     await Promise.all([scene.whenReadyAsync(), ...hidden]);
     if (!this.scene) throw new Error("disposed");
@@ -487,7 +547,8 @@ export class VoyageScene {
     // render(t) keeps no state but Kael's coat springs, which reset when time runs backwards: ending at 0,
     // the film starts as if nothing had been drawn.
     const engine = scene.getEngine();
-    for (const at of [0.15, 3.05, 6.05, 7.0, 9.05, 10.0, 12.05, 13.7, 15.3, 0]) {
+    for (const at of preRoll) this.render(at);
+    for (const at of preRoll) {
       for (let i = 0; i < 400; i++) {
         this.render(at);
         if (engine.areAllEffectsReady() && scene.isReady()) break;
@@ -509,17 +570,36 @@ export class VoyageScene {
     const [tx, tz] = this.route.toIsland;
     w.lightning.at.forEach((_, i) => {
       const kit = new Kit(scene);
-      // A jagged channel from the cloud base to the sea: two crossed ribbons, so it reads from any side.
+      // A jagged channel from the cloud base to the sea, forking twice on the way down: two crossed ribbons per
+      // segment, so it reads from any side. Its top is where the deck flashes from inside.
       const pos: number[] = [], nrm: number[] = [], uv: number[] = [], idx: number[] = [];
-      let x = tx + (random() - 0.5) * 420, z = tz - 60 - random() * 260 + (i === 0 ? 300 : 0);
-      for (let k = 0; k < 12; k++) {
-        const y0 = 270 - k * 23, y1 = y0 - 23, nx = x + (random() - 0.5) * 34, nz = z + (random() - 0.5) * 20, half = 1.2 - k * 0.05;
+      const top = this.cloudBase, step = top / 12;
+      const segment = (x: number, y0: number, z: number, nx: number, y1: number, nz: number, half: number) => {
         for (const [ox, oz] of [[half, 0], [0, half]]) {
           const n = pos.length / 3;
           pos.push(x - ox, y0, z - oz, x + ox, y0, z + oz, nx - ox, y1, nz - oz, nx + ox, y1, nz + oz);
           for (let v = 0; v < 4; v++) nrm.push(oz ? 1 : 0, 0, ox ? 1 : 0);
           uv.push(0, 0, 1, 0, 0, 1, 1, 1);
           idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+        }
+      };
+      let x = tx + (random() - 0.5) * 420, z = tz - 60 - random() * 260 + (i === 0 ? 300 : 0);
+      this.strikes[i] = new Vector3(x, top, z);
+      const forks = [2 + Math.floor(random() * 2), 5 + Math.floor(random() * 2)];
+      for (let k = 0; k < 12; k++) {
+        const y0 = top - k * step, y1 = y0 - step, nx = x + (random() - 0.5) * step * 1.5, nz = z + (random() - 0.5) * step * 0.9, half = 1.2 - k * 0.05;
+        segment(x, y0, z, nx, y1, nz, half);
+        if (forks.includes(k)) {
+          // A branch: thinner, leaning away, dying out before the sea.
+          let bx = nx, by = y1, bz = nz;
+          const lean = (random() < 0.5 ? -1 : 1) * (0.6 + random() * 0.6);
+          for (let b = 0; b < 5; b++) {
+            const ex = bx + lean * step * (0.7 + random() * 0.5), ey = by - step * (0.55 + random() * 0.3), ez = bz + (random() - 0.5) * step * 0.8;
+            segment(bx, by, bz, ex, ey, ez, 0.7 - b * 0.12);
+            bx = ex;
+            by = ey;
+            bz = ez;
+          }
         }
         x = nx;
         z = nz;
@@ -630,11 +710,42 @@ export class VoyageScene {
     if (ship) Vector3.LerpToRef(a, ship.world(px + drift, py, pz, this.scratch.c), cam.follow, a);
     b.set(qx, qy + heave, z + qz);
     if (ship && Math.hypot(qx, qz) < 40) Vector3.LerpToRef(b, ship.world(qx, qy, qz, this.scratch.c), cam.follow, b);
+    // Its feel (voyage-motion.ts): a handheld drift, the bow's slam and the thunder, in the camera's own frame. The
+    // target moves with it, so the aim is kept, and the turns come after the aim.
+    const { fwd, right, up, pitches } = this.scratch;
+    for (let k = 0; k < SLAM_SAMPLES; k++) {
+      const at = t - k * SLAM_STEP;
+      pitches[k] = k === 0 ? pitch : Math.max(-0.12, Math.min(0.12, floatShip(this.sea, 0, z - k * SLAM_STEP * VOYAGE_SHIP.speed, 37 + at, VOYAGE_SHIP.length, VOYAGE_SHIP.beam, this.scratch.past).pitch));
+    }
+    const feel = cameraFeel(t, VOYAGE_SHOTS[shotAt(t)].name, { storm: w.storm, strikes: w.lightning?.at ?? [], slam: bowSlam(pitches, w.storm) }, this.scratch.feel);
+    b.subtractToRef(a, fwd).normalize();
+    Vector3.CrossToRef(Vector3.UpReadOnly, fwd, right);
+    right.normalize();
+    Vector3.CrossToRef(fwd, right, up);
+    for (const v of [a, b]) {
+      v.addInPlaceFromFloats(right.x * feel.right + up.x * feel.up, right.y * feel.right + up.y * feel.up, right.z * feel.right + up.z * feel.up);
+    }
+    a.addInPlaceFromFloats(fwd.x * feel.forward, fwd.y * feel.forward, fwd.z * feel.forward);
     // Never below the water where the camera stands.
     const floor = waterHeight(this.sea, a.x, a.z, time) + 0.35;
     if (a.y < floor) a.y = floor;
     this.camera.position.copyFrom(a);
     this.camera.setTarget(b);
+    this.camera.rotation.x += feel.pitch;
+    this.camera.rotation.y += feel.yaw;
+    this.camera.rotation.z = feel.roll;
+    // The air moves past the camera where it now stands.
+    if (this.air && this.airState) {
+      const st = this.airState;
+      st.t = t;
+      st.time = time;
+      st.shipZ = z;
+      // The sparks and motes leave the new stone in its socket on the ring (the lantern's light is inside its glass).
+      if (this.newStone && ship) ship.socketWorld(STORY_ORDER.indexOf(this.newStone), st.lantern);
+      else st.lantern.copyFrom(this.lantern.position);
+      this.base.air.scaleToRef(1 + flash * 2.2, st.light);
+      this.air.update(st, this.camera);
+    }
     this.camera.fov = cam.fov;
     if (this.pipeline?.depthOfFieldEnabled) {
       const dof = this.pipeline.depthOfField;
@@ -643,6 +754,21 @@ export class VoyageScene {
       dof.fStop = cam.aperture > 0.01 ? 1.6 / cam.aperture : 32;
     }
 
+    // The cloud deck drifts; lightning lights it from inside, round the strike.
+    if (this.clouds) {
+      this.clouds.time = time;
+      const f = this.clouds.flash;
+      f[3] = flash;
+      const strikes = w.lightning?.at ?? [];
+      for (let i = strikes.length - 1; i >= 0; i--) {
+        if (t < strikes[i] || !this.strikes[i]) continue;
+        this.strikes[i].subtractToRef(this.camera.position, this.scratch.c).normalize();
+        f[0] = this.scratch.c.x;
+        f[1] = this.scratch.c.y;
+        f[2] = this.scratch.c.z;
+        break;
+      }
+    }
     // The weather: lightning lights the sky, the sea, the Veil and everything on deck for a moment.
     this.hemi.intensity = this.base.hemi + flash * 2.6;
     this.sun.intensity = this.base.sun + flash * 1.4;
@@ -722,6 +848,10 @@ export class VoyageScene {
     this.pipeline?.dispose();
     this.pipeline = null;
     this.shafts?.dispose();
+    this.air?.dispose();
+    this.air = null;
+    if (this.scene) disposeClouds(this.scene);
+    this.clouds = null;
     this.ssao?.dispose();
     this.gi?.dispose();
     this.mirror?.dispose();

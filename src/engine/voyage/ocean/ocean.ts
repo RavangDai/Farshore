@@ -117,6 +117,9 @@ uniform sampler2D fs_mirror;
 ${COMMON}
 float fsFoamMix = 0.0;
 float fsGloss = 0.0;
+// The waves' own slope and the ripples' (for the mirror's distortion: smooth, not the per-pixel sparkle).
+vec2 fsWaveSlope = vec2(0.0);
+vec2 fsRippleSlope = vec2(0.0);
 #endif
 `;
 
@@ -166,6 +169,8 @@ const FRAGMENT_SURFACE = `
   }
 
   normalW = normalize(vec3(fsN.x - fsSlope.x, fsN.y, fsN.z - fsSlope.y));
+  fsWaveSlope = fsN.xz / max(fsN.y, 0.2);
+  fsRippleSlope = fsSlope;
   // Normal LOD: far off, a pixel covers many wave faces. Their average leans up, and their spread
   // goes into roughness (fsGloss) instead of hard, aliased black backs of waves along the horizon.
   float fsSpread = smoothstep(40.0, 520.0, fsDist);
@@ -249,7 +254,7 @@ const BEFORE_COMPOSITION = `
   // the screen, pushed about by the waves' slope (less far off, where a wave is a pixel), and lit as the
   // environment would be (the same reflectance, Fresnel included). Foam does not mirror.
   float fsMDist = length(vEyePosition.xyz - vPositionW);
-  vec2 fsMOff = normalW.xz * fs_screen.w / (1.0 + fsMDist * 0.035);
+  vec2 fsMOff = (fsWaveSlope + fsRippleSlope * 0.3) * fs_screen.w / (1.0 + fsMDist * 0.03);
   vec4 fsM = texture2D(fs_mirror, gl_FragCoord.xy * fs_screen.xy + fsMOff);
   float fsMA = clamp(fsM.a, 0.0, 1.0) * fs_screen.z * (1.0 - fsFoamMix);
   finalRadianceScaled = mix(finalRadianceScaled, fsM.rgb * colorSpecularEnvironmentReflectance * vLightingIntensity.z, fsMA);

@@ -1,0 +1,300 @@
+// The crossing's air (graphics upgrade): what moves between the camera and the
+// sea. Every particle is a pure function of the film's time (a seeded slot, its
+// birth, where its life has taken it since), as the spray is (ocean/spray.ts): a
+// seek or the pre-roll draws exactly the frame the film will, and nothing is
+// simulated step by step.
+//
+//   - wind streaks: thin lines of blown spray and rain racing past the camera
+//     downwind (the sense of the wind and of her speed);
+//   - spindrift: spray torn off the crests near her, blowing downwind;
+//   - mist: low banks of haze lying on the water (the misty routes);
+//   - the Veilstone: sparks thrown as the new stone catches, then motes rising
+//     from the lantern for the rest of the film;
+//   - rain splashes: rings and droplets where the rain hits the sea.
+//
+// Two batches of camera-facing quads, rebuilt in place each frame (writeVertices,
+// no allocation): soft (alpha-blended) and glow (additive).
+
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Constants } from "@babylonjs/core/Engines/constants";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Camera } from "@babylonjs/core/Cameras/camera";
+import type { Scene } from "@babylonjs/core/scene";
+import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { paintedTexture } from "../world/environment/world-materials.ts";
+import { writeVertices } from "../ships/write-vertices.ts";
+import { rand } from "./ocean/spray.ts";
+
+const G = -9.8;
+
+/** One batch of camera-facing quads (soft or additive), with an optional stretch along a velocity. */
+export class QuadBatch {
+  readonly mesh: Mesh;
+  private readonly material: StandardMaterial;
+  private readonly texture: DynamicTexture;
+  private readonly pos: Float32Array;
+  private readonly col: Float32Array;
+  private used = 0;
+  private readonly right = new Vector3();
+  private readonly up = new Vector3();
+  private readonly eye = new Vector3();
+  private readonly s = new Vector3();
+  private readonly w = new Vector3();
+
+  constructor(scene: Scene, name: string, readonly capacity: number, glow: boolean) {
+    const n = capacity;
+    this.pos = new Float32Array(n * 12);
+    this.col = new Float32Array(n * 16);
+    const uv = new Float32Array(n * 8), idx = new Uint32Array(n * 6);
+    for (let i = 0; i < n; i++) {
+      uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8);
+      const o = i * 4;
+      idx.set([o, o + 2, o + 1, o, o + 3, o + 2], i * 6);
+    }
+    this.mesh = new Mesh(name, scene);
+    const data = new VertexData();
+    data.positions = this.pos;
+    data.colors = this.col;
+    data.uvs = uv;
+    data.indices = idx;
+    data.applyToMesh(this.mesh, true);
+    this.mesh.hasVertexAlpha = true;
+    this.mesh.alwaysSelectAsActiveMesh = true;
+    this.mesh.isPickable = false;
+    this.texture = paintedTexture(name, scene, 64, 64, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, "rgba(255,255,255,1)");
+      g.addColorStop(glow ? 0.18 : 0.4, `rgba(255,255,255,${glow ? 0.55 : 0.6})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }, true);
+    this.texture.hasAlpha = true;
+    const m = (this.material = new StandardMaterial(name, scene));
+    m.disableLighting = true;
+    m.diffuseTexture = this.texture;
+    m.useAlphaFromDiffuseTexture = true;
+    m.diffuseColor = Color3.White();
+    m.emissiveColor = Color3.Black();
+    m.specularColor = Color3.Black();
+    m.disableDepthWrite = true;
+    m.backFaceCulling = false;
+    if (glow) m.alphaMode = Constants.ALPHA_ADD;
+    this.mesh.material = m;
+    this.mesh.alphaIndex = glow ? 9 : 7;
+  }
+
+  /** Start a frame: the camera's right, up and position in the world. */
+  begin(camera: Camera) {
+    this.used = 0;
+    const view = camera.getViewMatrix();
+    this.right.set(view.m[0], view.m[4], view.m[8]);
+    this.up.set(view.m[1], view.m[5], view.m[9]);
+    this.eye.copyFrom(camera.globalPosition);
+  }
+
+  /**
+   * One quad at (x, y, z), half-size `r`, colour (linear) and opacity. With a velocity (`vx`, `vy`, `vz`) and
+   * `stretch` (s), it is drawn as a streak that long along it, `r` wide.
+   */
+  quad(x: number, y: number, z: number, r: number, cr: number, cg: number, cb: number, a: number, vx = 0, vy = 0, vz = 0, stretch = 0) {
+    if (this.used >= this.capacity || a <= 0.004) return;
+    const i = this.used++;
+    const P = this.pos, C = this.col, o = i * 12;
+    let Rx = this.right.x * r, Ry = this.right.y * r, Rz = this.right.z * r;
+    let Ux = this.up.x * r, Uy = this.up.y * r, Uz = this.up.z * r;
+    if (stretch > 0) {
+      // Long along the velocity, `r` across it (across both it and the line of sight).
+      const half = 0.5 * stretch;
+      this.s.set(vx * half, vy * half, vz * half);
+      this.w.set(x - this.eye.x, y - this.eye.y, z - this.eye.z);
+      Vector3.CrossToRef(this.s, this.w, this.w);
+      const len = this.w.length() || 1;
+      Rx = (this.w.x / len) * r;
+      Ry = (this.w.y / len) * r;
+      Rz = (this.w.z / len) * r;
+      Ux = this.s.x + this.up.x * r * 0.5;
+      Uy = this.s.y + this.up.y * r * 0.5;
+      Uz = this.s.z + this.up.z * r * 0.5;
+    }
+    for (let k = 0; k < 4; k++) {
+      const sx = k === 0 || k === 3 ? -1 : 1, sy = k < 2 ? -1 : 1;
+      P[o + k * 3] = x + Rx * sx + Ux * sy;
+      P[o + k * 3 + 1] = y + Ry * sx + Uy * sy;
+      P[o + k * 3 + 2] = z + Rz * sx + Uz * sy;
+      const c = i * 16 + k * 4;
+      C[c] = cr;
+      C[c + 1] = cg;
+      C[c + 2] = cb;
+      C[c + 3] = a;
+    }
+  }
+
+  /** End a frame: clear what was not used, upload. */
+  end() {
+    this.pos.fill(0, this.used * 12);
+    this.col.fill(0, this.used * 16);
+    writeVertices(this.mesh, VertexBuffer.PositionKind, this.pos);
+    writeVertices(this.mesh, VertexBuffer.ColorKind, this.col);
+  }
+
+  get live() {
+    return this.used;
+  }
+
+  dispose() {
+    this.mesh.dispose();
+    this.material.dispose();
+    this.texture.dispose();
+  }
+}
+
+export type AirState = {
+  t: number;
+  /** The film's sea time (the waves'), and the water's height at a point then. */
+  time: number;
+  water: (x: number, z: number) => number;
+  /** The wind (world, towards which it blows, 0 - 1) and the ship's speed (m/s) and position (z). */
+  wind: readonly [number, number, number];
+  speed: number;
+  shipZ: number;
+  /** The weather: storm, rain and mist (0 - 1). */
+  storm: number;
+  rain: number;
+  mist: number;
+  /** The light on the air (linear): white water and mist take it. */
+  light: Color3;
+  /** Where the new stone sits (world: its socket on the ring), its colour (linear, or null), when it catches. */
+  lantern: Vector3;
+  stone: Color3 | null;
+  ignite: number;
+};
+
+/** Wraps `v` into [-h, h). */
+const wrap = (v: number, h: number) => ((((v + h) % (2 * h)) + 2 * h) % (2 * h)) - h;
+
+/** The air of the crossing: the five effects above, `density` (0 - 1) the tier's share. */
+export class Air {
+  readonly soft: QuadBatch;
+  readonly glow: QuadBatch;
+  constructor(scene: Scene, readonly density: number) {
+    this.soft = new QuadBatch(scene, "voyage-air", Math.round(900 * density) + 60, false);
+    this.glow = new QuadBatch(scene, "voyage-sparks", Math.round(260 * density) + 40, true);
+  }
+
+  update(s: AirState, camera: Camera) {
+    this.soft.begin(camera);
+    this.glow.begin(camera);
+    const eye = camera.globalPosition;
+    const L = s.light;
+    const [wx, , wz] = s.wind;
+    const windK = Math.hypot(wx, wz);
+    // The wind as it moves past her, m/s (she sails +z at `speed`): the true wind plus her own way.
+    const gust = 6 + 16 * windK;
+    const ax = wx / (windK || 1) * gust, az = wz / (windK || 1) * gust - s.speed;
+
+    // Wind streaks: seeded slots in a box round the camera, carried by the apparent wind and wrapped, so they race
+    // past however the camera moves. More in wind and rain.
+    const streaks = Math.round((40 + 140 * Math.max(windK - 0.4, 0) + 160 * s.rain) * this.density);
+    for (let k = 0; k < streaks; k++) {
+      const bx = (rand(k, 1, 7) - 0.5) * 36, by = rand(k, 2, 7) * 7 - 1.5, bz = (rand(k, 3, 7) - 0.5) * 36;
+      const fall = s.rain > 0 ? -7 * s.rain : 0;
+      const x = eye.x + wrap(bx + ax * s.t - eye.x, 18), z = eye.z + wrap(bz + az * s.t - eye.z, 18);
+      const y = Math.max(s.water(x, z) + 0.2, eye.y + wrap(by + fall * s.t, 4.5));
+      const near = Math.hypot(x - eye.x, z - eye.z, y - eye.y);
+      if (near < 1.2) continue;
+      const a = (0.1 + 0.18 * s.rain) * Math.min(1, (near - 1.2) / 3) * (0.5 + 0.5 * rand(k, 4, 7));
+      this.soft.quad(x, y, z, 0.012 + 0.01 * rand(k, 5, 7), L.r, L.g, L.b, a, ax, fall, az, 0.05 + 0.03 * windK);
+    }
+
+    // Spindrift: from slots round her bow and beam, a puff torn off the water where a crest stands, blowing
+    // downwind and falling back.
+    const drift = Math.round((60 + 260 * s.storm) * this.density);
+    const life = 1.4;
+    for (let k = 0; k < drift; k++) {
+      const phase = rand(k, 6, 8) * life;
+      const cycle = Math.floor((s.t + phase) / life), age = s.t + phase - cycle * life;
+      const ang = rand(k, cycle, 9) * Math.PI * 2, dist = 6 + rand(k, cycle, 10) * 34;
+      const x0 = Math.sin(ang) * dist, z0 = s.shipZ - s.speed * (s.t - age) + Math.cos(ang) * dist;
+      const born = s.water(x0, z0);
+      // Only off a crest (the water well above its mean), more of them in a storm.
+      if (born < 0.25 + 0.5 * (1 - s.storm)) continue;
+      const vy = 0.8 + rand(k, cycle, 11) * 1.8;
+      const x = x0 + ax * 0.55 * age, z = z0 + az * 0.55 * age, y = born + vy * age + 0.5 * G * 0.35 * age * age;
+      const a = 0.32 * (1 - age / life) * Math.min(1, age * 8);
+      this.soft.quad(x, y, z, 0.25 + age * 0.6, L.r * 1.1, L.g * 1.1, L.b * 1.1, a);
+    }
+
+    // Mist: big soft banks low on the water, drifting slowly, kept off the lens.
+    if (s.mist > 0) {
+      const banks = Math.round(70 * s.mist * this.density);
+      for (let k = 0; k < banks; k++) {
+        const ang = rand(k, 12, 3) * Math.PI * 2, dist = 30 + rand(k, 13, 3) * 260;
+        const x = Math.sin(ang) * dist + wx * 1.5 * s.t, z = s.shipZ + Math.cos(ang) * dist + wz * 1.5 * s.t;
+        const near = Math.hypot(x - eye.x, z - eye.z);
+        if (near < 18) continue;
+        const r = 14 + rand(k, 14, 3) * 26;
+        const a = 0.09 * s.mist * Math.min(1, (near - 18) / 30) * (0.6 + 0.4 * Math.sin(s.t * 0.3 + k));
+        this.soft.quad(x, s.water(x, z) + r * 0.25, z, r, L.r * 0.95, L.g * 0.97, L.b, a);
+      }
+    }
+
+    // The Veilstone: a burst of sparks as it catches, then motes rising from the lantern.
+    if (s.stone && s.t >= s.ignite) {
+      const since = s.t - s.ignite;
+      const c = s.stone;
+      const burst = Math.round(70 * Math.max(0.4, this.density));
+      for (let k = 0; k < burst && since < 1.6; k++) {
+        const age = since - rand(k, 15, 4) * 0.25;
+        if (age < 0 || age > 1.3) continue;
+        const th = rand(k, 16, 4) * Math.PI * 2, up = 0.3 + rand(k, 17, 4) * 1.4, out = 0.3 + rand(k, 18, 4) * 0.9;
+        const x = s.lantern.x + Math.cos(th) * out * age, z = s.lantern.z + Math.sin(th) * out * age;
+        const y = s.lantern.y + up * age + 0.5 * G * 0.25 * age * age;
+        const a = (1 - age / 1.3) * 0.9;
+        this.glow.quad(x, y, z, 0.007 + 0.006 * rand(k, 19, 4), c.r * 2.4, c.g * 2.4, c.b * 2.4, a, Math.cos(th) * out, up + G * 0.25 * age, Math.sin(th) * out, 0.05);
+      }
+      const motes = Math.round(36 * Math.max(0.5, this.density));
+      const moteLife = 3.2;
+      for (let k = 0; k < motes; k++) {
+        // The first of each slot rises soon after the catch (staggered), then one every `moteLife`.
+        const first = 0.3 + rand(k, 20, 5) * moteLife * 0.6;
+        if (since < first) continue;
+        const age = (since - first) % moteLife;
+        const sway = Math.sin(age * 2.1 + k) * 0.12;
+        const x = s.lantern.x + (rand(k, 21, 5) - 0.5) * 0.25 + sway + wx * 0.2 * age;
+        const z = s.lantern.z + (rand(k, 22, 5) - 0.5) * 0.25 + wz * 0.2 * age;
+        const y = s.lantern.y + 0.03 + age * (0.18 + rand(k, 23, 5) * 0.2);
+        const a = Math.sin((age / moteLife) * Math.PI) * 0.55;
+        this.glow.quad(x, y, z, 0.006 + 0.007 * rand(k, 24, 5), c.r * 1.8, c.g * 1.8, c.b * 1.8, a);
+      }
+    }
+
+    // Rain splashes: a ring and a fleck where each drop hits the sea, round the camera.
+    if (s.rain > 0) {
+      const drops = Math.round(320 * s.rain * this.density);
+      const dLife = 0.32;
+      for (let k = 0; k < drops; k++) {
+        const phase = rand(k, 25, 6) * dLife;
+        const cycle = Math.floor((s.t + phase) / dLife), age = s.t + phase - cycle * dLife;
+        const x = eye.x + (rand(k, cycle, 26) - 0.5) * 34, z = eye.z + (rand(k, cycle, 27) - 0.5) * 34;
+        const y = s.water(x, z);
+        if (Math.hypot(x - eye.x, z - eye.z) < 1.5 || y > eye.y) continue;
+        const a = 0.45 * (1 - age / dLife);
+        this.soft.quad(x, y + 0.03 + age * 0.4, z, 0.04 + age * 0.35, L.r, L.g, L.b, a * 0.6);
+        this.soft.quad(x, y + 0.08 + age * 1.6 - 4 * age * age, z, 0.025, L.r * 1.2, L.g * 1.2, L.b * 1.2, a);
+      }
+    }
+    this.soft.end();
+    this.glow.end();
+  }
+
+  dispose() {
+    this.soft.dispose();
+    this.glow.dispose();
+  }
+}

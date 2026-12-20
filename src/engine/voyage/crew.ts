@@ -233,6 +233,8 @@ class Wayglass {
   readonly node: TransformNode;
   readonly needle: TransformNode;
   private readonly owned: { dispose(): void }[] = [];
+  /** Its meshes (shadowed with Kael's: its brass then shares the lanterns' shader). */
+  readonly meshes: Mesh[] = [];
 
   constructor(scene: Scene, brass: PBRMaterial) {
     this.node = new TransformNode("kael-wayglass", scene);
@@ -290,6 +292,7 @@ class Wayglass {
       m.parent = parent;
       m.isPickable = false;
       this.owned.push(m);
+      this.meshes.push(m);
       return m;
     };
     mk(body, "kael-wayglass-body", brass, this.node);
@@ -349,7 +352,7 @@ export class KaelOnShip {
   }
 
   get meshes() {
-    return this.rig.meshes;
+    return [...this.rig.meshes, ...this.wayglass.meshes];
   }
 
   private readonly _w = new Vector3();

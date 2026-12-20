@@ -218,8 +218,11 @@ export class SunShafts {
       };
       const glow = ghost("voyage-flare-glow", (ctx, w, h) => {
         const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+        // A falloff close to exponential: a bright core, no visible rim.
         g.addColorStop(0, "rgba(255,255,255,0.9)");
-        g.addColorStop(0.25, "rgba(255,255,255,0.25)");
+        g.addColorStop(0.08, "rgba(255,255,255,0.42)");
+        g.addColorStop(0.22, "rgba(255,255,255,0.12)");
+        g.addColorStop(0.5, "rgba(255,255,255,0.025)");
         g.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
@@ -244,11 +247,11 @@ export class SunShafts {
       const c = opts.colour;
       const tint = (k: number) => new Color3(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k));
       const strength = 0.35 + 0.65 * opts.shafts;
-      new LensFlare(0.32, 0, tint(0.6 * strength), "", this.flare).texture = glow;
-      new LensFlare(0.08, 0.35, tint(0.35 * strength), "", this.flare).texture = hex;
-      new LensFlare(0.14, 0.6, tint(0.25 * strength), "", this.flare).texture = ring;
-      new LensFlare(0.05, 0.85, tint(0.3 * strength), "", this.flare).texture = hex;
-      new LensFlare(0.22, 1.25, tint(0.18 * strength), "", this.flare).texture = ring;
+      new LensFlare(0.2, 0, tint(0.5 * strength), "", this.flare).texture = glow;
+      new LensFlare(0.05, 0.35, tint(0.22 * strength), "", this.flare).texture = hex;
+      new LensFlare(0.09, 0.6, tint(0.14 * strength), "", this.flare).texture = ring;
+      new LensFlare(0.035, 0.85, tint(0.18 * strength), "", this.flare).texture = hex;
+      new LensFlare(0.14, 1.25, tint(0.1 * strength), "", this.flare).texture = ring;
       // The sail, Kael and the islands hide the sun (and its flare); nothing small is tested.
       const blockers = new Set(opts.blockers);
       this.flare.meshesSelectionPredicate = m => blockers.has(m) && m.isVisible && m.isEnabled();

@@ -6,14 +6,18 @@
 // Only what stands on the water is drawn: where the target stays clear (alpha 0)
 // the sea keeps its image-based reflection of the sky and the Veil.
 //
-// The reflection is drawn with stand-ins: a plain lit material per original (its
-// colour, its colour map, its glow), not the PBR materials themselves. The waves
-// break the reflection up anyway, and every PBR material clipped at the water
-// would be a shader of its own to compile before the film can start (28 of
-// them, ~20 s on an integrated GPU); the stand-ins share a handful.
+// The reflection is drawn with stand-ins: an unlit material per original (its
+// colour and colour map under the weather's light, its glow), not the PBR
+// materials themselves. The waves break the reflection up anyway, and every PBR
+// material clipped at the water would be a shader of its own to compile before
+// the film can start (28 of them, seconds more on a cold shader cache); the
+// stand-ins share a handful. The crew and Kael stay out of it: every skeleton is
+// a variant of its own, for a figure a few pixels tall in the water.
 
 import type { Scene } from "@babylonjs/core/scene";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -24,10 +28,12 @@ import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Plane } from "@babylonjs/core/Maths/math.plane";
 
 /**
- * An unlit stand-in for a material, as the reflection shows it: its colour (and colour map) at the weather's
- * light level, plus its glow. Unlit, so no light or shadow enters its shader: they all share a few.
+ * An unlit stand-in for a material, as the reflection shows it: its colour (and colour map) under the
+ * weather's light (`light`, the sun and sky's colour at a typical face), plus its glow. Unlit, so no light,
+ * shadow or cascade enters its shader: a lit one compiles a shadowed variant per material (each as heavy as
+ * the PBR shader it stands in for), and the waves would blur the shading away anyway.
  */
-function standIn(scene: Scene, source: Material, light: number): Material {
+function standIn(scene: Scene, source: Material, light: Color3): Material {
   const m = new StandardMaterial(`${source.name}-mirror`, scene);
   m.disableLighting = true;
   m.specularColor = Color3.Black();
@@ -39,7 +45,7 @@ function standIn(scene: Scene, source: Material, light: number): Material {
     const map = pbr ? pbr.albedoTexture : (source as StandardMaterial).diffuseTexture;
     const glow = pbr ? pbr.emissiveColor.scale(pbr.emissiveIntensity) : (source as StandardMaterial).emissiveColor;
     const unlit = pbr ? pbr.unlit : (source as StandardMaterial).disableLighting;
-    m.emissiveColor = (unlit ? colour : colour.scale(light)).add(glow);
+    m.emissiveColor = (unlit ? colour : colour.multiply(light)).add(glow);
     if (map) m.emissiveTexture = map;
     if (pbr && pbr.needAlphaTesting() && map) {
       // The cut-out (a frayed edge, a leaf) from the map's alpha.
@@ -47,12 +53,12 @@ function standIn(scene: Scene, source: Material, light: number): Material {
       m.alphaCutOff = pbr.alphaCutOff;
       m.transparencyMode = 1; // Material.MATERIAL_ALPHATEST
     }
-  } else m.emissiveColor = new Color3(0.3, 0.3, 0.3).scale(light);
+  } else m.emissiveColor = light.scale(0.35);
   return m;
 }
 
-/** `light`: how bright the weather lights what stands on the water (the stand-ins are unlit). */
-export function seaMirror(scene: Scene, ratio: number, meshes: AbstractMesh[], light: number) {
+/** `light`: the colour the weather lights a typical face with (the stand-ins are unlit). */
+export function seaMirror(scene: Scene, ratio: number, meshes: AbstractMesh[], light: Color3) {
   const mirror = new MirrorTexture("voyage-sea-mirror", { ratio }, scene, false, Constants.TEXTURETYPE_HALF_FLOAT, Texture.BILINEAR_SAMPLINGMODE, true);
   // The water's mean plane, facing up: everything below it (the hull under the waterline) is clipped away.
   mirror.mirrorPlane = new Plane(0, -1, 0, 0);
@@ -61,6 +67,11 @@ export function seaMirror(scene: Scene, ratio: number, meshes: AbstractMesh[], l
   mirror.renderParticles = false;
   mirror.renderSprites = false;
   mirror.wrapU = mirror.wrapV = Texture.CLAMP_ADDRESSMODE;
+  // Softened, and drawn out down the screen as a reflection on moving water is (its edge is the target's
+  // alpha: unblurred, the waves' distortion breaks it into steps).
+  mirror.blurRatio = 0.5;
+  mirror.blurKernelX = 6;
+  mirror.blurKernelY = 22;
   const made = new Map<Material, Material>();
   for (const mesh of meshes) {
     const source = mesh.material;
@@ -69,6 +80,16 @@ export function seaMirror(scene: Scene, ratio: number, meshes: AbstractMesh[], l
     if (!m) made.set(source, (m = standIn(scene, source, light)));
     mirror.setMaterialForRendering(mesh, m);
   }
+  // Ready when the stand-ins are. The default check (Mesh.isReady, complete) also asks every shadow generator for
+  // its shadow-map shader, under this pass's clip plane: variants no frame ever draws, compiled before the film
+  // could start.
+  mirror.customIsReadyFunction = (mesh: AbstractMesh) => {
+    const source: AbstractMesh = mesh.isAnInstance ? (mesh as InstancedMesh).sourceMesh : mesh;
+    const m = source.material && made.get(source.material);
+    if (!m || !source.subMeshes) return true;
+    const instanced = mesh.isAnInstance || (source as Mesh).instances?.length > 0 || source.hasThinInstances;
+    return source.subMeshes.every(sub => m.isReadyForSubMesh(source, sub, instanced));
+  };
   // Drawn with the frame, before it (the sea samples what it holds).
   scene.customRenderTargets.push(mirror);
   return {

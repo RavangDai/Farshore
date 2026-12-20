@@ -16,6 +16,7 @@ import { MaterialDefines } from "@babylonjs/core/Materials/materialDefines";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
+import { RegisterClass } from "@babylonjs/core/Misc/typeStore";
 import type { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import type { Scene } from "@babylonjs/core/scene";
@@ -164,6 +165,10 @@ export class WearPlugin extends MaterialPluginBase {
     };
   }
 }
+
+// A material is cloned with its plugins by class name (the voyage's bounce light clones the ship's materials
+// to draw her from the sun): the plugin has to be findable under it.
+RegisterClass("BABYLON.ShipWearPlugin", WearPlugin);
 
 // ------------------------------------------------------------ the materials --
 

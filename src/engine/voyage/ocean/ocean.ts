@@ -25,6 +25,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import type { Scene } from "@babylonjs/core/scene";
 import { FARSHORE, halfWidthAt } from "../../../systems/ship/farshore-layout.ts";
 import { seaUniforms, waveGLSL } from "./gerstner.ts";
@@ -34,6 +35,7 @@ const NAME = "FarshoreVoyageOcean";
 
 class OceanDefines extends MaterialDefines {
   FS_OCEAN = false;
+  FS_MIRROR = false;
 }
 
 /** Ripple rings at most (the oars' blades: eight a side). */
@@ -71,6 +73,7 @@ const UNIFORMS = [
   { name: "fs_island1", size: 4, type: "vec4" },
   { name: "fs_hole", size: 4, type: "vec4" },
   { name: "fs_ripples", size: 4, type: "vec4", arraySize: RIPPLES },
+  { name: "fs_screen", size: 4, type: "vec4" },
 ];
 
 const COMMON = `
@@ -108,6 +111,9 @@ const FRAGMENT_DEFS = `
 varying vec4 vFsBase;
 uniform sampler2D fs_ripple;
 uniform sampler2D fs_foam;
+#ifdef FS_MIRROR
+uniform sampler2D fs_mirror;
+#endif
 ${COMMON}
 float fsFoamMix = 0.0;
 float fsGloss = 0.0;
@@ -237,6 +243,18 @@ float microSurface=reflectivityOut.microSurface;float roughness=reflectivityOut.
 // Light scattered through the waves toward the viewer when he looks into the sun.
 const BEFORE_COMPOSITION = `
 #ifdef FS_OCEAN
+#ifdef FS_MIRROR
+{
+  // The planar reflection (mirror.ts) where something stands on the water: sampled at this pixel's place on
+  // the screen, pushed about by the waves' slope (less far off, where a wave is a pixel), and lit as the
+  // environment would be (the same reflectance, Fresnel included). Foam does not mirror.
+  float fsMDist = length(vEyePosition.xyz - vPositionW);
+  vec2 fsMOff = normalW.xz * fs_screen.w / (1.0 + fsMDist * 0.035);
+  vec4 fsM = texture2D(fs_mirror, gl_FragCoord.xy * fs_screen.xy + fsMOff);
+  float fsMA = clamp(fsM.a, 0.0, 1.0) * fs_screen.z * (1.0 - fsFoamMix);
+  finalRadianceScaled = mix(finalRadianceScaled, fsM.rgb * colorSpecularEnvironmentReflectance * vLightingIntensity.z, fsMA);
+}
+#endif
 {
   vec3 fsV = normalize(vEyePosition.xyz - vPositionW);
   // A lobe round the sun's bearing only (a wide one tints the whole sea toward the shallows' colour).
@@ -268,6 +286,10 @@ export class OceanPlugin extends MaterialPluginBase {
   readonly ripples = new Float32Array(RIPPLES * 4);
   rippleMap: Texture;
   foamMap: Texture;
+  /** The planar reflection (mirror.ts), set once before the scene compiles; its strength and the waves' push on it. */
+  mirrorTexture: BaseTexture | null = null;
+  mirrorStrength = 1;
+  mirrorDistortion = 0.035;
 
   constructor(material: PBRMaterial, rippleMap: Texture, foamMap: Texture) {
     super(material, NAME, 230, new OceanDefines(), true, true);
@@ -285,6 +307,7 @@ export class OceanPlugin extends MaterialPluginBase {
 
   prepareDefines(defines: OceanDefines) {
     defines.FS_OCEAN = true;
+    defines.FS_MIRROR = !!this.mirrorTexture;
   }
 
   isReadyForSubMesh() {
@@ -292,7 +315,7 @@ export class OceanPlugin extends MaterialPluginBase {
   }
 
   getSamplers(samplers: string[]) {
-    samplers.push("fs_ripple", "fs_foam");
+    samplers.push("fs_ripple", "fs_foam", "fs_mirror");
   }
 
   getUniforms() {
@@ -316,6 +339,12 @@ export class OceanPlugin extends MaterialPluginBase {
     ubo.updateFloatArray("fs_ripples", this.ripples);
     ubo.setTexture("fs_ripple", this.rippleMap);
     ubo.setTexture("fs_foam", this.foamMap);
+    if (this.mirrorTexture) {
+      // The size of whatever is being drawn into (the picture, or a post-process's target at its own scale).
+      const engine = this._material.getScene().getEngine();
+      ubo.updateFloat4("fs_screen", 1 / engine.getRenderWidth(), 1 / engine.getRenderHeight(), this.mirrorStrength, this.mirrorDistortion);
+      ubo.setTexture("fs_mirror", this.mirrorTexture);
+    }
   }
 
   getCustomCode(shaderType: string): Record<string, string> | null {

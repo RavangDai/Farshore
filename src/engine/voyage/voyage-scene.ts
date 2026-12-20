@@ -25,8 +25,8 @@ import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
-import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
-import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
+import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import type { Material } from "@babylonjs/core/Materials/material";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -70,6 +70,8 @@ import { GlowKit, RockKit } from "./islands/kit.ts";
 import { GroundLibrary } from "./islands/terrain.ts";
 import { VOYAGE_TIERS, type TierBudget, type VoyageTier } from "../../lib/story/voyage-quality.ts";
 import { seeded, skyDome, veilRing } from "./sky.ts";
+import { SunShafts, bounce, occlusion, softShadows } from "./effects.ts";
+import { seaMirror } from "./ocean/mirror.ts";
 
 export type VoyageQuality = "cinematic" | "balanced";
 
@@ -125,6 +127,10 @@ export class VoyageScene {
   private hemi: HemisphericLight;
   private lantern: PointLight;
   private shadows: ShadowGenerator | null = null;
+  private shafts: SunShafts | null = null;
+  private ssao: { dispose(): void } | null = null;
+  private gi: { dispose(): void } | null = null;
+  private mirror: { dispose(): void } | null = null;
   private skyMaterial: PBRMaterial;
   private veilMaterial: PBRMaterial;
   private veilTexture: DynamicTexture;
@@ -376,22 +382,49 @@ export class VoyageScene {
     this.lightning(scene, w, seed);
     if (w.birds) this.flock(scene, seed);
 
-    // Shadows from the sun on the deck, the crew and the water round her.
+    // Shadows from the sun on the deck, the crew and the water round her; with cascades, the islands' too.
+    const aboard = [...ship.allMeshes(), ...this.kael.meshes, ...this.crew.meshes()];
+    const ashore = this.islands.flatMap(i => i.meshes());
     if (B.shadows > 0) {
-      const gen = (this.shadows = new ShadowGenerator(B.shadows, this.sun));
-      gen.usePercentageCloserFiltering = true;
-      gen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
-      gen.bias = 0.0015;
-      gen.normalBias = 0.02;
-      this.sun.shadowMinZ = 1;
-      this.sun.shadowMaxZ = 120;
-      this.sun.autoCalcShadowZBounds = true;
-      for (const m of [...ship.allMeshes(), ...this.kael.meshes, ...this.crew.meshes()]) {
-        gen.addShadowCaster(m, false);
-        // An instance receives through its source mesh.
-        if (m.getClassName() !== "InstancedMesh") m.receiveShadows = true;
-      }
+      this.shadows = softShadows(this.sun, B, aboard, B.cascades > 0 ? ashore : []);
       this.ocean.mesh.receiveShadows = true;
+    }
+
+    // The sea's mirror: the ship, the crew, Kael and the islands standing on the water (set before anything compiles).
+    if (B.mirror > 0) {
+      // The stand-ins are unlit: light them as the sun (where the sky lets it through) and the sky would.
+      const light = 0.25 * w.sun.intensity * (1 - 0.6 * smoothCover(w.clouds)) + 0.7 * w.ambient.intensity;
+      const mirror = seaMirror(scene, B.mirror, [...aboard, ...ashore], light);
+      this.mirror = mirror;
+      this.ocean.plugin.mirrorTexture = mirror.texture;
+      // A storm's sea is broken water: it mirrors less, and more broken up.
+      this.ocean.plugin.mirrorStrength = 1 - 0.55 * w.storm;
+      this.ocean.plugin.mirrorDistortion = 0.03 + 0.04 * w.storm;
+      this.ocean.material.markAsDirty(1);
+    }
+
+    // The sun's light thrown back off the deck, the hull and the sail onto everything aboard.
+    if (B.gi && w.sun.intensity > 0.5) {
+      const receivers = new Set<Material>();
+      for (const m of aboard) if (m.material) receivers.add(m.material);
+      // The light comes off her planking (hull, paint, decks, timbers). The light's map draws a clone of each
+      // material; the cargo's instanced scans, the painted sail and the petal marks never become ready there
+      // (their clones are never given a shader in that pass), and would hold the whole scene unready.
+      const M = ship.materials, wood = new Set<Material>([M.hull, M.paint, M.deck, M.timber, M.dark]);
+      const sources = ship.allMeshes().filter(m => m.getClassName() === "Mesh" && !!m.material && wood.has(m.material));
+      this.gi = bounce(scene, this.sun, sources, receivers, Math.min(1.2, w.sun.intensity / 2.4) * (1 - 0.7 * smoothCover(w.clouds)));
+    }
+
+    // Post-processing runs in the order it is made: occlusion and the sun's shafts in linear light, before
+    // the bloom, the depth of field and the grade.
+    if (B.ssao) this.ssao = occlusion(scene, this.camera);
+    const sunInSky = smoothCover(w.clouds) < 0.5 && w.sun.elevation > -1;
+    if (sunInSky && (B.godRays || B.flares)) {
+      const blockers = [...ship.allMeshes().filter(m => /sail|hull|castle/i.test(m.name)), ...this.kael.meshes, ...ashore.filter(m => m instanceof Mesh)];
+      this.shafts = new SunShafts(scene, this.camera, {
+        dir: sunDirection(w), colour: lin(w.sun.colour), shafts: w.shafts, rays: B.godRays && w.shafts > 0, flare: B.flares,
+        excluded: caught, blockers,
+      });
     }
 
     if (B.bloom || B.dof || B.fxaa || B.msaa > 1) {
@@ -635,7 +668,8 @@ export class VoyageScene {
         q.mesh.rotation.set(0, ang + Math.PI / 2, Math.sin(t * 9 + q.phase) * 0.55);
       }
     }
-    if (this.shadows) this.sun.position.set(-this.sun.direction.x * 60, -this.sun.direction.y * 60 + heave, z - this.sun.direction.z * 60);
+    if (this.shadows && !this.budget.cascades) this.sun.position.set(-this.sun.direction.x * 60, -this.sun.direction.y * 60 + heave, z - this.sun.direction.z * 60);
+    this.shafts?.update(this.camera);
     this.rain?.update(this.camera.position, w.rain);
     // The film's clock drives this frame, not Babylon's render loop: bracket it as the loop would, so the
     // engine measures the frame's time (the rain falls by it) and counts the frame.
@@ -687,6 +721,11 @@ export class VoyageScene {
     if (this.textures) for (const set of Object.values(this.textures)) for (const tex of Object.values(set)) (tex as { dispose(): void }).dispose();
     this.pipeline?.dispose();
     this.pipeline = null;
+    this.shafts?.dispose();
+    this.ssao?.dispose();
+    this.gi?.dispose();
+    this.mirror?.dispose();
+    this.shafts = this.ssao = this.gi = this.mirror = null;
     this.shadows?.dispose();
     for (const o of this.owned) o.dispose();
     this.owned = [];

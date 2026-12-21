@@ -4,6 +4,7 @@
 // crossing measured slow on this device (see `noteFrameTimes`).
 
 import type { ShipDetail } from "../../engine/ships/farshore-ship.ts";
+import type { TrialId } from "../arcade/arcade.ts";
 
 export type VoyageTier = "low" | "medium" | "high" | "cinematic";
 export const VOYAGE_TIER_ORDER: readonly VoyageTier[] = ["low", "medium", "high", "cinematic"];
@@ -77,6 +78,19 @@ export const VOYAGE_TIERS: Record<VoyageTier, TierBudget> = {
   cinematic: { dpr: 1.5, renderScale: 0.85, ocean: { segments: 256, rings: 144 }, ship: "high", islands: 2, shadows: 1536, bloom: true, dof: true, msaa: 2, fxaa: false, rowers: 8, hands: true, coat: true, rain: 2800, spray: 520, probe: 256,
     surface: 2, displace: 2, cascades: 3, contactHardening: true, ssao: true, gi: true, mirror: 0.5, godRays: true, flares: true, clouds: 2, particles: 1, foliage: 1 },
 };
+
+const GALE_TIERS: Record<VoyageTier, TierBudget> = {
+  low: VOYAGE_TIERS.low,
+  medium: { ...VOYAGE_TIERS.medium, renderScale: .86 },
+  high: { ...VOYAGE_TIERS.high, renderScale: .86, msaa: 2, cascades: 0 },
+  // Overcast Gale gets its deck fill from the sky and lantern. Keep AO, depth of field,
+  // contact-hardening shadows and reflections without rendering a direct-sun bounce map.
+  cinematic: { ...VOYAGE_TIERS.cinematic, renderScale: .74, cascades: 2, gi: false, mirror: .33 },
+};
+
+export const voyageBudget = (tier: VoyageTier, destination: TrialId): TierBudget => (
+  destination === "aeolus" ? GALE_TIERS[tier] : VOYAGE_TIERS[tier]
+);
 
 /** The frame each tier is filmed for (ms): CINEMATIC carries the heavy effects and holds 30 fps; the rest hold 60. */
 export const TIER_FRAME_MS: Record<VoyageTier, number> = { low: 16.7, medium: 16.7, high: 16.7, cinematic: 33.3 };

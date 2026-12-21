@@ -14,10 +14,10 @@ import { DRIVE, WALK_LENGTH, catchesBetween, handleAt, kaelAt, kaelSteps, oarAt,
 import { GROUND_MEAN, GROUND_SETS, groundTint } from "../src/engine/voyage/islands/ground-tint.ts";
 import { PROFILES, heightAt, shoreAt, terrainHeight } from "../src/engine/voyage/islands/shapes.ts";
 import { VOYAGE_TIERS, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier } from "../src/lib/story/voyage-quality.ts";
-import { ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
+import { GALE_CREW, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_SHORE, GALE_SHORE_SIZE, ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
 import { STORY_ORDER } from "../src/systems/ship/voyage-marks.ts";
 import { newArcade, nextPendingTrial, trials } from "../src/lib/arcade/arcade.ts";
-import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHOTS, voyageCaptions, voyageCues, voyageSounds } from "../src/lib/story/voyage.ts";
+import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHOTS, voyageCaptions, voyageCues, voyageSounds, voyageTimelineTime, voyageWarmupTimes } from "../src/lib/story/voyage.ts";
 import { writeVertices } from "../src/engine/ships/write-vertices.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -214,9 +214,29 @@ test("every file a crossing loads exists, is in the manifest with its size and h
     total += a.bytes;
   }
   assert.ok(total < 4 * 1024 * 1024, `the voyage's own files weigh ${(total / 1048576).toFixed(2)} MiB`);
+  const gale = JSON.parse(read("public/assets/voyage/gale-manifest.json")).assets;
+  assert.deepEqual(gale.map(a => a.url), [GALE_LAND, GALE_DECK, GALE_SHORE, GALE_KAEL, ...GALE_CREW]);
+  let galeBytes = 0;
+  for (const a of gale) {
+    const bytes = readFileSync(path.join(root, "public", a.url));
+    assert.equal(bytes.length, a.bytes, `${a.url}: size`);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), a.sha256, `${a.url}: hash`);
+    if (a.url === GALE_SHORE) {
+      assert.equal(bytes.length, GALE_SHORE_SIZE ** 2, "Gale coastline field size");
+      const pixel = metres => Math.floor((metres / 512 + 0.5) * GALE_SHORE_SIZE);
+      const at = (x, z) => bytes[pixel(z) * GALE_SHORE_SIZE + pixel(x)];
+      assert.ok(at(-95, -7) < 33 && at(64, -36) < 33, "the headlands are inside the baked waterline");
+      assert.ok(at(0, 211) > 175, "the navigable approach remains deep water");
+    }
+    galeBytes += a.bytes;
+  }
+  assert.ok(galeBytes < 7 * 1024 * 1024, `Gale-specific files weigh ${(galeBytes / 1048576).toFixed(2)} MiB`);
+  const galeUrls = new Set(gale.map(a => a.url));
   for (let i = 1; i < STORY_ORDER.length; i++) {
-    for (const url of voyageAssetUrls(STORY_ORDER[i - 1], STORY_ORDER[i])) {
-      if (url.startsWith(VOYAGE_ROOT)) assert.ok(byUrl.has(url), `${url} is not in the manifest`);
+    const to = STORY_ORDER[i];
+    for (const url of voyageAssetUrls(STORY_ORDER[i - 1], to)) {
+      if (galeUrls.has(url)) assert.equal(to, "aeolus", `${url} should load only for Gale`);
+      else if (url.startsWith(VOYAGE_ROOT)) assert.ok(byUrl.has(url), `${url} is not in the manifest`);
       else assert.ok(VOYAGE_CHARACTERS.includes(url));
       assert.ok(statSync(path.join(root, "public", url)).isFile(), `${url} is missing`);
     }
@@ -289,16 +309,18 @@ test("the build pre-rolls every shot and waits for the engine's shaders, then en
   const start = scene.indexOf("const preRoll =");
   assert.ok(start > 0, "voyage-scene.ts has the pre-roll");
   const body = scene.slice(start, scene.indexOf("this.built = true;", start));
-  const schedule = body.match(/const preRoll = (\[[^\]]+\]);/);
-  assert.ok(schedule);
+  assert.match(body, /const preRoll = voyageWarmupTimes\(opts.to\);/);
   assert.match(body, /for \(const at of preRoll\)/);
-  const times = JSON.parse(schedule[1]);
   // A first frame inside every shot, and the beats (ignite, the needle, the reveal's title, the fade).
-  for (const shot of VOYAGE_SHOTS) assert.ok(times.some(t => t > shot.from && t < shot.to), `the pre-roll draws a frame inside the ${shot.name} shot`);
-  for (const t of [VOYAGE_BEATS.ignite, VOYAGE_BEATS.needle[0], VOYAGE_BEATS.reveal, VOYAGE_BEATS.fade[0]]) assert.ok(times.some(at => Math.abs(at - t) < 0.5), `a pre-roll frame near ${t} s`);
+  for (const route of ["cyclops", "aeolus"]) {
+    const times = voyageWarmupTimes(route);
+    const at = time => voyageTimelineTime(route, time);
+    for (const shot of VOYAGE_SHOTS) assert.ok(times.some(t => t > at(shot.from) && t < at(shot.to)), `the pre-roll draws a frame inside the ${shot.name} shot`);
+    for (const t of [VOYAGE_BEATS.ignite, VOYAGE_BEATS.needle[0], VOYAGE_BEATS.reveal, VOYAGE_BEATS.fade[0]]) assert.ok(times.some(time => Math.abs(time - at(t)) < 0.65), `a pre-roll frame near ${at(t)} s`);
+    assert.equal(times.at(-1), 0);
+  }
   // It ends on 0, and it waits on the engine, not only the
   // meshes (hot-swapped shaders report ready on the old program while the new one compiles).
-  assert.equal(times.at(-1), 0);
   assert.match(body, /engine\.areAllEffectsReady\(\) && scene\.isReady\(\)/);
   assert.match(body, /if \(!this\.scene\) throw new Error\("disposed"\);/);
   assert.match(read("src/engine/voyage/crew.ts"), /coat\.dyn\.update\(s, this\.windCloth \? t : 0\);/);

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { PROW, VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_SHOTS, VOYAGE_WEATHER, lightningAt, routeWeather, sunDirection, voyageCaptions, voyageCues, voyageRoute, voyageShot } from "../src/lib/story/voyage.ts";
+import { PROW, VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_SHOTS, VOYAGE_WEATHER, lightningAt, routeWeather, sunDirection, voyageActionTime, voyageCaptions, voyageCues, voyageDuration, voyageRoute, voyageShot, voyageTimelineTime } from "../src/lib/story/voyage.ts";
 import { FARSHORE, deckHeightAt, halfWidthAt } from "../src/systems/ship/farshore-layout.ts";
 import { kaelAt, rowerSeat } from "../src/lib/story/voyage-deck.ts";
 import { crossingDirection } from "../src/lib/story/crossing-direction.ts";
@@ -18,7 +18,7 @@ import { soundNames } from "../src/lib/audio/sounds.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const ids = trials.map(t => t.id);
-const samples = Array.from({ length: Math.round(VOYAGE_DURATION / 0.02) + 1 }, (_, i) => Math.min(VOYAGE_DURATION, i * 0.02));
+const samples = to => Array.from({ length: Math.round(voyageDuration(to) / 0.02) + 1 }, (_, i) => Math.min(voyageDuration(to), i * 0.02));
 
 // ---------------------------------------------------------------- cameras --
 // The film works on deck (the lantern close-up, over Kael's shoulder, down the gangway), so the cameras are
@@ -51,7 +51,7 @@ const crest = storm => { const s = seaState(storm); let e = 0; for (const a of s
 test("every camera stays out of the hull, the bulwark, the mast, the sail, Kael and the rowers, and above the route's sea", () => {
   for (const r of routes) {
     const storm = routeWeather(r.to).storm;
-    for (const t of samples) {
+    for (const t of samples(r.to)) {
       const cam = voyageShot(t, true, r).camera, [x, y, z] = cam.pos;
       const at = `${r.to} t=${t.toFixed(2)} (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`;
       const half = Math.abs(z) < FARSHORE.length / 2 ? halfWidthAt(z, Math.min(y, FARSHORE.deck)) : 0;
@@ -66,7 +66,7 @@ test("every camera stays out of the hull, the bulwark, the mast, the sail, Kael 
       // The cloth hangs from the yard and bellies forward up to ~0.9 m.
       const inCloth = z > SAIL.z - 0.3 && z < SAIL.z + 1.2 && Math.abs(x) < SAIL.halfTop + 0.3 && y > FARSHORE.deck + SAIL.foot - 0.3 && y < FARSHORE.deck + SAIL.top + 0.3;
       assert.ok(!inCloth, `in the sail at ${at}`);
-      const k = kaelAt(t, r.side);
+      const k = kaelAt(voyageActionTime(t, r.to), r.side);
       assert.ok(segDist(cam.pos, [k.x, k.y + 0.2, k.z], [k.x, k.y + 1.62, k.z]) > 0.42, `inside Kael at ${at}`);
       for (const side of [-1, 1]) for (let i = 0; i < FARSHORE.oars.count; i++) {
         const seat = rowerSeat(i, side), head = [seat[0], seat[1] + 0.85, seat[2]];
@@ -81,7 +81,7 @@ test("the close shot holds Kael's face and the lantern with its stone ring as th
   const lantern = [FARSHORE.lantern.x, FARSHORE.lantern.y + 0.05, FARSHORE.lantern.z];
   const ring = [FARSHORE.lantern.x, FARSHORE.lantern.y - FARSHORE.stoneRing.drop, FARSHORE.lantern.z];
   for (const r of routes) {
-    for (const t of [VOYAGE_BEATS.ignite - 0.4, VOYAGE_BEATS.ignite, VOYAGE_BEATS.ignite + 1]) {
+    for (const t of [VOYAGE_BEATS.ignite - 0.4, VOYAGE_BEATS.ignite, VOYAGE_BEATS.ignite + 1].map(t => voyageTimelineTime(r.to, t))) {
       const cam = voyageShot(t, true, r).camera;
       for (const [name, p] of [["his face", PROW.face], ["the lantern", lantern], ["the ring", ring]]) assert.ok(inFrame(cam, p), `${r.to} t=${t}: ${name} is off frame`);
       // Shot from port: from starboard the lantern would stand between the camera and his face.
@@ -107,7 +107,7 @@ test("the Wayglass routes frame the glass clear of Kael and the lantern while th
 
 test("the reveal never looks through the sail, and the island ahead is in frame when its title comes up", () => {
   for (const r of routes) {
-    for (const t of samples.filter(t => t >= VOYAGE_SHOTS[4].from)) {
+    for (const t of samples(r.to).filter(t => t >= voyageTimelineTime(r.to, VOYAGE_SHOTS[4].from))) {
       const { pos, target } = voyageShot(t, true, r).camera;
       for (const plane of [SAIL.z, SAIL.z + 0.9]) {
         const u = (plane - pos[2]) / (target[2] - pos[2]);
@@ -117,7 +117,7 @@ test("the reveal never looks through the sail, and the island ahead is in frame 
         assert.ok(clear, `${r.to} t=${t.toFixed(2)}: the sail blocks the view (x=${x.toFixed(2)}, y=${y.toFixed(2)})`);
       }
     }
-    for (const t of [VOYAGE_BEATS.reveal + 0.3, VOYAGE_BEATS.fade[0]]) {
+    for (const t of [VOYAGE_BEATS.reveal + 0.3, VOYAGE_BEATS.fade[0]].map(t => voyageTimelineTime(r.to, t))) {
       const shot = voyageShot(t, true, r), cam = shot.camera;
       const island = [r.toIsland[0], 20, r.toIsland[1] - shot.shipZ];
       assert.ok(inFrame(cam, island), `${r.to} t=${t}: the island ahead is off frame`);
@@ -136,7 +136,7 @@ test("each route films its own way: the side, the variants, and seven different 
 
 test("the beats: the stone catches only when it was won, the needle swings once, the film fades out at the end", () => {
   let needle = 0;
-  for (const t of samples) {
+  for (const t of samples("cyclops")) {
     const won = voyageShot(t, true), lost = voyageShot(t, false);
     assert.equal(lost.stone, 0);
     if (t < VOYAGE_BEATS.ignite) assert.equal(won.stone, 0);
@@ -210,7 +210,7 @@ test("cues: real sounds, in order, inside the film; the stone rings only when wo
       const cues = voyageCues(id, stone);
       for (let i = 0; i < cues.length; i++) {
         assert.ok(soundNames.includes(cues[i].sound), cues[i].sound);
-        assert.ok(cues[i].t >= 0 && cues[i].t < VOYAGE_DURATION);
+        assert.ok(cues[i].t >= 0 && cues[i].t < voyageDuration(id));
         if (i) assert.ok(cues[i].t >= cues[i - 1].t);
       }
       assert.equal(cues.some(c => c.sound === "relic"), stone);

@@ -105,14 +105,15 @@ export function voyageActionTime(t: number, to: TrialId) {
   return shot.from + (shot.to - shot.from) * span(t, GALE_TIMES[i], GALE_TIMES[i + 1]);
 }
 
-function galeTime(action: number) {
+export function voyageTimelineTime(to: TrialId, action: number) {
+  if (to !== "aeolus") return action;
   const i = shotAt(action), shot = VOYAGE_SHOTS[i];
   return GALE_TIMES[i] + (GALE_TIMES[i + 1] - GALE_TIMES[i]) * span(action, shot.from, shot.to);
 }
 
 export function voyageWarmupTimes(to: TrialId) {
   const samples = [0.15, 3.05, 6.05, 7.0, 9.05, 10.0, 12.05, 15.2, 17.7, 0];
-  return to === "aeolus" ? [...samples.map(galeTime), 5.86, 10.9, 13.65, 20.15] : samples;
+  return to === "aeolus" ? [...samples.slice(0, -1).map(time => voyageTimelineTime(to, time)), 5.86, 10.9, 13.65, 20.15, 0] : samples;
 }
 
 const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -124,7 +125,7 @@ function shotCamera(i: number, u: number, r: VoyageRoute): VoyageCamera {
   if (r.to === "aeolus" && i === 1) {
     if (u < .42) {
       const progress = span(u, 0, .42);
-      const pos = crossingTrack([[-9.5, 2.10, 14.2], [-8.6, 1.80, 12], [-8.3, 1.65, 9.2]], progress);
+      const pos = crossingTrack([[-9.5, 2.24, 14.2], [-8.6, 2.16, 12], [-8.3, 2.09, 9.2]], progress);
       const target = crossingTrack([[-.4, 2.48, 2.9], [-.4, 2.14, 3.8], [-.9, 1.88, 4.6]], progress);
       return { pos, target, fov: .78, focus: dist(pos, target), aperture: 0, follow: .28, shot: i };
     }
@@ -185,6 +186,12 @@ function shotCamera(i: number, u: number, r: VoyageRoute): VoyageCamera {
     if (direction.action !== "survey") {
       const [x, y, z] = PROW.face;
       if (direction.action === "brace") {
+        if (r.to === "aeolus" && u < .39) {
+          const p = span(u, 0, .39);
+          const pos = crossingTrack([[-1.28, 3.71, 7.47], [-1.32, 3.78, 7.63], [-1.36, 3.87, 7.84]], p);
+          const target: V3 = [x + .06, FARSHORE.foredeck.deck + .83, z - .11];
+          return { pos, target, fov: .94, focus: dist(pos, target), aperture: .30, follow: .96, shot: i };
+        }
         const pos = crossingTrack([[-3.8, 4.68, 6.0], [-3.5, 4.52, 8.2], [-2.8, 4.41, 9.74]], u);
         return { pos, target: [x - 0.1, y - 0.45, z], fov: 0.58, focus: dist(pos, PROW.face), aperture: 0.48, follow: 0.78, shot: i };
       }
@@ -221,7 +228,7 @@ function shotCamera(i: number, u: number, r: VoyageRoute): VoyageCamera {
 }
 
 export const voyageFade = (t: number, to?: TrialId) => smooth(span(t, to === "aeolus" ? 20.8 : VOYAGE_BEATS.fade[0], to === "aeolus" ? GALE_TIMES[5] : VOYAGE_BEATS.fade[1]));
-export const voyageNarration = (to: TrialId) => to === "aeolus" ? [galeTime(VOYAGE_NARRATION[0]), galeTime(VOYAGE_NARRATION[1])] : VOYAGE_NARRATION;
+export const voyageNarration = (to: TrialId) => VOYAGE_NARRATION.map(time => voyageTimelineTime(to, time));
 
 export function voyageShot(t: number, hasStone: boolean, route: VoyageRoute = voyageRoute("cyclops")): VoyageShot {
   const elapsed = Math.max(0, Math.min(voyageDuration(route.to), t));
@@ -407,7 +414,7 @@ export function voyageCues(to: TrialId, hasStone: boolean, steps: readonly numbe
   const w = routeWeather(to), route = voyageRoute(to);
   const direction = crossingDirection(to);
   const quiet = direction.action === "medallion";
-  const duration = voyageDuration(to), atAction = to === "aeolus" ? galeTime : (t: number) => t;
+  const duration = voyageDuration(to), atAction = (t: number) => voyageTimelineTime(to, t);
   const cues: VoyageCue[] = [
     { t: 0.05, sound: "sea", gain: 0.45 },
     { t: 0.1, sound: "wind", gain: 0.17 + w.wind * 0.39 },
@@ -465,7 +472,7 @@ export function voyageSounds(to: TrialId, hasStone = true): CinemaCue["sound"][]
  */
 export function voyageCaptions(past: { id: TrialId; number: number; title: string } | null, next: { number: number; title: string; kind: string; place?: string }, stones: number, to?: TrialId): Caption[] {
   const out: Caption[] = [];
-  const at = to === "aeolus" ? galeTime : (t: number) => t;
+  const at = (t: number) => to ? voyageTimelineTime(to, t) : t;
   if (past) out.push({ from: 0.6, to: 2.8, eyebrow: `Trial ${past.number} cleared`, title: past.title });
   if (past && stones > 0) out.push({ from: at(VOYAGE_BEATS.ignite + 0.35), to: at(11.7), eyebrow: `${WORLD.stone} ${stones} of 8`, title: TRIAL_LORE[past.id].short, line: REVELATIONS[past.id], story: true });
   out.push({ from: at(VOYAGE_BEATS.reveal + 0.1), to: at(VOYAGE_DURATION), eyebrow: `Trial ${next.number} of 8`, title: next.title, line: next.place ? `${next.place} · ${next.kind}` : next.kind });

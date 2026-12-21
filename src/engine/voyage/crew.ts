@@ -32,7 +32,7 @@ import { glbJson } from "../world/assets/asset-manager.ts";
 import { COAT_BONES, COAT_CHAINS, CoatDynamics, SCABBARD_BONE, coatTurn, createCoatSample } from "../animation/coat-dynamics.ts";
 import { FARSHORE } from "../../systems/ship/farshore-layout.ts";
 import { STORY_ORDER } from "../../systems/ship/voyage-marks.ts";
-import { benchGroup, handleAt, oarAt, rowerLean, rowerSeat, seatStroke, type KaelOnDeck } from "../../lib/story/voyage-deck.ts";
+import { benchGroup, handleAt, oarAt, oarFrame, rowerLean, rowerSeat, seatStroke, type KaelOnDeck, type OarPose } from "../../lib/story/voyage-deck.ts";
 import { smooth, span } from "../../lib/story/cinema.ts";
 import type { TrialId } from "../../lib/arcade/arcade.ts";
 import { Geo } from "../ships/geo.ts";
@@ -365,7 +365,7 @@ export class KaelOnShip {
   private readonly sample = createCoatSample();
   private readonly layers: Layer[] = [];
   private readonly b: Record<string, number>;
-  private readonly expressions = new Map<string, MorphTarget>();
+  private readonly expressions = new Map<string, MorphTarget[]>();
   private readonly container: AssetContainer;
   private readonly windCloth: boolean;
 
@@ -392,7 +392,9 @@ export class KaelOnShip {
         morphs.optimizeInfluencers = false;
         for (let i = 0; i < morphs.numTargets; i++) {
           const morph = morphs.getTarget(i);
-          this.expressions.set(morph.name, morph);
+          const targets = this.expressions.get(morph.name);
+          if (targets) targets.push(morph);
+          else this.expressions.set(morph.name, [morph]);
         }
       }
       if (mesh.material instanceof PBRMaterial && mesh.material.name === "MI_Eyes") {
@@ -420,8 +422,7 @@ export class KaelOnShip {
   private readonly _w = new Vector3();
 
   private expression(name: string, weight: number) {
-    const target = this.expressions.get(name);
-    if (target) target.influence = weight;
+    for (const target of this.expressions.get(name) ?? []) target.influence = weight;
   }
 
   /**
@@ -463,6 +464,7 @@ export class KaelOnShip {
     this.expression("LookRight", Math.max(0, -glance));
     this.expression("LookDown", Math.max(0, -k.lookPitch * 1.8));
     this.expression("Concern", k.brace * 0.55 + k.hold * 0.28);
+    this.expression("WindSet", k.grip * .65 + k.brace * .24);
 
     // The look: yaw about up (Babylon's +yaw is the model's turn toward -X), pitch about his left.
     if (Math.abs(k.lookYaw) > 1e-3) {
@@ -647,6 +649,90 @@ function sailor(container: AssetContainer, parent: TransformNode, name: string, 
 
 const _h = new Vector3(), _h2 = new Vector3();
 
+const gripAxis = new Vector3(), gripForward = new Vector3(), gripUp = new Vector3(), gripAcross = new Vector3();
+const palmDirection = new Vector3(), palmAcross = new Vector3(), palmTurn = new Vector3();
+const plantedFeet = new Float32Array(6);
+const kneePole = new Float32Array([0, 1, 1]);
+
+/** Slide the hips forward on the bench at the catch while keeping the feet on their stretcher. */
+function leanIntoCatch(rig: Rig, catchReach: number) {
+  const root = rig.bone("root");
+  const left = rig.bone("foot_l"), right = rig.bone("foot_r");
+  if (root < 0 || left < 0 || right < 0 || catchReach < .001) return;
+  const S = rig.sampler, positions = S.model.pos;
+  for (let i = 0; i < 3; i++) {
+    plantedFeet[i] = positions[left * 3 + i];
+    plantedFeet[3 + i] = positions[right * 3 + i];
+  }
+  S.local.pos[root * 3 + 2] += .115 * catchReach;
+  S.solveFrom(root);
+  twoBoneIK(S, rig.bone("thigh_l"), rig.bone("calf_l"), left, plantedFeet.subarray(0, 3), kneePole, 1);
+  twoBoneIK(S, rig.bone("thigh_r"), rig.bone("calf_r"), right, plantedFeet.subarray(3), kneePole, 1);
+}
+
+/** Align both axes of the palm to the loom so feathering doesn't twist the knuckles off it. */
+function alignPalm(rig: Rig, hand: number, index: number, pinky: number, forward: Vector3, across: Vector3) {
+  const S = rig.sampler, positions = S.model.pos;
+  const w = hand * 3, a = index * 3, b = pinky * 3;
+  palmDirection.set(
+    (positions[a] + positions[b]) * .5 - positions[w],
+    (positions[a + 1] + positions[b + 1]) * .5 - positions[w + 1],
+    (positions[a + 2] + positions[b + 2]) * .5 - positions[w + 2],
+  );
+  const length = palmDirection.length();
+  palmDirection.scaleInPlace(1 / Math.max(.001, length));
+  Vector3.CrossToRef(palmDirection, forward, palmTurn);
+  const cos = Vector3.Dot(palmDirection, forward), sin = palmTurn.length();
+  if (sin > 1e-5) {
+    palmTurn.scaleInPlace(1 / sin);
+    S.turn(hand, palmTurn.x, palmTurn.y, palmTurn.z, Math.atan2(sin, cos));
+  } else if (cos < 0) {
+    S.turn(hand, across.x, across.y, across.z, Math.PI);
+  }
+  palmAcross.set(positions[b] - positions[a], positions[b + 1] - positions[a + 1], positions[b + 2] - positions[a + 2]);
+  const parallel = Vector3.Dot(palmAcross, forward);
+  palmAcross.addInPlaceFromFloats(-forward.x * parallel, -forward.y * parallel, -forward.z * parallel).normalize();
+  Vector3.CrossToRef(palmAcross, across, palmTurn);
+  S.turn(hand, forward.x, forward.y, forward.z, Math.atan2(Vector3.Dot(palmTurn, forward), Vector3.Dot(palmAcross, across)));
+  return length;
+}
+
+function rowerGrip(rig: Rig, ship: FarshoreShip, rail: number, seat: number, pose: OarPose) {
+  const { pivot, dir } = oarFrame(seat, rail, pose);
+  const world = ship.root.getWorldMatrix();
+  Vector3.TransformNormalFromFloatsToRef(...dir, world, _h);
+  rig.dirToModel(_h, _t);
+  gripAxis.set(_t[0], _t[1], _t[2]);
+  Vector3.TransformNormalFromFloatsToRef(0, 0, -1, world, _h);
+  rig.dirToModel(_h, _t);
+  gripForward.set(_t[0], _t[1], _t[2]);
+  const parallel = Vector3.Dot(gripForward, gripAxis);
+  gripForward.addInPlaceFromFloats(-gripAxis.x * parallel, -gripAxis.y * parallel, -gripAxis.z * parallel).normalize();
+  Vector3.TransformNormalFromFloatsToRef(0, 1, 0, world, _h);
+  rig.dirToModel(_h, _t);
+  gripUp.set(_t[0], _t[1], _t[2]);
+  Vector3.CrossToRef(gripUp, gripForward, gripAcross);
+  gripAcross.normalize();
+
+  for (const side of ["l", "r"] as const) {
+    const hand = rig.bone(`hand_${side}`), index = rig.bone(`index_01_${side}`), pinky = rig.bone(`pinky_01_${side}`);
+    if (hand < 0 || index < 0 || pinky < 0) continue;
+    const reach = side === (rail < 0 ? "r" : "l") ? 1.055 : 1.234;
+    // The centre of the palm sits above the timber with its heel toward the rower.
+    ship.world(pivot[0] - dir[0] * reach, pivot[1] - dir[1] * reach + .034, pivot[2] - dir[2] * reach, _h);
+    rig.toModel(_h, _t);
+    if (side === "r") gripAcross.negateInPlace();
+    const length = alignPalm(rig, hand, index, pinky, gripForward, gripAcross) * .65;
+    _t[0] -= gripForward.x * length;
+    _t[1] -= gripForward.y * length;
+    _t[2] -= gripForward.z * length;
+    _p[0] = side === "r" ? -.7 : .7; _p[1] = -1; _p[2] = 0;
+    twoBoneIK(rig.sampler, rig.bone(`upperarm_${side}`), rig.bone(`lowerarm_${side}`), hand, _t, _p, 1);
+    alignPalm(rig, hand, index, pinky, gripForward, gripAcross);
+    curl(rig, side, .89);
+  }
+}
+
 export class Crew {
   private readonly rowers: Rower[] = [];
   private readonly hands: Body[];
@@ -754,11 +840,18 @@ export class Crew {
       S.solve();
       // Facing aft: leaning toward the stern is leaning forward (model +Z forward; turning about his left bends him forward).
       const lean = rowerLean(phase);
-      S.turn(R.bone("spine_01"), 1, 0, 0, lean * 0.6 + brace * 0.1);
-      S.turn(R.bone("spine_02"), 1, 0, 0, lean * 0.4);
-      S.turn(R.bone("Head"), 1, 0, 0, -lean * 0.5);
+      const catchReach = this.gale.length ? smooth(span(lean, -.07, .42)) : 0;
+      leanIntoCatch(R, catchReach);
+      S.turn(R.bone("spine_01"), 1, 0, 0, lean * 0.6 + brace * 0.1 + catchReach * .21);
+      S.turn(R.bone("spine_02"), 1, 0, 0, lean * 0.4 + catchReach * .06);
+      S.turn(R.bone("Head"), 1, 0, 0, -lean * 0.5 - catchReach * .12);
       S.turn(R.bone("Head"), 0, 1, 0, Math.sin(t * (0.71 + seed * 0.15) + seed * 13) * 0.19);
       body.root.computeWorldMatrix(true);
+      if (this.gale.length) {
+        rowerGrip(R, ship, side, seat, pose);
+        R.write();
+        return;
+      }
       const h = handleAt(seat, side, pose);
       // Hands either side of the loom's end.
       const along = side * 0.13;
@@ -832,7 +925,6 @@ export class Crew {
     }
     this.container.dispose();
     this.foreground?.dispose();
-    for (const container of this.gale) container.dispose();
   }
 }
 

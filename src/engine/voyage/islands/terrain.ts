@@ -144,7 +144,7 @@ const FRAGMENT_SURFACE = `
     nrm = normalize(mix(nrm, normalize(vec3(nb.x, 1.0, nb.y) + vec3(0.0, n.y, 0.0)), cover));
   }
   normalW = normalize(mix(n, nrm, fs_tiles.z * (1.0 - 0.85 * fsFar)));
-  surfaceAlbedo = albedo;
+  surfaceAlbedo = albedo * mix(vec3(1.0), surfaceAlbedo * 1.64, fs_tiles.w);
   fsGRough = rough;
 }
 #endif
@@ -163,6 +163,8 @@ export class GroundPlugin extends MaterialPluginBase {
   b: GroundTextures | null;
   /** Metres per tile (rock, cover), the normal maps' strength. */
   tiles: [number, number, number] = [7, 4, 0.8];
+  /** Weight of the original material's baked pigment and weathering. */
+  bakedPigment = 0;
   tintA = new Color3(1, 1, 1);
   tintB = new Color3(1, 1, 1);
   /** Cover on slopes facing up from `from` to `to` (normal's y), above height `above`; amount. */
@@ -197,7 +199,7 @@ export class GroundPlugin extends MaterialPluginBase {
     return { ubo: UNIFORMS, fragment: decl };
   }
   bindForSubMesh(ubo: UniformBuffer) {
-    ubo.updateFloat4("fs_tiles", this.tiles[0], this.tiles[1], this.tiles[2], 0);
+    ubo.updateFloat4("fs_tiles", this.tiles[0], this.tiles[1], this.tiles[2], this.bakedPigment);
     ubo.updateFloat4("fs_tintA", this.tintA.r, this.tintA.g, this.tintA.b, 1);
     ubo.updateFloat4("fs_tintB", this.tintB.r, this.tintB.g, this.tintB.b, 1);
     ubo.updateFloat4("fs_cover", this.cover[0], this.cover[1], this.cover[2], this.b ? this.cover[3] : 0);

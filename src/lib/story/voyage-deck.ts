@@ -117,6 +117,10 @@ export function kaelAt(t: number, side: 1 | -1, shipZ = 0, from: readonly [numbe
   } else if (action === "signal" || action === "homeward") {
     lookYaw += (action === "signal" ? -0.36 : 0.24) * beat;
     lookPitch += 0.14 * beat;
+  } else if (action === "brace") {
+    const toWind = smooth(span(t, 5.85, 6.2)) * (1 - smooth(span(t, 6.56, 7.08)));
+    lookYaw -= .34 * toWind;
+    lookPitch += .155 * toWind;
   }
   // He braces as he arrives on the foredeck, harder on a storm route, and flinches at every strike.
   let brace = storm * 0.6 * smooth(span(t, 6.0, 7.0));

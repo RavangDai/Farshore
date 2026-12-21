@@ -28,6 +28,7 @@ import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import type { Scene } from "@babylonjs/core/scene";
 import { FARSHORE, halfWidthAt, keelAt, sheerAt } from "../../../systems/ship/farshore-layout.ts";
+import { GALE_SHORE_SIZE } from "../../../lib/story/voyage-assets.ts";
 import { seaUniforms, waveGLSL } from "./gerstner.ts";
 import { radialGridData } from "./grid.ts";
 
@@ -39,6 +40,7 @@ class OceanDefines extends MaterialDefines {
   FS_RIPPLE_HEIGHT = false;
   FS_VERTEX_WAVES = false;
   FS_WIND_SEA = false;
+  FS_AUTHORED_SHORE = false;
 }
 
 /** Ripple rings at most (the oars' blades: eight a side). */
@@ -77,6 +79,7 @@ const UNIFORMS = [
   { name: "fs_zenith", size: 4, type: "vec4" },
   { name: "fs_island0", size: 4, type: "vec4" },
   { name: "fs_island1", size: 4, type: "vec4" },
+  { name: "fs_shoreFrame", size: 4, type: "vec4" },
   { name: "fs_hole", size: 4, type: "vec4" },
   { name: "fs_ripples", size: 4, type: "vec4", arraySize: RIPPLES },
   { name: "fs_screen", size: 4, type: "vec4" },
@@ -91,6 +94,9 @@ float fsHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453
 const VERTEX_DEFS = `
 #ifdef FS_OCEAN
 varying vec4 vFsBase;
+#ifdef FS_AUTHORED_SHORE
+varying vec2 vFsShoreUV;
+#endif
 #ifdef FS_VERTEX_WAVES
 varying vec4 vFsWaveNormal;
 #endif
@@ -125,6 +131,11 @@ const VERTEX_WORLD = `
   worldPos.xyz += fsD.xyz;
   vPositionW = worldPos.xyz;
   vFsBase = vec4(fsP, fsD.y, fsFar);
+#ifdef FS_AUTHORED_SHORE
+  vec2 fromShore = worldPos.xz - fs_shoreFrame.xy;
+  mat2 shoreRotation = mat2(fs_shoreFrame.z, fs_shoreFrame.w, -fs_shoreFrame.w, fs_shoreFrame.z);
+  vFsShoreUV = shoreRotation * fromShore / 512.0 + .5;
+#endif
 }
 #endif
 `;
@@ -137,6 +148,10 @@ varying vec4 vFsWaveNormal;
 #endif
 uniform sampler2D fs_ripple;
 uniform sampler2D fs_foam;
+#ifdef FS_AUTHORED_SHORE
+uniform sampler2D fs_shore;
+varying vec2 vFsShoreUV;
+#endif
 #ifdef FS_MIRROR
 uniform sampler2D fs_mirror;
 #endif
@@ -168,14 +183,19 @@ const FRAGMENT_SURFACE = `
   vec2 fsRel = vPositionW.xz - fs_ship.xy;
   float fsC = cos(fs_ship.z), fsS = sin(fs_ship.z);
   vec2 fsL = vec2(fsC * fsRel.x - fsS * fsRel.y, fsS * fsRel.x + fsC * fsRel.y);
-  vec4 fsSectionAt = fsSection(fsL.y);
   float fsLocalY = vPositionW.y - fs_shipPose.x + fsL.y * fs_shipPose.y - fsL.x * fs_shipPose.z;
-  float fsHullHeight = clamp(fsLocalY, fsSectionAt.z, fsSectionAt.w);
-  float fsAboveKeel = clamp((fsHullHeight - fsSectionAt.z) / max(0.05, 0.05 - fsSectionAt.z), 0.0, 1.0);
-  float fsHalf = fsLocalY < 0.05 ? fsSectionAt.x * sqrt(fsAboveKeel) : mix(fsSectionAt.x, fsSectionAt.y, clamp((fsLocalY - 0.05) * 2.0, 0.0, 1.0));
-  float fsSide = abs(fsL.x) - fsHalf;
-  bool fsAlong = fsL.y > ${(-FARSHORE.length / 2 + 0.1).toFixed(2)} && fsL.y < ${(FARSHORE.length / 2 - 0.05).toFixed(2)};
-  if (fsAlong && fsSide < -0.07 && fsLocalY > fsSectionAt.z) discard;
+  bool fsAlong = abs(fsL.x) < ${(FARSHORE.beam * 0.5 + 6).toFixed(2)}
+    && fsL.y > ${(-FARSHORE.length / 2 + 0.1).toFixed(2)} && fsL.y < ${(FARSHORE.length / 2 - 0.05).toFixed(2)};
+  float fsSide = 1e3, fsKeel = 1e3;
+  if (fsAlong) {
+    vec4 fsSectionAt = fsSection(fsL.y);
+    fsKeel = fsSectionAt.z;
+    float fsHullHeight = clamp(fsLocalY, fsKeel, fsSectionAt.w);
+    float fsAboveKeel = clamp((fsHullHeight - fsKeel) / max(0.05, 0.05 - fsKeel), 0.0, 1.0);
+    float fsHalf = fsLocalY < 0.05 ? fsSectionAt.x * sqrt(fsAboveKeel) : mix(fsSectionAt.x, fsSectionAt.y, clamp((fsLocalY - 0.05) * 2.0, 0.0, 1.0));
+    fsSide = abs(fsL.x) - fsHalf;
+    if (fsSide < -0.07 && fsLocalY > fsKeel) discard;
+  }
   // The whirlpool's funnel is its own mesh: open the sea over it, ringed with foam.
   float fsHoleD = fs_hole.w > 0.0 ? length(vPositionW.xz - fs_hole.xy) : 1e6;
   if (fsHoleD < fs_hole.z * 0.92) discard;
@@ -249,7 +269,7 @@ const FRAGMENT_SURFACE = `
 
   // Her wash: white water along the hull (most at the bow), the Kelvin arms and the churned track astern.
   float fsBowness = smoothstep(${(FARSHORE.length * 0.12).toFixed(2)}, ${(FARSHORE.length * 0.5).toFixed(2)}, fsL.y);
-  if (fsAlong && fsLocalY > fsSectionAt.z) {
+  if (fsAlong && fsLocalY > fsKeel) {
     float rollWash = clamp(0.6 + fsLocalY * 0.65 + fs_sea.z * 0.4, 0.2, 1.2);
     float contact = exp(-max(fsSide, 0.0) / (0.22 + fsBowness * 0.6));
     fsFoam += contact * (0.38 + 0.58 * fsBowness) * rollWash * smoothstep(0.05, 0.59, fsBreak + 0.24);
@@ -273,17 +293,29 @@ const FRAGMENT_SURFACE = `
 
   // Shallows and surf round the islands (x, z, shore radius, shelf radius).
   float fsShallow = 0.0;
-  for (int i = 0; i < 2; i++) {
+#ifdef FS_AUTHORED_SHORE
+  vec2 uv = vFsShoreUV;
+  if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
+    // Match the signed distance range baked in build-gale-kit.py.
+    float bottom = texture2D(fs_shore, uv).r * 92.0 - 12.0;
+    fsShallow = max(fsShallow, (1.0 - smoothstep(1.5, 51.0, bottom)) * .73);
+    if (bottom < 27.0) {
+        float edge = bottom - fsD.y * 1.5;
+        float wash = 1.0 - smoothstep(.3, 7.5, abs(edge - 1.7));
+        float swell = smoothstep(.08, .72, .48 + .43 * sin(edge * .64 + fsA.x - fs_time.x * 1.87));
+        float breaker = (1.0 - smoothstep(1.0, 14.0, abs(edge - 7.0))) * swell;
+        fsFoam += (wash * .59 + breaker * .43) * smoothstep(.18, .69, fsBreak + fsCrest * .21);
+    }
+  }
+  const int firstIsland = 1;
+#else
+  const int firstIsland = 0;
+#endif
+  for (int i = firstIsland; i < 2; i++) {
     vec4 isl = i == 0 ? fs_island0 : fs_island1;
     if (isl.w <= 0.0) continue;
     float d = length(vPositionW.xz - isl.xy);
     float wobble = (fsHash(floor(vPositionW.xz / 23.0)) - 0.5) * isl.z * 0.12;
-#ifdef FS_WIND_SEA
-    // The headland's continental shelf is wider than it is deep. Leave the passing buoys out of the break line.
-    vec2 local = vPositionW.xz - isl.xy;
-    if (i == 0) d = length(local * vec2(.81, 1.24));
-    wobble = (sin(local.x * .078 + local.y * .056) * .52 + sin(local.x * .185 - local.y * .162) * .48) * isl.z * .08;
-#endif
     fsShallow = max(fsShallow, 1.0 - smoothstep(isl.z, isl.w, d + wobble));
     float surf = exp(-pow((d + wobble - isl.z * 1.02) / (isl.z * 0.035 + 2.0), 2.0));
     fsFoam += surf * smoothstep(0.2, 0.7, fsBreak + 0.3 * sin(d * 0.35 - fs_time.x * 1.4));
@@ -381,6 +413,8 @@ export class OceanPlugin extends MaterialPluginBase {
   mirrorTexture: BaseTexture | null = null;
   mirrorStrength = 1;
   mirrorDistortion = 0.035;
+  shoreline: RawTexture | null = null;
+  private shoreFrame: [number, number, number, number] = [0, 0, 1, 0];
 
   constructor(material: PBRMaterial, rippleMap: Texture, foamMap: Texture, private readonly detail: 0 | 1 | 2, private readonly windSea: boolean) {
     super(material, NAME, 230, new OceanDefines(), true, true);
@@ -392,6 +426,15 @@ export class OceanPlugin extends MaterialPluginBase {
     return "VoyageOceanPlugin";
   }
 
+  setShoreline(data: Uint8Array, x: number, z: number, yaw: number) {
+    if (data.length !== GALE_SHORE_SIZE ** 2) throw new Error("Invalid Gale coastline field.");
+    this.shoreline?.dispose();
+    this.shoreline = RawTexture.CreateRTexture(data, GALE_SHORE_SIZE, GALE_SHORE_SIZE, this._material.getScene(), false, false, Texture.BILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+    this.shoreline.name = "Gale coastline distance";
+    this.shoreline.wrapU = this.shoreline.wrapV = Texture.CLAMP_ADDRESSMODE;
+    this.shoreFrame = [x, z, Math.cos(yaw), Math.sin(yaw)];
+  }
+
   isCompatible(shaderLanguage: ShaderLanguage) {
     return shaderLanguage === ShaderLanguage.GLSL;
   }
@@ -400,16 +443,19 @@ export class OceanPlugin extends MaterialPluginBase {
     defines.FS_OCEAN = true;
     defines.FS_MIRROR = !!this.mirrorTexture;
     defines.FS_RIPPLE_HEIGHT = this.detail > 0;
-    defines.FS_VERTEX_WAVES = this.detail < 2;
+    // Gale's radial grid is dense enough to carry the same slope field by interpolation.
+    // Keep the independent capillary detail per fragment at every tier.
+    defines.FS_VERTEX_WAVES = this.detail < 2 || this.windSea;
     defines.FS_WIND_SEA = this.windSea;
+    defines.FS_AUTHORED_SHORE = this.shoreline !== null;
   }
 
   isReadyForSubMesh() {
-    return this.rippleMap.isReady() && this.foamMap.isReady();
+    return this.rippleMap.isReady() && this.foamMap.isReady() && (this.shoreline?.isReady() ?? true);
   }
 
   getSamplers(samplers: string[]) {
-    samplers.push("fs_ripple", "fs_foam", "fs_mirror");
+    samplers.push("fs_ripple", "fs_foam", "fs_mirror", "fs_shore");
   }
 
   getUniforms() {
@@ -433,6 +479,10 @@ export class OceanPlugin extends MaterialPluginBase {
     const [a, b] = this.islands;
     ubo.updateFloat4("fs_island0", a[0], a[1], a[2], a[3]);
     ubo.updateFloat4("fs_island1", b[0], b[1], b[2], b[3]);
+    if (this.shoreline) {
+      ubo.updateFloat4("fs_shoreFrame", ...this.shoreFrame);
+      ubo.setTexture("fs_shore", this.shoreline);
+    }
     ubo.updateFloatArray("fs_ripples", this.ripples);
     ubo.setTexture("fs_ripple", this.rippleMap);
     ubo.setTexture("fs_foam", this.foamMap);
@@ -622,6 +672,7 @@ export function buildOcean(scene: Scene, detail: { segments: number; rings: numb
       material.dispose();
       rippleMap.dispose();
       foamMap.dispose();
+      plugin.shoreline?.dispose();
     },
   };
 }

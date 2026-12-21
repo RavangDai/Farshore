@@ -58,7 +58,7 @@ import { FARSHORE, lanternAt } from "../../systems/ship/farshore-layout.ts";
 import type { TrialId } from "../../lib/arcade/arcade.ts";
 import { VOYAGE_BEATS, VOYAGE_SHIP, VOYAGE_SHOTS, apparentWind, routeWeather, lightningAt, strokePeriod, sunDirection, voyageActionTime, voyageDuration, voyageRoute, voyageShot, voyageWarmupTimes, type VoyageEmitter, type VoyageRoute, type VoyageWeather } from "../../lib/story/voyage.ts";
 import { SLAM_SAMPLES, SLAM_STEP, bowSlam, cameraFeel, type CameraFeel } from "../../lib/story/voyage-motion.ts";
-import { VOYAGE_ROOT, VOYAGE_CHARACTERS, GALE_CREW, GALE_DECK, GALE_KAEL, GALE_LAND } from "../../lib/story/voyage-assets.ts";
+import { VOYAGE_ROOT, VOYAGE_CHARACTERS, GALE_CREW, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_SHORE } from "../../lib/story/voyage-assets.ts";
 import { bladeAt, kaelAt, lastOarCatch, oarAt, seatStroke } from "../../lib/story/voyage-deck.ts";
 import { crossingDirection } from "../../lib/story/crossing-direction.ts";
 import { FarshoreShip, PropKit } from "../ships/farshore-ship.ts";
@@ -70,7 +70,7 @@ import { Crew, KaelOnShip } from "./crew.ts";
 import { buildIsland, type Island } from "./islands/islands.ts";
 import { GlowKit, RockKit } from "./islands/kit.ts";
 import { GroundLibrary } from "./islands/terrain.ts";
-import { VOYAGE_TIERS, type TierBudget, type VoyageTier } from "../../lib/story/voyage-quality.ts";
+import { voyageBudget, type TierBudget, type VoyageTier } from "../../lib/story/voyage-quality.ts";
 import { seeded, skyDome, veilRing } from "./sky.ts";
 import { SunShafts, bounce, occlusion, softShadows } from "./effects.ts";
 import { seaMirror } from "./ocean/mirror.ts";
@@ -153,6 +153,7 @@ export class VoyageScene {
   private faceKey: PointLight | null = null;
   private faceRim: PointLight | null = null;
   private shadows: ShadowGenerator | null = null;
+  private deckFill: PointLight | null = null;
   private shafts: SunShafts | null = null;
   private ssao: { dispose(): void } | null = null;
   private gi: { dispose(): void } | null = null;
@@ -183,7 +184,7 @@ export class VoyageScene {
     this.to = opts.to;
     const w = (this.weather = routeWeather(opts.to));
     this.tier = opts.tier ?? (opts.quality === "cinematic" ? "cinematic" : "medium");
-    const B = (this.budget = VOYAGE_TIERS[this.tier]);
+    const B = (this.budget = voyageBudget(this.tier, opts.to));
     this.route = voyageRoute(opts.to);
     this.sea = seaState(w.storm, this.route.side);
     this.newStone = opts.from && opts.cleared.includes(opts.from) ? opts.from : null;
@@ -364,7 +365,7 @@ export class VoyageScene {
     const isGale = opts.to === "aeolus";
     const heroUrl = isGale ? GALE_KAEL : standardHero;
     const galeFiles = isGale ? [GALE_LAND, GALE_DECK, ...(B.hands ? GALE_CREW : [])] : [];
-    const [textures, propBytes, rockBytes, heroBytes, sailorBytes, motionBytes, foregroundBytes, galeBytes] = await Promise.all([
+    const [textures, propBytes, rockBytes, heroBytes, sailorBytes, motionBytes, foregroundBytes, galeBytes, shoreField] = await Promise.all([
       loadShipTextures(scene, signal),
       fetchBytes(`${VOYAGE_ROOT}/voyage-props.glb`, undefined, signal),
       fetchBytes(`${VOYAGE_ROOT}/${rockFile}`, undefined, signal),
@@ -373,6 +374,7 @@ export class VoyageScene {
       fetchBytes(motionUrl, undefined, signal),
       !isGale && B.ship === "high" ? fetchBytes(foregroundUrl, undefined, signal) : null,
       Promise.all(galeFiles.map(url => fetchBytes(url, undefined, signal))),
+      isGale && this.tier !== "low" ? fetchBytes(GALE_SHORE, undefined, signal) : null,
     ]);
     if (!this.scene) throw new Error("disposed");
     this.textures = textures;
@@ -390,8 +392,7 @@ export class VoyageScene {
       throw new Error("disposed");
     }
     const [galeLand, galeDeck, ...galeCrew] = galeContainers;
-    if (galeLand) this.owned.push(galeLand);
-    if (galeDeck) this.owned.push(galeDeck);
+    this.owned.push(...galeContainers);
     this.props = new PropKit(propC, scene);
     this.rocks = new RockKit(rockC);
     if (!this.rocks.count) throw new Error("The voyage's rock scans did not load.");
@@ -401,6 +402,14 @@ export class VoyageScene {
     galeDeck?.addAllToScene();
     for (const node of galeDeck?.rootNodes ?? []) node.parent = ship.root;
     const fittings = galeDeck?.meshes.filter(mesh => mesh.getTotalVertices() > 0) ?? [];
+    const kitWood = galeDeck?.materials.find(material => material.name === "Gale kit oak");
+    if (kitWood instanceof PBRMaterial) {
+      kitWood.albedoTexture = textures.timber.albedo;
+      kitWood.albedoColor.set(.65, .57, .48);
+      kitWood.bumpTexture = textures.timber.normal;
+    }
+    const kitRope = galeDeck?.materials.find(material => material.name === "Gale kit line");
+    if (kitRope instanceof PBRMaterial) kitRope.albedoColor.set(.13, .089, .053);
     for (const mesh of fittings) {
       mesh.isPickable = false;
       mesh.receiveShadows = true;
@@ -428,6 +437,11 @@ export class VoyageScene {
     motionC.dispose();
     this.faceKey = this.portraitLight(scene, "warm-key", "#ffe0bb");
     this.faceRim = this.portraitLight(scene, "sky-rim", w.ambient.sky);
+    if (galeCrew.length) {
+      this.deckFill = this.portraitLight(scene, "gale-deck-skylight", "#b5c6d4");
+      this.deckFill.range = 12;
+      this.deckFill.includedOnlyMeshes = this.crew.meshes();
+    }
     this.dressing = new CrossingDressing(scene, ship.materials, {
       petals: opts.from === "lotus",
       wrecks: opts.to === "calypso" || opts.from === "calypso",
@@ -449,6 +463,10 @@ export class VoyageScene {
       this.ocean.plugin.islands[i] = island.surf;
       if (island.hole) this.ocean.plugin.hole = island.hole;
     });
+    if (shoreField) {
+      const { position, rotation } = this.islands[0].root;
+      this.ocean.plugin.setShoreline(shoreField, position.x, position.z, rotation.y);
+    }
 
     // White water, rain, lightning and birds.
     const tint = lin(w.ambient.sky).scale(0.6).add(lin(w.sun.colour).scale(0.35 * Math.min(1, w.sun.intensity / 2)));
@@ -498,7 +516,9 @@ export class VoyageScene {
     const aboard = [...ship.allMeshes(), ...fittings, ...this.kael.meshes, ...this.crew.meshes()];
     const ashore = this.islands.flatMap(i => i.meshes());
     if (B.shadows > 0) {
-      this.shadows = softShadows(this.sun, B, aboard, B.cascades > 0 ? ashore : []);
+      // The Gale cliffs already carry baked crevice shading. Reserve distant casters for the beacon buildings.
+      const farCasters = !isGale ? ashore : ashore.filter(m => /^Gale (?:beacon|dressed stone|oxide slate)/.test(m.material?.name ?? ""));
+      this.shadows = softShadows(this.sun, B, aboard, B.cascades > 0 ? farCasters : []);
       // Keep the contact-hardening filter on solid receivers. The water already carries cloud shade and the mirror.
       this.ocean.mesh.receiveShadows = !B.contactHardening;
     }
@@ -788,6 +808,10 @@ export class VoyageScene {
       const stone = this.newStone ? STORY_ORDER.indexOf(this.newStone) : -1;
       this.kael?.update(action, deck, ship, stone, needle, wind, roll, pitch);
       this.crew?.update(t, period, ship, Math.max(w.storm * 0.65, flash));
+      if (this.deckFill) {
+        ship.world(.72, 5.5, -3.8, this.deckFill.position);
+        this.deckFill.intensity = shot.camera.shot === 1 ? 1.50 : .18;
+      }
       const portrait = shot.camera.shot === 2 || shot.camera.shot === 3;
       if (this.faceKey && this.faceRim) {
         ship.world(deck.x - 1, deck.y + 1.78, deck.z + 0.82, this.faceKey.position);

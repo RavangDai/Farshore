@@ -9,11 +9,14 @@ import sys
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Vector, noise
 
 DEST = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
 DEST.mkdir(parents=True, exist_ok=True)
 TAU = math.tau
+SHORE_SIZE = 160
+SHORE_SPAN = 512
 
 def reset():
     bpy.ops.object.select_all(action="SELECT")
@@ -71,7 +74,7 @@ def bevel(ob, width, segments=2):
     normal = ob.modifiers.new("Weighted planes", "WEIGHTED_NORMAL")
     normal.keep_sharp = True
 
-def box(name, position, dimensions, material, edges=0.0, yaw=0.0):
+def box(name, position, dimensions, material, edges=0.0, yaw=0.0, edge_segments=2):
     bpy.ops.mesh.primitive_cube_add(size=1, location=pt(position))
     ob = bpy.context.object
     ob.name = name
@@ -80,7 +83,7 @@ def box(name, position, dimensions, material, edges=0.0, yaw=0.0):
     ob.rotation_euler.z = -yaw
     ob.data.materials.append(material)
     if edges:
-        bevel(ob, edges)
+        bevel(ob, edges, edge_segments)
     return ob
 
 def cyl(name, position, radius, length, material, sides=12, axis=None, upper=None):
@@ -143,30 +146,66 @@ def export(name):
     bpy.ops.export_scene.gltf(filepath=str(DEST / (name + ".glb")), export_format="GLB",
                               export_animations=False, export_tangents=False, export_vertex_color="ACTIVE")
 
-def shelf(name, x, z, width, depth, height, seed, material, segments, rings, crown=0.88):
+def shelf(name, x, z, width, depth, height, seed, material, segments, rings, waterlines):
     vertices, colors, faces = [], [], []
-    # Vertically folded strata, exposed cliff ledges, and a grass crown.
-    def sample(v, a):
-        n = noise.fractal(Vector((math.cos(a) * 2.1 + seed, math.sin(a) * 2.1, v * 1.45)), 0.95, 2.15, 4)
-        ribs = (abs(math.sin(a * 8 + seed + .22 * math.sin(v * 5))) ** .45 - .62) * .14
-        fracture = math.cos(a * 7 + 0.9 * v + seed) * .034 + math.cos(a * 13 - 3 * v) * .021
-        radius = (0.94 + n * .17 + fracture + ribs) * (1.04 - .13 * v)
-        ledge = math.tanh(math.cos(v * 27 + math.sin(a * 3) * .78) * 2.7)
-        return radius * (1 + .019 * ledge)
+    rng = random.Random(seed)
+    # Draw broad fracture planes first. Angular samples fall between those planes,
+    # so the sea-facing edge breaks into staggered escarpments and re-entrant gullies.
+    fields = max(7, round(segments / 6))
+    outline = [(i / fields + rng.uniform(-.025, .025), rng.uniform(.79, 1.14), rng.uniform(-.12, .11)) for i in range(fields)]
+    samples = []
+    for i in range(segments):
+        t = i / segments * fields
+        index = math.floor(t)
+        f = t - index
+        a, r, fault = outline[index]
+        b, rr, next_fault = outline[(index + 1) % fields]
+        if index == fields - 1:
+            b += 1
+        a *= TAU
+        b *= TAU
+        # Straight plan-view chords instead of a polar interpolation that rounds the ridges.
+        dx = (1 - f) * math.cos(a) * r + f * math.cos(b) * rr
+        dz = (1 - f) * math.sin(a) * r + f * math.sin(b) * rr
+        cut = math.exp(-((f - .16) / .095) ** 2) * (.09 + .23 * abs(fault))
+        samples.append((dx, dz, cut, (1 - f) * fault + f * next_fault))
+
     for row in range(rings + 1):
         v = row / rings
-        for i in range(segments):
-            a = i / segments * TAU
-            px = x + math.cos(a) * width * sample(v, a)
-            pz = z + math.sin(a) * depth * sample(v, a)
-            surface = -5 + (height + 5) * v
-            surface += math.sin(a * 2.0 + seed) * 6.4 * v + noise.noise(Vector((px * .075, pz * .075, v * 4))) * 2.1
-            vertices.append((px + 0.13 * (surface - height) * math.sin(seed), surface, pz))
-            mineral = 0.84 + 0.10 * math.sin((surface + px * .15) * .39 + .32 * math.sin(pz * .13))
-            mineral += 0.24 * noise.fractal(Vector((px * .061, pz * .071, surface * .19)), .88, 2.1, 3)
-            fissure = min(1, abs(math.sin(a * 9.0 + v * 2.5 + seed)) * 2.9)
-            wet = 0.43 + 0.57 * min(1, max(0, surface / 11))
-            colors.append(tuple(max(0.06, c * mineral * wet * (.63 + .37 * fissure)) for c in (.90, .89, .81)))
+        for i, (dx, dz, cut, fault) in enumerate(samples):
+            turn = i / segments * TAU
+            r = 1.02 - .16 * v + fault * v
+            r -= cut * (.8 + .2 * math.sin(v * 5.8 + seed))
+            strata = (v * 7.8 + dx * 1.14 - dz * .51 + fault * 2.1) % 1.0
+            # Each bed weathers back over its height and leaves a harder lip at the lower edge.
+            ledge = .039 * (1.0 - strata) + .017 * math.exp(-((strata - .10) / .18) ** 2)
+            shatter = noise.fractal(Vector((dx * 4.9 + seed, dz * 5.7, v * 3.3)), .86, 2.15, 3)
+            radial = r + ledge + shatter * .042
+            px = x + dx * width * radial
+            pz = z + dz * depth * radial
+            crest = math.sin(turn * 1.8 + seed) * .082 + math.sin(turn * 4.6 - seed) * .036
+            surface = -5 + (height + 5) * v + height * crest * v
+            surface += noise.noise(Vector((px * .075, pz * .075, v * 4))) * min(2.4, height * .14)
+            vertices.append((px + .17 * (surface - height) * math.sin(seed), surface, pz))
+            mineral = .66 + .25 * shatter + .12 * math.sin((surface + px * .17) * .52)
+            mineral -= .23 * math.exp(-((strata - .82) / .10) ** 2) + cut * 2.05
+            salt = .40 + .60 * min(1, max(0, surface / 9))
+            moss = max(0, shatter + cut * 1.1 - .23) * min(1, v * 1.8)
+            pigment = (mineral + .06 * moss, mineral + .10 * moss, mineral * .89 - .09 * moss)
+            colors.append(tuple(max(.065, c * salt) for c in pigment))
+    # Intersect the actual rock mesh with mean sea level, including isolated stacks and talus.
+    outline = []
+    for i in range(segments):
+        for row in range(rings):
+            a = vertices[row * segments + i]
+            b = vertices[(row + 1) * segments + i]
+            if a[1] <= 0 < b[1]:
+                t = -a[1] / (b[1] - a[1])
+                outline.append((a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t))
+                break
+    if len(outline) >= 3:
+        waterlines.append(outline)
+
     first = len(vertices) - segments
     for row in range(rings):
         for i in range(segments):
@@ -186,27 +225,30 @@ def shelf(name, x, z, width, depth, height, seed, material, segments, rings, cro
             vertices.append((px, surface, pz))
             n = noise.fractal(Vector((px * .072, pz * .077, seed)), 1.2, 2.3, 3)
             moss = max(0.25, min(0.86, .58 + n * .38))
-            colors.append(tuple(moss * c * crown for c in (.48, .58, .37)))
+            colors.append(tuple(moss * c for c in (.38, .49, .23)))
         for i in range(segments):
             j = (i + 1) % segments
             faces.append((start - segments + i, start - segments + j, start + j, start + i))
     center = len(vertices)
     vertices.append((x, top, z))
-    colors.append((.29, .39, .24))
+    colors.append((.26, .36, .18))
     for i in range(segments):
         faces.append((center - segments + i, center - segments + (i + 1) % segments, center))
-    return mesh(name, vertices, faces, [material], smooth=True, colors=colors, uv_scale=.34)
+    ob = mesh(name, vertices, faces, [material], smooth=True, colors=colors, uv_scale=.22)
+    ob.data.set_sharp_from_angle(angle=math.radians(27))
+    return ob
 
 def beacon(x, y, z, radius, height, masonry, roof, bronze, window, rng):
     cyl("Battered stone buttress", (x, y+2.1, z), radius * 1.25, 6, masonry, 12, upper=radius * .96)
-    for level in range(10):
-        bottom = y + 4 + height * level / 10
-        r = radius * (1.03 - 0.28 * level / 10)
+    courses = 8
+    for level in range(courses):
+        bottom = y + 4 + height * level / courses
+        r = radius * (1.03 - 0.28 * level / courses)
         for n in range(12):
             a = TAU / 12 * (n + (level % 2) * .5)
-            box("Dressed ashlar", (x + r * math.cos(a), bottom + height / 20, z + r * math.sin(a)),
-                (r * .29, height / 10 + .035, r * .56), masonry, .15, -a)
-        if level in (2, 5, 8):
+            box("Dressed ashlar", (x + r * math.cos(a), bottom + height / (2 * courses), z + r * math.sin(a)),
+                (r * .29, height / courses + .035, r * .56), masonry, .15, -a, 1)
+        if level in (2, 4, 6):
             cyl("Stone drip course", (x, bottom+.24, z), r * 1.10, .65, masonry, 14)
     yy = y + height + 4
     r = radius * .82
@@ -220,23 +262,46 @@ def beacon(x, y, z, radius, height, masonry, roof, bronze, window, rng):
     cyl("Bronze finial", (x, yy+r*2.03, z), .22, r*.48, bronze, 7, upper=.035)
     return yy + r*.61
 
+def bake_shoreline(waterlines):
+    """Union the bedrock footprints into a one-channel signed distance field."""
+    grid = ((np.arange(SHORE_SIZE, dtype=np.float32) + .5) / SHORE_SIZE - .5) * SHORE_SPAN
+    px, pz = np.meshgrid(grid, grid)
+    shore = np.full_like(px, 80)
+    for polygon in waterlines:
+        distance2 = np.full_like(px, np.inf)
+        inside = np.zeros_like(px, dtype=bool)
+        for (ax, az), (bx, bz) in zip(polygon, polygon[1:] + polygon[:1]):
+            dx, dz = bx - ax, bz - az
+            norm2 = dx * dx + dz * dz
+            if norm2 < 1e-7:
+                continue
+            t = np.clip(((px - ax) * dx + (pz - az) * dz) / norm2, 0, 1)
+            distance2 = np.minimum(distance2, (px - ax - t * dx) ** 2 + (pz - az - t * dz) ** 2)
+            if abs(dz) > 1e-7:
+                inside ^= ((az > pz) != (bz > pz)) & (px < ax + (pz - az) * dx / dz)
+        signed = np.sqrt(distance2) * np.where(inside, -1, 1)
+        shore = np.minimum(shore, signed)
+    pixels = np.rint(np.clip((shore + 12) / 92, 0, 1) * 255).astype(np.uint8)
+    (DEST / "gale-shoreline.bin").write_bytes(pixels.tobytes())
+
 def coast():
     reset()
-    chalk = mat("Gale limestone", (.72,.73,.71), .93)
+    chalk = mat("Gale limestone", (.80,.77,.69), .91)
     masonry = mat("Gale dressed stone", (.36,.32,.25), .90)
     roof = mat("Gale oxide slate", (.082,.116,.105), .66, .28)
     bronze = mat("Gale beacon metal", (.26,.17,.076), .48, .76)
     lamp = mat("Gale beacon living amber", (.95,.46,.12), .3, .1, 2.1)
     rng = random.Random(38104)
-    shelf("Western headland", -72, -7, 92, 79, 86, 5.3, chalk, 106, 34)
-    shelf("Eastern raised bluff", 54, -43, 75, 72, 116, 2.1, chalk, 96, 37)
-    shelf("Low broken apron", -105, 66, 68, 32, 36, 7.9, chalk, 82, 27)
-    shelf("Eastern foot", 105, 61, 48, 61, 53, 8.6, chalk, 76, 25)
-    shelf("Distant upland", 49, -134, 124, 53, 145, 1.1, chalk, 80, 29)
-    for x, z, width, depth, height, seed in [(120, 129, 24, 19, 32, 3), (-106, 125, 25, 18, 37, 2.7), (-145, 143, 24, 16, 26, 1.6), (150, 137, 14, 13, 22, 6.6), (149, 102, 20, 19, 38, 5.5)]:
-        shelf("Broken coastal stack", x, z, width, depth, height, seed, chalk, 36, 16)
+    waterlines = []
+    shelf("Western headland", -95, -7, 90, 83, 86, 5.3, chalk, 104, 37, waterlines)
+    shelf("Eastern raised bluff", 64, -36, 73, 67, 117, 2.1, chalk, 96, 40, waterlines)
+    shelf("Low broken apron", -119, 66, 66, 33, 32, 7.9, chalk, 78, 28, waterlines)
+    shelf("Eastern foot", 102, 53, 54, 40, 52, 8.6, chalk, 75, 26, waterlines)
+    shelf("Distant upland", 50, -137, 108, 59, 145, 1.1, chalk, 78, 29, waterlines)
+    for x, z, width, depth, height, seed in [(120, 125, 15, 13, 38, 3), (-106, 126, 22, 17, 45, 2.7), (-145, 142, 18, 16, 29, 1.6), (151, 128, 10, 8, 27, 6.6), (153, 94, 18, 15, 49, 5.5)]:
+        shelf("Broken coastal stack", x, z, width, depth, height, seed, chalk, 36, 16, waterlines)
     for i in range(13):
-        shelf("Detached wave-cut debris", rng.uniform(-161,162), rng.uniform(55,147), rng.uniform(3,13), rng.uniform(2,9), rng.uniform(-1,8), 12+i, chalk, 17, 8)
+        shelf("Detached wave-cut debris", rng.uniform(-161,162), rng.uniform(55,147), rng.uniform(3,13), rng.uniform(2,9), rng.uniform(-1,8), 12+i, chalk, 17, 8, waterlines)
     beacon(46, 119, -39, 5.7, 28, masonry, roof, bronze, lamp, rng)
     beacon(-77, 87, 20, 4.5, 18, masonry, roof, bronze, lamp, rng)
     beacon(107, 51, 74, 3.5, 12, masonry, roof, bronze, lamp, rng)
@@ -245,11 +310,12 @@ def coast():
         for j in range(int(span / 2.1)):
             dx = j * 2.1 - span/2
             yy = y - max(0, abs(dx)-6) * .3
-            box("Weathered seawall block", (x+dx, yy, z+math.sin(dx*.24)), (2.21, rng.uniform(2,5), 2.05), masonry, .16, rng.uniform(-.12,.12))
+            box("Weathered seawall block", (x+dx, yy, z+math.sin(dx*.24)), (2.21, rng.uniform(2,5), 2.05), masonry, .16, rng.uniform(-.12,.12), 1)
         for j in range(5):
-            box("Approach terrace", (x+4, y-j*.72, z+3+j*1.65), (6.2, 1.26, 2.3), masonry, .12)
+            box("Approach terrace", (x+4, y-j*.72, z+3+j*1.65), (6.2, 1.26, 2.3), masonry, .12, edge_segments=1)
     join_by_material()
     export("gale-headland")
+    bake_shoreline(waterlines)
 
 def fittings():
     reset()
@@ -297,4 +363,5 @@ def fittings():
     export("gale-deck")
 
 coast()
-fittings()
+if "--headland-only" not in sys.argv[sys.argv.index("--") + 2:]:
+    fittings()

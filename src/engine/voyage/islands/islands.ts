@@ -30,7 +30,7 @@ import { paintedTexture } from "../../world/environment/world-materials.ts";
 import type { TrialId } from "../../../lib/arcade/arcade.ts";
 import type { ShipMaterials } from "../../ships/ship-materials.ts";
 import { Geo, type V3 } from "../../ships/geo.ts";
-import { groundMaterial, type GroundLibrary, type GroundSet } from "./terrain.ts";
+import { groundMaterial, groundTint, GroundPlugin, type GroundLibrary, type GroundSet } from "./terrain.ts";
 import type { FoliageKit } from "./foliage.ts";
 import { GlowKit, RockKit, SwayPlugin, emissive, meshFrom, plain, type GlowColour, type RockGroup } from "./kit.ts";
 import { HORIZON_ATTRIBUTE, PROFILES, arcade, shoreAt, crystal, fbm, funnel, horn, lump, mark, place, portal, smoothstep, terrain, terrainHeight, tilt, tower, type TerrainRelief, type TerrainShape } from "./shapes.ts";
@@ -509,9 +509,13 @@ async function gale(b: Builder) {
     authored.addAllToScene();
     const rock = authored.materials.find(material => material.name === "Gale limestone");
     if (rock instanceof PBRMaterial && b.env.detail > 0) {
-      const { normal } = await b.env.ground.get("limestone");
-      normal.level = .28;
-      rock.bumpTexture = normal;
+      const [limestone, turf] = await Promise.all([b.env.ground.get("limestone"), b.env.ground.get("grass")]);
+      const strata = new GroundPlugin(rock, limestone, turf);
+      strata.tintA = Color3.FromArray(groundTint("limestone", "#a8a49a"));
+      strata.tintB = Color3.FromArray(groundTint("grass", "#64804d"));
+      strata.tiles = [8.5, 13, .44];
+      strata.cover = [.58, .91, 23, .80];
+      strata.bakedPigment = .68;
     }
     for (const node of authored.rootNodes) node.parent = b.root;
     for (const mesh of authored.meshes) {

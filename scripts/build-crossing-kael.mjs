@@ -4,7 +4,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dequantize, meshopt, prune } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
-import { Matrix4, Vector3 } from "three";
+import { Matrix3, Matrix4, Vector3 } from "three";
 import sharp from "sharp";
 import path from "node:path";
 
@@ -18,6 +18,11 @@ const doc = await io.read(path.join(characters, "odysseus.glb"));
 await doc.transform(dequantize());
 const root = doc.getRoot();
 const gauss = (x, width) => Math.exp(-((x / width) ** 2));
+const ease = v => { const x = Math.max(0, Math.min(1, v)); return x * x * (3 - 2 * x); };
+
+// The source GLB folds mesh quantization into the skin's inverse bind matrices.
+const bindFrame = skin => new Matrix4().fromArray(skin.listJoints()[0].getWorldMatrix())
+  .multiply(new Matrix4().fromArray(skin.getInverseBindMatrices().getElement(0, [])));
 
 /** Refine the rounded surfaces used in close-up, carrying UVs and skinning onto each new edge vertex. */
 function refine(primitive, curvature) {
@@ -86,23 +91,48 @@ for (const node of root.listNodes().filter(node => node.getMesh())) {
   }
 }
 
-function sculpt(nodeName, shape, expressions = []) {
+function sculpt(nodeName, shape, expressions = [], { material, pigment } = {}) {
   const node = root.listNodes().find(node => node.getName() === nodeName);
   const mesh = node.getMesh(), skin = node.getSkin();
-  // The source GLB folds mesh quantization into each skin's bind matrices.
-  const decode = new Matrix4().fromArray(skin.listJoints()[0].getWorldMatrix())
-    .multiply(new Matrix4().fromArray(skin.getInverseBindMatrices().getElement(0, [])));
+  const decode = bindFrame(skin);
   const encode = decode.clone().invert();
+  const intoWorldNormal = new Matrix3().getNormalMatrix(decode);
+  const intoMeshNormal = new Matrix3().getNormalMatrix(encode);
   const names = expressions.map(([name]) => name);
   for (const primitive of mesh.listPrimitives()) {
+    if (material && primitive.getMaterial().getName() !== material) continue;
     const positions = primitive.getAttribute("POSITION");
+    const normals = primitive.getAttribute("NORMAL");
+    const colors = primitive.getAttribute("COLOR_0");
     const original = positions.getArray(), sculpted = new Float32Array(original.length);
     const targets = expressions.map(() => new Float32Array(original.length));
     const position = new Vector3(), point = new Vector3(), posed = new Vector3();
+    const normal = new Vector3(), tangent = new Vector3(), bitangent = new Vector3(), sample = new Vector3();
+    const alongTangent = new Vector3(), alongBitangent = new Vector3();
+    const up = new Vector3(0, 1, 0), side = new Vector3(1, 0, 0);
     for (let i = 0; i < original.length; i += 3) {
       point.fromArray(original, i).applyMatrix4(decode);
       const base = shape(point.x, point.y, point.z);
       position.set(...base).applyMatrix4(encode).toArray(sculpted, i);
+      if (gale && pigment) {
+        // Carry the source shading normals through the sculpt Jacobian. This keeps the
+        // original soft transitions across UV seams and turns the new orbital and knuckle planes.
+        normal.fromArray(normals.getElement(i / 3, [])).applyNormalMatrix(intoWorldNormal);
+        tangent.crossVectors(normal, Math.abs(normal.y) < .8 ? up : side).normalize();
+        bitangent.crossVectors(normal, tangent).normalize();
+        sample.copy(point).addScaledVector(tangent, .00022);
+        alongTangent.set(...shape(sample.x, sample.y, sample.z)).sub(sample.set(...base));
+        sample.copy(point).addScaledVector(bitangent, .00022);
+        alongBitangent.set(...shape(sample.x, sample.y, sample.z)).sub(sample.set(...base));
+        normal.crossVectors(alongTangent, alongBitangent).applyNormalMatrix(intoMeshNormal);
+        normals.setElement(i / 3, normal.toArray());
+        if (colors) {
+          const source = colors.getElement(i / 3, []);
+          const tint = pigment(...base);
+          for (let c = 0; c < 3; c++) source[c] = Math.min(1, Math.max(0, source[c] * tint[c]));
+          colors.setElement(i / 3, source);
+        }
+      }
       expressions.forEach(([, expression], index) => {
         posed.set(...expression(...base)).applyMatrix4(encode).sub(position).toArray(targets[index], i);
       });
@@ -123,6 +153,21 @@ const eyeY = 1.6986, eyeX = 0.03375, eyeZ = 0.066;
 function lid(x, y, z) {
   return gauss(Math.abs(x) - eyeX, 0.017) * gauss(y - eyeY, 0.014) * gauss(z - 0.080, 0.017);
 }
+
+const nearFace = (x, y, z, a, b, c, u, v, w) => gauss(Math.abs(x) - a, u) * gauss(y - b, v) * gauss(z - c, w);
+const jawSet = (x, y, z) => {
+  const jaw = nearFace(x, y, z, .036, 1.594, .077, .049, .031, .067);
+  return [x + Math.sign(x) * jaw * .0012, y + jaw * .0025, z + jaw * .0007];
+};
+
+function facePigment(x, y, z) {
+  const eyeRim = nearFace(x, y, z, .034, 1.695, .078, .018, .009, .016);
+  const cheek = nearFace(x, y, z, .057, 1.664, .052, .022, .025, .033);
+  const lips = nearFace(x, y, z, .012, 1.625, .095, .038, .008, .026);
+  const cold = cheek * .041 + lips * .095;
+  return [1 + cold - eyeRim * .09, 1 - cold * .56 - eyeRim * .13, 1 - cold * .52 - eyeRim * .10];
+}
+
 sculpt("SuperHero_Male", (x, y, z) => {
   const side = Math.abs(x);
   const cheek = gauss(side - 0.056, 0.022) * gauss(y - 1.677, 0.023) * gauss(z - 0.055, 0.045);
@@ -131,12 +176,21 @@ sculpt("SuperHero_Male", (x, y, z) => {
   const jaw = gauss(side - 0.055, 0.018) * gauss(y - 1.61, 0.022);
   const underEye = gauss(side - eyeX, .024) * gauss(y - (eyeY - .017), .009) * gauss(z - .077, .023);
   const bridge = gauss(side, .013) * gauss(y - 1.687, .013) * gauss(z - .088, .028);
-  return [x + Math.sign(x) * (cheek * .0017 + (gale ? jaw * .0032 : 0)), y - (gale ? jaw * .0022 : 0),
-    z + cheek * .003 + nose * .0026 + lips * .0018 + (gale ? .0035 * bridge - .0016 * underEye : 0)];
+  const upperLid = nearFace(x, y, z, eyeX, 1.705, .079, .017, .0038, .02);
+  const lidCrease = nearFace(x, y, z, eyeX, 1.711, .080, .020, .0032, .022);
+  const brow = nearFace(x, y, z, .034, 1.723, .077, .031, .011, .026);
+  const noseWing = nearFace(x, y, z, .012, 1.661, .095, .009, .011, .021);
+  const tragus = nearFace(x, y, z, .084, 1.666, -.021, .010, .026, .021);
+  const sculptX = jaw * .0032 + cheek * .0018 - tragus * .0018 + noseWing * .0019;
+  const sculptY = -jaw * .0022 + brow * .0019 - upperLid * .0015;
+  const sculptZ = .0035 * bridge - .0016 * underEye + upperLid * .0021 - lidCrease * .0022 + brow * .0041 + noseWing * .0015;
+  return [x + Math.sign(x) * (cheek * .0017 + (gale ? sculptX : 0)), y + (gale ? sculptY : 0),
+    z + cheek * .003 + nose * .0026 + lips * .0018 + (gale ? sculptZ : 0)];
 }, [
   ["Blink", (x, y, z) => [x, y - (y - eyeY + 0.001) * lid(x, y, z) * 1.68, z + lid(x, y, z) * 0.0018]],
   ["Squint", (x, y, z) => [x, y - (y - eyeY) * lid(x, y, z) * 0.57, z]],
-]);
+  ...(gale ? [["WindSet", jawSet]] : []),
+], { pigment: facePigment });
 sculpt("Eyebrows", (x, y, z) => [x, y, z], [
   ["Concern", (x, y, z) => [x, y + 0.003 * gauss(Math.abs(x) - 0.023, 0.016), z]],
 ]);
@@ -147,12 +201,68 @@ function gaze(x, y, z, yaw, pitch) {
   v.applyAxisAngle(new Vector3(0, 1, 0), yaw).applyAxisAngle(new Vector3(1, 0, 0), pitch);
   return [cx + v.x, eyeY + v.y, eyeZ + v.z];
 }
-sculpt("Eyes", (x, y, z) => [x, y, z], [
+sculpt("Eyes", (x, y, z) => [x, y, z + (gale ? .0009 * nearFace(x, y, z, eyeX, eyeY, .080, .009, .009, .007) : 0)], [
   ["LookLeft", (x, y, z) => gaze(x, y, z, 0.24, 0)],
   ["LookRight", (x, y, z) => gaze(x, y, z, -0.24, 0)],
   ["LookDown", (x, y, z) => gaze(x, y, z, 0, 0.22)],
   ["LidCover", (x, y, z) => [x, y, z - 0.016 * gauss(x - Math.sign(x) * eyeX, 0.02) * Math.max(0, (z - eyeZ) / 0.014)]],
 ]);
+
+if (gale) {
+  const node = root.listNodes().find(node => node.getName() === "Male_Peasant_Arms");
+  const skin = node.getSkin();
+  const bare = node.getMesh().listPrimitives().find(part => part.getMaterial().getName() === "MI_Regular_Male");
+  const position = bare.getAttribute("POSITION"), ids = bare.getAttribute("JOINTS_0"), weights = bare.getAttribute("WEIGHTS_0");
+  const toWorld = bindFrame(skin), point = new Vector3(), jointNames = skin.listJoints().map(joint => joint.getName());
+  const hidden = new Uint8Array(position.getCount());
+  for (let i = 0; i < position.getCount(); i++) {
+    point.fromArray(position.getElement(i, [])).applyMatrix4(toWorld);
+    const extent = Math.abs(point.x);
+    if (extent < .673) { hidden[i] = 1; continue; }
+    if (extent >= .732) continue;
+    const side = point.x < 0 ? "r" : "l";
+    const arm = jointNames.indexOf(`lowerarm_${side}`), hand = jointNames.indexOf(`hand_${side}`);
+    const fade = 1 - ease((extent - .692) / .040);
+    const wrapHand = .45 * ease((extent - .640) / .060);
+    const oldIds = ids.getElement(i, []), oldWeights = weights.getElement(i, []);
+    const merged = new Map();
+    for (let j = 0; j < 4; j++) merged.set(oldIds[j], (merged.get(oldIds[j]) ?? 0) + oldWeights[j] * (1 - fade));
+    merged.set(arm, (merged.get(arm) ?? 0) + fade * (1 - wrapHand));
+    merged.set(hand, (merged.get(hand) ?? 0) + fade * wrapHand);
+    const sorted = [...merged].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const sum = sorted.reduce((total, [, weight]) => total + weight, 0);
+    ids.setElement(i, [0, 1, 2, 3].map(j => sorted[j]?.[0] ?? 0));
+    weights.setElement(i, [0, 1, 2, 3].map(j => (sorted[j]?.[1] ?? 0) / sum));
+  }
+  // Remove the skin's ragged cut edge from underneath the wrapped forearm.
+  const indices = bare.getIndices(), old = indices.getArray(), kept = [];
+  for (let i = 0; i < old.length; i += 3) {
+    if (!hidden[old[i]] && !hidden[old[i + 1]] && !hidden[old[i + 2]]) kept.push(old[i], old[i + 1], old[i + 2]);
+  }
+  indices.setArray(Uint16Array.from(kept));
+
+  const fingertips = [[.790, 1.392, .003], [.881, 1.447, -.035], [.891, 1.451, -.062], [.879, 1.453, -.086], [.854, 1.451, -.110]];
+  const nailMask = (x, y, z) => Math.max(...fingertips.map(([w, h, d]) => nearFace(x, y, z, w, h, d, .009, .003, .006)));
+  sculpt("Male_Peasant_Arms", (x, y, z) => {
+    const extent = Math.abs(x), back = gauss(y - 1.459, .018) * gauss(z + .071, .061);
+    const knuckles = gauss(extent - .797, .019) * back;
+    const tendons = gauss(extent - .747, .047) * back * (.55 + .45 * Math.cos((z + .054) * 253));
+    const heel = gauss(extent - .708, .022) * gauss(y - 1.436, .024) * gauss(z + .074, .037);
+    // Give the weighted wrap's last rings clearance when the wrist bends toward the lantern.
+    const underWrap = gauss(extent - .669, .025);
+    const innerY = 1.449 + (y - 1.449) * (1 - .37 * underWrap);
+    const innerZ = -.062 + (z + .062) * (1 - .38 * underWrap);
+    return [x, innerY + .0034 * knuckles + .0019 * tendons - .0021 * heel + .0008 * nailMask(x, y, z), innerZ];
+  }, [], {
+    material: "MI_Regular_Male",
+    pigment: (x, y, z) => {
+      const nail = nailMask(x, y, z);
+      const blush = nearFace(x, y, z, .795, 1.457, -.063, .03, .014, .055);
+      return [1 + .02 * blush + .08 * nail, 1 - .043 * blush + .07 * nail, 1 - .036 * blush + .084 * nail];
+    },
+  });
+  sculpt("Hair_Beard", (x, y, z) => [x, y, z], [["WindSet", jawSet]]);
+}
 
 // A slight S-curve in the tied-back layers breaks the straight cut of the tips.
 sculpt("Hair_Long", (x, y, z) => {
@@ -165,8 +275,7 @@ sculpt("Hair_Long", (x, y, z) => {
 function groom(nodeName, col, density, depth) {
   const node = root.listNodes().find(candidate => candidate.getName() === nodeName);
   const skin = node.getSkin();
-  const decode = new Matrix4().fromArray(skin.listJoints()[0].getWorldMatrix())
-    .multiply(new Matrix4().fromArray(skin.getInverseBindMatrices().getElement(0, [])));
+  const decode = bindFrame(skin);
   const encode = decode.clone().invert();
   const normalMatrix = encode.clone().transpose();
   const material = doc.createMaterial(`${nodeName} groom`).setBaseColorFactor([...col, 1]).setRoughnessFactor(.76).setDoubleSided(true);
@@ -261,6 +370,26 @@ if (gale) {
   const map = doc.createTexture("Kael skin roughness").setMimeType("image/png");
   map.setImage(await sharp(roughness, { raw: { width: surface.info.width, height: surface.info.height, channels: 3 } }).png().toBuffer());
   skin.setMetallicRoughnessTexture(map).setRoughnessFactor(1).setMetallicFactor(0);
+
+  // Replace the fixed painted reflection with radial iris fibres under the live corneal highlight.
+  const eye = root.listMaterials().find(material => material.getName() === "MI_Eyes");
+  const iris = eye.getBaseColorTexture();
+  const eyePixels = await sharp(iris.getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width: iw, height: ih, channels: ic } = eyePixels.info;
+  for (let y = 0; y < ih; y++) for (let x = 0; x < iw; x++) {
+    const dx = (x / iw - .5) / .107, dy = (y / ih - .503) / .107;
+    const radius = Math.hypot(dx, dy);
+    if (radius >= 1.03) continue;
+    const angle = Math.atan2(dy, dx);
+    const flecks = .54 + .20 * Math.sin(angle * 26 + radius * 13) + .13 * Math.sin(angle * 49 - radius * 9) + .065 * Math.sin(angle * 73 + radius * 29);
+    const pupil = ease((radius - .34) / .095);
+    const limbus = 1 - ease((radius - .76) / .25);
+    const rim = 1 - ease((radius - .93) / .10);
+    const irisTone = pupil * (limbus * .79 + .21) * flecks;
+    const pixel = (y * iw + x) * ic;
+    for (let c = 0; c < 3; c++) eyePixels.data[pixel + c] = eyePixels.data[pixel + c] * (1 - rim) + rim * (12 + irisTone * [145, 101, 53][c]);
+  }
+  iris.setImage(await sharp(eyePixels.data, { raw: eyePixels.info }).webp({ quality: 96 }).toBuffer());
 }
 
 await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: "medium" }));

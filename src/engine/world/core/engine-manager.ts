@@ -38,7 +38,9 @@ async function tryWebGPU(host: HTMLElement): Promise<EngineResult> {
   const canvas = makeCanvas(host);
   let engine: WebGPUEngine | null = null;
   try {
-    engine = new WebGPUEngine(canvas, { antialias: true, adaptToDeviceRatio: true, powerPreference: "high-performance", stencil: true });
+    // Chrome on Windows ignores powerPreference for WebGPU adapters and warns about it, so ask only elsewhere.
+    const power = navigator.userAgent.includes("Windows") ? {} : { powerPreference: "high-performance" as const };
+    engine = new WebGPUEngine(canvas, { antialias: true, adaptToDeviceRatio: true, stencil: true, ...power });
     await engine.initAsync();
     const info = engine.getInfo();
     return { engine, canvas, backend: "webgpu", fallbackReason: null, renderer: `${info.vendor} ${info.renderer}`.trim() };

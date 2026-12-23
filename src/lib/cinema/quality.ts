@@ -61,3 +61,17 @@ export function writeTransparencyChoice(choice: TransparencyChoice) {
 }
 /** Whether the glass is solid: the player's choice, or the device's when they have not made one. */
 export const reducesTransparency = (choice: TransparencyChoice, device: boolean) => choice === "solid" || (choice === "auto" && device);
+
+// Reduced motion works the same way. The saved preference holds the scenes still
+// on any device; the device's own setting holds them still unless the player
+// turns the switch off here (stored per device, never synced to the account).
+export const MOTION_KEY = "farshore-motion-v1";
+
+export function readFullMotionChoice() {
+  try { return localStorage.getItem(MOTION_KEY) === "full"; } catch { return false; }
+}
+export function writeFullMotionChoice(full: boolean) {
+  try { if (full) localStorage.setItem(MOTION_KEY, "full"); else localStorage.removeItem(MOTION_KEY); } catch { /* Storage is optional. */ }
+}
+/** Whether the scenes hold still: the player's preference, or the device's unless they overrode it here. */
+export const holdsStill = (preference: boolean, device: boolean, full: boolean) => preference || (device && !full);

@@ -4,15 +4,15 @@
       "url": "/assets/voyage/gale-headland.glb",
       "source": "Farshore",
       "generator": "scripts/build-gale-kit.py",
-      "bytes": 885448,
-      "sha256": "1bd1946ec0db6a2934ae616f228471de7f1c60278df96b919679bca959afdf6e"
+      "bytes": 944096,
+      "sha256": "e5b11ebfbb9eb00f47ac3d8fa88344e779d9dbc89d6ee164714f5e5fc502bdd1"
     },
     {
       "url": "/assets/voyage/gale-deck.glb",
       "source": "Farshore",
       "generator": "scripts/build-gale-kit.py",
-      "bytes": 154840,
-      "sha256": "ab2dd9ac80a6590b25f0eed6096de39d6a9def96f59abc1ce46757a4bc06cd8b"
+      "bytes": 113576,
+      "sha256": "52f710da25f64316837db9a8d3257bacfee537526f0a0817e230fd51d143d6b7"
     },
     {
       "url": "/assets/voyage/gale-shoreline.bin",
@@ -20,55 +20,6 @@
       "generator": "scripts/build-gale-kit.py",
       "bytes": 25600,
       "sha256": "2b0fa77cd51e98eebebcc067f4d5dcf073a35f461129dd1ee91c653c65e6d7c9"
-    },
-    {
-      "url": "/assets/characters/kael-gale.glb",
-      "source": "Farshore's Kael (odysseus.glb)",
-      "generator": "scripts/build-crossing-kael.mjs --gale",
-      "bytes": 2321588,
-      "sha256": "0e13fb350b934aea5d465af6121302d673abcd264da8d143f84e90cb94eec6c5"
-    },
-    {
-      "url": "/assets/characters/gale-oarsman.glb",
-      "source": "Quaternius Modular Character Outfits and Universal Base Characters",
-      "generator": "scripts/build-gale-crew.mjs",
-      "bytes": 308452,
-      "sha256": "b854ebff0e9af18cc525a6349bc646b3b8e0ba73a3673ea6cf7a4d1fc64d56d6"
-    },
-    {
-      "url": "/assets/characters/gale-riveter.glb",
-      "source": "Quaternius Modular Character Outfits and Universal Base Characters",
-      "generator": "scripts/build-gale-crew.mjs",
-      "bytes": 320068,
-      "sha256": "9bec5c2f1c4548b9ac04ecb92493a0712fc3f101fdd90c07cb35b6520175aecb"
-    },
-    {
-      "url": "/assets/characters/gale-lookout.glb",
-      "source": "Quaternius Modular Character Outfits and Universal Base Characters",
-      "generator": "scripts/build-gale-crew.mjs",
-      "bytes": 685580,
-      "sha256": "5d738173208ea8d5438c9f67a8ac858a00a08d30eada96e15c629155165097e8"
-    },
-    {
-      "url": "/assets/characters/gale-deckhand.glb",
-      "source": "Quaternius Modular Character Outfits and Universal Base Characters",
-      "generator": "scripts/build-gale-crew.mjs",
-      "bytes": 508980,
-      "sha256": "9d85f1d0ca29c50322907ca8d25cdbefdb2e678abd1b474c7573e91fcc52a1b5"
-    },
-    {
-      "url": "/assets/characters/gale-helmswoman.glb",
-      "source": "Quaternius Modular Character Outfits and Universal Base Characters",
-      "generator": "scripts/build-gale-crew.mjs",
-      "bytes": 732304,
-      "sha256": "c71b1f2d48193808189b86eec671ac00b84d9adf3e0e4a1fed5b1b6d0d822285"
-    },
-    {
-      "url": "/assets/characters/gale-rigger.glb",
-      "source": "Quaternius Modular Character Outfits and Universal Base Characters",
-      "generator": "scripts/build-gale-crew.mjs",
-      "bytes": 679720,
-      "sha256": "3df816f654c1206c33b81dc44b3d1a96992d7fa34fee762f40cb94399cfbf0cf"
     }
   ]
 }

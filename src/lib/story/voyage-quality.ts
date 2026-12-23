@@ -81,11 +81,12 @@ export const VOYAGE_TIERS: Record<VoyageTier, TierBudget> = {
 
 const GALE_TIERS: Record<VoyageTier, TierBudget> = {
   low: VOYAGE_TIERS.low,
-  medium: { ...VOYAGE_TIERS.medium, renderScale: .86 },
-  high: { ...VOYAGE_TIERS.high, renderScale: .86, msaa: 2, cascades: 0 },
+  // The Gale's sea throws far more spray (fine droplets, so many more of them).
+  medium: { ...VOYAGE_TIERS.medium, renderScale: .86, spray: 420 },
+  high: { ...VOYAGE_TIERS.high, renderScale: .86, msaa: 2, cascades: 0, spray: 700 },
   // Overcast Gale gets its deck fill from the sky and lantern. Keep AO, depth of field,
   // contact-hardening shadows and reflections without rendering a direct-sun bounce map.
-  cinematic: { ...VOYAGE_TIERS.cinematic, renderScale: .74, cascades: 2, gi: false, mirror: .33 },
+  cinematic: { ...VOYAGE_TIERS.cinematic, renderScale: .74, cascades: 2, gi: false, mirror: .33, spray: 900 },
 };
 
 export const voyageBudget = (tier: VoyageTier, destination: TrialId): TierBudget => (

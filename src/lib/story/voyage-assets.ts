@@ -4,6 +4,7 @@
 
 import { STORY_ORDER } from "../../systems/ship/voyage-marks.ts";
 import type { TrialId } from "../arcade/arcade.ts";
+import type { VoyageTier } from "./voyage-quality.ts";
 
 export const VOYAGE_ROOT = "/assets/voyage";
 const SHIP_SETS = ["hull", "deck", "timber", "canvas", "iron"] as const;
@@ -25,11 +26,22 @@ export const GALE_LAND = `${VOYAGE_ROOT}/gale-headland.glb`;
 export const GALE_DECK = `${VOYAGE_ROOT}/gale-deck.glb`;
 export const GALE_SHORE = `${VOYAGE_ROOT}/gale-shoreline.bin`;
 export const GALE_SHORE_SIZE = 160;
-export const GALE_KAEL = "/assets/characters/kael-gale.glb";
-export const GALE_CREW = ["oarsman", "riveter", "lookout", "deckhand", "helmswoman", "rigger"].map(role => `/assets/characters/gale-${role}.glb`);
+/** The crossings' cast (scripts/cast): Kael, the crew, and the costume textures the whole cast shares. */
+export const CAST_ROOT = "/assets/characters/cast";
+export const CAST_TEXTURES = ["cloth_albedo", "cloth_normal", "leather_albedo", "leather_normal", "trim_albedo", "hair_strands"].map(name => `${CAST_ROOT}/textures/${name}.webp`);
+export const GALE_KAEL = `${CAST_ROOT}/kael.glb`;
+const castMember = (name: string) => `${CAST_ROOT}/${name}.glb`;
+/** Four rowers, each on every other bench of a side (port: oarsman, oarswoman; starboard: veteran, youth). */
+export const GALE_ROWERS = ["oarsman", "oarswoman", "veteran", "youth"].map(castMember);
+/** The stations on deck: helmsman, rope handler, navigator, lookout, cook (engine/voyage/crew.ts). */
+export const GALE_HANDS = ["helmsman", "rigger", "navigator", "lookout", "cook"].map(castMember);
+export const GALE_CREW = [...GALE_ROWERS, ...GALE_HANDS];
+/** The rowers as the low and medium tiers draw them (small, down the deck): a third of the triangles. */
+export const GALE_ROWERS_FAR = GALE_ROWERS.map(url => url.replace(/\.glb$/, "-far.glb"));
+export const galeRowers = (tier: VoyageTier) => (tier === "low" || tier === "medium" ? GALE_ROWERS_FAR : GALE_ROWERS);
 
-/** The files a crossing to `to` from `from` needs. */
-export function voyageAssetUrls(from: TrialId | null, to: TrialId): string[] {
+/** The files a crossing to `to` from `from` needs on a tier. */
+export function voyageAssetUrls(from: TrialId | null, to: TrialId, tier: VoyageTier = "medium"): string[] {
   const ship = SHIP_SETS.flatMap(s => ["albedo", "normal", "arm"].map(k => `${VOYAGE_ROOT}/textures/${s}_${k}.webp`));
   const sets = new Set([...(from ? ISLAND_GROUND[from] : []), ...ISLAND_GROUND[to]]);
   const ground = [...sets].flatMap(s => [
@@ -37,8 +49,11 @@ export function voyageAssetUrls(from: TrialId | null, to: TrialId): string[] {
     `${VOYAGE_ROOT}/textures/${s}_normal.webp`,
     `${VOYAGE_ROOT}/textures/${s}_height.bin`,
   ]);
-  const characterFiles = to === "aeolus" ? [GALE_KAEL, ...VOYAGE_CHARACTERS.slice(1, 3), GALE_LAND, GALE_DECK, GALE_SHORE, ...GALE_CREW] : VOYAGE_CHARACTERS;
-  return [...ship, ...ground, `${VOYAGE_ROOT}/voyage-props.glb`, `${VOYAGE_ROOT}/voyage-rocks.glb`, `${VOYAGE_ROOT}/voyage-rocks-balanced.glb`, ...characterFiles];
+  const gale = [GALE_KAEL, ...CAST_TEXTURES, VOYAGE_CHARACTERS[2], GALE_LAND, GALE_DECK, GALE_SHORE, ...galeRowers(tier), ...(tier === "low" ? [] : GALE_HANDS)];
+  const characterFiles = to === "aeolus" ? gale : VOYAGE_CHARACTERS;
+  // The Gale Reaches astern keeps the headland she sailed to.
+  const astern = from === "aeolus" && to !== "aeolus" ? [GALE_LAND, GALE_SHORE] : [];
+  return [...ship, ...ground, `${VOYAGE_ROOT}/voyage-props.glb`, `${VOYAGE_ROOT}/voyage-rocks.glb`, `${VOYAGE_ROOT}/voyage-rocks-balanced.glb`, ...characterFiles, ...astern];
 }
 
 const warmed = new Set<string>();
@@ -48,12 +63,12 @@ const warmed = new Set<string>();
  * call often; each file is requested once per page. `from` is the trial being
  * played (its island will fall astern), `to` the next in the story.
  */
-export function preloadVoyageAssets(from: TrialId) {
+export function preloadVoyageAssets(from: TrialId, tier: VoyageTier = "medium") {
   if (typeof window === "undefined" || typeof fetch === "undefined") return;
   const next = STORY_ORDER[STORY_ORDER.indexOf(from) + 1];
   if (!next) return;
   const run = () => {
-    for (const url of voyageAssetUrls(from, next)) {
+    for (const url of voyageAssetUrls(from, next, tier)) {
       if (warmed.has(url)) continue;
       warmed.add(url);
       fetch(url, { cache: "force-cache", priority: "low" } as RequestInit).catch(() => warmed.delete(url));

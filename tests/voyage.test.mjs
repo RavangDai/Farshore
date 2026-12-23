@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { PROW, VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_SHOTS, VOYAGE_WEATHER, lightningAt, routeWeather, sunDirection, voyageActionTime, voyageCaptions, voyageCues, voyageDuration, voyageRoute, voyageShot, voyageTimelineTime } from "../src/lib/story/voyage.ts";
+import { PROW, VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_SHOTS, VOYAGE_WEATHER, lightningAt, routeWeather, sunDirection, voyageActionTime, voyageCaptions, voyageCues, voyageDuration, voyageRoute, voyageShot, voyageTimelineTime, crossingScript } from "../src/lib/story/voyage.ts";
 import { FARSHORE, deckHeightAt, halfWidthAt } from "../src/systems/ship/farshore-layout.ts";
 import { kaelAt, rowerSeat } from "../src/lib/story/voyage-deck.ts";
 import { crossingDirection } from "../src/lib/story/crossing-direction.ts";
-import { seaState } from "../src/engine/voyage/ocean/gerstner.ts";
+import { GALE_WAVES, WAVES, seaState } from "../src/engine/voyage/ocean/gerstner.ts";
 import { VOYAGE_CHARACTERS } from "../src/lib/story/voyage-assets.ts";
 import { REVELATIONS } from "../src/lib/lore/chronicle.ts";
 import { ISLAND_MARKS, STONE_COLOURS, STORY_ORDER, shipMarks } from "../src/systems/ship/voyage-marks.ts";
@@ -46,7 +46,7 @@ function segDist(p, a, b) {
   return Math.hypot(...sub(p, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]));
 }
 /** The sea's typical crest for a storm level: 1.5 x the summed waves' RMS height. */
-const crest = storm => { const s = seaState(storm); let e = 0; for (const a of s.a) e += a * a / 2; return 1.5 * Math.sqrt(e); };
+const crest = (storm, waves) => { const s = seaState(storm, 1, waves); let e = 0; for (const a of s.a) e += a * a / 2; return 1.5 * Math.sqrt(e); };
 
 test("every camera stays out of the hull, the bulwark, the mast, the sail, Kael and the rowers, and above the route's sea", () => {
   for (const r of routes) {
@@ -60,7 +60,7 @@ test("every camera stays out of the hull, the bulwark, the mast, the sail, Kael 
         assert.ok(y > deckHeightAt(x, z) + 0.9, `below head height on deck at ${at}`);
         if (y < deckHeightAt(x, z) + FARSHORE.bulwark + 0.1) assert.ok(half - Math.abs(x) > 0.25, `in the bulwark at ${at}`);
       } else {
-        assert.ok(y > crest(storm) + 0.35, `the route's sea washes the lens at ${at}`);
+        assert.ok(y > crest(storm, r.to === "aeolus" ? GALE_WAVES : WAVES) + 0.35, `the route's sea washes the lens at ${at}`);
       }
       if (y < FARSHORE.deck + MAST.height) assert.ok(Math.hypot(x, z - MAST.z) > MAST.radius + 0.25, `in the mast at ${at}`);
       // The cloth hangs from the yard and bellies forward up to ~0.9 m.
@@ -81,7 +81,9 @@ test("the close shot holds Kael's face and the lantern with its stone ring as th
   const lantern = [FARSHORE.lantern.x, FARSHORE.lantern.y + 0.05, FARSHORE.lantern.z];
   const ring = [FARSHORE.lantern.x, FARSHORE.lantern.y - FARSHORE.stoneRing.drop, FARSHORE.lantern.z];
   for (const r of routes) {
-    for (const t of [VOYAGE_BEATS.ignite - 0.4, VOYAGE_BEATS.ignite, VOYAGE_BEATS.ignite + 1].map(t => voyageTimelineTime(r.to, t))) {
+    // In film time: a scripted crossing slows the action round the beat, not the shot.
+    const ignite = voyageTimelineTime(r.to, VOYAGE_BEATS.ignite);
+    for (const t of [ignite - 0.4, ignite, ignite + 1]) {
       const cam = voyageShot(t, true, r).camera;
       for (const [name, p] of [["his face", PROW.face], ["the lantern", lantern], ["the ring", ring]]) assert.ok(inFrame(cam, p), `${r.to} t=${t}: ${name} is off frame`);
       // Shot from port: from starboard the lantern would stand between the camera and his face.
@@ -107,7 +109,7 @@ test("the Wayglass routes frame the glass clear of Kael and the lantern while th
 
 test("the reveal never looks through the sail, and the island ahead is in frame when its title comes up", () => {
   for (const r of routes) {
-    for (const t of samples(r.to).filter(t => t >= voyageTimelineTime(r.to, VOYAGE_SHOTS[4].from))) {
+    for (const t of samples(r.to).filter(t => t >= (crossingScript(r.to)?.shots.at(-1).from ?? VOYAGE_SHOTS[4].from))) {
       const { pos, target } = voyageShot(t, true, r).camera;
       for (const plane of [SAIL.z, SAIL.z + 0.9]) {
         const u = (plane - pos[2]) / (target[2] - pos[2]);

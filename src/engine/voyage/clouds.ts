@@ -52,6 +52,8 @@ export type CloudState = {
   shade: number;
   /** Lightning inside the deck: the direction from the camera to the strike, and its flash (0 - 1). */
   flash: [number, number, number, number];
+  /** A break torn in the deck: the direction to its middle (normalized) and how open (0 - 1). */
+  break?: [number, number, number, number];
 };
 
 const STATES = new WeakMap<Scene, CloudState>();
@@ -102,6 +104,7 @@ const UNIFORMS = [
   { name: "fs_cloudLit", size: 4, type: "vec4" },
   { name: "fs_cloudDark", size: 4, type: "vec4" },
   { name: "fs_cloudFlash", size: 4, type: "vec4" },
+  { name: "fs_cloudBreak", size: 4, type: "vec4" },
 ];
 
 // The deck's density at a point of its plane (world x, z): 0 clear to 1 thick.
@@ -127,6 +130,8 @@ function bindState(ubo: UniformBuffer, s: CloudState) {
   ubo.updateFloat4("fs_cloudLit", s.lit[0], s.lit[1], s.lit[2], s.lit[3]);
   ubo.updateFloat4("fs_cloudDark", s.dark[0], s.dark[1], s.dark[2], s.height);
   ubo.updateFloat4("fs_cloudFlash", s.flash[0], s.flash[1], s.flash[2], s.flash[3]);
+  const gap = s.break ?? [0, 1, 0, 0];
+  ubo.updateFloat4("fs_cloudBreak", gap[0], gap[1], gap[2], gap[3]);
   ubo.setTexture("fs_cloudNoise", s.noise);
 }
 
@@ -157,7 +162,27 @@ const SKY_FRAGMENT = /* glsl */ `
   float fsF = fs_cloudFlash.w * (0.3 + 2.2 * pow(max(dot(fsD, fs_cloudFlash.xyz), 0.0), 14.0));
   fsCol += vec3(0.8, 0.85, 1.0) * fsF * (0.25 + fsDen);
   float fsFade = smoothstep(-0.01, 0.1, fsD.y);
+  // A break in the storm: the deck torn open round one bearing, its rim lit from behind, shafts falling from it.
+  vec2 fsQ = vec2(0.0);
+  float fsGap = 0.0;
+  float fsAhead = step(0.0, dot(fsD, fs_cloudBreak.xyz)) * fs_cloudBreak.w;
+  if (fsAhead > 0.0) {
+    vec3 fsRt = normalize(cross(vec3(0.0, 1.0, 0.0), fs_cloudBreak.xyz));
+    fsQ = vec2(dot(fsD, fsRt), dot(fsD, cross(fs_cloudBreak.xyz, fsRt)));
+    float fsRag = texture2D(fs_cloudNoise, fsQ * 1.4 + fs_cloud.xy).g + texture2D(fs_cloudNoise, fsQ * 3.3 - fs_cloud.xy).b * 0.35 - 0.68;
+    float fsR = length(fsQ * vec2(1.0, 2.1)) + fsRag * 0.2;
+    fsGap = (1.0 - smoothstep(0.03, 0.17, fsR)) * fsAhead;
+    fsDen *= 1.0 - fsGap * 0.85;
+    fsCol += vec3(1.0, 0.93, 0.8) * exp(-fsR * fsR / 0.045) * fsAhead * (0.2 + 0.55 * fsDen * (1.0 - fsDen * 0.5));
+  }
   surfaceAlbedo = mix(surfaceAlbedo, fsCol, fsDen * fsFade * fs_cloudLit.w);
+  if (fsAhead > 0.0) {
+    surfaceAlbedo = mix(surfaceAlbedo, vec3(1.04, 0.98, 0.87), fsGap * (1.0 - fsDen) * 0.9);
+    float fsLen = length(fsQ), fsAng = atan(fsQ.x, -fsQ.y);
+    float fsRay = texture2D(fs_cloudNoise, vec2(fsAng * 1.1 + fs_cloud.x * 0.6, 0.37)).g + texture2D(fs_cloudNoise, vec2(fsAng * 2.3, 0.61)).b * 0.35;
+    float fsShaft = smoothstep(0.4, 1.05, fsRay) * smoothstep(0.03, 0.13, fsLen) * (1.0 - smoothstep(0.18, 0.62, fsLen)) * (1.0 - smoothstep(0.55, 1.2, abs(fsAng)));
+    surfaceAlbedo += vec3(0.8, 0.78, 0.7) * fsShaft * fsAhead * 0.2;
+  }
 }
 #endif
 `;

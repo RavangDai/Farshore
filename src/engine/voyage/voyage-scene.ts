@@ -51,20 +51,23 @@ import { registerWorldPlugin, shading, type WorldShading } from "../world/enviro
 import { Kit } from "../world/environment/kit.ts";
 import { glowMaterial } from "../world/environment/world-materials.ts";
 import { fetchBytes, loadContainer } from "../world/assets/asset-manager.ts";
+import { CastWardrobe } from "./cast.ts";
 import { mergeByMaterial, shareSkeleton } from "../world/assets/shared-skeleton.ts";
 import { Rain } from "../../campaign/fx.ts";
 import { STONE_COLOURS, STORY_ORDER, shipMarks } from "../../systems/ship/voyage-marks.ts";
 import { FARSHORE, lanternAt } from "../../systems/ship/farshore-layout.ts";
 import type { TrialId } from "../../lib/arcade/arcade.ts";
-import { VOYAGE_BEATS, VOYAGE_SHIP, VOYAGE_SHOTS, apparentWind, routeWeather, lightningAt, strokePeriod, sunDirection, voyageActionTime, voyageDuration, voyageRoute, voyageShot, voyageWarmupTimes, type VoyageEmitter, type VoyageRoute, type VoyageWeather } from "../../lib/story/voyage.ts";
+import { VOYAGE_BEATS, VOYAGE_SHIP, VOYAGE_SHOTS, apparentWind, crossingScript, routeWeather, lightningAt, strokePeriod, sunDirection, voyageActionTime, voyageDuration, voyageRoute, voyageShot, voyageWarmupTimes, type VoyageEmitter, type VoyageRoute, type VoyageWeather } from "../../lib/story/voyage.ts";
+import { directKael, shotIndex, trackAt, type CrossingScript, type TrackName } from "../../lib/story/director.ts";
 import { SLAM_SAMPLES, SLAM_STEP, bowSlam, cameraFeel, type CameraFeel } from "../../lib/story/voyage-motion.ts";
-import { VOYAGE_ROOT, VOYAGE_CHARACTERS, GALE_CREW, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_SHORE } from "../../lib/story/voyage-assets.ts";
+import { VOYAGE_ROOT, VOYAGE_CHARACTERS, GALE_DECK, GALE_HANDS, GALE_KAEL, GALE_LAND, GALE_ROWERS, GALE_SHORE, GALE_SHORE_SIZE, galeRowers } from "../../lib/story/voyage-assets.ts";
+import { surfAnchors } from "./ocean/surf.ts";
 import { bladeAt, kaelAt, lastOarCatch, oarAt, seatStroke } from "../../lib/story/voyage-deck.ts";
 import { crossingDirection } from "../../lib/story/crossing-direction.ts";
 import { FarshoreShip, PropKit } from "../ships/farshore-ship.ts";
 import { loadShipTextures, type ShipTextures } from "../ships/ship-materials.ts";
 import { buildOcean, type Ocean } from "./ocean/ocean.ts";
-import { floatShip, pitchAt, seaState, waterHeight, type Float, type SeaState } from "./ocean/gerstner.ts";
+import { GALE_WAVES, WAVES, floatShip, pitchAt, seaState, waterHeight, type Float, type SeaState } from "./ocean/gerstner.ts";
 import { Spray } from "./ocean/spray.ts";
 import { Crew, KaelOnShip } from "./crew.ts";
 import { buildIsland, type Island } from "./islands/islands.ts";
@@ -75,7 +78,7 @@ import { seeded, skyDome, veilRing } from "./sky.ts";
 import { SunShafts, bounce, occlusion, softShadows } from "./effects.ts";
 import { seaMirror } from "./ocean/mirror.ts";
 import { SkyCloudPlugin, cloudState, disposeClouds, shadeUnderClouds, type CloudState } from "./clouds.ts";
-import { Air, type AirState } from "./particles.ts";
+import { Air, SMOKE_PUFFS, type AirState } from "./particles.ts";
 import { FoliageKit } from "./islands/foliage.ts";
 import { CrossingDressing } from "./crossing-dressing.ts";
 
@@ -116,6 +119,8 @@ export class VoyageScene {
   readonly newStone: TrialId | null;
   private readonly budget: TierBudget;
   private readonly route: VoyageRoute;
+  /** This crossing's director's script, if it has one. */
+  private readonly script: CrossingScript | null;
   private readonly sea: SeaState;
   private readonly canvas: HTMLCanvasElement;
   private engine: Engine | null;
@@ -186,7 +191,9 @@ export class VoyageScene {
     this.tier = opts.tier ?? (opts.quality === "cinematic" ? "cinematic" : "medium");
     const B = (this.budget = voyageBudget(this.tier, opts.to));
     this.route = voyageRoute(opts.to);
-    this.sea = seaState(w.storm, this.route.side);
+    this.script = crossingScript(opts.to);
+    // The same table the sea is drawn with (the Gale's is its own wind sea).
+    this.sea = seaState(w.storm, this.route.side, opts.to === "aeolus" ? GALE_WAVES : WAVES);
     this.newStone = opts.from && opts.cleared.includes(opts.from) ? opts.from : null;
 
     const canvas = (this.canvas = document.createElement("canvas"));
@@ -364,25 +371,29 @@ export class VoyageScene {
     const [standardHero, sailorUrl, motionUrl, foregroundUrl] = VOYAGE_CHARACTERS;
     const isGale = opts.to === "aeolus";
     const heroUrl = isGale ? GALE_KAEL : standardHero;
-    const galeFiles = isGale ? [GALE_LAND, GALE_DECK, ...(B.hands ? GALE_CREW : [])] : [];
-    const [textures, propBytes, rockBytes, heroBytes, sailorBytes, motionBytes, foregroundBytes, galeBytes, shoreField] = await Promise.all([
+    // Leaving the Gale Reaches she looks back at the same headland she sailed to (its own coast and field).
+    const galeAstern = !isGale && opts.from === "aeolus";
+    const galeFiles = isGale ? [GALE_LAND, GALE_DECK, ...galeRowers(this.tier), ...(B.hands ? GALE_HANDS : [])] : galeAstern ? [GALE_LAND] : [];
+    const [textures, wardrobe, propBytes, rockBytes, heroBytes, sailorBytes, motionBytes, foregroundBytes, galeBytes, shoreField] = await Promise.all([
       loadShipTextures(scene, signal),
+      isGale ? CastWardrobe.load(scene, signal) : null,
       fetchBytes(`${VOYAGE_ROOT}/voyage-props.glb`, undefined, signal),
       fetchBytes(`${VOYAGE_ROOT}/${rockFile}`, undefined, signal),
       fetchBytes(heroUrl, undefined, signal),
-      fetchBytes(sailorUrl, undefined, signal),
+      isGale ? null : fetchBytes(sailorUrl, undefined, signal),
       fetchBytes(motionUrl, undefined, signal),
       !isGale && B.ship === "high" ? fetchBytes(foregroundUrl, undefined, signal) : null,
       Promise.all(galeFiles.map(url => fetchBytes(url, undefined, signal))),
-      isGale && this.tier !== "low" ? fetchBytes(GALE_SHORE, undefined, signal) : null,
+      (isGale || galeAstern) && this.tier !== "low" ? fetchBytes(GALE_SHORE, undefined, signal) : null,
     ]);
     if (!this.scene) throw new Error("disposed");
     this.textures = textures;
+    if (wardrobe) this.owned.push(wardrobe);
     const [propC, rockC, heroC, sailorC, motionC, foregroundC, galeContainers] = await Promise.all([
       loadContainer(propBytes, scene, "voyage-props.glb"),
       loadContainer(rockBytes, scene, rockFile),
       loadContainer(heroBytes, scene, heroUrl.split("/").pop()!),
-      loadContainer(sailorBytes, scene, "sailor-lod1.glb"),
+      sailorBytes ? loadContainer(sailorBytes, scene, "sailor-lod1.glb") : null,
       loadContainer(motionBytes, scene, "farshore-motion.glb"),
       foregroundBytes ? loadContainer(foregroundBytes, scene, "sailor.glb") : null,
       Promise.all(galeBytes.map((bytes, i) => loadContainer(bytes, scene, galeFiles[i].split("/").pop()!))),
@@ -420,20 +431,25 @@ export class VoyageScene {
     if (turnTo) ship.turnRing(STORY_ORDER.indexOf(turnTo));
 
     // Kael and the crew (one skeleton and one mesh per material each).
+    wardrobe?.dress(heroC);
     shareSkeleton(heroC);
     mergeByMaterial(heroC);
-    shareSkeleton(sailorC);
-    mergeByMaterial(sailorC);
+    if (sailorC) {
+      shareSkeleton(sailorC);
+      mergeByMaterial(sailorC);
+    }
     if (foregroundC) {
       shareSkeleton(foregroundC);
       mergeByMaterial(foregroundC);
     }
     for (const model of galeCrew) {
+      wardrobe?.dress(model);
       shareSkeleton(model);
       mergeByMaterial(model);
     }
     this.kael = new KaelOnShip(scene, heroC, motionC, motionBytes, ship, B.coat);
-    this.crew = new Crew(scene, sailorC, foregroundC, motionC, motionBytes, ship, B.rowers, B.hands, this.route.side, galeCrew);
+    const cast = isGale ? { rowers: galeCrew.slice(0, GALE_ROWERS.length), hands: galeCrew.slice(GALE_ROWERS.length) } : null;
+    this.crew = new Crew(scene, sailorC, foregroundC, motionC, motionBytes, ship, B.rowers, B.hands, this.route.side, cast);
     motionC.dispose();
     this.faceKey = this.portraitLight(scene, "warm-key", "#ffe0bb");
     this.faceRim = this.portraitLight(scene, "sky-rim", w.ambient.sky);
@@ -455,17 +471,20 @@ export class VoyageScene {
     const foliage = B.foliage > 0 ? new FoliageKit(scene) : null;
     if (foliage) this.owned.push(foliage);
     const env = { scene, ground: this.ground, rocks: this.rocks, glow: this.glows, ship: ship.materials, detail: B.islands, displace: B.displace, foliage, foliageDensity: B.foliage, wind: w.wind };
-    const builds = [buildIsland({ ...env, galeLand }, opts.to, this.route.toIsland, [0, VOYAGE_SHIP.speed * 8])];
-    if (opts.from && opts.from !== opts.to) builds.push(buildIsland(env, opts.from, this.route.fromIsland, [0, 30]));
+    const builds = [buildIsland({ ...env, galeLand: isGale ? galeLand : undefined }, opts.to, this.route.toIsland, [0, VOYAGE_SHIP.speed * 8])];
+    if (opts.from && opts.from !== opts.to) builds.push(buildIsland({ ...env, galeLand: galeAstern ? galeLand : undefined }, opts.from, this.route.fromIsland, [0, 30]));
     this.islands = await Promise.all(builds);
     if (!this.scene) throw new Error("disposed");
     this.islands.forEach((island, i) => {
       this.ocean.plugin.islands[i] = island.surf;
       if (island.hole) this.ocean.plugin.hole = island.hole;
     });
+    // The Gale's coast is drawn from its distance field, so that island gets no round ring of surf.
+    const gale = isGale ? 0 : 1, galeFacing = isGale ? [0, VOYAGE_SHIP.speed * 8] as const : [0, 30] as const;
     if (shoreField) {
-      const { position, rotation } = this.islands[0].root;
+      const { position, rotation } = this.islands[gale].root;
       this.ocean.plugin.setShoreline(shoreField, position.x, position.z, rotation.y);
+      this.ocean.plugin.islands[gale] = [position.x, position.z, 0, 0];
     }
 
     // White water, rain, lightning and birds.
@@ -485,7 +504,9 @@ export class VoyageScene {
       const [ax, , az] = apparentWind(w, this.route.side);
       const speed = 6 + 22 * w.wind, len = Math.hypot(ax, az) || 1;
       const lit = lin(w.sun.colour).scale(Math.min(1.6, 0.5 * w.sun.intensity) * (1 - 0.45 * smoothCover(cover))).add(lin(w.ambient.sky).scale(0.8 * w.ambient.intensity));
-      const dark = lin(w.cloudColour).scale(0.3 + 0.25 * w.ambient.intensity);
+      // The Gale front is a heavier lid than a plain overcast, torn open beyond the headland she makes for.
+      const dark = lin(w.cloudColour).scale((0.3 + 0.25 * w.ambient.intensity) * (isGale ? 0.68 : 1));
+      const ahead = this.islands[0].root.position, far = Math.hypot(ahead.x, ahead.z) || 1, up = 0.43;
       const [sx, sy, sz] = sunDirection(w);
       this.clouds = cloudState(scene, seed + 21, {
         scale: 2600,
@@ -496,6 +517,7 @@ export class VoyageScene {
         lit: [lit.r, lit.g, lit.b, 0.85 + 0.1 * cover],
         dark: [dark.r, dark.g, dark.b],
         shade: B.clouds > 1 ? 0.6 * sunUp * (1 - Math.min(1, Math.max(0, (cover - 0.7) / 0.25))) : 0,
+        break: isGale ? [(ahead.x / far) * Math.cos(up), Math.sin(up), (ahead.z / far) * Math.cos(up), 1] : undefined,
       });
       new SkyCloudPlugin(this.skyMaterial);
       // On every route of the tier, even where the strength is 0 (an overcast sky): the same shaders on every
@@ -503,22 +525,50 @@ export class VoyageScene {
       if (B.clouds > 1) shadeUnderClouds(scene.materials);
     }
     if (B.particles > 0) {
-      this.air = new Air(scene, B.particles);
+      // The swell breaking on the Gale headland, along the coast that faces her.
+      const coast = shoreField ? this.islands[gale].root : null;
+      const surf = coast
+        ? surfAnchors(shoreField!, GALE_SHORE_SIZE, [coast.position.x, coast.position.z, Math.cos(coast.rotation.y), Math.sin(coast.rotation.y)], galeFacing, 12, 31)
+        : [];
+      const smoke = this.islands.flatMap(island => island.fires);
+      this.air = new Air(scene, B.particles, surf.length * (Math.round(26 * B.particles) + Math.round(7 * Math.max(0.6, B.particles))) + smoke.length * Math.round(SMOKE_PUFFS * B.particles));
       const airLight = lin(w.sun.colour).scale(0.3 * w.sun.intensity * (1 - 0.5 * smoothCover(w.clouds))).add(lin(w.ambient.sky).scale(0.6 * w.ambient.intensity));
       this.airState = {
         t: 0, time: 0, water: (x, zz) => waterHeight(this.sea, x, zz, this.airState?.time ?? 0),
         wind: apparentWind(w, this.route.side), speed: VOYAGE_SHIP.speed, shipZ: 0,
         storm: w.storm, rain: w.rain, mist: w.mist,
         light: airLight, lantern: new Vector3(), stone: this.newStone ? lin(STONE_COLOURS[this.newStone]) : null, ignite: VOYAGE_BEATS.ignite,
+        surf,
+        smoke,
       };
       this.base.air = airLight.clone();
     }
     const aboard = [...ship.allMeshes(), ...fittings, ...this.kael.meshes, ...this.crew.meshes()];
+    // The Gale's overcast is a second, soft source from her other side: without it her deck and crew, in the
+    // sail's shade, fall to black.
+    if (isGale) {
+      const fill = new DirectionalLight("voyage-gale-fill", new Vector3(-0.5 * this.route.side, -0.64, 0.58), scene);
+      fill.diffuse = lin("#c6d5e4");
+      fill.specular = lin("#8ea4ba");
+      fill.intensity = 1.05;
+      fill.includedOnlyMeshes = aboard;
+      for (const m of aboard) if (m.material instanceof PBRMaterial) m.material.maxSimultaneousLights = 6;
+    }
     const ashore = this.islands.flatMap(i => i.meshes());
+    const crewMeshes = new Set(this.crew.meshes());
     if (B.shadows > 0) {
       // The Gale cliffs already carry baked crevice shading. Reserve distant casters for the beacon buildings.
       const farCasters = !isGale ? ashore : ashore.filter(m => /^Gale (?:beacon|dressed stone|oxide slate)/.test(m.material?.name ?? ""));
-      this.shadows = softShadows(this.sun, B, aboard, B.cascades > 0 ? farCasters : []);
+      // Eyes, brows and lashes cast nothing anyone could see.
+      // The cast's hair cards, trims and fittings are too fine to read in the sun's shadow (and hair is half a
+      // rower's triangles): only Kael's cast theirs.
+      const casters = aboard.filter(m => {
+        const name = m.material?.name ?? "";
+        return !/(?:MI_Eyes|^brow-|lash)/.test(name) && !(crewMeshes.has(m) && /^cast-(?:hair|trim|metal)/.test(name));
+      });
+      this.shadows = softShadows(this.sun, B, casters, B.cascades > 0 ? farCasters : []);
+      // An overcast sun throws soft shade, not black.
+      if (isGale) this.shadows.setDarkness(0.28);
       // Keep the contact-hardening filter on solid receivers. The water already carries cloud shade and the mirror.
       this.ocean.mesh.receiveShadows = !B.contactHardening;
     }
@@ -553,7 +603,8 @@ export class VoyageScene {
     // the bloom, the depth of field and the grade.
     if (B.ssao) this.ssao = occlusion(scene, this.camera);
     const geometryBuffer = scene.geometryBufferRenderer?.getGBuffer();
-    if (geometryBuffer) geometryBuffer.renderList = aboard.filter(m => m.material && !m.material.needAlphaBlendingForMesh(m));
+    // Nor does the occlusion buffer need the crew's hair.
+    if (geometryBuffer) geometryBuffer.renderList = aboard.filter(m => m.material && !m.material.needAlphaBlendingForMesh(m) && !(crewMeshes.has(m) && /^cast-hair/.test(m.material.name)));
     const sunInSky = smoothCover(w.clouds) < 0.5 && w.sun.elevation > -1;
     const flare = B.flares && w.sun.elevation > 25 && !w.stars && w.clouds < 0.55;
     if (sunInSky && (B.godRays || flare)) {
@@ -642,6 +693,9 @@ export class VoyageScene {
         if (!this.scene) throw new Error("disposed");
       }
     }
+    // The GPU is still behind on all those frames: the film's first ones would queue after them and stall.
+    await gpuIdle(engine as Engine);
+    if (!this.scene) throw new Error("disposed");
     this.built = true;
     this.loadMs = performance.now() - started;
   }
@@ -776,7 +830,9 @@ export class VoyageScene {
 
     // She rides the sea the water draws: heave, pitch and roll from twelve points under her, and heels to the wind.
     const float = floatShip(this.sea, 0, z, time, VOYAGE_SHIP.length, VOYAGE_SHIP.beam, this.scratch.float);
-    const pitch = Math.max(-0.12, Math.min(0.12, float.pitch));
+    const script = this.script, cue = (name: TrackName, at = t) => (script ? trackAt(script, name, at) : 0);
+    // A scripted sea drives her bow down and lets her lift clear.
+    const pitch = Math.max(-0.12, Math.min(0.12, float.pitch)) + cue("wave.dip");
     const roll = Math.max(-0.16, Math.min(0.16, float.roll + side * w.wind * 0.05));
     const wind = apparentWind(w, side);
     this.ocean.plugin.time = time;
@@ -792,7 +848,9 @@ export class VoyageScene {
       // The oars: all sixteen on one stroke (so every rower's hands stay on his own handle).
       for (const s of [-1, 1]) for (let k = 0; k < FARSHORE.oars.count; k++) ship.setOar(k, s, oarAt(seatStroke(t, period, k)));
       this.ripples(t, period);
-      ship.update(t, { strength: w.wind, side }, pitch, roll);
+      const gust = cue("wind.gust");
+      ship.update(t, { strength: w.wind, side, gust }, pitch, roll);
+      ship.forestay.isVisible = !script?.shots[shotIndex(script, t)].clearBow;
       // The new stone catches in the lantern; its light spills on the bow and on his face.
       const [lx, ly, lz] = lanternAt();
       this.lantern.position.copyFrom(ship.world(lx, ly - 0.15, lz + 0.05, this.scratch.c));
@@ -804,20 +862,26 @@ export class VoyageScene {
       const back = Math.atan2(fx, fz - z), ahead = Math.atan2(tx, tz - z);
       const needle = (this.from ? back + wrap(ahead - back) * shot.needle : ahead) + Math.sin(t * 2.3) * 0.04 * (1 - shot.needle);
       const direction = crossingDirection(this.to);
-      const deck = kaelAt(action, side, z, route.fromIsland, w.lightning?.at ?? [], w.storm, direction.action);
+      const walk = kaelAt(action, side, z, route.fromIsland, w.lightning?.at ?? [], w.storm, direction.action);
+      const deck = script ? directKael(script, t, walk) : walk;
       const stone = this.newStone ? STORY_ORDER.indexOf(this.newStone) : -1;
-      this.kael?.update(action, deck, ship, stone, needle, wind, roll, pitch);
-      this.crew?.update(t, period, ship, Math.max(w.storm * 0.65, flash));
+      // His breath and blinks run on the film's clock, so a slowed action never freezes him.
+      this.kael?.update(t, deck, ship, stone, needle, wind, roll, pitch);
+      const point = cue("lookout.point");
+      this.crew?.update(t, period, ship, Math.max(w.storm * 0.65, flash), script ? { point, gust, toward: [tx, 30, tz] } : undefined);
       if (this.deckFill) {
-        ship.world(.72, 5.5, -3.8, this.deckFill.position);
-        this.deckFill.intensity = shot.camera.shot === 1 ? 1.50 : .18;
+        // A scripted shot hangs its own fill; otherwise the deck's skylight stays aft.
+        const fill = script?.shots[shotIndex(script, t)].fill;
+        if (fill) ship.world(...fill.at, this.deckFill.position);
+        else ship.world(.72, 5.5, -3.8, this.deckFill.position);
+        this.deckFill.intensity = fill ? fill.intensity : shot.camera.shot === 1 ? 1.50 : .18;
       }
       const portrait = shot.camera.shot === 2 || shot.camera.shot === 3;
       if (this.faceKey && this.faceRim) {
         ship.world(deck.x - 1, deck.y + 1.78, deck.z + 0.82, this.faceKey.position);
         ship.world(deck.x + 0.84, deck.y + 1.96, deck.z - 0.74, this.faceRim.position);
-        this.faceKey.intensity = (portrait ? direction.key : 0.10) * flicker;
-        this.faceRim.intensity = portrait ? direction.rim : 0.12;
+        this.faceKey.intensity = (portrait ? direction.key : 0.10) * flicker + cue("light.key");
+        this.faceRim.intensity = (portrait ? direction.rim : 0.12) + cue("light.rim");
       }
       for (const island of this.islands) island.update(t, (x, zz) => waterHeight(this.sea, x, zz, time));
       this.dressing?.update(t, (x, zz) => waterHeight(this.sea, x, zz, time), side);
@@ -826,7 +890,9 @@ export class VoyageScene {
     // The camera: the timeline's point in the ship's frame. It always follows her heave and drift, and her
     // pitch and roll only as much as the shot asks (the close shots stay on his face); the horizon stays level.
     const { a, b } = this.scratch;
-    const cam = shot.camera;
+    // A scripted shot aims at where Kael's head is now he is posed.
+    const cam = script && ship && this.kael ? voyageShot(t, !!this.newStone, route, { "kael-head": this.kael.headOnShip(ship) }).camera : shot.camera;
+    scene.imageProcessingConfiguration.exposure = w.exposure * (1 + cue("light.exposure"));
     const [px, py, pz] = cam.pos, [qx, qy, qz] = cam.target;
     const heave = ship ? ship.root.position.y : 0;
     const drift = Math.sin(t * 0.7) * 0.03;
@@ -839,9 +905,10 @@ export class VoyageScene {
     const { fwd, right, up, pitches } = this.scratch;
     for (let k = 0; k < SLAM_SAMPLES; k++) {
       const at = t - k * SLAM_STEP;
-      pitches[k] = k === 0 ? pitch : Math.max(-0.12, Math.min(0.12, pitchAt(this.sea, z - k * SLAM_STEP * VOYAGE_SHIP.speed, 37 + at, VOYAGE_SHIP.length, VOYAGE_SHIP.beam)));
+      pitches[k] = k === 0 ? pitch : Math.max(-0.12, Math.min(0.12, pitchAt(this.sea, z - k * SLAM_STEP * VOYAGE_SHIP.speed, 37 + at, VOYAGE_SHIP.length, VOYAGE_SHIP.beam))) + cue("wave.dip", at);
     }
-    const feel = cameraFeel(t, VOYAGE_SHOTS[cam.shot].name, { storm: w.storm, strikes: w.lightning?.at ?? [], slam: bowSlam(pitches, w.storm) }, this.scratch.feel);
+    const slam = Math.max(bowSlam(pitches, w.storm), cue("camera.shake"));
+    const feel = cameraFeel(t, VOYAGE_SHOTS[cam.shot].name, { storm: w.storm, strikes: w.lightning?.at ?? [], slam }, this.scratch.feel);
     b.subtractToRef(a, fwd).normalize();
     Vector3.CrossToRef(Vector3.UpReadOnly, fwd, right);
     right.normalize();
@@ -863,7 +930,7 @@ export class VoyageScene {
     if (shipMatrix && this.spray) {
       this.spray.update({
         t, period, oars: FARSHORE.oars.count, speed: VOYAGE_SHIP.speed, storm: w.storm,
-        plunge: Math.max(0, pitch * 8), water: (x, zz, at) => waterHeight(this.sea, x, zz, 37 + at),
+        plunge: Math.max(0, pitch * 8), bursts: script?.bursts, water: (x, zz, at) => waterHeight(this.sea, x, zz, 37 + at),
       }, shipMatrix, this.camera, this.budget.spray / 400);
     }
     // The air moves past the camera where it now stands.
@@ -994,6 +1061,27 @@ export class VoyageScene {
     Object.assign(shading, this.saved);
     void this.built;
   }
+}
+
+/** Resolves once the GPU has finished everything asked of it so far (or after `limit` ms). */
+function gpuIdle(engine: Engine, limit = 2000): Promise<void> {
+  const gl = engine._gl as WebGL2RenderingContext;
+  const fence = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!fence) return Promise.resolve();
+  gl.flush();
+  const deadline = performance.now() + limit;
+  // A sync object's status only changes between tasks, so it is polled from timeouts.
+  return new Promise(resolve => {
+    const poll = () => {
+      if (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() < deadline) {
+        setTimeout(poll, 4);
+        return;
+      }
+      gl.deleteSync(fence);
+      resolve();
+    };
+    setTimeout(poll, 0);
+  });
 }
 
 /** Cloud cover that matters for the sun (0 below half cover, 1 when overcast). */

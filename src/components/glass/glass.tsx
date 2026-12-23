@@ -20,7 +20,9 @@ export const FADED = { "--lg-fade": 0 } as unknown as { opacity: number };
 export const SHOWN = { "--lg-fade": 1 } as unknown as { opacity: number };
 
 const FOCUSABLE = "button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex='-1'])";
+// Motion interpolates both ends in the same colour format. DIM_SCRIM is --fs-glass-dim (styles/glass.css).
 const CLEAR_SCRIM = "rgba(3, 5, 8, 0)";
+const DIM_SCRIM = "rgba(3, 5, 8, 0.14)";
 
 function useStillGlass() {
   const { skipAnimations } = useContext(MotionConfigContext);
@@ -84,7 +86,7 @@ export function GlassDialog({ open, onClose, title, label, width = 560, children
   useFocusTrap(panel, open, onClose, initialFocus, returnFocus);
   const Scrim = reduce ? "div" : motion.div;
   const Panel = reduce ? "section" : motion.section;
-  const scrimMotion = reduce ? {} : { initial: { backgroundColor: CLEAR_SCRIM }, animate: { backgroundColor: "var(--fs-glass-dim)" }, exit: { backgroundColor: CLEAR_SCRIM }, transition: { duration: 0.28 } };
+  const scrimMotion = reduce ? {} : { initial: { backgroundColor: CLEAR_SCRIM }, animate: { backgroundColor: DIM_SCRIM }, exit: { backgroundColor: CLEAR_SCRIM }, transition: { duration: 0.28 } };
   const panelMotion = reduce ? {} : { initial: { ...FADED, y: 22, scale: 0.955 }, animate: { ...SHOWN, y: 0, scale: 1 }, exit: { ...FADED, y: 10, scale: 0.975, transition: { duration: 0.18 } }, transition: { ...GLASS_SPRING, "--lg-fade": { duration: 0.24, ease: "easeOut" as const } } };
   return <AnimatePresence>{open && <Scrim key="scrim" className="gl-scrim" data-skin="cinema" {...scrimMotion} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
     <Panel ref={panel} className={`gl gl-dialog ${className}`} data-lg="frosted" data-lg-fade="" style={{ "--gl-w": `${width}px` } as CSSProperties} role="dialog" aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-describedby={description ? descriptionId : undefined} aria-label={label} tabIndex={-1} {...panelMotion}>

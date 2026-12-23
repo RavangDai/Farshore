@@ -33,6 +33,25 @@ export const WAVES: readonly Wave[] = [
   { angle: 12, length: 5.8, amp: 0.065, steep: 0.75, phase: 0.9 },
 ];
 
+/** The Gale Reaches' wind sea: a long swell under steep, crossing waves a few boat lengths long and less. */
+export const GALE_WAVES: readonly Wave[] = [
+  { angle: -6, length: 72, amp: 0.5, steep: 0.4, phase: 2.2 },
+  { angle: 8, length: 44, amp: 0.6, steep: 0.82, phase: 0 },
+  { angle: -24, length: 31, amp: 0.4, steep: 0.9, phase: 1.3 },
+  { angle: 31, length: 21, amp: 0.25, steep: 0.92, phase: 4.4 },
+  { angle: -47, length: 15, amp: 0.16, steep: 0.95, phase: 2.9 },
+  { angle: 14, length: 10.8, amp: 0.1, steep: 0.95, phase: 5.6 },
+  { angle: -9, length: 7.6, amp: 0.062, steep: 0.9, phase: 0.6 },
+];
+
+/** Waves too short for the grid or the hull: the sea's pixels tilt with them (the Gale's wind chop). */
+export const GALE_CHOP: readonly Wave[] = [
+  { angle: -35, length: 5.7, amp: 0.042, steep: 0, phase: 1.1 },
+  { angle: 27, length: 4.1, amp: 0.031, steep: 0, phase: 3.7 },
+  { angle: -66, length: 2.9, amp: 0.022, steep: 0, phase: 5.0 },
+  { angle: 52, length: 2.1, amp: 0.014, steep: 0, phase: 2.4 },
+];
+
 const G = 9.81;
 
 /** The wind's heading on the water (towards which it blows): the ship frame's port bow (unit x, z). */
@@ -54,15 +73,16 @@ export type SeaState = {
 /**
  * The sea for a storm level 0 (glass-calm) to 1 (a full storm). `mirror` -1
  * mirrors the whole field across the ship's course (x to -x): each route
- * mirrors its layout, and the wind and waves mirror with it.
+ * mirrors its layout, and the wind and waves mirror with it. `waves` must be
+ * the table the sea is drawn with (`waveGLSL`).
  */
-export function seaState(storm: number, mirror: 1 | -1 = 1): SeaState {
-  const n = WAVES.length;
+export function seaState(storm: number, mirror: 1 | -1 = 1, waves: readonly Wave[] = WAVES): SeaState {
+  const n = waves.length;
   const s: SeaState = { dx: new Float64Array(n), dz: new Float64Array(n), k: new Float64Array(n), w: new Float64Array(n), a: new Float64Array(n), qa: new Float64Array(n), ph: new Float64Array(n), height: 0 };
   const base = Math.atan2(WAVE_WIND[0], WAVE_WIND[1]);
   const height = 0.3 + Math.max(0, Math.min(1, storm)) * 1.15;
   const chop = 0.25 + 0.75 * Math.max(0, Math.min(1, storm));
-  WAVES.forEach((wave, i) => {
+  waves.forEach((wave, i) => {
     const ang = base + (wave.angle * Math.PI) / 180;
     s.dx[i] = Math.sin(ang) * mirror;
     s.dz[i] = Math.cos(ang);
@@ -165,38 +185,72 @@ const f = (n: number) => {
   return s.includes(".") || s.includes("e") ? s : `${s}.0`;
 };
 
+const waveArgs = (wave: Wave) => {
+  const ang = Math.atan2(WAVE_WIND[0], WAVE_WIND[1]) + (wave.angle * Math.PI) / 180;
+  const k = (2 * Math.PI) / wave.length;
+  return { dir: `vec2(${f(Math.sin(ang))}, ${f(Math.cos(ang))})`, k, w: Math.sqrt(G * k) };
+};
+
 /**
- * The GLSL for this sea: `vec4 fsWaves(vec2 p, float t, out vec3 nrm)` returns
- * the displacement (xyz) and the crest pinch (w), and writes the surface
- * normal. `scale` multiplies every amplitude (the shader's uniform for the
- * weather), so one compiled shader serves every route; the CPU side builds
- * its SeaState with the same storm level.
+ * The GLSL for this sea: `vec4 fsWaves(vec2 p, float t, float height, float
+ * chop, float dist, out vec3 nrm)` returns the displacement (xyz) and the crest
+ * pinch (w), and writes the surface normal. `height` and `chop` are the
+ * shader's uniforms for the weather, so one compiled shader serves every route;
+ * the CPU side builds its SeaState with the same storm level. With
+ * `fadeShort`, each wave fades out where the grid (coarser with `dist` from the
+ * eye) can no longer draw it, and `float fsPinch(vec2 p, float t, float chop)`
+ * gives the pinch alone (for the foam a crest leaves behind).
  */
-export function waveGLSL(): string {
-  const n = WAVES.length;
-  const base = Math.atan2(WAVE_WIND[0], WAVE_WIND[1]);
-  const lines = WAVES.map((wave, i) => {
-    const ang = base + (wave.angle * Math.PI) / 180;
-    const k = (2 * Math.PI) / wave.length;
-    return `  fsWave(p, t, vec2(${f(Math.sin(ang))}, ${f(Math.cos(ang))}), ${f(k)}, ${f(Math.sqrt(G * k))}, ${f(wave.amp)} * height, ${f(wave.steep / (k * n))} * chop, ${f(wave.phase)}, d, nrm); // wave ${i}`;
+export function waveGLSL(waves: readonly Wave[] = WAVES, fadeShort = false): string {
+  const n = waves.length;
+  const lines = waves.map((wave, i) => {
+    const { dir, k, w } = waveArgs(wave);
+    const fade = fadeShort ? `(1.0 - smoothstep(${f(wave.length * 3.5)}, ${f(wave.length * 7)}, dist))` : "1.0";
+    return `  fsWave(p, t, ${dir}, ${f(k)}, ${f(w)}, ${f(wave.amp)} * height, ${f(wave.steep / (k * n))} * chop, ${f(wave.phase)}, ${fade}, d, nrm); // wave ${i}`;
+  });
+  const pinch = waves.map(wave => {
+    const { dir, k, w } = waveArgs(wave);
+    return `  sum += ${f(wave.steep / n)} * sin(${f(k)} * dot(${dir}, p) - ${f(w)} * t + ${f(wave.phase)});`;
   });
   return `
-void fsWave(vec2 p, float t, vec2 dir, float k, float w, float a, float qa, float ph, inout vec4 d, inout vec3 nrm) {
+void fsWave(vec2 p, float t, vec2 dir, float k, float w, float a, float qa, float ph, float fade, inout vec4 d, inout vec3 nrm) {
   float th = k * dot(dir, p) - w * t + ph;
   float c = cos(th), s = sin(th);
-  d.xz += qa * dir * c;
-  d.y += a * s;
-  d.w += qa * k * s;
-  nrm.xz -= dir * (k * a * c);
-  nrm.y -= qa * k * s;
+  d.xz += qa * fade * dir * c;
+  d.y += a * fade * s;
+  d.w += qa * fade * k * s;
+  nrm.xz -= dir * (k * a * fade * c);
+  nrm.y -= qa * fade * k * s;
 }
-vec4 fsWaves(vec2 p, float t, float height, float chop, out vec3 nrm) {
+vec4 fsWaves(vec2 p, float t, float height, float chop, float dist, out vec3 nrm) {
   vec4 d = vec4(0.0);
   nrm = vec3(0.0, 1.0, 0.0);
 ${lines.join("\n")}
   d.w = 1.0 - d.w;
   nrm = normalize(nrm);
   return d;
+}
+${fadeShort ? `float fsPinch(vec2 p, float t, float chop) {
+  float sum = 0.0;
+${pinch.join("\n")}
+  return sum * chop;
+}` : ""}`;
+}
+
+/**
+ * `vec2 fsChopSlope(vec2 p, float t, float height, float footprint)`: the slope
+ * (dh/dx, dh/dz) of the short waves, each faded as a pixel (`footprint` metres
+ * of sea) grows toward its length.
+ */
+export function chopGLSL(waves: readonly Wave[] = GALE_CHOP): string {
+  return `
+vec2 fsChopSlope(vec2 p, float t, float height, float footprint) {
+  vec2 slope = vec2(0.0);
+${waves.map(wave => {
+    const { dir, k, w } = waveArgs(wave);
+    return `  slope += ${dir} * (${f(k * wave.amp)} * height * cos(${f(k)} * dot(${dir}, p) - ${f(w)} * t + ${f(wave.phase)})) * (1.0 - smoothstep(${f(wave.length * 0.12)}, ${f(wave.length * 0.4)}, footprint));`;
+  }).join("\n")}
+  return slope;
 }`;
 }
 

@@ -8,6 +8,7 @@ import random
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector, noise
@@ -238,7 +239,9 @@ def shelf(name, x, z, width, depth, height, seed, material, segments, rings, wat
     ob.data.set_sharp_from_angle(angle=math.radians(27))
     return ob
 
-def beacon(x, y, z, radius, height, masonry, roof, bronze, window, rng):
+def beacon(x, y, z, radius, height, masonry, shadow, bronze, flame, rng):
+    """An old beacon of the channel: a battered ashlar shaft, a corbelled gallery, an open colonnade (one
+    column broken) under a stone cap, and a fire in a bronze bowl on top. Returns the fire's height."""
     cyl("Battered stone buttress", (x, y+2.1, z), radius * 1.25, 6, masonry, 12, upper=radius * .96)
     courses = 8
     for level in range(courses):
@@ -246,21 +249,101 @@ def beacon(x, y, z, radius, height, masonry, roof, bronze, window, rng):
         r = radius * (1.03 - 0.28 * level / courses)
         for n in range(12):
             a = TAU / 12 * (n + (level % 2) * .5)
-            box("Dressed ashlar", (x + r * math.cos(a), bottom + height / (2 * courses), z + r * math.sin(a)),
+            out = 1 + rng.uniform(-.04, .04)   # weathered: no course sits quite true
+            box("Dressed ashlar", (x + r * out * math.cos(a), bottom + height / (2 * courses), z + r * out * math.sin(a)),
                 (r * .29, height / courses + .035, r * .56), masonry, .15, -a, 1)
         if level in (2, 4, 6):
             cyl("Stone drip course", (x, bottom+.24, z), r * 1.10, .65, masonry, 14)
+    for level, a in ((1, math.pi / 2), (3, math.pi / 2 + .55), (5, math.pi / 2 - .4)):
+        r = radius * (1.03 - 0.28 * level / courses) * 1.05
+        box("Beacon slit window", (x + r * math.cos(a), y + 4 + height * (level + .5) / courses, z + r * math.sin(a)),
+            (.34, height / courses * .7, max(.3, r * .13)), shadow, 0, -a)
     yy = y + height + 4
     r = radius * .82
-    cyl("Corbelled gallery", (x, yy, z), r * 1.32, 2.0, masonry, 16, upper=r * 1.44)
-    for n in range(10):
-        a = n * TAU / 10
-        cyl("Lantern mullion", (x+math.sin(a)*r, yy+r*.58, z+math.cos(a)*r), .17, r * 1.2, bronze, 8)
-        cyl("Balustrade pillar", (x+math.sin(a)*r*1.35, yy+1.19, z+math.cos(a)*r*1.35), .20, 1.3, masonry, 6)
-    cyl("Recessed lantern glazing", (x, yy+r*.57, z), r*.82, r * 0.88, window, 10)
-    cyl("Standing seam lantern roof", (x, yy+r*1.51, z), r*1.23, r*.83, roof, 10, upper=r*.18)
-    cyl("Bronze finial", (x, yy+r*2.03, z), .22, r*.48, bronze, 7, upper=.035)
-    return yy + r*.61
+    cyl("Corbelled gallery", (x, yy, z), r * 1.36, 2.0, masonry, 16, upper=r * 1.5)
+    floor = yy + 1.0
+    tall = r * 1.55
+    columns = 8
+    broken = rng.randrange(columns)
+    for n in range(columns):
+        a = n * TAU / columns + .2
+        px, pz = x + math.cos(a) * r * 1.06, z + math.sin(a) * r * 1.06
+        cyl("Column base", (px, floor + .18, pz), r * .2, .36, masonry, 10)
+        h = tall * (.42 if n == broken else 1)
+        cyl("Beacon column", (px, floor + .36 + h / 2, pz), r * .135, h, masonry, 10, upper=r * .115)
+        if n != broken:
+            cyl("Column capital", (px, floor + .36 + tall + .2, pz), r * .135, .4, masonry, 10, upper=r * .23)
+    top = floor + .76 + tall
+    for n in range(columns):
+        if n == broken or (n + 1) % columns == broken:
+            continue
+        a = (n + .5) * TAU / columns + .2
+        d = r * 1.06 * math.cos(math.pi / columns)
+        box("Architrave", (x + math.cos(a) * d, top + .28, z + math.sin(a) * d),
+            (r * .36, .56, 2 * r * 1.06 * math.sin(math.pi / columns) * 1.1), masonry, .08, -a, 1)
+    cyl("Stone cap", (x, top + .86, z), r * 1.34, .6, masonry, 16)
+    cyl("Stepped cap", (x, top + 1.4, z), r * 1.02, .5, masonry, 16, upper=r * .9)
+    bowl = top + 1.65 + r * .26
+    cyl("Fire bowl", (x, bowl, z), r * .3, r * .52, bronze, 14, upper=r * .72)
+    for k in range(7):
+        a, d = rng.uniform(0, TAU), rng.uniform(0, r * .38) if k else 0
+        h = r * (1.25 if k == 0 else rng.uniform(.55, 1.0))
+        cyl("Beacon flame", (x + math.cos(a) * d, bowl + r * .2 + h / 2, z + math.sin(a) * d),
+            r * (.3 if k == 0 else rng.uniform(.1, .18)), h, flame, 6, upper=.03)
+    for _ in range(9):
+        a, d = rng.uniform(0, TAU), radius * rng.uniform(1.5, 2.6)
+        size = rng.uniform(.7, 1.9)
+        box("Fallen ashlar", (x + math.cos(a) * d, y + size * .3, z + math.sin(a) * d),
+            (size * 1.7, size, size * 1.1), masonry, .14, rng.uniform(0, TAU), 1)
+    return bowl + r * .7
+
+def ground_at(x, z):
+    """The top of the rock at (x, z), from a ray straight down."""
+    hit, location = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector(pt((x, 400, z))), Vector((0, 0, -1)))[:2]
+    return location.z if hit else None
+
+def voussoirs(cx, spring, z, inner, ring, depth, material, segments=10):
+    """A round arch of stone, its ring `ring` thick about an opening of radius `inner`."""
+    points, faces = [], []
+    for i in range(segments + 1):
+        a = math.pi * i / segments
+        for radius in (inner, inner + ring):
+            for dz in (-depth / 2, depth / 2):
+                points.append((cx - radius * math.cos(a), spring + radius * math.sin(a), z + dz))
+    for i in range(segments):
+        o, n = i * 4, i * 4 + 4
+        faces += [(o, o + 1, n + 1, n), (o + 2, n + 2, n + 3, o + 3), (o, n, n + 2, o + 2), (o + 1, o + 3, n + 3, n + 1)]
+    e = segments * 4
+    faces += [(0, 2, 3, 1), (e, e + 1, e + 3, e + 2)]
+    ob = mesh("Arcade arch", points, faces, [material])
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+def arcade(x0, z, bays, span, height, masonry, rng):
+    """A ruined aqueduct walking the upland: piers, round arches and what is left of the channel on top."""
+    tops = [ground_at(x0 + i * span, z) for i in range(bays + 1)]
+    if any(t is None for t in tops):
+        raise RuntimeError("the arcade stands off the rock")
+    deck = max(tops) + height
+    inner = span / 2 - 1.4
+    for i, top in enumerate(tops):
+        x = x0 + i * span
+        spring = deck - inner - 1.3
+        box("Arcade pier", (x, (top - 3 + spring) / 2, z), (2.8, spring - top + 3, 3.4), masonry, .2, 0, 1)
+        box("Arcade impost", (x, spring + .2, z), (3.3, .5, 3.9), masonry, .1, 0, 1)
+    for i in range(bays):
+        if i == bays - 2:
+            continue   # one bay has fallen
+        cx = x0 + (i + .5) * span
+        voussoirs(cx, deck - inner - 1.1, z, inner, 1.1, 3.0, masonry)
+        for k in range(4):
+            if rng.random() < .82:
+                box("Arcade channel", (x0 + i * span + (k + .5) * span / 4, deck + .55, z),
+                    (span / 4 + .04, rng.uniform(.9, 1.3), 3.6), masonry, .12, 0, 1)
 
 def bake_shoreline(waterlines):
     """Union the bedrock footprints into a one-channel signed distance field."""
@@ -302,9 +385,11 @@ def coast():
         shelf("Broken coastal stack", x, z, width, depth, height, seed, chalk, 36, 16, waterlines)
     for i in range(13):
         shelf("Detached wave-cut debris", rng.uniform(-161,162), rng.uniform(55,147), rng.uniform(3,13), rng.uniform(2,9), rng.uniform(-1,8), 12+i, chalk, 17, 8, waterlines)
-    beacon(46, 119, -39, 5.7, 28, masonry, roof, bronze, lamp, rng)
-    beacon(-77, 87, 20, 4.5, 18, masonry, roof, bronze, lamp, rng)
-    beacon(107, 51, 74, 3.5, 12, masonry, roof, bronze, lamp, rng)
+    arcade(14, -138, 6, 11.5, 15, masonry, rng)
+    fires = [beacon(46, 119, -39, 5.7, 28, masonry, roof, bronze, lamp, rng),
+             beacon(-77, 87, 20, 4.5, 18, masonry, roof, bronze, lamp, rng),
+             beacon(107, 51, 74, 3.5, 12, masonry, roof, bronze, lamp, rng)]
+    print("BEACON FIRES", [round(y, 1) for y in fires])
     # Ruined enclosures and terraced retaining walls keep the beacons grounded.
     for x, y, z, span in [(40,122,-19,31),(-71,87,34,29),(108,53,83,21)]:
         for j in range(int(span / 2.1)):
@@ -337,16 +422,6 @@ def fittings():
             for n in range(7):
                 coil=[(x + .16*math.cos(k/18*TAU), 2.62-n*.065+.05*math.sin(k/18*TAU), z+.29*math.sin(k/18*TAU)) for k in range(19)]
                 tube("Coiled halyard", coil, .018, hemp, sides=5)
-        # Bronze ports are mounted to the outer skin, clear of the oar's moving collar.
-        for k in range(8):
-            z = -3.60 + k * 1.18
-            reach = (z + 1.2) / (11.2 if z >= -1.2 else 8.8)
-            beam = 2.7 * ((1 - abs(reach) ** 2.15) ** .6 if reach >= 0 else .2 + .8 * math.sqrt(1 - abs(reach) ** 2.8))
-            x = side * (beam + .025)
-            for dy, dz in [(.18,.16),(-.16,.16),(.18,-.16),(-.16,-.16)]:
-                cyl("Clench bolts around oar port", (x,2.25+dy,z+dz), .027,.061,brass,10,(side,0,0),.022)
-            path = [(x, 2.25 + .175 * math.sin(i/20*TAU), z + .175 * math.cos(i/20*TAU)) for i in range(21)]
-            tube("Recessed bronze port escutcheon", path, .023, brass, 6, False)
     for x in [-.57,.57]:
         box("Stern navigation table", (x,4.17,-9.0), (.6,.078,.43), oak, .022)
         box("Table's bronze scupper", (x,4.19,-9.13), (.49,.012,.036), brass, .005)
@@ -362,6 +437,9 @@ def fittings():
     join_by_material()
     export("gale-deck")
 
-coast()
-if "--headland-only" not in sys.argv[sys.argv.index("--") + 2:]:
+# The oar ports' brass plates are the ship's own (src/engine/ships/farshore-ship.ts), on every crossing.
+flags = sys.argv[sys.argv.index("--") + 2:]
+if "--deck-only" not in flags:
+    coast()
+if "--headland-only" not in flags:
     fittings()

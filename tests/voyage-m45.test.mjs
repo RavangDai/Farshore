@@ -7,17 +7,18 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { WAVES, floatShip, pitchAt, sampleWaves, seaState, waterHeight } from "../src/engine/voyage/ocean/gerstner.ts";
+import { GALE_CHOP, GALE_WAVES, WAVES, chopGLSL, floatShip, pitchAt, sampleWaves, seaState, waterHeight, waveGLSL } from "../src/engine/voyage/ocean/gerstner.ts";
+import { surfAnchors } from "../src/engine/voyage/ocean/surf.ts";
 import { radialGridData } from "../src/engine/voyage/ocean/grid.ts";
 import { FARSHORE, deckHeightAt, halfWidthAt, ringTurn, stoneSocket } from "../src/systems/ship/farshore-layout.ts";
 import { DRIVE, WALK_LENGTH, catchesBetween, handleAt, kaelAt, kaelSteps, oarAt, rowerLean, rowerSeat, strokePhase } from "../src/lib/story/voyage-deck.ts";
 import { GROUND_MEAN, GROUND_SETS, groundTint } from "../src/engine/voyage/islands/ground-tint.ts";
 import { PROFILES, heightAt, shoreAt, terrainHeight } from "../src/engine/voyage/islands/shapes.ts";
 import { VOYAGE_TIERS, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier } from "../src/lib/story/voyage-quality.ts";
-import { GALE_CREW, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_SHORE, GALE_SHORE_SIZE, ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
+import { CAST_ROOT, CAST_TEXTURES, GALE_CREW, GALE_ROWERS_FAR, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_SHORE, GALE_SHORE_SIZE, ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
 import { STORY_ORDER } from "../src/systems/ship/voyage-marks.ts";
 import { newArcade, nextPendingTrial, trials } from "../src/lib/arcade/arcade.ts";
-import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHOTS, voyageCaptions, voyageCues, voyageSounds, voyageTimelineTime, voyageWarmupTimes } from "../src/lib/story/voyage.ts";
+import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHIP, VOYAGE_SHOTS, crossingScript, voyageCaptions, voyageCues, voyageRoute, voyageSounds, voyageTimelineTime, voyageWarmupTimes } from "../src/lib/story/voyage.ts";
 import { writeVertices } from "../src/engine/ships/write-vertices.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -54,6 +55,52 @@ test("the waves: bounded by their summed heights, mirrored routes mirror the sea
   }
   // A storm is rougher than a calm.
   assert.ok(seaState(0.92).height > 2.5 * seaState(0.12).height);
+});
+
+test("the Gale's wind sea runs higher and more broken than the shared swell, and the hull still rides it", () => {
+  const storm = 0.78;
+  const gale = seaState(storm, 1, GALE_WAVES), calm = seaState(storm);
+  const rms = s => Math.sqrt(s.a.reduce((n, a) => n + a * a / 2, 0));
+  const steepness = waves => waves.reduce((n, w) => n + w.amp * w.steep, 0) / waves.reduce((n, w) => n + w.amp, 0);
+  assert.ok(steepness(GALE_WAVES) > 1.2 * steepness(WAVES), "the wind sea is steeper, its crests sharper");
+  assert.ok(rms(gale) > 0.7 * rms(calm), "and it still runs high");
+  assert.ok(GALE_WAVES.filter(w => w.length < 16).length >= 3, "short wind waves break the surface");
+  assert.equal(new Set(GALE_WAVES.map(w => w.angle)).size, GALE_WAVES.length, "every train runs its own way");
+  const peak = gale.a.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < 240; i++) {
+    const t = i * 0.19, f = floatShip(gale, 0, i * 2.2, t, FARSHORE.length, FARSHORE.beam);
+    assert.ok(Math.abs(f.heave) <= peak && Math.abs(f.pitch) < 0.3 && Math.abs(f.roll) < 0.35, JSON.stringify(f));
+    assert.ok(Math.abs(waterHeight(gale, i % 60 - 30, i * 1.7, t)) <= peak + 1e-9);
+  }
+  // Both shaders come from the same table the hull floats on; the Gale's also reports how hard a crest pinches
+  // (its foam) and fades the shortest waves out with distance, and its chop only bends the normal.
+  const glsl = waveGLSL(GALE_WAVES, true);
+  assert.equal((glsl.match(/fsWave\(/g) ?? []).length, GALE_WAVES.length * 1 + 1);
+  assert.match(glsl, /float fsPinch\(/);
+  assert.ok(!waveGLSL().includes("fsPinch"));
+  assert.equal((chopGLSL().match(/\bsin\(|\bcos\(/g) ?? []).length > 0, true);
+  assert.ok(GALE_CHOP.every(w => w.length < 8), "the chop is shorter than any wave that moves the ship");
+});
+
+test("the surf breaks on the coast that faces her: in the shallows, spaced apart, the spray thrown out to sea", () => {
+  const field = new Uint8Array(readFileSync(path.join(root, "public", GALE_SHORE)));
+  const route = voyageRoute("aeolus");
+  const [x0, z0] = route.toIsland, facing = [0, VOYAGE_SHIP.speed * 8];
+  const yaw = Math.atan2(facing[0] - x0, facing[1] - z0), cos = Math.cos(yaw), sin = Math.sin(yaw);
+  const depth = (x, z) => {
+    const fx = x - x0, fz = z - z0, i = Math.floor(((cos * fx - sin * fz) / 512 + 0.5) * GALE_SHORE_SIZE), j = Math.floor(((sin * fx + cos * fz) / 512 + 0.5) * GALE_SHORE_SIZE);
+    return (field[j * GALE_SHORE_SIZE + i] / 255) * 92 - 12;
+  };
+  const anchors = surfAnchors(field, GALE_SHORE_SIZE, [x0, z0, cos, sin], facing, 12, 31);
+  assert.deepEqual(surfAnchors(field, GALE_SHORE_SIZE, [x0, z0, cos, sin], facing, 12, 31), anchors, "the same every time");
+  assert.ok(anchors.length >= 8 && anchors.length <= 12, `${anchors.length} places`);
+  for (const [n, s] of anchors.entries()) {
+    assert.ok(depth(s.x, s.z) > 0 && depth(s.x, s.z) < 6, `place ${n} is not just off the rock: ${depth(s.x, s.z)}`);
+    assert.ok(depth(s.x + s.ox * 8, s.z + s.oz * 8) > depth(s.x, s.z), `place ${n} throws its spray inland`);
+    assert.ok((s.x - x0) * (facing[0] - x0) + (s.z - z0) * (facing[1] - z0) > 0, `place ${n} is round the back`);
+    assert.ok(anchors.every((o, m) => m === n || Math.hypot(o.x - s.x, o.z - s.z) >= 18), "spaced apart");
+    assert.ok(s.period > 3 && s.phase >= 0 && s.phase < s.period);
+  }
 });
 
 test("the sea's grid faces up everywhere (a downward grid is culled and the sea vanishes), and grows toward the horizon", () => {
@@ -215,9 +262,12 @@ test("every file a crossing loads exists, is in the manifest with its size and h
   }
   assert.ok(total < 4 * 1024 * 1024, `the voyage's own files weigh ${(total / 1048576).toFixed(2)} MiB`);
   const gale = JSON.parse(read("public/assets/voyage/gale-manifest.json")).assets;
-  assert.deepEqual(gale.map(a => a.url), [GALE_LAND, GALE_DECK, GALE_SHORE, GALE_KAEL, ...GALE_CREW]);
-  let galeBytes = 0;
-  for (const a of gale) {
+  assert.deepEqual(gale.map(a => a.url), [GALE_LAND, GALE_DECK, GALE_SHORE]);
+  // Gale's people: the cast's own manifest (scripts/cast/pack.mjs).
+  const cast = JSON.parse(read(`public${CAST_ROOT}/cast-manifest.json`)).assets;
+  assert.deepEqual(cast.map(a => a.url).sort(), [GALE_KAEL, ...GALE_CREW, ...GALE_ROWERS_FAR, ...CAST_TEXTURES].sort());
+  for (const a of cast) assert.equal(a.licence, "CC0-1.0", `${a.url}: ${a.licence}`);
+  for (const a of [...gale, ...cast]) {
     const bytes = readFileSync(path.join(root, "public", a.url));
     assert.equal(bytes.length, a.bytes, `${a.url}: size`);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), a.sha256, `${a.url}: hash`);
@@ -228,14 +278,20 @@ test("every file a crossing loads exists, is in the manifest with its size and h
       assert.ok(at(-95, -7) < 33 && at(64, -36) < 33, "the headlands are inside the baked waterline");
       assert.ok(at(0, 211) > 175, "the navigable approach remains deep water");
     }
-    galeBytes += a.bytes;
   }
-  assert.ok(galeBytes < 7 * 1024 * 1024, `Gale-specific files weigh ${(galeBytes / 1048576).toFixed(2)} MiB`);
-  const galeUrls = new Set(gale.map(a => a.url));
+  // The headland and deck under 4 MiB; with ten characters and their costumes, what any one tier downloads under 12 MiB.
+  assert.ok(gale.reduce((n, a) => n + a.bytes, 0) < 4 * 1024 * 1024, "Gale's own scenery");
+  const size = new Map([...gale, ...cast].map(a => [a.url, a.bytes]));
+  for (const tier of VOYAGE_TIER_ORDER) {
+    const bytes = voyageAssetUrls("cyclops", "aeolus", tier).reduce((n, url) => n + (size.get(url) ?? 0), 0);
+    assert.ok(bytes < 12 * 1024 * 1024, `${tier}: Gale-specific files weigh ${(bytes / 1048576).toFixed(2)} MiB`);
+  }
+  const galeUrls = new Set([...gale, ...cast].map(a => a.url));
   for (let i = 1; i < STORY_ORDER.length; i++) {
     const to = STORY_ORDER[i];
-    for (const url of voyageAssetUrls(STORY_ORDER[i - 1], to)) {
-      if (galeUrls.has(url)) assert.equal(to, "aeolus", `${url} should load only for Gale`);
+    for (const url of VOYAGE_TIER_ORDER.flatMap(tier => voyageAssetUrls(STORY_ORDER[i - 1], to, tier))) {
+      const astern = STORY_ORDER[i - 1] === "aeolus" && (url === GALE_LAND || url === GALE_SHORE);
+      if (galeUrls.has(url)) assert.ok(to === "aeolus" || astern, `${url} should load only for Gale`);
       else if (url.startsWith(VOYAGE_ROOT)) assert.ok(byUrl.has(url), `${url} is not in the manifest`);
       else assert.ok(VOYAGE_CHARACTERS.includes(url));
       assert.ok(statSync(path.join(root, "public", url)).isFile(), `${url} is missing`);
@@ -313,10 +369,16 @@ test("the build pre-rolls every shot and waits for the engine's shaders, then en
   assert.match(body, /for \(const at of preRoll\)/);
   // A first frame inside every shot, and the beats (ignite, the needle, the reveal's title, the fade).
   for (const route of ["cyclops", "aeolus"]) {
-    const times = voyageWarmupTimes(route);
-    const at = time => voyageTimelineTime(route, time);
-    for (const shot of VOYAGE_SHOTS) assert.ok(times.some(t => t > at(shot.from) && t < at(shot.to)), `the pre-roll draws a frame inside the ${shot.name} shot`);
-    for (const t of [VOYAGE_BEATS.ignite, VOYAGE_BEATS.needle[0], VOYAGE_BEATS.reveal, VOYAGE_BEATS.fade[0]]) assert.ok(times.some(time => Math.abs(time - at(t)) < 0.65), `a pre-roll frame near ${at(t)} s`);
+    const times = voyageWarmupTimes(route), script = crossingScript(route);
+    // A scripted crossing has its own shots and beats.
+    const shots = script
+      ? script.shots.map((s, i) => ({ name: s.id, from: s.from, to: script.shots[i + 1]?.from ?? script.duration }))
+      : VOYAGE_SHOTS;
+    for (const shot of shots) assert.ok(times.some(t => t > shot.from && t < shot.to), `the pre-roll draws a frame inside the ${shot.name} shot`);
+    const beats = script
+      ? [voyageTimelineTime(route, VOYAGE_BEATS.ignite), ...script.bursts, script.captions.reveal[0], script.fade[0]]
+      : [VOYAGE_BEATS.ignite, VOYAGE_BEATS.needle[0], VOYAGE_BEATS.reveal, VOYAGE_BEATS.fade[0]];
+    for (const t of beats) assert.ok(times.some(time => Math.abs(time - t) < 0.65), `a pre-roll frame near ${t} s`);
     assert.equal(times.at(-1), 0);
   }
   // It ends on 0, and it waits on the engine, not only the

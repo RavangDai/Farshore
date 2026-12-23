@@ -32,7 +32,7 @@ export const FARSHORE = {
   /** The square sail hung from the yard: its top and foot above the deck, half-widths, and where it hangs (z, before the mast). */
   sail: { top: 10.5, foot: 3.35, halfTop: 4.95, halfFoot: 4.6, z: 0.66 },
   /** Eight oars a side through ports in the bulwark; rowers sit on benches inboard of them, facing aft. */
-  oars: { count: 8, z0: -3.6, dz: 1.18, port: 0.5, length: 6.4, inboard: 1.3 },
+  oars: { count: 8, z0: -3.6, dz: 1.18, port: 0.36, length: 6.4, inboard: 1.3 },
   /**
    * The prow lantern (the foot of its glass), hung on a chain from the stem's curl at Kael's eye height,
    * so it lights his face. The Veilstones sit in a brass ring slung under it at his chest: `drop` below
@@ -52,6 +52,8 @@ export const FARSHORE = {
     { x: 1.55, z: 5.95, w: 0.95, d: 1.3, h: 0.85 },
     { x: -1.5, z: 6.1, w: 0.9, d: 1.0, h: 0.7 },
   ],
+  /** The top of the tarp over the aft stack, above the deck: the cook lashes it down (engine/voyage/crew.ts). */
+  tarp: 1.18,
 } as const;
 
 export type ShipPoint = readonly [number, number, number];

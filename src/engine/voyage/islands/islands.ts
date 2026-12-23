@@ -4,7 +4,8 @@
 //
 //   lotus    Hushbloom Garden: terraced garden, arcades and a stair under glowing blossom
 //   cyclops  Deepshepherd's Hollow: a black crag with a sea cave lit by a forge-glow, green chains
-//   aeolus   Gale Reaches: white chalk cliffs and stacks, a lantern tower, buoys, the Sky-Ray, wind ribbons
+//   aeolus   Gale Reaches: storm-dark cliffs and stacks, old beacon towers and a ruined arcade, the channel's
+//            beacons (fires and smoke), the Sky-Ray (wind ribbons on the low tier's plain land)
 //   circe    Glass Conservatory: an iron-ribbed glasshouse glowing violet on a stone plateau
 //   sirens   Choir Narrows: two black spires and the hooded Choir among pale crystals
 //   scylla   Gullet Strait: a crag with a tower, the tendrils rising from it, the whirlpool before it
@@ -58,6 +59,8 @@ export type Island = {
   surf: [number, number, number, number];
   /** A whirlpool for the sea to open onto: world x, z, radius, strength. */
   hole: [number, number, number, number] | null;
+  /** Open fires (world x, y, z), for their smoke. */
+  fires: readonly (readonly [number, number, number])[];
   update(t: number, sea: (x: number, z: number) => number): void;
   meshes(): AbstractMesh[];
   /** Triangles drawn (instances counted). */
@@ -77,6 +80,7 @@ class Builder {
   private readonly vegetation = new Map<Material, number>();
   private readonly land = new Map<Geo, TerrainShape>();
   hole: [number, number, number, number] | null = null;
+  readonly fires: [number, number, number][] = [];
 
   constructor(env: IslandEnv, id: TrialId, at: readonly [number, number], facing: readonly [number, number]) {
     this.env = env;
@@ -188,6 +192,7 @@ class Builder {
       root,
       surf: [root.position.x, root.position.z, shore, shelf],
       hole,
+      fires: this.fires,
       update(t, sea) {
         for (const u of updates) u(t, sea);
       },
@@ -346,19 +351,34 @@ async function hollow(b: Builder) {
   b.mesh(cap, "hollow-forge", back);
   b.glow("warm", 0, 6, mouthZ - 40, 46);
   b.glow("warm", 0, 3, mouthZ - 10, 28);
-  // Green chains slung across the mouth, glowing.
+  // Chains slung across the mouth: iron links, the Veilkeepers' green still in them.
   const chainMat = b.mat(emissive("hollow-chain", b.env.scene, "#5dff9a", 1.4, "#1a2a1e"));
+  const iron = b.mat(emissive("hollow-chain-iron", b.env.scene, "#5dff9a", 0.16, "#3b423f"));
+  iron.metallic = 0.6;
+  iron.roughness = 0.55;
   const chains = new Geo();
   for (const [y0, sag, w] of [[40, 9, 38], [30, 6, 34], [18, 4, 30]] as const) {
-    const path: V3[] = [];
-    for (let i = 0; i <= 14; i++) {
-      const f = i / 14, x = -w / 2 + w * f;
-      path.push([x, y0 - sag * Math.sin(Math.PI * f), mouthZ + 1.5]);
+    const at = (f: number): V3 => [-w / 2 + w * f, y0 - sag * Math.sin(Math.PI * f), mouthZ + 1.5];
+    const links = Math.round(w * 1.08 / 1.6);
+    for (let k = 0; k < links; k++) {
+      const f = (k + 0.5) / links, c = at(f), ahead = at(f + 0.01);
+      const tx = ahead[0] - c[0], ty = ahead[1] - c[1], tl = Math.hypot(tx, ty) || 1;
+      // Each link turned a quarter from the next: one stands in the chain's plane, one across it.
+      const n: V3 = k % 2 ? [0, 0, 1] : [-ty / tl, tx / tl, 0];
+      const ring: V3[] = [];
+      for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        const u = 1.15 * Math.sign(ca) * Math.abs(ca) ** 0.7, v = 0.62 * sa;
+        ring.push([c[0] + (tx / tl) * u + n[0] * v, c[1] + (ty / tl) * u + n[1] * v, c[2] + n[2] * v]);
+      }
+      chains.tube(ring, 0.2, 5, 1, false);
     }
-    chains.tube(path, 0.55, 6, 1, false);
-    for (let i = 1; i < 14; i += 3) b.glow("green", path[i][0], path[i][1], path[i][2] + 1, 5);
+    for (const f of [0.18, 0.5, 0.82]) {
+      const p = at(f);
+      b.glow("green", p[0], p[1], p[2] + 1, 3.2);
+    }
   }
-  b.mesh(chains, "hollow-chains", chainMat);
+  b.mesh(chains, "hollow-chains", iron);
   // A watchtower on the western headland with its green lantern.
   const stone = await b.ground("hollow-masonry", "masonry", null, { tintA: "#8d857c", tiles: [3, 3, 0.9] });
   const tw = new Geo(), roof = new Geo(), lampG = new Geo();
@@ -375,29 +395,89 @@ async function hollow(b: Builder) {
   return b.finish("cyclops", shape.radius * 1.1, shape.radius * 1.35);
 }
 
-/** The Sky-Ray: a vast pale ray gliding round the island, its wings beating slow. */
+/** The Sky-Ray: a vast eagle ray gliding round the island, its swept wings beating slow. */
 function skyRay(b: Builder, centre: [number, number, number], radius: number) {
-  const span = 48, chord = 20, cols = 24, rows = 6;
+  const span = 52, chord = 22, cols = 28, rows = 8;
+  // A rounded snout on a convex leading edge sweeping back to pointed tips; the trailing edge hollow.
+  const lead = (u: number) => chord * 0.42 - Math.pow(Math.abs(u), 1.5) * chord * 0.55 + chord * 0.1 * Math.exp(-((u / 0.12) ** 2));
+  const width = (u: number) => chord * 0.95 * Math.max(0.015, Math.pow(1 - Math.pow(Math.abs(u), 0.7), 1.15));
+  // The body's hump along the middle; the wings thin.
+  const thick = (u: number, v: number) => 1.9 * Math.pow(Math.max(0, 1 - Math.abs(u) * 2.4), 1.5) * Math.pow(Math.sin(Math.PI * v), 0.7) + 0.1 * (1 - Math.abs(u));
   const geo = new Geo();
   const rest: number[] = [];
-  for (let i = 0; i <= rows; i++)
-    for (let j = 0; j <= cols; j++) {
-      const u = (j / cols) * 2 - 1, v = i / rows;
-      const c = chord * (1 - Math.pow(Math.abs(u), 1.6) * 0.92);
-      const lead = Math.pow(Math.abs(u), 1.3) * chord * 0.45;
-      const x = (u * span) / 2, z = chord * 0.5 - lead - v * c, y = (1 - Math.abs(u)) * 1.2 * Math.sin(Math.PI * v);
-      geo.vertex(x, y, z, j / cols, v);
-      rest.push(x, y, z);
+  const put = (x: number, y: number, z: number, u: number, v: number) => {
+    geo.vertex(x, y, z, u, v);
+    rest.push(x, y, z);
+  };
+  // Its back, then its belly: each takes its half of the painting.
+  for (const under of [false, true])
+    for (let i = 0; i <= rows; i++)
+      for (let j = 0; j <= cols; j++) {
+        const u = (j / cols) * 2 - 1, v = i / rows;
+        put((u * span) / 2, under ? -0.45 * thick(u, v) - 0.06 : thick(u, v), lead(u) - v * width(u), j / cols, (under ? 0.5 : 0) + v * 0.5);
+      }
+  const sheet = (rows + 1) * (cols + 1);
+  for (const [from, under] of [[0, false], [sheet, true]] as const)
+    for (let i = 0; i < rows; i++)
+      for (let j = 0; j < cols; j++) {
+        const a = from + i * (cols + 1) + j, bb = a + 1, c = a + cols + 2, d = a + cols + 1;
+        if (under) geo.quad(a, d, c, bb);
+        else geo.quad(a, bb, c, d);
+      }
+  const wingVerts = geo.count;
+  // The head's two lobes and the long whip of a tail.
+  const snout = lead(0);
+  for (const s of [-1, 1]) horn(geo, [[s * 1.2, 0, snout - 1], [s * 1.9, -0.3, snout + 0.9], [s * 1.45, -0.6, snout + 2]], 0.5, 0.14, 6);
+  const tail = snout - width(0) + 1;
+  horn(geo, [[0, 0.3, tail], [0, 0.35, tail - chord * 0.55], [0, 0.9, tail - chord * 1.25], [0, 2.3, tail - chord * 1.85]], 0.75, 0.07, 6);
+  for (let i = wingVerts * 3; i < geo.positions.length; i++) rest.push(geo.positions[i]);
+
+  const painting = b.tex(paintedTexture("skyray-hide", b.env.scene, 512, 512, (ctx, w, h) => {
+    const half = h / 2;
+    const fleck = (i: number, k: number) => (((i * 374761393 + k * 668265263) >>> 0) % 1000) / 1000;
+    // The back: dark slate, flecked with pale spots.
+    ctx.fillStyle = "#34495b";
+    ctx.fillRect(0, 0, w, half);
+    for (let i = 0; i < 220; i++) {
+      ctx.fillStyle = `rgba(196,220,232,${0.35 + 0.45 * fleck(i, 3)})`;
+      ctx.beginPath();
+      ctx.arc(fleck(i, 1) * w, fleck(i, 2) * half, 1.5 + fleck(i, 4) * 3.5, 0, Math.PI * 2);
+      ctx.fill();
     }
-  for (let i = 0; i < rows; i++)
-    for (let j = 0; j < cols; j++) {
-      const a = i * (cols + 1) + j, bb = a + 1, c = a + cols + 2, d = a + cols + 1;
-      geo.quad(a, bb, c, d);
+    // The belly: pale, darkening to the wing tips and along the trailing edge.
+    ctx.fillStyle = "#9db2c2";
+    ctx.fillRect(0, half, w, half);
+    for (const [x0, x1] of [[0, w * 0.3], [w, w * 0.7]]) {
+      const g = ctx.createLinearGradient(x0, 0, x1, 0);
+      g.addColorStop(0, "rgba(34,50,66,1)");
+      g.addColorStop(1, "rgba(34,50,66,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(Math.min(x0, x1), half, Math.abs(x1 - x0), half);
     }
-  const tailFrom = geo.count;
-  horn(geo, [[0, 0.4, -chord * 0.5 + 1], [0, 0.6, -chord * 1.1], [0, 1.4, -chord * 1.9]], 0.9, 0.12, 5);
-  for (let i = tailFrom * 3; i < geo.positions.length; i++) rest.push(geo.positions[i]);
-  const skin = b.mat(plain("skyray-skin", b.env.scene, "#a9bccb", 0.55));
+    const rim = ctx.createLinearGradient(0, h - half * 0.22, 0, h);
+    rim.addColorStop(0, "rgba(40,58,74,0)");
+    rim.addColorStop(1, "rgba(40,58,74,0.85)");
+    ctx.fillStyle = rim;
+    ctx.fillRect(0, h - half * 0.22, w, half * 0.22);
+    // Five gill slits a side and the mouth.
+    ctx.strokeStyle = "rgba(30,44,58,0.85)";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 3;
+    for (const s of [-1, 1])
+      for (let k = 0; k < 5; k++) {
+        const y = half + half * (0.2 + k * 0.075), x = w / 2 + s * w * (0.05 + k * 0.004);
+        ctx.beginPath();
+        ctx.moveTo(x - s * w * 0.016, y - 3);
+        ctx.quadraticCurveTo(x, y + 3, x + s * w * 0.016, y - 1);
+        ctx.stroke();
+      }
+    ctx.beginPath();
+    ctx.moveTo(w * 0.465, half + half * 0.12);
+    ctx.quadraticCurveTo(w / 2, half + half * 0.15, w * 0.535, half + half * 0.12);
+    ctx.stroke();
+  }));
+  const skin = b.mat(plain("skyray-skin", b.env.scene, "#ffffff", 0.55));
+  skin.albedoTexture = painting;
   skin.backFaceCulling = false;
   skin.twoSidedLighting = true;
   geo.computeNormals();
@@ -406,13 +486,12 @@ function skyRay(b: Builder, centre: [number, number, number], radius: number) {
   b.owned.push(mesh);
   b.list.push(mesh);
   const pos = new Float32Array(rest);
-  const wingVerts = (rows + 1) * (cols + 1);
   const world = new Vector3();
   b.updates.push(t => {
     const beat = Math.sin(t * 1.25);
     for (let v = 0; v < wingVerts; v++) {
       const x = rest[v * 3], au = Math.abs(x) / (span / 2);
-      pos[v * 3 + 1] = rest[v * 3 + 1] + Math.pow(au, 1.5) * 7 * Math.sin(t * 1.25 - au * 1.1);
+      pos[v * 3 + 1] = rest[v * 3 + 1] + Math.pow(au, 1.5) * 8 * Math.sin(t * 1.25 - au * 1.1);
       pos[v * 3] = rest[v * 3] * (1 - 0.05 * Math.pow(au, 2) * (1 + beat));
     }
     writeVertices(mesh, "position", pos);
@@ -501,6 +580,70 @@ async function legacyGaleLand(b: Builder, shape: TerrainShape, chalk: Material) 
   b.glow("warm", tx, ty + 35, tz, 18);
 }
 
+/** Open fires at island-local places [x, y, z, glow size]: flickering light, and their places for the smoke. */
+function fires(b: Builder, at: readonly (readonly [number, number, number, number])[], smoke: boolean, parent: TransformNode = b.root) {
+  const glows = at.map(([x, y, z, size], i) => {
+    if (smoke) {
+      const w = Vector3.TransformCoordinates(new Vector3(x, y, z), parent.getWorldMatrix());
+      b.fires.push([w.x, w.y, w.z]);
+    }
+    return { glow: b.glow("warm", x, y, z, size, parent), size, phase: i * 2.1 + x * 0.37 };
+  });
+  b.updates.push(t => {
+    for (const f of glows) f.glow.scaling.setAll(f.size * (1 + 0.16 * Math.sin(t * 13 + f.phase) + 0.1 * Math.sin(t * 7.3 + f.phase * 2.3)));
+  });
+}
+
+/**
+ * The line of old beacons that marks the only safe channel: a stack of rock, a stone pillar on it and a fire
+ * in a bronze bowl, either side of the way in.
+ */
+async function channelBeacons(b: Builder, shoreRadius: number) {
+  const stone = await b.ground("gale-channel", "limestone", null, { tintA: "#77736c", tiles: [3, 3, 0.9] });
+  const flameMat = b.mat(emissive("gale-beacon-flame", b.env.scene, "#ffab45", 3));
+  const rock = new Geo(), bowl = new Geo(), flame = new Geo();
+  // A rough stack out of the sea: rings jittered so no two faces run straight.
+  const rings = [[5.2, -7], [4.7, -1], [4.2, 0.9], [3.2, 2.1], [2.7, 2.7]] as const, sides = 15;
+  for (let i = 0; i < rings.length; i++) for (let k = 0; k <= sides; k++) {
+    const a = (k / sides) * Math.PI * 2, wobble = 1 + (fbm(k % sides, i * 1.7, 5) - 0.5) * 0.55;
+    const [r, y] = rings[i];
+    rock.vertex(Math.cos(a) * r * wobble, y + (fbm(k % sides, i, 9) - 0.5) * 0.9, Math.sin(a) * r * wobble, (k / sides) * 6, y / 3, Math.cos(a), 0.3, Math.sin(a));
+  }
+  const stride = sides + 1;
+  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < sides; k++) {
+    const o = i * stride + k;
+    rock.quad(o, o + 1, o + stride + 1, o + stride);
+  }
+  rock.lathe([[2.8, 2.5], [1.75, 2.9], [1.5, 3.4], [1.2, 7], [1.75, 7.3], [1.85, 7.8], [1.55, 7.9], [0.05, 7.9]], 10, 0, 0, 0, 1);
+  bowl.lathe([[0.45, 7.9], [0.6, 8.3], [1.35, 8.9], [1.45, 9.15], [1.2, 9.15], [0.05, 8.8]], 12, 0, 0, 0, 1);
+  for (const [dx, dz, r, h] of [[0, 0, 0.55, 2.3], [0.5, 0.2, 0.3, 1.3], [-0.4, 0.35, 0.28, 1.1], [-0.1, -0.5, 0.32, 1.5]] as const)
+    flame.lathe([[r, 9], [r * 0.7, 9 + h * 0.45], [0.03, 9 + h]], 7, dx, 0, dz, 1);
+  const parts = [
+    meshFrom(rock, "gale-channel-rock", b.env.scene, stone, null),
+    meshFrom(bowl, "gale-channel-bowl", b.env.scene, b.env.ship.dark, null),
+    meshFrom(flame, "gale-channel-flame", b.env.scene, flameMat, null),
+  ];
+  for (const template of parts) {
+    template.position.y = -1e4;
+    b.owned.push(template);
+  }
+  const w = new Vector3(), places: [number, number, number, number][] = [];
+  for (let i = 0; i < (b.env.detail ? 7 : 4); i++) {
+    const lx = (i % 2 ? 1 : -1) * (36 + i * 4), lz = shoreRadius + 60 + i * 42;
+    Vector3.TransformCoordinatesFromFloatsToRef(lx, 0, lz, b.root.getWorldMatrix(), w);
+    for (const template of parts) {
+      const inst = template.createInstance(`${template.name}-${i}`);
+      inst.position.copyFrom(w);
+      inst.rotation.y = i * 2.3;
+      inst.freezeWorldMatrix();
+      b.owned.push(inst);
+      b.list.push(inst);
+    }
+    places.push([lx, 10.1, lz, 5.5]);
+  }
+  fires(b, places, true);
+}
+
 async function gale(b: Builder) {
   const shape: TerrainShape = { radius: 108, height: 72, seed: 31, profile: PROFILES.plateau(0.9), ragged: 0.34 };
   const authored = b.env.galeLand;
@@ -511,8 +654,9 @@ async function gale(b: Builder) {
     if (rock instanceof PBRMaterial && b.env.detail > 0) {
       const [limestone, turf] = await Promise.all([b.env.ground.get("limestone"), b.env.ground.get("grass")]);
       const strata = new GroundPlugin(rock, limestone, turf);
-      strata.tintA = Color3.FromArray(groundTint("limestone", "#a8a49a"));
-      strata.tintB = Color3.FromArray(groundTint("grass", "#64804d"));
+      // Wet, dark rock under the storm, the turf on its ledges green against it.
+      strata.tintA = Color3.FromArray(groundTint("limestone", "#86837c"));
+      strata.tintB = Color3.FromArray(groundTint("grass", "#5a7843"));
       strata.tiles = [8.5, 13, .44];
       strata.cover = [.58, .91, 23, .80];
       strata.bakedPigment = .68;
@@ -524,39 +668,14 @@ async function gale(b: Builder) {
       mesh.isPickable = false;
       b.list.push(mesh);
     }
-    b.glow("warm", 46, 149, -39, 12);
-    b.glow("warm", -77, 107, 20, 8);
-    b.glow("warm", 107, 65, 74, 7);
+    // The beacons' fires (build-gale-kit.py).
+    fires(b, [[46, 167, -39, 17], [-77, 122.5, 20, 13], [107, 78.5, 74, 10]], true);
   } else {
     const chalk = await b.ground("gale-ground", "limestone", "grass", { tintA: "#ebe7df", tintB: "#7b9a52", cover: [0.78, 0.92, 50, 0.9] });
     await legacyGaleLand(b, shape, chalk);
     b.shoreRocks(shape, chalk, b.env.detail ? 22 : 12, [3, 5], ["coastal-cliff", "round-cliff"], 31);
   }
-  // Buoys marking the approach, riding the swell.
-  const buoyGeo = new Geo();
-  buoyGeo.lathe([[0.05, -1.4], [1.3, -0.8], [1.5, 0.2], [0.7, 0.9], [0.35, 3.2], [0.6, 3.3]], 10, 0, 0, 0, 1);
-  const buoyMat = b.mat(plain("gale-buoy", b.env.scene, "#7a3d2a", 0.6));
-  const template = meshFrom(buoyGeo, "gale-buoy", b.env.scene, buoyMat, null);
-  template.position.y = -1e4;
-  b.owned.push(template);
-  const buoys: { node: AbstractMesh; x: number; z: number; glow: AbstractMesh; phase: number }[] = [];
-  const w = new Vector3();
-  for (let i = 0; i < (b.env.detail ? 7 : 4); i++) {
-    const lx = (i % 2 ? 1 : -1) * (36 + i * 4), lz = shoreRadius + 60 + i * 42;
-    const inst = template.createInstance(`gale-buoy-${i}`);
-    Vector3.TransformCoordinatesFromFloatsToRef(lx, 0, lz, b.root.getWorldMatrix(), w);
-    inst.position.copyFrom(w);
-    const glow = b.env.glow.place("warm", inst as unknown as TransformNode, 0, 3.6, 0, 3.2);
-    b.owned.push(glow, inst);
-    b.list.push(inst, glow);
-    buoys.push({ node: inst, x: w.x, z: w.z, glow, phase: i * 1.3 });
-  }
-  b.updates.push((t, sea) => {
-    for (const q of buoys) {
-      q.node.position.y = sea(q.x, q.z) - 0.3;
-      q.node.rotation.set(Math.sin(t * 1.1 + q.phase) * 0.12, 0, Math.cos(t * 0.9 + q.phase) * 0.1);
-    }
-  });
+  await channelBeacons(b, shoreRadius);
   skyRay(b, [0, authored ? 165 : 105, 30], 150);
   if (!authored) windRibbons(b, b.env.detail ? 5 : 3, shoreRadius);
   return b.finish("aeolus", shoreRadius * 1.1, shoreRadius * 1.4);
@@ -773,7 +892,7 @@ async function gullet(b: Builder) {
       w.x += (Math.sin(T + ph) + 0.35 * Math.sin(T * 2.3 + ph * 1.7)) * sway.amp * hh;
       w.z += Math.cos(T * 0.8 + ph * 1.3) * sway.amp * 0.6 * hh;
       Vector3.TransformCoordinatesToRef(w, inv, w);
-      q.glow.position.copyFrom(w);
+      (q.glow.parent as TransformNode).position.copyFrom(w);
     }
   });
   // The whirlpool before the crag.

@@ -2,6 +2,8 @@
 // radial grid that follows the camera.
 //
 //   vertices   the Gerstner sum (gerstner.ts), the same the ship floats on
+//              (the Gale's wind sea has its own steeper table, a bow wave and
+//              stern waves, foam left behind breaking crests and spume lines)
 //   normals    the waves' own normal per pixel, plus three scrolling layers of
 //              a tiling ripple map (generated here from integer-frequency sines)
 //   colour     deep water, shallows round the islands (turquoise over the sand),
@@ -29,8 +31,9 @@ import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture
 import type { Scene } from "@babylonjs/core/scene";
 import { FARSHORE, halfWidthAt, keelAt, sheerAt } from "../../../systems/ship/farshore-layout.ts";
 import { GALE_SHORE_SIZE } from "../../../lib/story/voyage-assets.ts";
-import { seaUniforms, waveGLSL } from "./gerstner.ts";
+import { GALE_WAVES, chopGLSL, seaUniforms, waveGLSL } from "./gerstner.ts";
 import { radialGridData } from "./grid.ts";
+import { noisePixels } from "../clouds.ts";
 
 const NAME = "FarshoreVoyageOcean";
 
@@ -86,7 +89,11 @@ const UNIFORMS = [
 ];
 
 const COMMON = `
+#ifdef FS_WIND_SEA
+${waveGLSL(GALE_WAVES, true)}
+#else
 ${waveGLSL()}
+#endif
 ${waterlineGLSL()}
 float fsHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 `;
@@ -99,6 +106,9 @@ varying vec2 vFsShoreUV;
 #endif
 #ifdef FS_VERTEX_WAVES
 varying vec4 vFsWaveNormal;
+#endif
+#ifdef FS_WIND_SEA
+varying vec3 vFsFoam;
 #endif
 #ifdef FS_RIPPLE_HEIGHT
 uniform sampler2D fs_ripple;
@@ -115,8 +125,43 @@ const VERTEX_WORLD = `
   float fsFar = 1.0 - smoothstep(420.0, 1500.0, length(fsP - vEyePosition.xz));
   vec3 fsNrm;
   // fs_time.z mirrors the field across the course (the CPU's seaState(storm, mirror)).
-  vec4 fsD = fsWaves(vec2(fsP.x * fs_time.z, fsP.y), fs_time.x, fs_sea.x * fsFar, fs_sea.y * fsFar, fsNrm);
+  vec2 fsM = vec2(fsP.x * fs_time.z, fsP.y);
+  vec4 fsD = fsWaves(fsM, fs_time.x, fs_sea.x * fsFar, fs_sea.y * fsFar, length(fsP - vEyePosition.xz), fsNrm);
   fsD.x *= fs_time.z;
+#ifdef FS_WIND_SEA
+  // The pinch a moment ago and before that: where a crest broke, its foam lingers.
+  vFsFoam = vec3(fsPinch(fsM, fs_time.x - 0.9, fs_sea.y * fsFar), fsPinch(fsM, fs_time.x - 2.0, fs_sea.y * fsFar), 0.0);
+  // Her bow wave (a hump at the stem, two arms spreading aft) and the waves that follow her.
+  vec2 fsRel = fsP - fs_ship.xy;
+  float fsC = cos(fs_ship.z), fsS = sin(fs_ship.z);
+  vec2 fsL = vec2(fsC * fsRel.x - fsS * fsRel.y, fsS * fsRel.x + fsC * fsRel.y);
+  vec2 fsGrad = vec2(0.0);
+  float fsRise = 0.0;
+  float fsAhead = ${(FARSHORE.stem.z + 0.6).toFixed(2)} - fsL.y;
+  if (fsAhead > 0.0 && fsAhead < 30.0) {
+    float arm = abs(fsL.x) - (fsAhead * 0.36 + 0.55);
+    float wide = 0.9 + fsAhead * 0.09;
+    float h = 0.4 * exp(-arm * arm / wide) * exp(-fsAhead / 9.0) * smoothstep(0.0, 1.2, fsAhead);
+    fsRise += h;
+    fsGrad += vec2(-2.0 * arm / wide * sign(fsL.x), 2.0 * arm / wide * 0.36 + 1.0 / 9.0) * h;
+  }
+  vec2 fsStem = fsL - vec2(0.0, ${(FARSHORE.stem.z - 0.2).toFixed(2)});
+  float fsHump = 0.32 * exp(-fsStem.x * fsStem.x / 1.6 - fsStem.y * fsStem.y / 2.4);
+  fsRise += fsHump;
+  fsGrad += vec2(-2.0 * fsStem.x / 1.6, -2.0 * fsStem.y / 2.4) * fsHump;
+  float fsBehind = -(fsL.y + ${(FARSHORE.length / 2).toFixed(2)});
+  if (fsBehind > 0.0 && fsBehind < 60.0) {
+    float wake = 0.13 * exp(-fsBehind / 22.0) * exp(-fsL.x * fsL.x / (5.0 + fsBehind * 0.35)) * smoothstep(0.0, 2.0, fsBehind);
+    fsRise += wake * sin(fsBehind * 1.15);
+    fsGrad.y -= wake * 1.15 * cos(fsBehind * 1.15);
+  }
+  float fsDrive = fs_ship.w * (0.6 + 0.6 * fs_sea.z) * fsFar;
+  fsD.y += fsRise * fsDrive;
+  // Where she lifts the water it breaks white (the bow's hump and arms).
+  vFsFoam.z = fsAhead > 0.0 ? (fsRise - fsHump * 0.4) * fsDrive : 0.0;
+  fsGrad = vec2(fsC * fsGrad.x + fsS * fsGrad.y, -fsS * fsGrad.x + fsC * fsGrad.y) * fsDrive;
+  fsNrm = normalize(vec3(fsNrm.x - fsGrad.x * fs_time.z * fsNrm.y, fsNrm.y, fsNrm.z - fsGrad.y * fsNrm.y));
+#endif
 #ifdef FS_VERTEX_WAVES
   vFsWaveNormal = vec4(fsNrm, fsD.w);
 #endif
@@ -155,6 +200,11 @@ varying vec2 vFsShoreUV;
 #ifdef FS_MIRROR
 uniform sampler2D fs_mirror;
 #endif
+#ifdef FS_WIND_SEA
+uniform sampler2D fs_spume;
+varying vec3 vFsFoam;
+${chopGLSL()}
+#endif
 ${COMMON}
 float fsFoamMix = 0.0;
 float fsGloss = 0.0;
@@ -175,7 +225,7 @@ const FRAGMENT_SURFACE = `
   vec4 fsD = vec4(0.0, vFsBase.z, 0.0, vFsWaveNormal.w);
 #else
   vec3 fsN;
-  vec4 fsD = fsWaves(vec2(fsP.x * fs_time.z, fsP.y), fs_time.x, fs_sea.x * fsFar, fs_sea.y * fsFar, fsN);
+  vec4 fsD = fsWaves(vec2(fsP.x * fs_time.z, fsP.y), fs_time.x, fs_sea.x * fsFar, fs_sea.y * fsFar, fsDist, fsN);
 #endif
   fsN.x *= fs_time.z;
 
@@ -217,8 +267,11 @@ const FRAGMENT_SURFACE = `
   vec2 fsUV = vec2(dot(fsWorld, fsCrosswind) * .086, dot(fsWorld, fsWind) * .26);
   vec2 fsCapillary = texture2D(fs_ripple, fsUV + vec2(fsFlow.x, fs_time.x * .18 + fsFlow.y)).xy * 2.0 - 1.0;
   float fsCap = 1.0 - smoothstep(.08, .38, length(fwidth(fsUV)));
-  fsSlope = (fsA * .056 + fsB * .043 + fsCx * .058) * fsDetail
-    + (fsWind * fsCapillary.y + fsCrosswind * fsCapillary.x * .32) * fsCap * .13;
+  fsSlope = (fsA * .05 + fsB * .05 + fsCx * .022) * fsDetail
+    + (fsWind * fsCapillary.y + fsCrosswind * fsCapillary.x * .32) * fsCap * .14;
+  // The short waves riding the swell, mirrored with the sea.
+  vec2 fsChop = fsChopSlope(vec2(fsWorld.x * fs_time.z, fsWorld.y), fs_time.x, fs_sea.x, length(fwidth(fsWorld)));
+  fsSlope += vec2(fsChop.x * fs_time.z, fsChop.y);
 #endif
 
   // Oar rings: an expanding ripple and a little white water where each blade bit.
@@ -248,23 +301,46 @@ const FRAGMENT_SURFACE = `
   // goes into roughness (fsGloss) instead of hard, aliased black backs of waves along the horizon.
   float fsSpread = smoothstep(30.0, 310.0, fsDist);
   float fsGrazing = 1.0 - smoothstep(0.012, 0.24, abs(vEyePosition.y - vPositionW.y) / max(1.0, fsDist));
+#ifdef FS_WIND_SEA
+  // A rough sea keeps its shape to the horizon: flatten only as far as it must not alias.
+  normalW = normalize(mix(normalW, vec3(0.0, 1.0, 0.0), max(fsSpread * 0.52, fsGrazing * 0.34)));
+#else
   normalW = normalize(mix(normalW, vec3(0.0, 1.0, 0.0), max(fsSpread * 0.76, fsGrazing * 0.62)));
+#endif
   fsGloss = fsSpread;
 
   // Foam texture at two scales (it breaks every foam band into lace), its cells warped by the ripples so
   // the tiling Worley walls never read as a grid close to the hull.
   vec2 fsWarp = (fsA * 0.6 + fsCx * 0.4) * 0.22;
+#ifdef FS_WIND_SEA
+  // Spume: clumps (value noise) broken into bubbles, not the lace's cell walls, which read as marble veins.
+  vec2 fsSpumeAt = vPositionW.xz / 11.0 + fsWarp * 0.3 + fsWind * fs_time.x * 0.012;
+  vec3 fsGrain = texture2D(fs_spume, fsSpumeAt).rgb;
+  vec3 fsFine = texture2D(fs_spume, fsRotation * vPositionW.xz / 2.1 + fsWarp * 0.4 - fsWind * fs_time.x * 0.03).rgb;
+  float fsBreak = clamp((fsGrain.r * 0.55 + fsFine.r * 0.45 - 0.5) * 2.2 + 0.5 + (fsFine.g - 0.35) * 0.04, 0.0, 1.0);
+#else
   float fsLace = texture2D(fs_foam, vPositionW.xz / 6.5 + fsWarp + fsWind * fs_time.x * 0.01).r;
   float fsLace2 = texture2D(fs_foam, vPositionW.xz / 2.3 + fsWarp * 1.7 - fsWind * fs_time.x * 0.017).r;
   float fsBreak = fsLace * 0.65 + fsLace2 * 0.35;
+#endif
 
   // Crests: where the surface pinches, more as the storm grows.
   float fsCrest = (1.0 - smoothstep(fs_time.y - 0.35, fs_time.y, fsD.w)) * smoothstep(0.14, 0.72, fsD.y / max(0.2, fs_sea.x));
   float fsFoam = fsCrest * smoothstep(0.35, 0.85, fsBreak + fs_sea.z * 0.25);
 #ifdef FS_WIND_SEA
   float fsCompression = 1.0 - fsD.w;
-  fsCrest = smoothstep(.20, .38, fsCompression) * smoothstep(.20, .98, fsD.y / max(.2, fs_sea.x));
-  fsFoam = fsCrest * smoothstep(.32, .68, fsBreak + .10 * fs_sea.z) * .88;
+  float fsHigh = smoothstep(-.05, .75, fsD.y / max(.2, fs_sea.x));
+  fsCrest = smoothstep(.17, .33, fsCompression) * fsHigh;
+  float fsTrail = max(smoothstep(.2, .38, vFsFoam.x) * .66, smoothstep(.22, .4, vFsFoam.y) * .4);
+  // A breaking crest is nearly solid white with holes; what it leaves behind thins to clumps.
+  float fsCover = fsCrest * .8 + fsTrail * .45;
+  fsFoam = smoothstep(.94 - fsCover, 1.2 - fsCover, fsBreak) * min(1.0, fsCover * 1.8);
+  // Spume drawn out along the wind: the same clumps stretched downwind and broken into flecks, in patches.
+  vec2 fsStreakUV = vec2(dot(fsWorld, vec2(-fsWind.y, fsWind.x)) / 9.0 + fsA.x * .03, dot(fsWorld, fsWind) / 70.0 - fs_time.x * .02);
+  float fsStreak = texture2D(fs_spume, fsStreakUV).r * .75 + texture2D(fs_spume, fsStreakUV * vec2(2.3, 1.7)).r * .25;
+  float fsPatch = texture2D(fs_spume, fsWorld / 83.0 + fsWind * fs_time.x * .004).r;
+  fsFoam += smoothstep(.56, .8, fsStreak) * smoothstep(.42, .7, fsPatch + fsCompression * .5) * smoothstep(.25, .65, fsFine.g + fsFine.r * .5)
+    * .42 * (1.0 - smoothstep(90.0, 420.0, fsDist));
 #endif
 
   // Her wash: white water along the hull (most at the bow), the Kelvin arms and the churned track astern.
@@ -290,10 +366,18 @@ const FRAGMENT_SURFACE = `
     fsFoam += exp(-bowArm * bowArm / (0.25 + fsAhead * 0.04)) * exp(-fsAhead / 14.0) * smoothstep(0.25, 0.8, fsBreak + 0.2) * fs_ship.w * 0.8;
   }
   fsFoam += fsRing * smoothstep(0.15, 0.6, fsBreak + 0.2);
+#ifdef FS_WIND_SEA
+  float fsBow = smoothstep(.07, .3, vFsFoam.z);
+  fsFoam += smoothstep(1.0 - fsBow, 1.25 - fsBow, fsBreak) * min(1.0, fsBow * 2.0);
+  // The water she has churned: aerated green-white round the stem and down the track.
+  float fsChurn = (fsAlong ? exp(-max(fsSide, 0.0) / (0.9 + fsBowness * 1.4)) * (0.35 + 0.65 * fsBowness) : 0.0)
+    + (fsBehind > 0.0 ? exp(-fsL.x * fsL.x / (3.0 + fsBehind * 0.6)) * exp(-fsBehind / 38.0) : 0.0);
+#endif
 
   // Shallows and surf round the islands (x, z, shore radius, shelf radius).
   float fsShallow = 0.0;
 #ifdef FS_AUTHORED_SHORE
+  // The Gale's own coast (its island carries no ring below).
   vec2 uv = vFsShoreUV;
   if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
     // Match the signed distance range baked in build-gale-kit.py.
@@ -307,11 +391,8 @@ const FRAGMENT_SURFACE = `
         fsFoam += (wash * .59 + breaker * .43) * smoothstep(.18, .69, fsBreak + fsCrest * .21);
     }
   }
-  const int firstIsland = 1;
-#else
-  const int firstIsland = 0;
 #endif
-  for (int i = firstIsland; i < 2; i++) {
+  for (int i = 0; i < 2; i++) {
     vec4 isl = i == 0 ? fs_island0 : fs_island1;
     if (isl.w <= 0.0) continue;
     float d = length(vPositionW.xz - isl.xy);
@@ -333,7 +414,17 @@ const FRAGMENT_SURFACE = `
   vec3 fsWater = mix(fs_deep.rgb, fs_shallow.rgb, fsShallow * 0.85);
   // Thin crests let light through: brighter, greener water near their tops.
   fsWater += fs_shallow.rgb * 0.12 * clamp(fsD.y / max(0.2, fs_sea.x * 1.6), 0.0, 1.0);
+#ifdef FS_WIND_SEA
+  float fsLift = clamp(fsD.y / max(0.2, fs_sea.x * 1.1), -1.0, 1.0);
+  fsWater *= 1.0 - 0.32 * max(-fsLift, 0.0);
+  fsWater += fs_shallow.rgb * (0.16 * max(fsLift, 0.0) + 0.55 * smoothstep(.1, .3, 1.0 - fsD.w) * max(fsLift, 0.0));
+  fsWater = mix(fsWater, fs_shallow.rgb * 1.15 + vec3(.04, .07, .08), clamp(fsChurn, 0.0, 1.0) * fs_ship.w * smoothstep(.1, .6, fsBreak + .2) * .75);
+  // Foam is not one white: thin and grey-green where the water shows through, bright where it piles.
+  vec3 fsFoamTone = mix(vec3(0.5, 0.6, 0.63), vec3(0.88, 0.91, 0.93), smoothstep(.3, .85, fsFine.r * .7 + fsGrain.r * .5 + fsFine.g * .12));
+  surfaceAlbedo = mix(fsWater, fsFoamTone, fsFoam * .94);
+#else
   surfaceAlbedo = mix(fsWater, vec3(0.70, 0.76, 0.80), fsFoam);
+#endif
 }
 #endif
 `;
@@ -356,12 +447,14 @@ const BEFORE_COMPOSITION = `
   // A continuous lobe at y=0 avoids the hard sky/probe-floor division in steep seas.
   vec3 fsEye = normalize(vEyePosition.xyz - vPositionW);
   vec3 fsR = reflect(-fsEye, normalW);
-  float fsSkyElev = smoothstep(-.16, .65, fsR.y);
-  vec3 fsSky = mix(fs_horizon.rgb * .42, fs_zenith.rgb * .59, fsSkyElev);
+  float fsSkyElev = smoothstep(-.1, .55, fsR.y);
+  // An overcast sky: bright at the horizon, darker overhead; the probe's clouds break it up.
+  vec3 fsSky = mix(fs_horizon.rgb * .66, fs_zenith.rgb * .52, fsSkyElev);
   float fsF = .0204 + .9796 * pow(1.0 - clamp(dot(fsEye, normalW), 0.0, 1.0), 5.0);
-  float fsLight = pow(max(0.0, dot(fsR, fs_sunDir.xyz)), mix(18.0, 74.0, 1.0 - fsGloss));
-  vec3 fsReflection = fsSky + vec3(.86, .91, 1.0) * fsLight * fs_sunDir.w * .19;
-  finalRadianceScaled = mix(fsReflection * fsF, finalRadianceScaled, .14) * (1.0 - fsFoamMix);
+  float fsLight = pow(max(0.0, dot(fsR, fs_sunDir.xyz)), mix(24.0, 180.0, 1.0 - fsGloss));
+  vec3 fsReflection = fsSky + vec3(.95, .93, .86) * fsLight * fs_sunDir.w * .55;
+  finalRadianceScaled = mix(fsReflection * fsF, finalRadianceScaled, .42) * (1.0 - fsFoamMix);
+  finalEmissive += fs_horizon.rgb * .1 * fsFoamMix;
 }
 #endif
 #ifdef FS_MIRROR
@@ -409,6 +502,8 @@ export class OceanPlugin extends MaterialPluginBase {
   readonly ripples = new Float32Array(RIPPLES * 4);
   rippleMap: Texture;
   foamMap: Texture;
+  /** The Gale's spume (clumps and bubbles); null on every other sea. */
+  spumeMap: Texture | null = null;
   /** The planar reflection (mirror.ts), set once before the scene compiles; its strength and the waves' push on it. */
   mirrorTexture: BaseTexture | null = null;
   mirrorStrength = 1;
@@ -451,11 +546,11 @@ export class OceanPlugin extends MaterialPluginBase {
   }
 
   isReadyForSubMesh() {
-    return this.rippleMap.isReady() && this.foamMap.isReady() && (this.shoreline?.isReady() ?? true);
+    return this.rippleMap.isReady() && this.foamMap.isReady() && (this.spumeMap?.isReady() ?? true) && (this.shoreline?.isReady() ?? true);
   }
 
   getSamplers(samplers: string[]) {
-    samplers.push("fs_ripple", "fs_foam", "fs_mirror", "fs_shore");
+    samplers.push("fs_ripple", "fs_foam", "fs_spume", "fs_mirror", "fs_shore");
   }
 
   getUniforms() {
@@ -486,6 +581,7 @@ export class OceanPlugin extends MaterialPluginBase {
     ubo.updateFloatArray("fs_ripples", this.ripples);
     ubo.setTexture("fs_ripple", this.rippleMap);
     ubo.setTexture("fs_foam", this.foamMap);
+    if (this.spumeMap) ubo.setTexture("fs_spume", this.spumeMap);
     if (this.mirrorTexture) {
       // The size of whatever is being drawn into (the picture, or a post-process's target at its own scale).
       const engine = this._material.getScene().getEngine();
@@ -602,6 +698,39 @@ export function foamLace(size = 256, seed = 23) {
   return data;
 }
 
+/**
+ * The Gale's spume, tiling: r clumps (four octaves of value noise), g bubbles (dots of many sizes from a
+ * jittered lattice), b a finer noise.
+ */
+export function spumePixels(size = 256, seed = 31) {
+  const coarse = noisePixels(size, seed), fine = noisePixels(size, seed + 1);
+  const random = seededRandom(seed + 2);
+  const cells = 22;
+  const dots: [number, number, number][] = [];
+  for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) dots.push([(i + random()) / cells, (j + random()) / cells, (0.16 + 0.5 * random() * random()) / cells]);
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size, o = (y * size + x) * 4;
+      const ci = Math.floor(u * cells), cj = Math.floor(v * cells);
+      let bubble = 0;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const ii = (ci + di + cells) % cells, jj = (cj + dj + cells) % cells;
+          const p = dots[jj * cells + ii];
+          const d = Math.hypot(p[0] + (ci + di - ii) / cells - u, p[1] + (cj + dj - jj) / cells - v);
+          bubble = Math.max(bubble, 1 - Math.min(1, Math.max(0, (d / p[2] - 0.6) / 0.6)));
+        }
+      }
+      data[o] = Math.round(coarse[o + 1] * 0.45 + coarse[o + 2] * 0.33 + coarse[o + 3] * 0.22);
+      data[o + 1] = Math.round(bubble * 255);
+      data[o + 2] = Math.round(fine[o + 2] * 0.5 + fine[o + 3] * 0.5);
+      data[o + 3] = 255;
+    }
+  }
+  return data;
+}
+
 function mapTexture(scene: Scene, data: Uint8Array, size: number, name: string) {
   const tex = RawTexture.CreateRGBATexture(data, size, size, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
   tex.name = name;
@@ -631,6 +760,7 @@ export type Ocean = { mesh: Mesh; material: PBRMaterial; plugin: OceanPlugin; di
 
 let ripplePixels: Uint8Array | undefined;
 let foamPixels: Uint8Array | undefined;
+let spume: Uint8Array | undefined;
 
 /** The sea: its material, its textures and its grid (segments and rings by quality). */
 export function buildOcean(scene: Scene, detail: { segments: number; rings: number }, storm: number, displacement: 0 | 1 | 2 = 0, windSea = false): Ocean {
@@ -651,6 +781,7 @@ export function buildOcean(scene: Scene, detail: { segments: number; rings: numb
   material.useHorizonOcclusion = false;
   material.useRadianceOcclusion = false;
   const plugin = new OceanPlugin(material, rippleMap, foamMap, displacement, windSea);
+  if (windSea) plugin.spumeMap = mapTexture(scene, spume ??= spumePixels(), 256, "voyage-spume");
   const sea = seaUniforms(storm);
   plugin.height = sea.height;
   plugin.chop = sea.chop;
@@ -672,6 +803,7 @@ export function buildOcean(scene: Scene, detail: { segments: number; rings: numb
       material.dispose();
       rippleMap.dispose();
       foamMap.dispose();
+      plugin.spumeMap?.dispose();
       plugin.shoreline?.dispose();
     },
   };

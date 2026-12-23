@@ -1,0 +1,164 @@
+{
+  "assets": [
+    {
+      "url": "/assets/characters/cast/cook.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 829456,
+      "sha256": "7cbd8de47b23dd7b2ab1584b4d2e57463ccb920aea4c99e1d1837ba73628ccd1"
+    },
+    {
+      "url": "/assets/characters/cast/helmsman.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 926196,
+      "sha256": "7daab40941418ac3ba141ad8fbe5688a3bad3b7a600d04628ec7024d398c6162"
+    },
+    {
+      "url": "/assets/characters/cast/kael.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 2009808,
+      "sha256": "19fb3555fd2ce98617cf28353584053c5c34e857f1a010320ac504fba6e96adb"
+    },
+    {
+      "url": "/assets/characters/cast/lookout.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 808172,
+      "sha256": "6f1a03404e08660efcb57b2edc211165dfb2e7c7d30e43f0522d5f927088f105"
+    },
+    {
+      "url": "/assets/characters/cast/navigator.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 877588,
+      "sha256": "aff5af42250d675ff04fd454b30d743049749b07e8363e3441d45162919c44a6"
+    },
+    {
+      "url": "/assets/characters/cast/oarsman-far.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 352264,
+      "sha256": "c83f390cffd8e8cb2c8a1817920c3dcfc7accbad1a1554a6d1a29b6158fa0703"
+    },
+    {
+      "url": "/assets/characters/cast/oarsman.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 726096,
+      "sha256": "a6b00675e44c050be83d6050117507cd1fcccc8d5257f1e30ffec1b765482c62"
+    },
+    {
+      "url": "/assets/characters/cast/oarswoman-far.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 308236,
+      "sha256": "79509e94ca23439e3da614a5695f71fc6749a2a9af4c4dfe53e5d070211c680b"
+    },
+    {
+      "url": "/assets/characters/cast/oarswoman.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 642288,
+      "sha256": "4f2e28ececf6fb0e67daebe82215e2e4f14b99b0f3554926d2a2f1ce0ba278c9"
+    },
+    {
+      "url": "/assets/characters/cast/rigger.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 929444,
+      "sha256": "4de206839f7ef7e614977ed8a807f51d874a3d57ed6f9e7c26cb1176956186ad"
+    },
+    {
+      "url": "/assets/characters/cast/textures/cloth_albedo.webp",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 58926,
+      "sha256": "fbb1a3c08d2b463c2e2a77d47b4b6f19d6d68f3b8b322847b5c98d539ecbfe9b"
+    },
+    {
+      "url": "/assets/characters/cast/textures/cloth_normal.webp",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 152232,
+      "sha256": "cb0eae00eb29414461d1609550c6cd993e038a4bd010e5fe0e3681c738d3d3e6"
+    },
+    {
+      "url": "/assets/characters/cast/textures/hair_strands.webp",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 120172,
+      "sha256": "4f6e74d2bb28d8ef6fa7f51578c372674cd760baa17e09fcdab8f96b02800fbd"
+    },
+    {
+      "url": "/assets/characters/cast/textures/leather_albedo.webp",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 23988,
+      "sha256": "2d7786bfb9ffa4dd5f0559bf1cd1c914c4474871c20dbedd6808076270bbaa39"
+    },
+    {
+      "url": "/assets/characters/cast/textures/leather_normal.webp",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 82014,
+      "sha256": "ccc96c6fc2d88747db5e865b6c30715f85474f1127ea628a31a73940319a8260"
+    },
+    {
+      "url": "/assets/characters/cast/textures/trim_albedo.webp",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 7310,
+      "sha256": "4990ab5231d18701f2f2dc3246e7cb15b1fb189cc305c2fb8d296a8fc767585d"
+    },
+    {
+      "url": "/assets/characters/cast/veteran-far.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 320060,
+      "sha256": "5321005c047fd40f6fae051f3e95476a1b7a743581246ad962964d5496eee424"
+    },
+    {
+      "url": "/assets/characters/cast/veteran.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 677504,
+      "sha256": "abd32fcb2e8581e2eb424c1e92bd95a83f00b212a66dbcc7fb82f3f686aa62b1"
+    },
+    {
+      "url": "/assets/characters/cast/youth-far.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 269868,
+      "sha256": "8529757f3408490c1048b53d901f0f355388f79c2431421827c6faa86c2c7e37"
+    },
+    {
+      "url": "/assets/characters/cast/youth.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 545276,
+      "sha256": "df5caf7191343e4c035b32f9583d26a9e05485db7d3adb918082b642b575f78e"
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { SkipForward } from "lucide-react";
 import { trials, type TrialId } from "../../lib/arcade/arcade";
 import { captionAt, cuesBetween, type Caption } from "../../lib/story/cinema";
-import { voyageCaptions, voyageCues, voyageDuration, voyageFade, voyageNarration, voyageSounds } from "../../lib/story/voyage";
+import { tableauAt, voyageCaptions, voyageCues, voyageDuration, voyageFade, voyageNarration, voyageSounds, voyageTableaux } from "../../lib/story/voyage";
 import { TIER_KEY, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier, type VoyageTier } from "../../lib/story/voyage-quality";
 import { crossingLines } from "../../lib/story/crossing";
 import type { SoundName } from "../../lib/audio/sounds";
@@ -20,8 +20,8 @@ import { HERO, TRIAL_LORE, cap } from "../../lib/lore/names";
  *
  * Nothing plays until the whole scene has loaded and compiled; if it cannot be
  * built (no WebGL 2, a file missing, too slow to load), `onFail` lets the
- * caller fall back to the painted film. With reduced motion the game never
- * opens it.
+ * caller fall back to the painted film. With reduced motion (`still`) the same
+ * scene is shown as a few composed stills, one per caption, faded through black.
  */
 
 type Props = {
@@ -33,6 +33,8 @@ type Props = {
   cleared: readonly TrialId[];
   quality: VoyageQuality;
   preview?: boolean;
+  /** Reduced motion: composed stills instead of the moving film. */
+  still?: boolean;
   headingRef?: Ref<HTMLElement>;
   onSound: (name: SoundName, gain?: number, pan?: number, distance?: number) => void;
   /** Renders the film's sounds ahead (they are made in code the first time they play, up to a third of a second each). */
@@ -53,7 +55,7 @@ function chooseTier(quality: VoyageQuality): VoyageTier {
 }
 
 export function VoyageFilm(props: Props) {
-  const { from, to, cleared, quality, preview = false, headingRef } = props;
+  const { from, to, cleared, quality, preview = false, still = false, headingRef } = props;
   const host = useRef<HTMLDivElement>(null);
   const fade = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -94,6 +96,10 @@ export function VoyageFilm(props: Props) {
     const cues = voyageCues(to, hasStone);
     const duration = voyageDuration(to);
     const narration = voyageNarration(to);
+    const stills = still ? voyageTableaux(to, captions.current) : null;
+    // The still crossing: how long it has run, the tableau showing, and the frames left to draw of it.
+    let clock = 0, showing = -1, settle = 0;
+    const redraw = new ResizeObserver(() => { settle = Math.max(settle, 4); });
     const tier = chooseTier(quality);
     const frames: number[] = [];
     let t = 0, last = 0, shown: Caption | null = null, lineShown = false, held = false;
@@ -143,13 +149,50 @@ export function VoyageFilm(props: Props) {
       setReady(true);
       // Development builds expose the voyage, so a browser check can hold it and seek it frame by frame.
       const debug = window as unknown as { farshoreVoyage?: unknown };
-      if (process.env.NODE_ENV !== "production") debug.farshoreVoyage = { world, tier, duration, stats: () => world?.stats(), seek: (at: number) => { t = Math.max(0, Math.min(duration, at)); }, hold: (on: boolean) => { held = on; }, time: () => t };
+      if (process.env.NODE_ENV !== "production") debug.farshoreVoyage = { world, tier, duration, stills, stats: () => world?.stats(), seek: (at: number) => { t = Math.max(0, Math.min(duration, at)); if (stills) { clock = at; settle = Math.max(settle, 8); } }, hold: (on: boolean) => { held = on; }, time: () => t };
+      if (stills && host.current) redraw.observe(host.current);
+      const play = (sound: SoundName) => {
+        for (const cue of cues) if (cue.sound === sound) { live.current.onSound(cue.sound, cue.gain, cue.pan); return; }
+      };
+      // One tableau at a time: draw it, then stop drawing until the next (a still picture moves nothing).
+      const tickStill = (plan: NonNullable<typeof stills>, dt: number) => {
+        if (!held && !document.hidden) clock = Math.min(plan.length, clock + dt);
+        const at = tableauAt(clock, plan);
+        t = at.time;
+        if (at.index !== showing) {
+          showing = at.index;
+          settle = 8;
+          if (at.index === 0) { play("sea"); play("wind"); play("rain"); }
+          const caption = captionAt(captions.current, at.time);
+          if (caption?.story && hasStone) { play("relic"); play("ting"); }
+        }
+        if (settle > 0) { world!.render(at.time); settle--; }
+        const next = captionAt(captions.current, at.time);
+        if (next !== shown) { shown = next; setCaption(next); }
+        const lineNow = at.time >= narration[0] && at.time < narration[1];
+        if (lineNow !== lineShown) { lineShown = lineNow; setLine(lineNow); }
+        if (fade.current) fade.current.style.opacity = String(at.black);
+        return clock < plan.length;
+      };
       const tick = (now: number) => {
         if (!world || finished.current) return;
         // At most a tenth of a second per frame: a hidden tab or a stall pauses the voyage rather than skipping it.
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
-        if (last && !held && document.visibilityState === "visible") frames.push(now - last);
+        if (last && !held && document.visibilityState === "visible" && !stills) frames.push(now - last);
         last = now;
+        if (stills) {
+          let running = false;
+          try {
+            running = tickStill(stills, dt);
+          } catch (error) {
+            if (process.env.NODE_ENV !== "production") console.error("[voyage] frame failed:", error);
+            live.current.onFail();
+            return;
+          }
+          if (pad() || !running) { finish(); return; }
+          frame = requestAnimationFrame(tick);
+          return;
+        }
         const before = t;
         if (!held && !document.hidden) t = Math.min(duration, t + dt);
         try {
@@ -182,6 +225,7 @@ export function VoyageFilm(props: Props) {
       clearTimeout(slow);
       clearTimeout(deadline);
       cancelAnimationFrame(frame);
+      redraw.disconnect();
       if (process.env.NODE_ENV !== "production") delete (window as unknown as { farshoreVoyage?: unknown }).farshoreVoyage;
       // A crossing that ran slow here sails the next one a tier lower (the player's setting stays the ceiling).
       const next = noteFrameTimes(tier, frames);
@@ -190,12 +234,12 @@ export function VoyageFilm(props: Props) {
       world = null;
     };
     // `cleared` is read once: the voyage shows the ship as she sailed.
-  }, [from, to, quality, hasStone]);
+  }, [from, to, quality, hasStone, still]);
 
   const skipLabel = preview ? "End the preview" : "Skip the voyage and open the briefing";
 
   return (
-    <main className="fs-mythic fs-voyage" data-kind="voyage" data-ready={ready || undefined} tabIndex={-1} aria-labelledby="fs-voyage-title" ref={headingRef}>
+    <main className="fs-mythic fs-voyage" data-kind="voyage" data-ready={ready || undefined} data-still={still || undefined} tabIndex={-1} aria-labelledby="fs-voyage-title" ref={headingRef}>
       <div ref={host} className="fs-mythic-stage" aria-hidden="true" />
       <div className="fs-voyage-edge" aria-hidden="true" />
       <span className="fs-letterbox fs-letterbox-top fs-mythic-bar" aria-hidden="true" />

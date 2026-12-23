@@ -84,6 +84,10 @@ export type KaelOnDeck = {
   grip: number;
   signal: number;
   inspect: number;
+  /** A scripted crossing (director.ts): his right hand to the compass medallion on his chest (0 - 1). */
+  medallion?: number;
+  /** A small smile (0 - 1). */
+  smile?: number;
 };
 
 /** Where the island astern lies from the ship (world x, z), so he can look back at it. */

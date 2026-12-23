@@ -4,12 +4,13 @@ import { dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { GALE_CREW, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_SHORE } from "../src/lib/story/voyage-assets.ts";
+import { GALE_DECK, GALE_LAND, GALE_SHORE } from "../src/lib/story/voyage-assets.ts";
 
 if (!process.argv.includes("--manifest-only")) {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
-  const models = process.argv.includes("--headland-only") ? ["gale-headland"] : ["gale-headland", "gale-deck"];
+  // Each model is packed in place: pack only what the Blender step has just rebuilt (the headland is simplified again).
+  const models = process.argv.includes("--headland-only") ? ["gale-headland"] : process.argv.includes("--deck-only") ? ["gale-deck"] : ["gale-headland", "gale-deck"];
   for (const name of models) {
     const file = `public/assets/voyage/${name}.glb`;
     const doc = await io.read(file);
@@ -29,9 +30,7 @@ const entries = [
   [GALE_LAND, "Farshore", "scripts/build-gale-kit.py"],
   [GALE_DECK, "Farshore", "scripts/build-gale-kit.py"],
   [GALE_SHORE, "Farshore's Gale coastline", "scripts/build-gale-kit.py"],
-  [GALE_KAEL, "Farshore's Kael (odysseus.glb)", "scripts/build-crossing-kael.mjs --gale"],
-  ...GALE_CREW.map(url => [url, "Quaternius Modular Character Outfits and Universal Base Characters", "scripts/build-gale-crew.mjs"]),
-];
+]; // Gale's people are the crossing's cast: public/assets/characters/cast (scripts/cast).
 const assets = await Promise.all(entries.map(async ([url, source, generator]) => {
   const bytes = await readFile(`public${url}`);
   return { url, source, generator, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };

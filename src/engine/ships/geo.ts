@@ -150,6 +150,45 @@ export class Geo {
     }
   }
 
+  /**
+   * A carved beam swept along a path in a vertical fore-and-aft plane (x = 0
+   * throughout): an eight-sided section `halfX` wide each side and `halfPlane`
+   * deep in the plane, per point, with flat faces and closed ends.
+   */
+  blade(path: readonly V3[], halfX: readonly number[], halfPlane: readonly number[], tile = 1) {
+    const n = path.length;
+    let len = 0;
+    const rings: [number, number, number][][] = [], at: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const p = path[i], a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)];
+      if (i > 0) len += Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]);
+      at.push(len / tile);
+      const ty = b[1] - a[1], tz = b[2] - a[2], tl = Math.hypot(ty, tz) || 1;
+      // The section's depth axis: square to the path, in the y-z plane.
+      const ny = tz / tl, nz = -ty / tl, wx = halfX[i], wn = halfPlane[i];
+      rings.push([[1, 0.55], [0.6, 1], [-0.6, 1], [-1, 0.55], [-1, -0.55], [-0.6, -1], [0.6, -1], [1, -0.55]]
+        .map(([u, v]) => [p[0] + u * wx, p[1] + v * wn * ny, p[2] + v * wn * nz]));
+    }
+    // A face, wound so its front looks away from `inside`.
+    const face = (corners: [number, number, number][], uvs: [number, number][], inside: V3) => {
+      const o = this.count;
+      corners.forEach((c, k) => this.vertex(c[0], c[1], c[2], uvs[k][0], uvs[k][1]));
+      const [a, b, c] = corners;
+      const u = sub(b, a), v = sub(c, a);
+      const nx = v[1] * u[2] - v[2] * u[1], ny = v[2] * u[0] - v[0] * u[2], nz = v[0] * u[1] - v[1] * u[0];
+      const out = (a[0] - inside[0]) * nx + (a[1] - inside[1]) * ny + (a[2] - inside[2]) * nz >= 0;
+      for (let k = 1; k + 1 < corners.length; k++) out ? this.tri(o, o + k, o + k + 1) : this.tri(o, o + k + 1, o + k);
+    };
+    for (let i = 0; i + 1 < n; i++) {
+      const inside: V3 = [0, (path[i][1] + path[i + 1][1]) / 2, (path[i][2] + path[i + 1][2]) / 2];
+      for (let k = 0; k < 8; k++) {
+        const j = (k + 1) % 8;
+        face([rings[i][k], rings[i + 1][k], rings[i + 1][j], rings[i][j]], [[k / 8, at[i]], [k / 8, at[i + 1]], [(k + 1) / 8, at[i + 1]], [(k + 1) / 8, at[i]]], inside);
+      }
+    }
+    for (const [i, j] of [[0, 1], [n - 1, n - 2]] as const) face([...rings[i]], rings[i].map(c => [c[0], c[1]] as [number, number]), path[j]);
+  }
+
   /** A surface of revolution about the y axis at (cx, cy, cz): profile points [radius, height]. */
   lathe(profile: readonly (readonly [number, number])[], segments: number, cx = 0, cy = 0, cz = 0, tile = 1) {
     const o = this.count;
@@ -229,6 +268,39 @@ export const norm = (a: V3): [number, number, number] => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 export const lerp3 = (a: V3, b: V3, t: number): [number, number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+/**
+ * Rewrite a tube made by Geo.tube (the same number of points and sides, its
+ * first vertex at `at`) along a new path [x, y, z, ...], in place: the same
+ * frame carried along it, so ropes that move every frame allocate nothing.
+ */
+export function retube(positions: Float32Array, normals: Float32Array, at: number, path: ArrayLike<number>, points: number, radius: number, sides: number) {
+  let ux = 0, uy = 1, uz = 0;
+  for (let i = 0; i < points; i++) {
+    const a = Math.max(0, i - 1) * 3, b = Math.min(points - 1, i + 1) * 3;
+    let tx = path[b] - path[a], ty = path[b + 1] - path[a + 1], tz = path[b + 2] - path[a + 2];
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl; ty /= tl; tz /= tl;
+    if (i === 0 && Math.abs(ty) > 0.9) { ux = 1; uy = 0; uz = 0; }
+    const d = ux * tx + uy * ty + uz * tz;
+    let sx = ux - d * tx, sy = uy - d * ty, sz = uz - d * tz;
+    const sl = Math.hypot(sx, sy, sz) || 1;
+    sx /= sl; sy /= sl; sz /= sl;
+    ux = sx; uy = sy; uz = sz;
+    const bx = ty * sz - tz * sy, by = tz * sx - tx * sz, bz = tx * sy - ty * sx;
+    for (let k = 0; k <= sides; k++) {
+      const angle = (k / sides) * Math.PI * 2, c = Math.cos(angle), s = Math.sin(angle);
+      const nx = sx * c + bx * s, ny = sy * c + by * s, nz = sz * c + bz * s;
+      const v = (at + i * (sides + 1) + k) * 3;
+      positions[v] = path[i * 3] + nx * radius;
+      positions[v + 1] = path[i * 3 + 1] + ny * radius;
+      positions[v + 2] = path[i * 3 + 2] + nz * radius;
+      normals[v] = nx;
+      normals[v + 1] = ny;
+      normals[v + 2] = nz;
+    }
+  }
+}
 
 /** A rope between two points with a sag (metres at mid-span), as path points. */
 export function ropePath(a: V3, b: V3, sag: number, n = 8): [number, number, number][] {

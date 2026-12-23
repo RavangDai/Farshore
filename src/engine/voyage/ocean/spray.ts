@@ -1,8 +1,9 @@
 // White water thrown into the air (M4.5): the splash of every oar blade at the
 // catch and its drip as it leaves, and the bow throwing spray as she drives
-// into the swell. Every droplet is a pure function of time (its birth, its
-// seeded launch, ballistics since), so a seek or a dropped frame shows exactly
-// what a smooth run would: nothing is simulated step by step.
+// into the swell (streaked droplets, a thin mist, a burst when she plunges).
+// Every droplet is a pure function of time (its birth, its seeded launch,
+// ballistics since), so a seek or a dropped frame shows exactly what a smooth
+// run would: nothing is simulated step by step.
 //
 // One mesh of camera-facing quads, rebuilt in place each frame (no allocation).
 
@@ -39,6 +40,8 @@ export type SprayState = {
   speed: number;
   storm: number;
   plunge: number;
+  /** Times a sea breaks over the stem (a scripted crossing). */
+  bursts?: readonly number[];
   water(x: number, z: number, at: number): number;
 };
 
@@ -48,6 +51,7 @@ export class Spray {
   private readonly texture: DynamicTexture;
   private readonly pos: Float32Array;
   private readonly col: Float32Array;
+  private readonly uv: Float32Array;
   private readonly capacity: number;
   private used = 0;
   private readonly right = new Vector3();
@@ -60,9 +64,9 @@ export class Spray {
     const n = capacity;
     this.pos = new Float32Array(n * 12);
     this.col = new Float32Array(n * 16);
-    const uv = new Float32Array(n * 8), idx = new Uint32Array(n * 6);
+    const uv = (this.uv = new Float32Array(n * 8)), idx = new Uint32Array(n * 6);
     for (let i = 0; i < n; i++) {
-      uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8);
+      uv.set([0, 0, 0.5, 0, 0.5, 1, 0, 1], i * 8);
       const o = i * 4;
       idx.set([o, o + 2, o + 1, o, o + 3, o + 2], i * 6);
     }
@@ -76,14 +80,25 @@ export class Spray {
     this.mesh.hasVertexAlpha = true;
     this.mesh.alwaysSelectAsActiveMesh = true;
     this.mesh.isPickable = false;
-    this.texture = paintedTexture("voyage-spray", scene, 64, 64, (ctx, w, h) => {
+    // Two sprites side by side: mist (a clutch of droplets, dense at the middle, over a faint bloom) and one
+    // drop. A soft disc reads as a blob of smoke.
+    this.texture = paintedTexture("voyage-spray", scene, 256, 128, (ctx, width, h) => {
+      const w = width / 2;
       ctx.clearRect(0, 0, w, h);
-      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-      g.addColorStop(0, "rgba(255,255,255,1)");
-      g.addColorStop(0.35, "rgba(255,255,255,0.7)");
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+      const dot = (x: number, y: number, r: number, alpha: number) => {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, `rgba(255,255,255,${alpha})`);
+        g.addColorStop(0.5, `rgba(255,255,255,${alpha * 0.55})`);
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      };
+      dot(w / 2, h / 2, w * 0.46, 0.28);
+      for (let i = 0; i < 170; i++) {
+        const d = Math.pow(rand(i, 41, 3), 0.7) * w * 0.42, a = rand(i, 43, 5) * Math.PI * 2;
+        dot(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, 0.8 + rand(i, 47, 7) * 2.8, 0.45 + 0.55 * rand(i, 53, 9));
+      }
+      dot(w * 1.5, h / 2, w * 0.46, 1);
     }, true);
     this.texture.hasAlpha = true;
     const m = (this.material = new StandardMaterial("voyage-spray", scene));
@@ -100,17 +115,34 @@ export class Spray {
     this.mesh.alphaIndex = 8;
   }
 
-  /** One droplet: world position, radius, opacity. */
-  private drop(x: number, y: number, z: number, r: number, a: number) {
+  /**
+   * One sprite of spray: world position, radius, opacity; with a velocity, drawn out along its flight
+   * (`blur` seconds of it), as a fast drop smears across a frame.
+   */
+  private drop(x: number, y: number, z: number, r: number, a: number, vx = 0, vy = 0, vz = 0, blur = 0, mist = false) {
     if (this.used >= this.capacity || a <= 0.01) return;
     const i = this.used++;
+    const u0 = mist ? 0 : 0.5, u1 = u0 + 0.5, t = this.uv, o8 = i * 8;
+    t[o8] = u0; t[o8 + 2] = u1; t[o8 + 4] = u1; t[o8 + 6] = u0;
     const R = this.right, U = this.up, P = this.pos, C = this.col;
+    // The flight as the camera sees it: its direction on the screen's axes.
+    let ux = 1, uy = 0, stretch = 0;
+    if (blur > 0) {
+      const sx = vx * R.x + vy * R.y + vz * R.z, sy = vx * U.x + vy * U.y + vz * U.z, speed = Math.hypot(sx, sy);
+      if (speed > 0.05) {
+        ux = sx / speed;
+        uy = sy / speed;
+        stretch = speed * blur;
+      }
+    }
+    const along = r + stretch;
     const o = i * 12;
     for (let k = 0; k < 4; k++) {
-      const sx = k === 0 || k === 3 ? -1 : 1, sy = k < 2 ? -1 : 1;
-      P[o + k * 3] = x + (R.x * sx + U.x * sy) * r;
-      P[o + k * 3 + 1] = y + (R.y * sx + U.y * sy) * r;
-      P[o + k * 3 + 2] = z + (R.z * sx + U.z * sy) * r;
+      const sx = (k === 0 || k === 3 ? -1 : 1) * along, sy = (k < 2 ? -1 : 1) * r;
+      const rx = ux * sx - uy * sy, ry = uy * sx + ux * sy;
+      P[o + k * 3] = x + R.x * rx + U.x * ry;
+      P[o + k * 3 + 1] = y + R.y * rx + U.y * ry;
+      P[o + k * 3 + 2] = z + R.z * rx + U.z * ry;
       C[i * 16 + k * 4] = 1;
       C[i * 16 + k * 4 + 1] = 1;
       C[i * 16 + k * 4 + 2] = 1;
@@ -130,6 +162,37 @@ export class Spray {
     this.up.set(view.m[1], view.m[5], view.m[9]);
     this.shipM.copyFrom(ship);
     const t = s.t;
+    // A sea over the stem: a sheet of droplets thrown up and aft across the foredeck, with a few clouds of mist.
+    // First, so a crowded frame drops the lesser spray rather than this.
+    for (const at of s.bursts ?? []) {
+      const since = t - at;
+      if (since < 0 || since > 2) continue;
+      const count = Math.round(300 * density);
+      for (let i = 0; i < count; i++) {
+        const r1 = rand(i, 61, 17), r2 = rand(i, 67, 29), r3 = rand(i, 71, 41), r4 = rand(i, 73, 53);
+        const age = since - r4 * r4 * 0.32;
+        if (age < 0) continue;
+        const side = i % 2 ? 1 : -1;
+        const vx = side * (0.25 + r1 * r1 * 3.2), vy = 1.4 + r2 * 5.4, vz = -0.5 - r3 * 3.4;
+        // Over the stem's head from just ahead of her, so the sheet comes back across the foredeck.
+        const y = 2.75 + vy * age + 0.5 * G * age * age;
+        if (y < 0.6) continue;
+        Vector3.TransformCoordinatesFromFloatsToRef(side * r3 * 0.8 + vx * age, y, FARSHORE.stem.z + 0.15 - r1 * 0.5 + vz * age, this.shipM, this.p);
+        // A drop near the lens would smear across the frame: it stays small there, streaks less and fades.
+        const far = Vector3.Distance(this.p, camera.globalPosition);
+        const near = Math.min(1, Math.max(0, (far - 1.1) / 1.9));
+        this.drop(this.p.x, this.p.y, this.p.z, Math.min(0.018 + r2 * r2 * 0.065, far * 0.011), 0.95 * near * Math.min(1, age * 14) * Math.max(0, 1 - age / 1.6), vx, vy + G * age, vz, 0.022 * near * near);
+      }
+      for (let i = 0; i < 10; i++) {
+        const r1 = rand(i, 79, 3), r2 = rand(i, 83, 7), side = i % 2 ? 1 : -1;
+        const age = since - r2 * 0.2;
+        if (age < 0) continue;
+        Vector3.TransformCoordinatesFromFloatsToRef(side * (0.2 + r1 * 1.2) * (1 + age), 2.85 + r2 * 0.9 + 1.7 * age - 1.2 * age * age,
+          FARSHORE.stem.z + 0.1 - r1 * 0.6 - 1.3 * age, this.shipM, this.p);
+        const near = Math.min(1, Vector3.Distance(this.p, camera.globalPosition) / 2.4);
+        this.drop(this.p.x, this.p.y, this.p.z, 0.26 + age * 0.45 + r1 * 0.18, 0.36 * near * near * Math.min(1, age * 9) * Math.max(0, 1 - age / 1.4), 0, 0, 0, 0, true);
+      }
+    }
     const perBlade = Math.max(2, Math.round(7 * density));
     const entry = oarAt(0.04), exit = oarAt(DRIVE - 0.01);
     for (let k = 0; k < s.oars; k++) {
@@ -148,7 +211,8 @@ export class Spray {
             const life = 0.55 + lift * 0.45;
             const dy = (1.4 + lift * 2.1) * age + 0.5 * G * age * age;
             if (age > life || dy < -0.04) continue;
-            this.drop(x + side * (0.4 + lateral * 1.4) * age, crest + 0.06 + dy, z + (spread - 0.65) * age, 0.045 + spread * 0.09, 0.82 * (1 - age / life));
+            this.drop(x + side * (0.4 + lateral * 1.4) * age, crest + 0.06 + dy, z + (spread - 0.65) * age, 0.014 + spread * 0.03, 0.85 * (1 - age / life),
+              side * (0.4 + lateral * 1.4), 1.4 + lift * 2.1 + G * age, spread - 0.65, 0.022);
           }
         }
         if (afterRelease > 0 && afterRelease < 0.43) {
@@ -157,34 +221,50 @@ export class Spray {
           const x = this.p.x, z = this.p.z - s.speed * afterRelease;
           const crest = s.water(x, z, released);
           const y = Math.max(crest + 0.18, this.p.y + 0.10) - 4.9 * afterRelease ** 2;
-          if (y > crest) this.drop(x + side * 0.21 * afterRelease, y, z, 0.035, 0.6 * (1 - afterRelease / 0.43));
+          if (y > crest) this.drop(x + side * 0.21 * afterRelease, y, z, 0.016, 0.7 * (1 - afterRelease / 0.43), 0, -9.8 * afterRelease, 0, 0.02);
         }
       }
     }
-    // Bow spray: a steady feather off the stem, heavier as she drives down into a sea.
-    const rate = 30 * density, life = 1.25;
-    const strength = Math.min(1.4, 0.25 + s.storm * 0.7 + s.plunge * 0.9);
-    const first = Math.ceil((t - life) * rate), last = Math.floor(t * rate);
+    // Bow spray: a feather of droplets off the stem and a thin mist behind it, heavier as she drives down
+    // into a sea.
+    const strength = Math.min(1.5, 0.3 + s.storm * 0.75 + s.plunge * 0.9);
     const stemZ = FARSHORE.stem.z + 0.1;
-    for (let k = first; k <= last; k++) {
-      const born = k / rate, age = t - born;
-      if (age < 0) continue;
-      for (const side of [-1, 1]) {
-        const r1 = rand(k, side > 0 ? 3 : 4, 1), r2 = rand(k, 9, side > 0 ? 5 : 6), r3 = rand(k, 11, 2);
-        // Gusty: not every droplet is thrown.
-        if (r3 > 0.35 + 0.55 * Math.min(1, strength)) continue;
-        const vx = side * (1.2 + r1 * 2.6) * strength, vy = (1.0 + r2 * 2.8) * strength, vz = 0.4 + r1 * 1.2;
-        const y = 0.35 + vy * age + 0.5 * G * age * age;
-        if (y < -0.2) continue;
-        Vector3.TransformCoordinatesFromFloatsToRef(side * 0.35 + vx * age, y, stemZ - 0.6 + vz * age - s.speed * age, this.shipM, this.p);
-        this.drop(this.p.x, this.p.y, this.p.z, 0.12 + r2 * 0.22 + age * 0.2, 0.75 * (1 - age / life));
+    const bow = (rate: number, life: number, salt: number, emit: (k: number, side: number, age: number) => void) => {
+      const first = Math.ceil((t - life) * rate), last = Math.floor(t * rate);
+      for (let k = first; k <= last; k++) {
+        const age = t - k / rate;
+        if (age < 0) continue;
+        for (const side of [-1, 1]) emit(k * 3 + salt, side, age);
       }
-    }
+    };
+    const thrown = (k: number, side: number, age: number, spreadOut: number, lift: number) => {
+      const r1 = rand(k, side > 0 ? 3 : 4, 1), r2 = rand(k, 9, side > 0 ? 5 : 6), r4 = rand(k, 13, side > 0 ? 7 : 8);
+      const vx = side * (0.8 + r1 * spreadOut) * strength, vy = (1.4 + r2 * lift) * strength, vz = 0.3 + r4 * 1.6 - s.speed;
+      // Off the crest of her own bow wave, which stands well above the flat waterline at the stem.
+      const y = 0.72 + vy * age + 0.5 * G * age * age;
+      return { r2, r4, vx, vy, vz, y, x: side * (0.45 + r4 * 0.5) + vx * age, z: stemZ - 0.3 - r2 * 1.2 + vz * age };
+    };
+    bow(70 * density, 1.15, 0, (k, side, age) => {
+      // Gusty: not every droplet is thrown.
+      if (rand(k, 11, 2) > 0.3 + 0.6 * Math.min(1, strength)) return;
+      const d = thrown(k, side, age, 2.8, 3.4);
+      if (d.y < -0.15) return;
+      Vector3.TransformCoordinatesFromFloatsToRef(d.x, d.y, d.z, this.shipM, this.p);
+      this.drop(this.p.x, this.p.y, this.p.z, 0.014 + d.r2 * d.r2 * 0.05, 0.92 * (1 - age / 1.15),
+        d.vx, d.vy + G * age, d.vz + s.speed, 0.035);
+    });
+    bow(8 * density, 1.4, 1, (k, side, age) => {
+      const d = thrown(k, side, age, 1.6, 2.0);
+      const y = Math.max(0.55, d.y * 0.75 + 0.25);
+      Vector3.TransformCoordinatesFromFloatsToRef(d.x * 0.8, y, d.z, this.shipM, this.p);
+      this.drop(this.p.x, this.p.y, this.p.z, 0.28 + age * 0.7 + d.r4 * 0.2, 0.22 * Math.min(1, strength) * (1 - age / 1.4) * Math.min(1, age * 6), 0, 0, 0, 0, true);
+    });
     // Clear what was not used this frame.
     this.pos.fill(0, this.used * 12);
     this.col.fill(0, this.used * 16);
     writeVertices(this.mesh, VertexBuffer.PositionKind, this.pos);
     writeVertices(this.mesh, VertexBuffer.ColorKind, this.col);
+    writeVertices(this.mesh, VertexBuffer.UVKind, this.uv);
   }
 
   get live() {

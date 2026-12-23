@@ -11,11 +11,12 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 # FARSHORE ARCADE never loads the open world's island or its townsfolk: only the rigged characters of the
-# cave and Lotus trials stay (src/engine/animation/assets.ts; tests/deployment.test.mjs checks this list).
+# cave and Lotus trials and the crossing films stay (src/engine/animation/assets.ts, scripts/cast;
+# tests/deployment.test.mjs and tests/cast.test.mjs check this list).
 RUN if [ "$FARSHORE_DEPLOYMENT_MODE" = "arcade" ]; then \
       cd public/assets && rm -rf world \
-      && find characters animations -type f -name '*.glb' \
-        ! -name odysseus.glb ! -name odysseus-lod1.glb ! -name kael-crossing.glb ! -name kael-gale.glb ! -name 'gale-*.glb' ! -name sailor.glb ! -name sailor-lod1.glb ! -name warden-lod1.glb ! -name farshore-motion.glb \
+      && find characters animations -type f -name '*.glb' ! -path 'characters/cast/*' \
+        ! -name odysseus.glb ! -name odysseus-lod1.glb ! -name kael-crossing.glb ! -name sailor.glb ! -name sailor-lod1.glb ! -name warden-lod1.glb ! -name farshore-motion.glb \
         -delete; \
     fi
 

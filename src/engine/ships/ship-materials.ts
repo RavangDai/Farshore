@@ -130,7 +130,7 @@ const FRAGMENT_SURFACE = `
   if (fs_paint.w > 0.0) {
     // Chips where the grain is darkest and the noise says so (about a fifth of the band, so it still reads
     // as one cream stripe on the dark planks); the paint is grimy in the seams.
-    float chips = smoothstep(0.5, 0.58, fsWFbm(p * vec3(5.0, 9.0, 1.6)) * 0.75 + (0.1 - lum) * 1.2 + edgeWear * 0.38);
+    float chips = smoothstep(0.45, 0.56, fsWFbm(p * vec3(5.0, 9.0, 1.6)) * 0.75 + (0.1 - lum) * 1.2 + edgeWear * 0.38);
     vec3 paint = fs_paint.rgb * (0.62 + lum * 1.6) * (0.88 + 0.12 * fsWNoise(p * 3.0));
     surfaceAlbedo = mix(paint, surfaceAlbedo, clamp(chips + (1.0 - fs_paint.w), 0.0, 1.0));
     fsRoughPaint = (1.0 - chips) * fs_paint.w;
@@ -259,6 +259,8 @@ export type ShipMaterials = {
   brass: PBRMaterial;
   rope: PBRMaterial;
   canvas: PBRMaterial;
+  /** Oiled canvas for covering cargo. */
+  tarp: PBRMaterial;
   wear: { hull: WearPlugin; paint: WearPlugin; deck: WearPlugin; timber: WearPlugin };
   all: PBRMaterial[];
 };
@@ -268,8 +270,8 @@ export function shipMaterials(scene: Scene, tex: ShipTextures, wet: number, surf
   const hull = texturedMaterial("farshore-hull", scene, tex.hull, { tint: "#c8b8a6" });
   hull.wear.wear = [1, 0, 0, 0.6];
   const paint = texturedMaterial("farshore-paint", scene, tex.hull);
-  paint.wear.paint = [...lin("#e2d3ae").asArray(), 0.92] as [number, number, number, number];
-  paint.wear.wear = [0.6, 0, 0, 0.3];
+  paint.wear.paint = [...lin("#d3c29c").asArray(), 0.86] as [number, number, number, number];
+  paint.wear.wear = [0.6, 0, 0, 0.55];
   const deck = texturedMaterial("farshore-deck", scene, tex.deck, { tint: "#d8c9b4" });
   deck.wear.wear = [0, 0, wet * 0.9, 0.4];
   const timber = texturedMaterial("farshore-timber", scene, tex.timber, { tint: "#bba48a" });
@@ -288,6 +290,11 @@ export function shipMaterials(scene: Scene, tex: ShipTextures, wet: number, surf
   const rope = texturedMaterial("farshore-rope", scene, tex.canvas, { tint: "#9c8458", metallic: 0, roughness: 1 }).material;
   const canvasSet = texturedMaterial("farshore-canvas", scene, tex.canvas, { tint: "#a89a80", metallic: 0 });
   const canvas = canvasSet.material;
+  const tarpSet = texturedMaterial("farshore-tarp", scene, tex.canvas, { tint: "#6d5740", metallic: 0, roughness: 0.8 });
+  const tarp = tarpSet.material;
+  tarpSet.wear.wear = [0, 0, wet * 0.6, 0.5];
+  tarp.backFaceCulling = false;
+  tarp.twoSidedLighting = true;
   if (surface > 0) {
     for (const { wear } of [hull, paint, deck, timber, dark, ironSet, canvasSet]) wear.surface = surface;
     deck.wear.detail = [0.24, 0, 0];
@@ -301,9 +308,9 @@ export function shipMaterials(scene: Scene, tex: ShipTextures, wet: number, surf
       material.parallaxScaleBias = depth;
     }
   }
-  const all = [hull.material, paint.material, deck.material, timber.material, dark.material, iron, brass, rope, canvas];
+  const all = [hull.material, paint.material, deck.material, timber.material, dark.material, iron, brass, rope, canvas, tarp];
   return {
-    hull: hull.material, paint: paint.material, deck: deck.material, timber: timber.material, dark: dark.material, iron, brass, rope, canvas,
+    hull: hull.material, paint: paint.material, deck: deck.material, timber: timber.material, dark: dark.material, iron, brass, rope, canvas, tarp,
     wear: { hull: hull.wear, paint: paint.wear, deck: deck.wear, timber: timber.wear },
     all,
   };

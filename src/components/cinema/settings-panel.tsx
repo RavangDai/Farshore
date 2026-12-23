@@ -92,6 +92,9 @@ type Props = {
   resolved: Quality;
   onQuality: (q: QualityChoice) => void;
   systemStill: boolean;
+  /** Whether the scenes hold still now (the preference, or the device's setting), and the player's choice of it. */
+  still: boolean;
+  onStill: (still: boolean) => void;
   /** See-through glass or solid panels: the effective choice, and what the device asks for. */
   solidGlass: boolean;
   systemSolid: boolean;
@@ -127,7 +130,8 @@ export function SettingsPanel(p: Props) {
   };
   const resetDisplay = () => {
     const d = defaultPreferences();
-    p.setPrefs(o => ({ ...o, visuals: d.visuals, shake: d.shake, contrast: d.contrast, still: p.systemStill }));
+    p.setPrefs(o => ({ ...o, visuals: d.visuals, shake: d.shake, contrast: d.contrast }));
+    p.onStill(p.systemStill);
     p.onQuality("auto");
     p.onSolidGlass(p.systemSolid);
   };
@@ -139,7 +143,7 @@ export function SettingsPanel(p: Props) {
       <nav className="gs-side"><GlassNav value={tab} items={NAV} onChange={setTab} label="Settings sections" idPrefix="gs" /></nav>
       <div className="gs-panel" id="gs-panel" role="tabpanel" aria-labelledby={`gs-tab-${tab}`} key={tab}>
         <h3 className="gs-title">{NAV.find(n => n.id === tab)?.label}</h3>
-        {tab === "hud" && <HudSettings still={p.prefs.still} onStill={() => p.setPrefs(o => ({ ...o, still: !o.still }))} onGlass={() => {
+        {tab === "hud" && <HudSettings still={p.still} onStill={() => p.onStill(!p.still)} onGlass={() => {
           setTab("display");
           requestAnimationFrame(() => document.getElementById("gs-glass-title")?.focus());
         }} />}
@@ -167,7 +171,7 @@ export function SettingsPanel(p: Props) {
             {p.quality === "auto" && <small className="gs-hint">Using {QUALITY_LABELS[p.resolved]} on this device</small>}
           </div>
           <div className="gs-mixer"><div className="gs-level"><span className="gs-row-icon" aria-hidden="true"><Sparkles size={18} strokeWidth={1.5} /></span><span className="gs-level-name">Particles & glow</span><Range value={p.prefs.visuals} step={0.05} label="Particles and glow" onChange={v => p.setPrefs(o => ({ ...o, visuals: v }))} /><output>{Math.round(p.prefs.visuals * 100)}%</output></div></div>
-          <ToggleRow icon={<Wind size={19} strokeWidth={1.5} />} title="Reduced motion" tip={`Holds the scenes still and skips the films. Gameplay stays live.${p.systemStill ? " Your device asks for reduced motion; turn this off to see the motion anyway." : ""}`} on={p.prefs.still} onChange={() => p.setPrefs(o => ({ ...o, still: !o.still }))} />
+          <ToggleRow icon={<Wind size={19} strokeWidth={1.5} />} title="Reduced motion" tip={`Holds the scenes still and plays the voyage crossings as still pictures. Gameplay stays live.${p.systemStill ? " Your device asks for reduced motion; turn this off to see the motion anyway." : ""}`} on={p.still} onChange={() => p.onStill(!p.still)} />
           <ToggleRow icon={<Vibrate size={19} strokeWidth={1.5} />} title="Camera shake" tip="Screen movement on heavy impacts." on={p.prefs.shake} onChange={() => p.setPrefs(o => ({ ...o, shake: !o.shake }))} />
           <ToggleRow icon={<Layers size={19} strokeWidth={1.5} />} title="Reduce transparency" tip={`Solid panels instead of see-through glass.${p.systemSolid ? " Your device asks for reduced transparency (on Windows: Transparency effects is off); turn this off to see the glass anyway." : ""}`} on={p.solidGlass} onChange={() => p.onSolidGlass(!p.solidGlass)} />
           <ToggleRow icon={<Contrast size={19} strokeWidth={1.5} />} title="High contrast" tip="Brighter text and more solid panels." on={p.prefs.contrast} onChange={() => p.setPrefs(o => ({ ...o, contrast: !o.contrast }))} />

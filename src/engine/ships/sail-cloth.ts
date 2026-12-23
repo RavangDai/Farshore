@@ -6,11 +6,14 @@
 // The cloth is a grid hung from the yard: its head is tied to the yard at the
 // robands, its clews are held by the sheets, and between them it bellies with
 // the wind, flutters along its free edges (the leech and the foot) and lifts
-// with every gust. The shape is a pure function of time and the wind (no
-// simulation state), so a seek or a still frame always shows the same cloth.
-// Positions and normals are rewritten in place every frame: nothing allocates.
+// with every gust. Each sewn cloth bellies a little between its seams, the
+// bolt rope runs round the edges and the reef points hang from the reef band.
+// The shape is a pure function of time and the wind (no simulation state), so a
+// seek or a still frame always shows the same cloth. Positions and normals are
+// rewritten in place every frame: nothing allocates.
 
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Material } from "@babylonjs/core/Materials/material";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -22,6 +25,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { paintedTexture } from "../world/environment/world-materials.ts";
 import { FARSHORE } from "../../systems/ship/farshore-layout.ts";
 import { writeVertices } from "./write-vertices.ts";
+import { Geo, retube } from "./geo.ts";
 
 export const SAIL_CANVAS = "#22344d";
 export const SAIL_TRIM = "#e2d3ae";
@@ -223,24 +227,47 @@ export type SailWind = {
   strength: number;
   /** +1: the wind fills her from the starboard quarter (the belly bulges to port and forward); -1 the mirror. */
   side: 1 | -1;
+  /** A sudden gust on top (0 - 1): the belly deepens, the foot lifts and the edges rattle. */
+  gust?: number;
 };
 
-/** The head and the clews stay intact, where the sail is tied to the rig. */
+/**
+ * Wear along the free edges: an uneven thinning of the tape and a few torn
+ * nicks in the foot. The head and the clews stay intact, where the sail is tied.
+ */
 function fraySail(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // Smooth noise along an edge, a knot every `step` pixels.
+  const noise = (length: number, step: number) => {
+    const knots = Array.from({ length: Math.ceil(length / step) + 2 }, rnd);
+    return (p: number) => {
+      const i = Math.floor(p / step), f = p / step - i, s = f * f * (3 - 2 * f);
+      return knots[i] + (knots[i + 1] - knots[i]) * s;
+    };
+  };
   ctx.save();
   ctx.globalCompositeOperation = "destination-out";
   ctx.fillStyle = "#fff";
+  const port = noise(height, 23), starboard = noise(height, 31), foot = noise(width, 27);
   for (let y = 20; y < height - 15; y++) {
     const fade = Math.min(1, (y - 20) / 36, (height - 15 - y) / 25);
-    const left = fade * (2 + 2 * Math.sin(y * 0.09) ** 2 + 4 * Math.sin(y * 1.64) ** 8);
-    const right = fade * (2 + 3 * Math.sin(y * 0.12) ** 2 + 3 * Math.cos(y * 1.21) ** 8);
-    ctx.fillRect(0, y, left, 1);
-    ctx.fillRect(width - right, y, right, 1);
+    ctx.fillRect(0, y, fade * 4 * port(y) ** 2, 1);
+    ctx.fillRect(width - fade * 4 * starboard(y) ** 2, y, 4, 1);
   }
   for (let x = 16; x < width - 16; x++) {
     const fade = Math.min(1, (x - 16) / 30, (width - 16 - x) / 30);
-    const depth = fade * (2 + 3 * Math.cos(x * 0.051) ** 2 + 5 * Math.sin(x * 1.69) ** 10);
+    const depth = fade * 7 * foot(x) ** 2;
     ctx.fillRect(x, height - depth, 1, depth);
+  }
+  for (let n = 0; n < 7; n++) {
+    const x = width * (0.08 + rnd() * 0.84), w = 4 + rnd() * 9, d = 8 + rnd() * 14;
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, height);
+    ctx.lineTo(x + (rnd() - 0.5) * w, height - d);
+    ctx.lineTo(x + w / 2, height);
+    ctx.closePath();
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -259,8 +286,14 @@ export class SailCloth {
   private readonly nrm: Float32Array;
   private readonly rest: Float32Array;
   private readonly weave: Texture;
+  /** The bolt rope round the edges and the reef points, moving with the cloth. */
+  readonly lines: Mesh | null = null;
+  private readonly lineSpecs: { at: number; points: number; radius: number; sides: number; fill: (path: Float32Array) => void }[] = [];
+  private linePos = new Float32Array(0);
+  private lineNrm = new Float32Array(0);
+  private readonly linePath: Float32Array;
 
-  constructor(scene: Scene, parent: TransformNode, detail: { cols: number; rows: number }, canvasNormal: Texture, options: { patches?: boolean; frayed?: boolean } = {}) {
+  constructor(scene: Scene, parent: TransformNode, detail: { cols: number; rows: number }, canvasNormal: Texture, options: { patches?: boolean; frayed?: boolean; rope?: Material } = {}) {
     const { cols, rows } = detail;
     this.cols = cols;
     this.rows = rows;
@@ -324,14 +357,82 @@ export class SailCloth {
     m.roughness = 0.92;
     m.backFaceCulling = false;
     m.twoSidedLighting = true;
-    m.environmentIntensity = 0.75;
-    // Canvas lets the light through: lit from behind, the cloth glows and the emblem shows through.
+    m.environmentIntensity = 0.55;
+    // Canvas lets a little light through: lit from behind, the cloth glows and the emblem shows through (but it
+    // stays a deep navy under a bright overcast).
     m.subSurface.isTranslucencyEnabled = true;
-    m.subSurface.translucencyIntensity = 0.58;
-    m.subSurface.tintColor = new Color3(0.55, 0.62, 0.78);
+    m.subSurface.translucencyIntensity = 0.3;
+    m.subSurface.tintColor = new Color3(0.34, 0.42, 0.66);
     m.subSurface.minimumThickness = 0.02;
     m.subSurface.maximumThickness = 0.3;
     mesh.material = m;
+
+    this.linePath = new Float32Array((2 * cols + 2 * rows + 1) * 3);
+    if (options.rope) this.lines = this.buildLines(scene, options.rope);
+  }
+
+  /** A point of the grid (row i, column j), lifted `z` out of the cloth, into a path. */
+  private put(path: Float32Array, n: number, i: number, j: number, z: number) {
+    const k = (i * (this.cols + 1) + j) * 3;
+    path[n * 3] = this.pos[k];
+    path[n * 3 + 1] = this.pos[k + 1];
+    path[n * 3 + 2] = this.pos[k + 2] + z;
+  }
+
+  /** The cloth at (u, v), bilinear between the grid's points. */
+  private sample(u: number, v: number, out: Float32Array, n: number, z: number) {
+    const { cols, rows, pos } = this;
+    const x = Math.min(cols - 1e-4, u * cols), y = Math.min(rows - 1e-4, v * rows);
+    const j = Math.floor(x), i = Math.floor(y), fx = x - j, fy = y - i, W = cols + 1;
+    for (let c = 0; c < 3; c++) {
+      const a = pos[(i * W + j) * 3 + c], b = pos[(i * W + j + 1) * 3 + c];
+      const d = pos[((i + 1) * W + j) * 3 + c], e = pos[((i + 1) * W + j + 1) * 3 + c];
+      out[n * 3 + c] = (a + (b - a) * fx) * (1 - fy) + (d + (e - d) * fx) * fy;
+    }
+    out[n * 3 + 2] += z;
+  }
+
+  private buildLines(scene: Scene, rope: Material) {
+    const { cols, rows } = this;
+    const geo = new Geo();
+    const add = (points: number, radius: number, sides: number, fill: (path: Float32Array) => void) => {
+      this.lineSpecs.push({ at: geo.count, points, radius, sides, fill });
+      geo.tube(Array.from({ length: points }, (_, i) => [i * 0.1, 0, 0] as const), radius, sides, 0.4);
+    };
+    // The bolt rope: along the head, down the port leech, back along the foot, up the starboard leech.
+    add(2 * cols + 2 * rows + 1, 0.024, 5, path => {
+      let n = 0;
+      for (let j = 0; j <= cols; j++) this.put(path, n++, 0, j, 0.014);
+      for (let i = 1; i <= rows; i++) this.put(path, n++, i, cols, 0.014);
+      for (let j = cols - 1; j >= 0; j--) this.put(path, n++, rows, j, 0.014);
+      for (let i = rows - 1; i >= 0; i--) this.put(path, n++, i, 0, 0.014);
+    });
+    // Reef points: short ties hanging from the band painted a fifth of the way down.
+    for (let k = 0; k < 18; k++) {
+      const u = 0.05 + (k / 17) * 0.9;
+      add(4, 0.008, 4, path => {
+        this.sample(u, 0.203, path, 0, 0.018);
+        this.sample(u, 0.212, path, 1, 0.034);
+        this.sample(u, 0.222, path, 2, 0.031);
+        this.sample(u, 0.231, path, 3, 0.022);
+        path[3] += 0.006 * (k % 3 - 1);
+        path[9] += 0.02 * (k % 3 - 1);
+      });
+    }
+    this.linePos = new Float32Array(geo.positions);
+    this.lineNrm = new Float32Array(geo.normals);
+    const mesh = new Mesh("farshore-sail-lines", scene);
+    const data = new VertexData();
+    data.positions = this.linePos;
+    data.normals = this.lineNrm;
+    data.uvs = geo.uvs;
+    data.indices = geo.indices;
+    data.applyToMesh(mesh, true);
+    mesh.material = rope;
+    mesh.parent = this.mesh;
+    mesh.isPickable = false;
+    mesh.alwaysSelectAsActiveMesh = true;
+    return mesh;
   }
 
   /** Shape the cloth for time `t` (seconds) in this wind. */
@@ -339,10 +440,10 @@ export class SailCloth {
     const { cols, rows, pos, rest } = this;
     const w = Math.max(0.05, Math.min(1, wind.strength));
     // Gusts: slow swells of pressure with a quicker shiver on top.
-    const gust = 1 + 0.16 * Math.sin(t * 0.73 + 0.4) + 0.08 * Math.sin(t * 1.91 + 1.3) + 0.05 * Math.sin(t * 3.7);
+    const gust = (1 + 0.16 * Math.sin(t * 0.73 + 0.4) + 0.08 * Math.sin(t * 1.91 + 1.3) + 0.05 * Math.sin(t * 3.7)) * (1 + 0.24 * (wind.gust ?? 0));
     const depth = (0.83 + 1.30 * w) * gust;
     const lateral = wind.side * (0.18 + 0.35 * w) * gust;
-    const flutter = 0.025 + 0.11 * w * w;
+    const flutter = (0.025 + 0.11 * w * w) * (1 + (wind.gust ?? 0));
     for (let i = 0; i <= rows; i++) {
       const v = i / rows;
       // Vertical profile: tied flat at the head, fullest a little below the middle, the foot's middle still full.
@@ -361,14 +462,23 @@ export class SailCloth {
         const scallop = i === 0 ? -0.035 * Math.abs(Math.sin(u * Math.PI * 16)) : 0;
         const tension = Math.sin((u * 11.5 + v * 1.9) * Math.PI) * across * v * v * (0.025 + 0.055 * w);
         const footLift = across * Math.pow(v, 2.4) * (0.31 + 0.26 * w) * gust;
+        // Nine cloths sewn edge to edge: each bellies a little between its seams.
+        const cloth = 0.042 * Math.sqrt(Math.abs(Math.sin(u * Math.PI * 9))) * Math.min(1, across * 2.5) * prof;
         pos[k] = rest[k] - lateral * across * prof * 0.48 + ripple * 0.20;
         pos[k + 1] = rest[k + 1] + scallop + footLift - Math.abs(ripple) * 0.1;
-        pos[k + 2] = belly + ripple + tension;
+        pos[k + 2] = belly + ripple + tension + cloth;
       }
     }
     this.normals();
     writeVertices(this.mesh, VertexBuffer.PositionKind, pos);
     writeVertices(this.mesh, VertexBuffer.NormalKind, this.nrm);
+    if (!this.lines) return;
+    for (const { at, points, radius, sides, fill } of this.lineSpecs) {
+      fill(this.linePath);
+      retube(this.linePos, this.lineNrm, at, this.linePath, points, radius, sides);
+    }
+    writeVertices(this.lines, VertexBuffer.PositionKind, this.linePos);
+    writeVertices(this.lines, VertexBuffer.NormalKind, this.lineNrm);
   }
 
   /** A clew (foot corner) in the yard's frame, for the sheets: 0 the starboard corner, 1 port. */
@@ -401,6 +511,7 @@ export class SailCloth {
   }
 
   dispose() {
+    this.lines?.dispose();
     this.mesh.dispose();
     this.material.dispose();
     this.texture.dispose();

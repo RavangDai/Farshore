@@ -28,6 +28,7 @@ import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicT
 import { paintedTexture } from "../world/environment/world-materials.ts";
 import { writeVertices } from "../ships/write-vertices.ts";
 import { deckHeightAt, halfWidthAt } from "../../systems/ship/farshore-layout.ts";
+import type { Surf } from "./ocean/surf.ts";
 import { rand } from "./ocean/spray.ts";
 
 const G = -9.8;
@@ -186,7 +187,14 @@ export type AirState = {
   lantern: Vector3;
   stone: Color3 | null;
   ignite: number;
+  /** Places on a coast ahead where the swell breaks (ocean/surf.ts). */
+  surf?: readonly Surf[];
+  /** Open fires (world x, y, z) whose smoke the wind takes. */
+  smoke?: readonly (readonly [number, number, number])[];
 };
+
+/** Puffs of smoke per fire, at full density. */
+export const SMOKE_PUFFS = 14;
 
 /** Wraps `v` into [-h, h). */
 const wrap = (v: number, h: number) => ((((v + h) % (2 * h)) + 2 * h) % (2 * h)) - h;
@@ -198,8 +206,8 @@ export class Air {
   readonly rings: QuadBatch;
   private readonly deck = new Vector3();
 
-  constructor(scene: Scene, readonly density: number) {
-    this.soft = new QuadBatch(scene, "voyage-air", Math.round(780 * density) + 60, "soft");
+  constructor(scene: Scene, readonly density: number, extra = 0) {
+    this.soft = new QuadBatch(scene, "voyage-air", Math.round(780 * density) + 60 + extra, "soft");
     this.glow = new QuadBatch(scene, "voyage-sparks", Math.round(260 * density) + 40, "glow");
     this.rings = new QuadBatch(scene, "voyage-rain-rings", Math.round(260 * density), "ring");
   }
@@ -289,6 +297,51 @@ export class Air {
         const y = s.lantern.y + 0.03 + age * (0.18 + rand(k, 23, 5) * 0.2);
         const a = Math.sin((age / moteLife) * Math.PI) * 0.35 * Math.min(1, (3.2 - since) * 1.8);
         this.glow.quad(x, y, z, 0.006 + 0.007 * rand(k, 24, 5), c.r * 1.8, c.g * 1.8, c.b * 1.8, a);
+      }
+    }
+
+    // Surf on the coast ahead: on each place's beat the swell slams the rock, throwing a sheet of spray up and
+    // back, and the burst hangs a moment as a white cloud that blows downwind.
+    for (let n = 0; n < (s.surf?.length ?? 0); n++) {
+      const q = s.surf![n];
+      const cycle = Math.floor((s.t + q.phase) / q.period), age = s.t + q.phase - cycle * q.period;
+      if (age > 3.2) continue;
+      const big = q.size * (0.55 + 0.6 * rand(n, cycle, 40)) * (0.6 + s.storm);
+      const reach = Math.sqrt(big), base = s.water(q.x, q.z);
+      const drops = Math.round(26 * this.density);
+      for (let k = 0; k < drops; k++) {
+        const a = age - rand(n, k, 41) * 0.35;
+        if (a < 0 || a > 2.6) continue;
+        const up = (11 + rand(n, k + cycle, 42) * 13) * reach, out = (rand(n, k, 43) - 0.3) * 7, along = (rand(n, k, 44) - 0.5) * 16 * reach;
+        const spread = along * (0.35 + a);
+        const x = q.x + q.ox * out * a - q.oz * spread + wx * 1.6 * a * a, z = q.z + q.oz * out * a + q.ox * spread + wz * 1.6 * a * a;
+        const y = base + up * a + 0.5 * G * a * a;
+        if (y < base) continue;
+        this.soft.quad(x, y, z, 0.35 + rand(n, k, 45) * 0.7, L.r * 1.35, L.g * 1.35, L.b * 1.38, 0.72 * (1 - a / 2.6),
+          q.ox * out, up + G * a, q.oz * out, 0.09);
+      }
+      const puffs = Math.round(7 * Math.max(0.6, this.density));
+      for (let k = 0; k < puffs; k++) {
+        const a = age - rand(n, k, 46) * 0.3;
+        if (a < 0) continue;
+        const rise = (3 + rand(n, k + cycle, 47) * 12) * reach * (1 - Math.exp(-a * 2.4)) - a * a * 0.9;
+        const along = (rand(n, k, 48) - 0.5) * 18 * reach;
+        this.soft.quad(q.x - q.oz * along + wx * 2.5 * a, base + rise, q.z + q.ox * along + wz * 2.5 * a,
+          (2.6 + rand(n, k, 49) * 3.8) * reach * (0.6 + a * 0.45), L.r * 1.2, L.g * 1.2, L.b * 1.22,
+          0.42 * Math.min(1, a * 6) * Math.max(0, 1 - a / 3.2));
+      }
+    }
+
+    // Smoke off the beacon fires, rising and bending away downwind.
+    for (let n = 0; n < (s.smoke?.length ?? 0); n++) {
+      const [sx, sy, sz] = s.smoke![n];
+      const puffs = Math.round(SMOKE_PUFFS * this.density), life = 7;
+      for (let k = 0; k < puffs; k++) {
+        const age = (s.t + (k + rand(n, k, 50) * 0.6) * (life / puffs)) % life;
+        const drift = 2.6 * age * (1 + age * 0.14);
+        const x = sx + (wx / (windK || 1)) * drift + (rand(n, k, 51) - 0.5) * age, z = sz + (wz / (windK || 1)) * drift + (rand(n, k, 52) - 0.5) * age;
+        this.soft.quad(x, sy + 1 + age * 2.2 - age * age * 0.09, z, 0.8 + age * 0.85, L.r * 0.2, L.g * 0.2, L.b * 0.22,
+          0.5 * Math.min(1, age * 2.5) * (1 - age / life));
       }
     }
 

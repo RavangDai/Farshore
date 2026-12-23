@@ -55,7 +55,7 @@ Each route is mirrored (`voyageRoute(to).side`) so the sail always faces the est
   - The wear plugin (`FS_WEAR`) works in the ship's own frame, so the waterline stays on the hull as she rolls.
   - Balanced and higher track the edges of strakes, boxes and grids in metres. The wear shader chips paint at exposed edges, polishes iron and darkens the ambient light at deck edges and under the rails. High and Cinematic use Poly Haven height maps for parallax occlusion on wood, iron and canvas fittings.
 - **Sail.**
-  - Indigo canvas `#22344D` with cream borders `#E2D3AE`, sewn in vertical cloths, carrying Kael's compass rose in a ring with a wave curling over its lower right.
+  - Deep navy canvas (indigo `#22344D`, lit with little translucency so it stays dark under the sky) with cream borders `#E2D3AE`, sewn in vertical cloths, carrying Kael's compass rose in a ring with a wave curling over its lower right.
   - The head is tied to the yard and the clews are held by the sheets. The cloth bellies with the wind and flutters along the leech and foot.
   - Balanced and higher cut out the frayed leeches and foot and fly a swallow-tail pennant from the masthead. The same alpha masks shape the silhouettes in the sun's shadow map.
   - **UV orientation (spec §13):** u runs from the starboard edge to the port edge and v from head to foot, so the emblem reads true from ahead, where the establishing shots look from. From astern, lit through, it reads mirrored, as real canvas would. This was checked in the final captures from both sides (`final/x6-sail-front-cyclops.png`, `final/06-sail-cyclops.png`).
@@ -68,7 +68,8 @@ Each route is mirrored (`voyageRoute(to).side`) so the sail always faces the est
 - **Foam and wake.**
   - Foam forms on pinching crests, as whitecaps with the storm, in the hull's wash, in a Kelvin wake astern, in rings where the oars bite, and as surf at the shore.
   - The sea is cut away inside the waterline, so it never shows through the deck.
-- **Spray and air.** Oar splashes at the catch, drips as the blades leave, and bow spray. Balanced and higher add wind streaks, spindrift, mist, Veilstone sparks and motes, rain rings on the sea, and splashes on the deck. Their trajectories and the pennant shape are functions of film time, so they can be sought directly.
+- **The Gale's sea.** The crossing to the Gale Reaches runs its own wind sea (`GALE_WAVES`, steeper and more broken than the shared table), with the ship's bow and stern waves, clumped foam from a painted spume texture, and the authored coast's signed-distance field so surf follows the rock (`ocean/surf.ts`): spray bursts off the faces that look toward her. The buoyancy reads the same waves.
+- **Spray and air.** Oar splashes at the catch, drips as the blades leave, and bow spray, drawn as fine streaks and soft mist (a two-sprite texture) rather than round puffs. Balanced and higher add wind streaks, spindrift, mist, Veilstone sparks and motes, rain rings on the sea, and splashes on the deck. Their trajectories and the pennant shape are functions of film time, so they can be sought directly.
 
 ## Kael and the crew
 
@@ -82,16 +83,17 @@ Each route is mirrored (`voyageRoute(to).side`) so the sail always faces the est
   - Sixteen rowers face aft on the benches, with their hands on the oar handles by IK and leaning with the stroke.
   - Each side shares one pose across eight instanced bodies, and LOW draws four a side.
   - A helmsman stands on the castle and a hand at the mast hauls the halyard.
+- **The cast (Gale Reaches).** That crossing carries its own people, built by `scripts/cast` (see [CAST.md](CAST.md)): Kael in a close-up variant, four rowers of different builds, and a helmsman, rope handler, navigator, lookout and cook at their own work, with blinking eyes and face morphs.
 
 ## Islands
 
-Each island is built in code from a terrain shape and dressed with CC0 rock scans, triplanar ground textures, glow sprites and set pieces. All eight are distinct and follow the paintings in `docs/Farshore-Cinematic-Assets/environments`. None of them has a temple, classical columns or ruins.
+Each island is built in code from a terrain shape and dressed with CC0 rock scans, triplanar ground textures, glow sprites and set pieces. All eight are distinct and follow the paintings in `docs/Farshore-Cinematic-Assets/environments`. None has a temple. The exception to "no columns or ruins" is the Gale Reaches, whose art direction (the Crossings 2.0 reference) asks for ancient beacon towers: its headland carries colonnaded beacons and a ruined aqueduct.
 
 | Trial | Island | Builder | What it looks like |
 | --- | --- | --- | --- |
 | 1 | The Hushbloom Garden (Isle of Somnar) | `hushbloom` | Terraced garden isle: three arcaded terraces climb the front slope, with blossom spilling down the piers, lanterns between the arches and a curving stair up from the shore gate. |
 | 2 | The Deepshepherd's Hollow (Isle of Grael) | `hollow` | Basalt crag split by a wide inlet. The rounded cave mouth is ringed with rim rocks, and a tunnel is carved through to a lit forge at its end. |
-| 3 | The Gale Reaches | `gale` | Chalk plateau with slender sea stacks off a ragged shore, a lantern tower on the cliff edge, buoys riding the approach, wind ribbons streaming round the stacks, and the Sky-Ray gliding overhead. |
+| 3 | The Gale Reaches | `gale` | An authored coast (`scripts/build-gale-kit.py`): dark layered limestone cliffs with turf ledges, sea stacks and talus; three ancient beacons with colonnades, fire bowls and drifting smoke; a ruined aqueduct on the upland; stone channel beacons marking the safe approach; surf on the facing rock; the Sky-Ray overhead. The storm sky breaks open over it, with light shafts. |
 | 4 | The Glass Conservatory (Isle of Vitrine) | `conservatory` | A glass barrel-vaulted hall on iron ribs, with a square glass tower at the crossing. Violet light glows inside and crystals stand at the door and round the plateau. |
 | 5 | The Choir Narrows | `narrows` | Sheer gorge walls split into buttresses either side of the narrows. The Choir's tall hooded figures stand on the rocks at the mouth, faces lit pale. |
 | 6 | The Gullet Strait | `gullet` | A crag with a tower and a stair down the cliff, tendril necks curling over the water each with a violet lure, and a whirlpool before it. |
@@ -99,6 +101,8 @@ Each island is built in code from a terrain shape and dressed with CC0 rock scan
 | 8 | The Hall of Twelve Rings (Saltspire) | `saltspire` | A salt spire rising from a plateau. In front stands the hall: an arcade of twelve bays open to the sea under a slate roof, with a ring standing in each bay. |
 
 The coast fades surface noise and texture displacement to zero, so the land meets the sea without a step. Terrain shapes can carve (`carve(x, z)`), and the Hollow uses that to cut its tunnel and approach. Balanced and higher bake small height-map offsets and horizon occlusion into the island meshes. Grass and fern cards sway over eligible slopes and cast cutout shadows in the High and Cinematic cascades.
+
+Glows sit on anchors inside each island (`GlowKit.place`): a billboarded sprite takes its parent's position and scale but not its rotation, so a glow parented straight to a turned island landed somewhere else.
 
 ## Weather
 
@@ -109,7 +113,7 @@ On Balanced and higher, a procedural cloud deck drifts with the wind, lights up 
 | Crossing to | Sky |
 | --- | --- |
 | Deepshepherd's Hollow | Violet dusk |
-| Gale Reaches | Grey coastal drizzle |
+| Gale Reaches | Storm cloud broken by a bright gap over the island, grey drizzle |
 | Glass Conservatory | Clear windy daylight |
 | Choir Narrows | Crimson sunset |
 | Gullet Strait | Moonlit mist |
@@ -125,7 +129,8 @@ On Balanced and higher, a procedural cloud deck drifts with the wind, lights up 
 | HIGH | 1.25 | 224 × 128 | all | 2 × 1536 PCF | bloom, MSAA 4× | 8 | on | 2200 / 400 | 256 |
 | CINEMATIC | 1.5 × 0.85 | 256 × 144 | all | 3 × 1536 PCSS | bloom, MSAA 2×, depth of field, SSAO | 8 | on | 2800 / 520 | 256 |
 
-- **Which tier plays.** The game's Cinematic setting plays CINEMATIC, and Balanced plays MEDIUM. Lite shows the painted film. With reduced motion the crossing is skipped and the game goes straight to the briefing.
+- **The Gale Reaches' own budget.** LOW and MEDIUM seat the far rowers (`*-far.glb`: a third of the triangles, no morphs or lashes); the crew's hair, trim and fittings cast no shadow and their hair stays out of the occlusion buffer. Its budget also throws more spray (MEDIUM 420, HIGH 700, CINEMATIC 900).
+- **Which tier plays.** The game's Cinematic setting plays CINEMATIC, and Balanced plays MEDIUM. Lite shows the painted film. With reduced motion (the device's setting, unless the player turns the game's Reduced motion off) the crossing is shown as a few composed stills of the same scene, one per caption, faded through black (`voyageTableaux`).
 - **Lighting.** Cinematic adds near-field sun bounce from the ship's planking, screen-space ambient occlusion from the geometry buffer, the sea mirror and sun shafts on clear routes. The geometry buffer draws the ship and crew, and the islands enter the far shadow cascade. The sea takes cloud shade and planar reflections. A lens flare is available from Balanced upward when the sun is visible.
 - **Balanced performance.** The sea interpolates Gerstner normals from the grid and still shades fine ripples and foam per pixel. The single PCF map covers the ship.
 - **Step-down.** LOW, MEDIUM and HIGH step down after a median frame over 20 ms or a 90th percentile over 33 ms. CINEMATIC targets 30 FPS and steps down at 33.4 ms median or 50 ms at the 90th percentile (`noteFrameTimes`). The player's choice sets the ceiling.
@@ -198,6 +203,8 @@ Browser QA found these. None of them would show in TypeScript or the unit tests.
   - The result screen renders the next crossing's sounds while the player reads it (`voyageSounds`, the same pattern the briefing already uses for its trial).
   - The film waits for any that are left before its first frame (`VoyageAudio.prepare` now returns a promise).
   - The plucked-string synthesis behind the sail and the game's lyre sounds now uses the damped-sine recurrence instead of an `exp` and a `sin` per sample. It is 14.7 times faster over the 19 sounds that use it, and its output matches the old to within −129 dB.
+- **Every blink rebuilt the face's shaders.** Babylon re-marks a mesh's materials when a morph weight goes to or from zero, so the cast's blinks asked for hundreds of effects a film. Weights now stay at 0.0001 or more (`express` in `crew.ts`).
+- **The first frames stalled on the warm-up.** The pre-roll renders many frames back to back, and the film started while the GPU was still drawing them: a 110 – 230 ms gap in its first 0.15 s. The build now waits on a WebGL fence (`gpuIdle`) before it reports ready.
 
 After these fixes, no shader effect is created and no sound is rendered at any time during playback, on any route or tier tested, and no film has a stall over 100 ms. `tests/voyage-m45.test.mjs` guards each fix, and the foredeck's winding, in source.
 
@@ -242,7 +249,7 @@ See `docs/ASSET_LICENSES.md` and `docs/ART-CREDITS.md`.
 - **Loading.** The first crossing also fetches the scene code and prepares audio when the result screen has not had time to. The latest development-build timings are in [Performance](#performance). Rendering sounds on the result screen blocks the page for up to about 0.4 s at a time.
 - **One machine.** All numbers come from one integrated GPU in headless Edge, and they vary from run to run with the laptop's power state (see [Performance](#performance)). Weaker GPUs, mobile devices, Firefox and Safari were not measured, so the step-down after a slow crossing is the safety net there.
 - **Steep views of the sea.** Seen steeply from close above, the ripple normal map reads as a cellular pattern. Only an inspection camera sees the water like that; the film's shots do not.
-- **The rowers row in unison.** Each side shares one pose across its instanced bodies. They row in time by design, with no individual variation.
+- **The rowers row in unison.** Each side shares one pose across its instanced bodies. They row in time by design; on the Gale Reaches each bench pair of a side is a different person, but the stroke is the same.
 - **Memory.** The first film leaves about 110 MB of code and module state resident. It stays flat across later films, measured over five crossings in one page, so it is not a leak.
 - **Measuring needs a development build.** The measurement script drives the film through development-only hooks.
 - **Saltspire's own sky is never seen in a crossing.** No crossing leaves the eighth island, so its cold clear dawn never plays.

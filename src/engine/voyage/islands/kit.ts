@@ -185,10 +185,18 @@ export class GlowKit {
     return t;
   }
 
+  /**
+   * A glow at (x, y, z) in `parent`'s frame. A billboard takes only its parent's position and scale, never its
+   * turn, so the glow hangs on a plain anchor that does turn with the parent: move `glow.parent`, not the glow.
+   */
   place(colour: GlowColour, parent: TransformNode, x: number, y: number, z: number, size: number) {
     const inst = this.template(colour).createInstance(`glow-${colour}`);
-    inst.parent = parent;
-    inst.position.set(x, y, z);
+    const anchor = new TransformNode(`glow-${colour}-anchor`, this.scene);
+    anchor.parent = parent;
+    anchor.position.set(x, y, z);
+    inst.parent = anchor;
+    inst.position.setAll(0); // an instance starts where its hidden template is
+    inst.onDisposeObservable.addOnce(() => anchor.dispose());
     inst.scaling.setAll(size);
     inst.billboardMode = Mesh.BILLBOARDMODE_ALL;
     inst.isPickable = false;

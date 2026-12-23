@@ -58,7 +58,7 @@ import { emptyLog, type RoundLog } from "./lib/arcade/report";
 import { voices } from "./lib/arcade/rivals";
 import { PLAN_EFFECTS } from "./lib/ai/feeds";
 import { TRIAL_COPY, TRIAL_LOOKS, AEGEAN_LOOK, type WorldSpec } from "./lib/cinema/scenes";
-import { QUALITY_BUDGET, readQualityChoice, readTransparencyChoice, reducesTransparency, resolveQuality, writeQualityChoice, writeTransparencyChoice, type QualityChoice, type TransparencyChoice } from "./lib/cinema/quality";
+import { QUALITY_BUDGET, holdsStill, readFullMotionChoice, readQualityChoice, readTransparencyChoice, reducesTransparency, resolveQuality, writeFullMotionChoice, writeQualityChoice, writeTransparencyChoice, type QualityChoice, type TransparencyChoice } from "./lib/cinema/quality";
 import { preloadWhenIdle } from "./lib/assets/preload";
 import { CinemaBackdrop } from "./components/cinema/backdrop";
 import { CornerIcons } from "./components/cinema/chrome";
@@ -76,6 +76,7 @@ import { GlassButton } from "./components/glass/liquid";
 import { GlassDialog } from "./components/glass/glass";
 import { browserEncounterAdapter, type EncounterTicket } from "./campaign/encounter-adapter";
 import { preloadVoyageAssets } from "./lib/story/voyage-assets";
+import { TIER_KEY, voyageTier } from "./lib/story/voyage-quality";
 import { voyageSounds } from "./lib/story/voyage";
 
 type Screen = "splash" | "howto" | "credits" | "title" | "intro" | "trials" | "map" | "crossing" | "brief" | "play" | "result" | "ending" | "lab";
@@ -84,7 +85,8 @@ type Crossing = { from: TrialId; to: TrialId; preview?: boolean; back?: Screen; 
 type Prefs = OnlinePreferences;
 type Run = { plan: OpponentPlan; practice: boolean; key: number; taunt?: string; tacticReason?: string; /** Adaptive pressure for this round, from the last five (adaptive.ts). */ adapt?: number; originalCave?: boolean; lab?: boolean; seed?: number; race?: { layout: LotusLayout }; hunt?: { layout: LotusLayout } };
 function loadPrefs(): Prefs {
-  const defaults: Prefs = { ...defaultPreferences(), still: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false };
+  // The device's reduced-motion setting is read live (holdsStill), not copied into the saved preference.
+  const defaults: Prefs = defaultPreferences();
   try { const v = JSON.parse(localStorage.getItem(ARCADE_PREFS) || "null"); if (v) { const parsed = preferencesSchema.safeParse({ ...defaults, ...v, revision: 2, difficulty: v.revision === 2 ? v.difficulty : "normal" }); if (parsed.success) return parsed.data; } } catch { /* Storage is optional. */ }
   return defaults;
 }
@@ -105,11 +107,18 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
   const [prefs, setPrefs] = useState(() => online?.initialPreferences || loadPrefs()), [screen, setScreen] = useState<Screen>("title");
   const previousPreferences = useRef(prefs);
   const [systemStill, setSystemStill] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
-  // The in-game setting decides. It starts from the device's reduced-motion preference
-  // (see loadPrefs), but a player who turns it off gets the cinematics even when the
-  // device asks for less motion; data-motion tells the stylesheets the same.
-  const sceneStill = prefs.still || systemStill;
+  // The device's reduced-motion setting is respected (scenes hold still, the crossings play
+  // as stills), unless the player turns the Reduced motion switch off on this device. The
+  // switch holds them still on any device; data-motion tells the stylesheets the same.
+  const [fullMotion, setFullMotion] = useState(readFullMotionChoice);
+  const sceneStill = holdsStill(prefs.still, systemStill, fullMotion);
   useEffect(() => { const media = window.matchMedia("(prefers-reduced-motion: reduce)"); const update = () => setSystemStill(media.matches); media.addEventListener("change", update); return () => media.removeEventListener("change", update); }, []);
+  function chooseStill(still: boolean) {
+    // Turning motion on while the device asks for less is a deliberate choice, remembered here only.
+    const full = !still && systemStill;
+    writeFullMotionChoice(full); setFullMotion(full);
+    setPrefs(old => ({ ...old, still }));
+  }
   const [selected, setSelected] = useState<TrialId>("lotus"), [intro, setIntro] = useState(0);
   const [settings, setSettings] = useState(false), [settingsTab, setSettingsTab] = useState<SettingsTab>("sound"), [restart, setRestart] = useState(false), [assistance, setAssistance] = useState(false);
   const confirmTrigger = useRef<HTMLButtonElement>(null);
@@ -147,6 +156,8 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
   /** How much atmosphere the menus draw over the painted environments (Lite: the still paintings). */
   const [qualityChoice, setQualityChoice] = useState<QualityChoice>(readQualityChoice);
   const quality = useMemo(() => resolveQuality(qualityChoice), [qualityChoice]);
+  /** Whether a crossing can play as stills (the 3D voyage can be built). */
+  const stillCrossing = quality !== "lite" && !voyageFailed;
   // The glass follows the graphics tier: real refraction on Cinematic, a lighter lens on Balanced,
   // CSS frost on Lite; solid panels in high contrast or when the device asks for less transparency.
   // The device's transparency setting is where it starts; the in-game switch overrides it (Settings > Display).
@@ -286,14 +297,17 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
   }, [screen, selected, save.records]);
   // While a trial is played, the next crossing's ship, island and crew files are fetched into the cache.
   useEffect(() => {
-    if (screen === "play" && quality !== "lite" && !sceneStill) preloadVoyageAssets(selected);
-  }, [screen, selected, quality, sceneStill]);
+    if (screen !== "play" || quality === "lite") return;
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(TIER_KEY); } catch { /* Storage is optional. */ }
+    preloadVoyageAssets(selected, voyageTier(quality, stored));
+  }, [screen, selected, quality]);
   // Each place's music and ambience are directed by useAudioDirector; the encounter's own effects render while its briefing is read.
   useEffect(() => { if (screen === "brief") audio.current?.prepare(encounterSounds[selected]); }, [screen, selected]);
   // The next crossing's sounds render while the result is read, so the voyage film neither waits for them nor stalls on them.
   useEffect(() => {
-    if (screen === "result" && nextId && quality !== "lite" && !sceneStill) void audio.current?.prepare(voyageSounds(nextId));
-  }, [screen, nextId, quality, sceneStill]);
+    if (screen === "result" && nextId && quality !== "lite") void audio.current?.prepare(voyageSounds(nextId));
+  }, [screen, nextId, quality]);
   const director = useAudioDirector({
     audio, screen, selected: audioTrial, live: audioLive, mixer,
     outcome: screen === "result" && result ? (result.practice ? "practice" : result.won ? "victory" : "defeat") : null,
@@ -398,11 +412,13 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
   function continueVoyage() { if (nextTrial) openTrial(nextTrial.id, "title"); else navigate("ending"); }
   /**
    * After an encounter, the Farshore crosses the chart to the next island before
-   * its briefing. With reduced motion the briefing opens directly.
+   * its briefing. With reduced motion the crossing is a few composed stills; if
+   * it cannot be built then (or Lite graphics), the briefing opens directly (the
+   * painted films move).
    */
   function sailTo(from: TrialId, to: TrialId) {
     setSelected(to); setAssistance(false); setResult(null); setBriefFrom("map");
-    if (sceneStill || from === to) { setScreen("brief"); return; }
+    if (from === to || (sceneStill && !stillCrossing)) { setScreen("brief"); return; }
     wakeAudio(); setCrossing({ from, to }); setScreen("crossing");
   }
   /** The crossing has ended or was skipped. */
@@ -552,7 +568,8 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
       {world && <div className="cn-grade" aria-hidden="true" />}
       {view && <div className="cn-view" key={screen} inert={blocked}>{view}</div>}
       {screen === "crossing" && crossing && quality !== "lite" && !voyageFailed ? <VoyageFilm
-        key={`voyage:${crossing.from}>${crossing.to}`}
+        key={`voyage:${crossing.from}>${crossing.to}:${sceneStill ? "still" : "film"}`}
+        still={sceneStill}
         from={crossing.from} to={crossing.to} preview={crossing.preview}
         cleared={crossing.cleared ?? trials.filter(t => save.records[t.id].cleared !== "pending").map(t => t.id)}
         quality={quality}
@@ -560,8 +577,8 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
         onSound={(name, gain, pan, distance) => audio.current?.play([{ sound: name, gain, pan, distance }])}
         onPrepare={names => audio.current?.prepare(names)}
         onDone={landed}
-        onFail={() => setVoyageFailed(true)}
-      /> : screen === "crossing" && crossing && !cinemaFailed ? <MythicCinema
+        onFail={() => { setVoyageFailed(true); if (sceneStill) landed(); }}
+      /> : screen === "crossing" && crossing && !sceneStill && !cinemaFailed ? <MythicCinema
         kind="journey"
         key={`3d:${crossing.from}>${crossing.to}`}
         from={crossing.from} to={crossing.to} preview={crossing.preview}
@@ -569,7 +586,7 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
         onSound={(name, gain, pan) => audio.current?.play([{ sound: name, gain, pan }])}
         onDone={landed}
         onFail={() => setCinemaFailed(true)}
-      /> : screen === "crossing" && crossing ? <VoyageCrossing
+      /> : screen === "crossing" && crossing && !sceneStill ? <VoyageCrossing
         key={`${crossing.from}>${crossing.to}`}
         save={save} from={crossing.from} to={crossing.to} preview={crossing.preview}
         headingRef={heading}
@@ -586,8 +603,8 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
       {(storageError || audioError) && <div className="a-notice cn-notice" role="status">{storageError || audioError}</div>}
       <SettingsPanel openWorld={!arcadeOnly} open={settings} initialTab={settingsTab} controlProfile={run?.hunt ? "lotus-hunt" : run?.race ? "lotus-race" : run?.originalCave ? "blind-cave" : demo?.id ?? selected} onClose={() => setSettings(false)} prefs={prefs} setPrefs={setPrefs} onToggleSound={() => void toggleSound()}
         mixer={mixer} setMixer={setMixer}
-        quality={qualityChoice} resolved={quality} onQuality={chooseQuality} systemStill={systemStill} solidGlass={solidGlass} systemSolid={systemSolid} onSolidGlass={chooseTransparency} onCredits={() => { setSettings(false); navigate("credits"); }}
-        showcase={screen !== "play" ? <span className="gs-showcase" title={sceneStill ? "Turn off Reduced motion to watch." : undefined}><GlassButton disabled={sceneStill} onClick={previewCrossing}>Crossing</GlassButton><GlassButton disabled={sceneStill || cinemaFailed} onClick={previewGate}>Gate</GlassButton></span> : null} />
+        quality={qualityChoice} resolved={quality} onQuality={chooseQuality} systemStill={systemStill} still={sceneStill} onStill={chooseStill} solidGlass={solidGlass} systemSolid={systemSolid} onSolidGlass={chooseTransparency} onCredits={() => { setSettings(false); navigate("credits"); }}
+        showcase={screen !== "play" ? <span className="gs-showcase" title={sceneStill ? "Turn off Reduced motion to watch the films." : undefined}><GlassButton disabled={sceneStill && !stillCrossing} onClick={previewCrossing}>Crossing</GlassButton><GlassButton disabled={sceneStill || cinemaFailed} onClick={previewGate}>Gate</GlassButton></span> : null} />
       {gate && <MythicCinema kind="unlock" key={`gate:${gate.trial}`} to={gate.trial} preview={gate.preview}
         onSound={(name, gain, pan) => audio.current?.play([{ sound: name, gain, pan }])}
         onDone={gateOpened}

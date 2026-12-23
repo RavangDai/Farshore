@@ -287,4 +287,16 @@ pelvis track re-based), renamed to Farshore's clip names and resampled.
 | Poly Haven models: `wine_barrel_01`, `wooden_crate_01`, `wooden_bucket_01`, `modular_wooden_pier` | CC0 1.0 | `voyage-props.glb` (734 KiB): cargo lashed on deck and Saltspire's docks, each simplified to its triangle budget (500–6,000) with 512 px WebP textures. |
 | Poly Haven models: `rock_face_01`, `rock_face_02`, `mountainside`, `coastal_cliff_02`, `rock_moss_set_01`, `namaqualand_cliff_01` | CC0 1.0 | The geometry-only rock packs use the islands' triplanar textures. Balanced uses lighter meshes for the same six rock groups. |
 
-Everything else in the voyage is made in code (project original): the ship, sail, lanterns, Wayglass, sea, sky, Veil, weather and the islands' shapes. Kael and the crew are the game's own characters (`public/assets/characters/`, listed above).
+Everything else in the voyage is made in code (project original): the ship, sail, lanterns, Wayglass, sea, sky, Veil, weather and the islands' shapes. Kael and the crew are the game's own characters (`public/assets/characters/`, listed above), except on the Gale Reaches crossing:
+
+### The crossing's cast (Gale Reaches)
+
+`public/assets/characters/cast/cast-manifest.json` lists the size, SHA-256, licence and source of each file. Built by `scripts/cast` (see [CAST.md](CAST.md)).
+
+| Source | Licence | What the cast uses |
+|---|---|---|
+| [MakeHuman](http://www.makehumancommunity.org) system assets pack | CC0 1.0 | The eyes and their irises, eyelashes and eyebrows. |
+| MakeHuman base mesh and targets, as shipped with MPFB 2 | CC0 1.0 | The bodies and faces, shaped by target weights. |
+| MPFB 2.0.18 (the Blender add-on) | GPL 3.0 | A build tool only: none of its code ships with the game. |
+
+The skin and brow colouring, hair, beards, costumes, costume textures and the rig's fitting to the game's skeleton are made by the project's scripts.

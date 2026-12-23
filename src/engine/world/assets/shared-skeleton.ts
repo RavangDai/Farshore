@@ -126,7 +126,7 @@ export function mergeByMaterial(container: AssetContainer): number {
     if (!(m instanceof Mesh) || !m.skeleton || !m.material || m.getTotalVertices() === 0 || m.morphTargetManager || m.subMeshes?.length !== 1) continue;
     const kinds = m.getVerticesDataKinds().filter(k => k in SIZES).sort().join(",");
     const t = [m.position, m.rotationQuaternion ?? m.rotation, m.scaling].map(v => v.asArray().map(n => n.toFixed(5)).join(" ")).join("|");
-    const key = `${m.skeleton.uniqueId}#${m.material.uniqueId}#${m.parent?.uniqueId ?? "-"}#${kinds}#${t}`;
+    const key = `${m.skeleton.uniqueId}#${m.material.uniqueId}#${m.parent?.uniqueId ?? "-"}#${kinds}#${t}#${m.sideOrientation}`;
     const list = groups.get(key) ?? [];
     list.push(m);
     groups.set(key, list);
@@ -167,6 +167,8 @@ export function mergeByMaterial(container: AssetContainer): number {
       container.geometries.push(geometry);
     }
     merged.material = first.material;
+    // The glTF loader winds its meshes its own way: without it the joined body draws inside out.
+    merged.sideOrientation = first.sideOrientation;
     merged.skeleton = first.skeleton;
     merged.numBoneInfluencers = Math.max(...list.map(m => m.numBoneInfluencers));
     merged.parent = first.parent;

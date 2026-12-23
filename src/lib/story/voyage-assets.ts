@@ -39,6 +39,9 @@ export const GALE_CREW = [...GALE_ROWERS, ...GALE_HANDS];
 /** The rowers as the low and medium tiers draw them (small, down the deck): a third of the triangles. */
 export const GALE_ROWERS_FAR = GALE_ROWERS.map(url => url.replace(/\.glb$/, "-far.glb"));
 export const galeRowers = (tier: VoyageTier) => (tier === "low" || tier === "medium" ? GALE_ROWERS_FAR : GALE_ROWERS);
+/** The deck hands a tier draws: the low tier seats the four its shots show, far-detail (no cook). */
+export const GALE_HANDS_LOW = GALE_HANDS.slice(0, 4).map(url => url.replace(/\.glb$/, "-far.glb"));
+export const galeHands = (tier: VoyageTier) => (tier === "low" ? GALE_HANDS_LOW : GALE_HANDS);
 
 /** The files a crossing to `to` from `from` needs on a tier. */
 export function voyageAssetUrls(from: TrialId | null, to: TrialId, tier: VoyageTier = "medium"): string[] {
@@ -49,7 +52,7 @@ export function voyageAssetUrls(from: TrialId | null, to: TrialId, tier: VoyageT
     `${VOYAGE_ROOT}/textures/${s}_normal.webp`,
     `${VOYAGE_ROOT}/textures/${s}_height.bin`,
   ]);
-  const gale = [GALE_KAEL, ...CAST_TEXTURES, VOYAGE_CHARACTERS[2], GALE_LAND, GALE_DECK, GALE_SHORE, ...galeRowers(tier), ...(tier === "low" ? [] : GALE_HANDS)];
+  const gale = [GALE_KAEL, ...CAST_TEXTURES, VOYAGE_CHARACTERS[2], GALE_LAND, GALE_DECK, GALE_SHORE, ...galeRowers(tier), ...galeHands(tier)];
   const characterFiles = to === "aeolus" ? gale : VOYAGE_CHARACTERS;
   // The Gale Reaches astern keeps the headland she sailed to.
   const astern = from === "aeolus" && to !== "aeolus" ? [GALE_LAND, GALE_SHORE] : [];

@@ -60,7 +60,7 @@ import type { TrialId } from "../../lib/arcade/arcade.ts";
 import { VOYAGE_BEATS, VOYAGE_SHIP, VOYAGE_SHOTS, apparentWind, crossingScript, routeWeather, lightningAt, strokePeriod, sunDirection, voyageActionTime, voyageDuration, voyageRoute, voyageShot, voyageWarmupTimes, type VoyageEmitter, type VoyageRoute, type VoyageWeather } from "../../lib/story/voyage.ts";
 import { directKael, shotIndex, trackAt, type CrossingScript, type TrackName } from "../../lib/story/director.ts";
 import { SLAM_SAMPLES, SLAM_STEP, bowSlam, cameraFeel, type CameraFeel } from "../../lib/story/voyage-motion.ts";
-import { VOYAGE_ROOT, VOYAGE_CHARACTERS, GALE_DECK, GALE_HANDS, GALE_KAEL, GALE_LAND, GALE_ROWERS, GALE_SHORE, GALE_SHORE_SIZE, galeRowers } from "../../lib/story/voyage-assets.ts";
+import { VOYAGE_ROOT, VOYAGE_CHARACTERS, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_ROWERS, GALE_SHORE, GALE_SHORE_SIZE, galeRowers, galeHands } from "../../lib/story/voyage-assets.ts";
 import { surfAnchors } from "./ocean/surf.ts";
 import { bladeAt, kaelAt, lastOarCatch, oarAt, seatStroke } from "../../lib/story/voyage-deck.ts";
 import { crossingDirection } from "../../lib/story/crossing-direction.ts";
@@ -373,7 +373,7 @@ export class VoyageScene {
     const heroUrl = isGale ? GALE_KAEL : standardHero;
     // Leaving the Gale Reaches she looks back at the same headland she sailed to (its own coast and field).
     const galeAstern = !isGale && opts.from === "aeolus";
-    const galeFiles = isGale ? [GALE_LAND, GALE_DECK, ...galeRowers(this.tier), ...(B.hands ? GALE_HANDS : [])] : galeAstern ? [GALE_LAND] : [];
+    const galeFiles = isGale ? [GALE_LAND, GALE_DECK, ...galeRowers(this.tier), ...(B.hands ? galeHands(this.tier) : [])] : galeAstern ? [GALE_LAND] : [];
     const [textures, wardrobe, propBytes, rockBytes, heroBytes, sailorBytes, motionBytes, foregroundBytes, galeBytes, shoreField] = await Promise.all([
       loadShipTextures(scene, signal),
       isGale ? CastWardrobe.load(scene, signal) : null,

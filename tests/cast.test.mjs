@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { GALE_HANDS, GALE_KAEL, GALE_ROWERS, GALE_ROWERS_FAR, galeRowers, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
+import { GALE_HANDS, GALE_HANDS_LOW, GALE_KAEL, GALE_ROWERS, GALE_ROWERS_FAR, galeHands, galeRowers, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
+import { voyageBudget } from "../src/lib/story/voyage-quality.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -73,6 +74,19 @@ test("the small tiers seat the far rowers: a third of the triangles, the same sk
   const medium = voyageAssetUrls("cyclops", "aeolus"), cinematic = voyageAssetUrls("cyclops", "aeolus", "cinematic"), low = voyageAssetUrls("cyclops", "aeolus", "low");
   for (const url of GALE_ROWERS) assert.ok(!medium.includes(url) && cinematic.includes(url), url);
   for (const url of GALE_HANDS) assert.ok(medium.includes(url) && !low.includes(url), url);
+  for (const url of GALE_HANDS_LOW) assert.ok(low.includes(url) && !medium.includes(url), url);
+});
+
+test("the low tier still seats the hands the scripted shots show, far-detail", () => {
+  assert.ok(voyageBudget("low", "aeolus").hands);
+  assert.deepEqual([galeHands("low"), galeHands("medium")], [GALE_HANDS_LOW, GALE_HANDS]);
+  const reference = jointNames(sailor);
+  assert.deepEqual(GALE_HANDS_LOW.map(url => url.match(/([a-z]+)-far\.glb$/)[1]), ["helmsman", "rigger", "navigator", "lookout"]);
+  GALE_HANDS_LOW.forEach((url, i) => {
+    const doc = glbJson(url), near = glbJson(GALE_HANDS[i]);
+    assert.deepEqual(jointNames(doc).slice(0, reference.length), reference, `${url}: joint order`);
+    assert.ok(triangles(doc) <= 22_000 && triangles(doc) < triangles(near) * 0.6, `${url}: ${triangles(doc)} triangles`);
+  });
 });
 
 test("the arcade image keeps the cast", () => {

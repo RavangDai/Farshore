@@ -80,7 +80,8 @@ export const VOYAGE_TIERS: Record<VoyageTier, TierBudget> = {
 };
 
 const GALE_TIERS: Record<VoyageTier, TierBudget> = {
-  low: VOYAGE_TIERS.low,
+  // The Gale's scripted shots are of the hands on deck, so even the low tier has them (far-detail).
+  low: { ...VOYAGE_TIERS.low, hands: true },
   // The Gale's sea throws far more spray (fine droplets, so many more of them).
   medium: { ...VOYAGE_TIERS.medium, renderScale: .86, spray: 420 },
   high: { ...VOYAGE_TIERS.high, renderScale: .86, msaa: 2, cascades: 0, spray: 700 },

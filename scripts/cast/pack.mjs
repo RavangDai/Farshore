@@ -52,8 +52,12 @@ const HAND = { head: 0.6, hands: 0.55, eyes: 0.6, "cast-cloth": 0.62, "cast-leat
 const DETAIL = { oarsman: ROWER, oarswoman: ROWER, veteran: ROWER, youth: ROWER, helmsman: HAND, rigger: HAND, navigator: HAND, lookout: HAND, cook: HAND };
 /** The share of a rower's hair cards kept: fewer, close to, look the same. */
 const NEAR_CARDS = 0.8;
-/** The far rowers, and the share of their hair cards kept. */
-const FAR = { head: 0.13, hands: 0.14, eyes: 0.3, "cast-cloth": 0.18, "cast-leather": 0.2, "cast-metal": 0.4 };
+/**
+ * The far rowers, and the share of their hair cards kept. Their faces keep the
+ * near budget: the crossing's oar shot sees them, and a head simplified further
+ * loses its eyelids and lets the eyeballs stare out.
+ */
+const FAR = { head: 0.34, hands: 0.2, eyes: 0.5, "cast-cloth": 0.18, "cast-leather": 0.2, "cast-metal": 0.4 };
 const FAR_CARDS = 0.32;
 const ROWERS = ["oarsman", "oarswoman", "veteran", "youth"];
 /** The simplifier's error limit, as a share of the mesh's radius (a head is small: it may move more). */
@@ -258,7 +262,7 @@ async function pack(name, ref, far = false) {
   await doc.transform(dedup({ keepUniqueNames: true }), weld());
   if (ROWERS.includes(name)) for (const node of meshNodes) for (const primitive of node.getMesh().listPrimitives())
     if (primitive.getMaterial()?.getName() === "cast-hair") thinCards(primitive, far ? FAR_CARDS : NEAR_CARDS);
-  if (far) simplify(doc, name, meshNodes, FAR, () => 0.025);
+  if (far) simplify(doc, name, meshNodes, FAR, part => part === "head" || part === "eyes" ? LIMIT.head : 0.025);
   else simplify(doc, name, meshNodes);
   await doc.transform(prune({ keepLeaves: true, keepAttributes: true }), unpartition(), meshopt({ encoder: MeshoptEncoder, level: "high", quantizationVolume: "scene" }));
   doc.getRoot().listScenes()[0].setName(name);

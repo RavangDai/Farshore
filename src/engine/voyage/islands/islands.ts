@@ -660,6 +660,10 @@ async function gale(b: Builder) {
       strata.tiles = [8.5, 13, .44];
       strata.cover = [.58, .91, 23, .80];
       strata.bakedPigment = .68;
+    } else if (rock instanceof PBRMaterial) {
+      // Without the ground textures (the low tier) the model's pale stone would read as chalk under the
+      // storm: it takes the textured rock's average colour, and the vertex pigment still shades it.
+      rock.albedoColor = Color3.FromHexString("#86837c").toLinearSpace();
     }
     for (const node of authored.rootNodes) node.parent = b.root;
     for (const mesh of authored.meshes) {

@@ -60,7 +60,8 @@ export const GALE_CROSSING: CrossingScript = {
     "camera.shake": [[13.2, 0], [13.35, 1], [14.1, 0]],
     "light.rim": [[9, 0], [10.2, 0.25], [12.59, 0], [12.6, 1.6], [15, 1.6], [15.01, 0]],
     // Graded by the shot: the deck, in the lee of the sail, is lifted for the crew.
-    "light.exposure": [[3.99, 0], [4, 0.12], [8.99, 0.12], [9, 0], [15, 0], [17.5, 0.06]],
+    // Stepped on the cuts only: each change makes every material work out its shader again (about a frame's work).
+    "light.exposure": [[3.99, 0], [4, 0.12], [8.99, 0.12], [9, 0], [14.99, 0], [15, 0.06]],
   },
   bursts: [13.3],
   cues: [

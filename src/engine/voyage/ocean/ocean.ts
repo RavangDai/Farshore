@@ -234,17 +234,20 @@ const FRAGMENT_SURFACE = `
   float fsC = cos(fs_ship.z), fsS = sin(fs_ship.z);
   vec2 fsL = vec2(fsC * fsRel.x - fsS * fsRel.y, fsS * fsRel.x + fsC * fsRel.y);
   float fsLocalY = vPositionW.y - fs_shipPose.x + fsL.y * fs_shipPose.y - fsL.x * fs_shipPose.z;
-  bool fsAlong = abs(fsL.x) < ${(FARSHORE.beam * 0.5 + 6).toFixed(2)}
-    && fsL.y > ${(-FARSHORE.length / 2 + 0.1).toFixed(2)} && fsL.y < ${(FARSHORE.length / 2 - 0.05).toFixed(2)};
-  float fsSide = 1e3, fsKeel = 1e3;
-  if (fsAlong) {
-    vec4 fsSectionAt = fsSection(fsL.y);
+  // Her nearest station: past an end, the distance to her waterline carries on round it, so nothing she stirs
+  // starts on a straight line across the sea.
+  float fsStation = clamp(fsL.y, ${(-FARSHORE.length / 2 + 0.1).toFixed(2)}, ${(FARSHORE.length / 2 - 0.05).toFixed(2)});
+  bool fsNearHull = abs(fsL.x) < ${(FARSHORE.beam * 0.5 + 6).toFixed(2)} && abs(fsL.y - fsStation) < 6.0;
+  float fsSide = 1e3, fsKeel = 1e3, fsNear = 1e3;
+  if (fsNearHull) {
+    vec4 fsSectionAt = fsSection(fsStation);
     fsKeel = fsSectionAt.z;
     float fsHullHeight = clamp(fsLocalY, fsKeel, fsSectionAt.w);
     float fsAboveKeel = clamp((fsHullHeight - fsKeel) / max(0.05, 0.05 - fsKeel), 0.0, 1.0);
     float fsHalf = fsLocalY < 0.05 ? fsSectionAt.x * sqrt(fsAboveKeel) : mix(fsSectionAt.x, fsSectionAt.y, clamp((fsLocalY - 0.05) * 2.0, 0.0, 1.0));
     fsSide = abs(fsL.x) - fsHalf;
-    if (fsSide < -0.07 && fsLocalY > fsKeel) discard;
+    fsNear = length(vec2(max(fsSide, 0.0), fsL.y - fsStation));
+    if (fsL.y == fsStation && fsSide < -0.07 && fsLocalY > fsKeel) discard;
   }
   // The whirlpool's funnel is its own mesh: open the sea over it, ringed with foam.
   float fsHoleD = fs_hole.w > 0.0 ? length(vPositionW.xz - fs_hole.xy) : 1e6;
@@ -345,9 +348,10 @@ const FRAGMENT_SURFACE = `
 
   // Her wash: white water along the hull (most at the bow), the Kelvin arms and the churned track astern.
   float fsBowness = smoothstep(${(FARSHORE.length * 0.12).toFixed(2)}, ${(FARSHORE.length * 0.5).toFixed(2)}, fsL.y);
-  if (fsAlong && fsLocalY > fsKeel) {
+  float fsReach = 1.0 - smoothstep(4.0, 6.0, fsNear);
+  if (fsNearHull && fsLocalY > fsKeel) {
     float rollWash = clamp(0.6 + fsLocalY * 0.65 + fs_sea.z * 0.4, 0.2, 1.2);
-    float contact = exp(-max(fsSide, 0.0) / (0.22 + fsBowness * 0.6));
+    float contact = exp(-fsNear / (0.22 + fsBowness * 0.6)) * fsReach;
     fsFoam += contact * (0.38 + 0.58 * fsBowness) * rollWash * smoothstep(0.05, 0.59, fsBreak + 0.24);
   }
   float fsBehind = -(fsL.y + ${(FARSHORE.length / 2 - 0.4).toFixed(2)});
@@ -357,21 +361,21 @@ const FRAGMENT_SURFACE = `
     float width = 1.3 + fsBehind * 0.07;
     float track = exp(-fsL.x * fsL.x / (width * width)) * exp(-fsBehind / 55.0);
     float wakeCrests = 0.70 + 0.30 * sin(fsBehind * 1.6 + abs(fsL.x) * 0.7);
-    fsFoam += (arms * 0.67 * wakeCrests + track * 0.74) * smoothstep(0.12, 0.70, fsBreak + 0.17) * fs_ship.w;
+    fsFoam += (arms * 0.67 * wakeCrests + track * 0.74) * smoothstep(0.12, 0.70, fsBreak + 0.17) * fs_ship.w * smoothstep(0.0, 1.8, fsBehind);
   }
   // The bow wave's arms start at her stem.
   float fsAhead = ${(FARSHORE.length / 2 + 0.6).toFixed(2)} - fsL.y;
   if (fsAhead > 0.0 && fsAhead < 40.0) {
     float bowArm = abs(fsL.x) - (fsAhead * 0.36 + 0.2);
-    fsFoam += exp(-bowArm * bowArm / (0.25 + fsAhead * 0.04)) * exp(-fsAhead / 14.0) * smoothstep(0.25, 0.8, fsBreak + 0.2) * fs_ship.w * 0.8;
+    fsFoam += exp(-bowArm * bowArm / (0.25 + fsAhead * 0.04)) * exp(-fsAhead / 14.0) * smoothstep(0.25, 0.8, fsBreak + 0.2) * fs_ship.w * 0.8 * smoothstep(0.0, 1.0, fsAhead);
   }
   fsFoam += fsRing * smoothstep(0.15, 0.6, fsBreak + 0.2);
 #ifdef FS_WIND_SEA
   float fsBow = smoothstep(.07, .3, vFsFoam.z);
   fsFoam += smoothstep(1.0 - fsBow, 1.25 - fsBow, fsBreak) * min(1.0, fsBow * 2.0);
   // The water she has churned: aerated green-white round the stem and down the track.
-  float fsChurn = (fsAlong ? exp(-max(fsSide, 0.0) / (0.9 + fsBowness * 1.4)) * (0.35 + 0.65 * fsBowness) : 0.0)
-    + (fsBehind > 0.0 ? exp(-fsL.x * fsL.x / (3.0 + fsBehind * 0.6)) * exp(-fsBehind / 38.0) : 0.0);
+  float fsChurn = (fsNearHull ? exp(-fsNear / (0.9 + fsBowness * 1.4)) * (0.35 + 0.65 * fsBowness) * fsReach : 0.0)
+    + (fsBehind > 0.0 ? exp(-fsL.x * fsL.x / (3.0 + fsBehind * 0.6)) * exp(-fsBehind / 38.0) * smoothstep(0.0, 2.5, fsBehind) : 0.0);
 #endif
 
   // Shallows and surf round the islands (x, z, shore radius, shelf radius).

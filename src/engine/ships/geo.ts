@@ -269,27 +269,39 @@ export const norm = (a: V3): [number, number, number] => {
 };
 export const lerp3 = (a: V3, b: V3, t: number): [number, number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+const rings = new Map<number, Float64Array>();
+/** The cosine and sine round a tube's ring, worked out once per side count. */
+function ring(sides: number) {
+  let r = rings.get(sides);
+  if (!r) {
+    rings.set(sides, (r = new Float64Array((sides + 1) * 2)));
+    for (let k = 0; k <= sides; k++) r.set([Math.cos((k / sides) * Math.PI * 2), Math.sin((k / sides) * Math.PI * 2)], k * 2);
+  }
+  return r;
+}
+
 /**
  * Rewrite a tube made by Geo.tube (the same number of points and sides, its
  * first vertex at `at`) along a new path [x, y, z, ...], in place: the same
  * frame carried along it, so ropes that move every frame allocate nothing.
  */
 export function retube(positions: Float32Array, normals: Float32Array, at: number, path: ArrayLike<number>, points: number, radius: number, sides: number) {
+  const round = ring(sides);
   let ux = 0, uy = 1, uz = 0;
   for (let i = 0; i < points; i++) {
     const a = Math.max(0, i - 1) * 3, b = Math.min(points - 1, i + 1) * 3;
     let tx = path[b] - path[a], ty = path[b + 1] - path[a + 1], tz = path[b + 2] - path[a + 2];
-    const tl = Math.hypot(tx, ty, tz) || 1;
+    const tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
     tx /= tl; ty /= tl; tz /= tl;
     if (i === 0 && Math.abs(ty) > 0.9) { ux = 1; uy = 0; uz = 0; }
     const d = ux * tx + uy * ty + uz * tz;
     let sx = ux - d * tx, sy = uy - d * ty, sz = uz - d * tz;
-    const sl = Math.hypot(sx, sy, sz) || 1;
+    const sl = Math.sqrt(sx * sx + sy * sy + sz * sz) || 1;
     sx /= sl; sy /= sl; sz /= sl;
     ux = sx; uy = sy; uz = sz;
     const bx = ty * sz - tz * sy, by = tz * sx - tx * sz, bz = tx * sy - ty * sx;
     for (let k = 0; k <= sides; k++) {
-      const angle = (k / sides) * Math.PI * 2, c = Math.cos(angle), s = Math.sin(angle);
+      const c = round[k * 2], s = round[k * 2 + 1];
       const nx = sx * c + bx * s, ny = sy * c + by * s, nz = sz * c + bz * s;
       const v = (at + i * (sides + 1) + k) * 3;
       positions[v] = path[i * 3] + nx * radius;

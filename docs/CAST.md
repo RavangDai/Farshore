@@ -47,9 +47,11 @@ Cycles stills into `.tmp/cast/preview/`. Without `--only` it builds everyone.
 5. `pack.mjs`: re-bases the rig onto the game's joint orientations (armature
    `CastArmature`), thins the crew's meshes for their distance (`DETAIL`) and
    the rowers' hair cards, keeps Kael whole, and meshopt-compresses. It also
-   writes each rower's far version (`<name>-far.glb`): a third of the
-   triangles, fewer hair cards, no lashes and no morphs. The LOW and MEDIUM
-   tiers seat those.
+   writes each rower's far version (`<name>-far.glb`): under half the
+   triangles, fewer hair cards, no lashes and no morphs. Its cloth keeps its
+   open edges: collapsing them tore shirts and kilts in the oar shot. The LOW
+   and MEDIUM tiers seat those; LOW also seats the four hands its shots show,
+   in a far version that keeps more.
 
 ## At run time
 

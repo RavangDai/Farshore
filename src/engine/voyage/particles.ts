@@ -282,7 +282,7 @@ export class Air {
         const x = s.lantern.x + Math.cos(th) * out * age, z = s.lantern.z + Math.sin(th) * out * age;
         const y = s.lantern.y + up * age + 0.5 * G * 0.25 * age * age;
         const a = (1 - age / 1.3) * 0.9;
-        this.glow.quad(x, y, z, 0.007 + 0.006 * rand(k, 19, 4), c.r * 2.4, c.g * 2.4, c.b * 2.4, a, Math.cos(th) * out, up + G * 0.25 * age, Math.sin(th) * out, 0.05);
+        this.glow.quad(x, y, z, 0.0035 + 0.0035 * rand(k, 19, 4), c.r * 2.8, c.g * 2.8, c.b * 2.8, a, Math.cos(th) * out, up + G * 0.25 * age, Math.sin(th) * out, 0.035);
       }
       const motes = since < 3.2 ? Math.round(8 * Math.max(0.5, this.density)) : 0;
       const moteLife = 3.2;
@@ -296,7 +296,7 @@ export class Air {
         const z = s.lantern.z + (rand(k, 22, 5) - 0.5) * 0.25 + wz * 0.2 * age;
         const y = s.lantern.y + 0.03 + age * (0.18 + rand(k, 23, 5) * 0.2);
         const a = Math.sin((age / moteLife) * Math.PI) * 0.35 * Math.min(1, (3.2 - since) * 1.8);
-        this.glow.quad(x, y, z, 0.006 + 0.007 * rand(k, 24, 5), c.r * 1.8, c.g * 1.8, c.b * 1.8, a);
+        this.glow.quad(x, y, z, 0.0035 + 0.004 * rand(k, 24, 5), c.r * 2.1, c.g * 2.1, c.b * 2.1, a);
       }
     }
 

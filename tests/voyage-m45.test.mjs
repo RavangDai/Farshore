@@ -15,7 +15,7 @@ import { DRIVE, WALK_LENGTH, catchesBetween, handleAt, kaelAt, kaelSteps, oarAt,
 import { GROUND_MEAN, GROUND_SETS, groundTint } from "../src/engine/voyage/islands/ground-tint.ts";
 import { PROFILES, heightAt, shoreAt, terrainHeight } from "../src/engine/voyage/islands/shapes.ts";
 import { VOYAGE_TIERS, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier } from "../src/lib/story/voyage-quality.ts";
-import { CAST_ROOT, CAST_TEXTURES, GALE_CREW, GALE_ROWERS_FAR, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_SHORE, GALE_SHORE_SIZE, ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
+import { CAST_ROOT, CAST_TEXTURES, GALE_CREW, GALE_HANDS_LOW, GALE_ROWERS_FAR, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_SHORE, GALE_SHORE_SIZE, ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
 import { STORY_ORDER } from "../src/systems/ship/voyage-marks.ts";
 import { newArcade, nextPendingTrial, trials } from "../src/lib/arcade/arcade.ts";
 import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHIP, VOYAGE_SHOTS, crossingScript, voyageCaptions, voyageCues, voyageRoute, voyageSounds, voyageTimelineTime, voyageWarmupTimes } from "../src/lib/story/voyage.ts";
@@ -265,7 +265,7 @@ test("every file a crossing loads exists, is in the manifest with its size and h
   assert.deepEqual(gale.map(a => a.url), [GALE_LAND, GALE_DECK, GALE_SHORE]);
   // Gale's people: the cast's own manifest (scripts/cast/pack.mjs).
   const cast = JSON.parse(read(`public${CAST_ROOT}/cast-manifest.json`)).assets;
-  assert.deepEqual(cast.map(a => a.url).sort(), [GALE_KAEL, ...GALE_CREW, ...GALE_ROWERS_FAR, ...CAST_TEXTURES].sort());
+  assert.deepEqual(cast.map(a => a.url).sort(), [GALE_KAEL, ...GALE_CREW, ...GALE_ROWERS_FAR, ...GALE_HANDS_LOW, ...CAST_TEXTURES].sort());
   for (const a of cast) assert.equal(a.licence, "CC0-1.0", `${a.url}: ${a.licence}`);
   for (const a of [...gale, ...cast]) {
     const bytes = readFileSync(path.join(root, "public", a.url));
@@ -410,4 +410,12 @@ test("the film's sounds are rendered before its first frame: the result screen s
   const body = sounds.slice(sounds.indexOf("function string("), sounds.indexOf("/** Lyre and harp"));
   assert.doesNotMatch(body, /Math\.exp\(-i \* rate\) \* Math\.sin/);
   assert.match(body, /const next = c \* cur - r2 \* prev;/);
+});
+
+test("a slow build is not a stuck one: the film waits while its parts keep finishing", () => {
+  const film = read("src/components/menu/voyage-film.tsx"), scene = read("src/engine/voyage/voyage-scene.ts");
+  assert.match(film, /const LOAD_STALL = 20000, LOAD_LIMIT = 60000;/);
+  assert.match(film, /onProgress: progress/);
+  assert.match(film, /Math\.min\(LOAD_STALL, LOAD_LIMIT - \(performance\.now\(\) - started\)\)/);
+  assert.ok(scene.split("opts.onProgress?.()").length - 1 >= 5, "the build reports after each of its parts");
 });

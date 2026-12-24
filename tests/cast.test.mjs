@@ -61,7 +61,7 @@ test("the crew are light enough to seat: rowers for the benches, the hands close
   }
 });
 
-test("the small tiers seat the far rowers: a third of the triangles, the same skeleton, no morphs to work", () => {
+test("the small tiers seat the far rowers: under half the triangles, the same skeleton, no morphs to work", () => {
   assert.deepEqual([galeRowers("low"), galeRowers("medium")], [GALE_ROWERS_FAR, GALE_ROWERS_FAR]);
   assert.deepEqual([galeRowers("high"), galeRowers("cinematic")], [GALE_ROWERS, GALE_ROWERS]);
   const reference = jointNames(sailor);
@@ -85,7 +85,7 @@ test("the low tier still seats the hands the scripted shots show, far-detail", (
   GALE_HANDS_LOW.forEach((url, i) => {
     const doc = glbJson(url), near = glbJson(GALE_HANDS[i]);
     assert.deepEqual(jointNames(doc).slice(0, reference.length), reference, `${url}: joint order`);
-    assert.ok(triangles(doc) <= 22_000 && triangles(doc) < triangles(near) * 0.6, `${url}: ${triangles(doc)} triangles`);
+    assert.ok(triangles(doc) <= 26_000 && triangles(doc) < triangles(near) * 0.6, `${url}: ${triangles(doc)} triangles`);
   });
 });
 

@@ -18,7 +18,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { paintedTexture } from "../../world/environment/world-materials.ts";
 import { DRIVE, bladeAt, lastOarCatch, oarAt } from "../../../lib/story/voyage-deck.ts";
-import { FARSHORE } from "../../../systems/ship/farshore-layout.ts";
+import { FARSHORE, halfWidthAt } from "../../../systems/ship/farshore-layout.ts";
 import { writeVertices } from "../../ships/write-vertices.ts";
 
 const G = -9.8;
@@ -191,6 +191,34 @@ export class Spray {
           FARSHORE.stem.z + 0.1 - r1 * 0.6 - 1.3 * age, this.shipM, this.p);
         const near = Math.min(1, Vector3.Distance(this.p, camera.globalPosition) / 2.4);
         this.drop(this.p.x, this.p.y, this.p.z, 0.26 + age * 0.45 + r1 * 0.18, 0.36 * near * near * Math.min(1, age * 9) * Math.max(0, 1 - age / 1.4), 0, 0, 0, 0, true);
+      }
+      // The same sea breaks off both cheeks at the waterline: a sheet thrown out and up on each side of the
+      // stem, falling astern, with cloud hanging where it left the planks.
+      for (const side of [-1, 1]) {
+        const salt = side > 0 ? 131 : 137, sheet = Math.round(130 * density);
+        for (let i = 0; i < sheet; i++) {
+          const r1 = rand(i, salt, 5), r2 = rand(i, salt, 11), r3 = rand(i, salt, 17), r4 = rand(i, salt, 23);
+          const age = since - r4 * 0.25;
+          if (age < 0) continue;
+          const z = FARSHORE.stem.z - 0.5 - r1 * r1 * 3.6;
+          const vx = side * (1.1 + r2 * r2 * 4.4), vy = 2.2 + r3 * (5.8 - r1 * 2.6), vz = -0.5 - r2 * 1.4;
+          const y = 0.3 + vy * age + 0.5 * G * age * age;
+          if (y < -0.1) continue;
+          Vector3.TransformCoordinatesFromFloatsToRef(side * (halfWidthAt(z, 0.25) + 0.05) + vx * age, y, z + vz * age, this.shipM, this.p);
+          const far = Vector3.Distance(this.p, camera.globalPosition);
+          const near = Math.min(1, Math.max(0, (far - 1.1) / 1.9));
+          this.drop(this.p.x, this.p.y, this.p.z, Math.min(0.022 + r2 * r2 * 0.085, far * 0.011), 0.9 * near * Math.min(1, age * 12) * Math.max(0, 1 - age / 1.7), vx, vy + G * age, vz, 0.028 * near * near);
+        }
+        for (let i = 0; i < 8; i++) {
+          const r1 = rand(i, salt + 1, 3), r2 = rand(i, salt + 1, 7);
+          const age = since - r2 * 0.18;
+          if (age < 0) continue;
+          const z = FARSHORE.stem.z - 0.8 - i * 0.42;
+          Vector3.TransformCoordinatesFromFloatsToRef(side * (halfWidthAt(z, 0.25) + 0.3 + (1.2 + r1 * 1.6) * age), 0.45 + r1 * 0.5 + 1.9 * age - 1.3 * age * age,
+            z - 1.1 * age, this.shipM, this.p);
+          const near = Math.min(1, Vector3.Distance(this.p, camera.globalPosition) / 2.4);
+          this.drop(this.p.x, this.p.y, this.p.z, 0.32 + age * 0.55 + r2 * 0.22, 0.4 * near * near * Math.min(1, age * 8) * Math.max(0, 1 - age / 1.6), 0, 0, 0, 0, true);
+        }
       }
     }
     const perBlade = Math.max(2, Math.round(7 * density));

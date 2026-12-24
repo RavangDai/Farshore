@@ -43,8 +43,12 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { paintedTexture } from "../world/environment/world-materials.ts";
 import type { TierBudget } from "../../lib/story/voyage-quality.ts";
 
-/** The sun's shadows: a single filtered map, or cascades (optionally contact-hardening) out to the islands. */
-export function softShadows(sun: DirectionalLight, B: TierBudget, near: AbstractMesh[], far: AbstractMesh[]): ShadowGenerator {
+/**
+ * The sun's shadows: a single filtered map, or cascades (optionally contact-hardening) out to the islands.
+ * `people` are those aboard: half the triangles of a frame, and their shadows only fall in the distant
+ * cascade when the camera stands well off her, so otherwise they are left out of it.
+ */
+export function softShadows(sun: DirectionalLight, B: TierBudget, near: AbstractMesh[], far: AbstractMesh[], people?: { meshes: Set<AbstractMesh>; distant: () => boolean }): ShadowGenerator {
   const receive = (m: AbstractMesh) => {
     // An instance receives through its source mesh.
     if (m.getClassName() !== "InstancedMesh") m.receiveShadows = true;
@@ -72,12 +76,15 @@ export function softShadows(sun: DirectionalLight, B: TierBudget, near: Abstract
     for (const m of [...near, ...far]) {
       receive(m);
     }
-    // The islands are hundreds of metres away. Draw them in the distant cascade only.
+    // The islands are hundreds of metres away. Draw them in the distant cascade only. With two cascades that one
+    // also begins on the ship (about 40 m out), so it keeps her, and her people only when she is seen from afar.
     const shadowMap = csm.getShadowMap();
     if (shadowMap) {
+      const everyone = B.cascades === 3 ? farCasters : [...farCasters, ...nearCasters];
+      const unmanned = B.cascades === 3 || !people ? everyone : everyone.filter(m => !people.meshes.has(m));
       shadowMap.getCustomRenderList = layer => {
         if (layer < B.cascades - 1) return nearCasters;
-        return B.cascades === 3 ? farCasters : null;
+        return people?.distant() ? everyone : unmanned;
       };
     }
     return csm;

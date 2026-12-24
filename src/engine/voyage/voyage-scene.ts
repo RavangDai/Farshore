@@ -94,6 +94,8 @@ export type VoyageOptions = {
   quality: VoyageQuality;
   /** The voyage's own tier (quality.ts); defaults from `quality`. */
   tier?: VoyageTier;
+  /** Called as each part of the build finishes, so the film can tell a slow build from a stuck one. */
+  onProgress?: () => void;
 };
 
 export type VoyageStats = { tier: VoyageTier; triangles: number; meshes: number; spray: number; loadMs: number };
@@ -387,6 +389,7 @@ export class VoyageScene {
       (isGale || galeAstern) && this.tier !== "low" ? fetchBytes(GALE_SHORE, undefined, signal) : null,
     ]);
     if (!this.scene) throw new Error("disposed");
+    opts.onProgress?.();
     this.textures = textures;
     if (wardrobe) this.owned.push(wardrobe);
     const [propC, rockC, heroC, sailorC, motionC, foregroundC, galeContainers] = await Promise.all([
@@ -475,6 +478,7 @@ export class VoyageScene {
     if (opts.from && opts.from !== opts.to) builds.push(buildIsland({ ...env, galeLand: galeAstern ? galeLand : undefined }, opts.from, this.route.fromIsland, [0, 30]));
     this.islands = await Promise.all(builds);
     if (!this.scene) throw new Error("disposed");
+    opts.onProgress?.();
     this.islands.forEach((island, i) => {
       this.ocean.plugin.islands[i] = island.surf;
       if (island.hole) this.ocean.plugin.hole = island.hole;
@@ -489,7 +493,8 @@ export class VoyageScene {
 
     // White water, rain, lightning and birds.
     const tint = lin(w.ambient.sky).scale(0.6).add(lin(w.sun.colour).scale(0.35 * Math.min(1, w.sun.intensity / 2)));
-    this.spray = new Spray(scene, B.spray, tint);
+    // Room for a scripted sea breaking over her, on top of the oars and the bow (the density stays the tier's).
+    this.spray = new Spray(scene, Math.round(B.spray * (this.script?.bursts.length ? 1.7 : 1)), tint);
     this.owned.push(this.spray);
     if (w.rain > 0) this.rain = new Rain(scene, B.rain);
     this.lightning(scene, w, seed);
@@ -566,7 +571,11 @@ export class VoyageScene {
         const name = m.material?.name ?? "";
         return !/(?:MI_Eyes|^brow-|lash)/.test(name) && !(crewMeshes.has(m) && /^cast-(?:hair|trim|metal)/.test(name));
       });
-      this.shadows = softShadows(this.sun, B, casters, B.cascades > 0 ? farCasters : []);
+      // Her far end is 10 m past her middle: seen from under 25 m, nobody aboard reaches the second cascade.
+      this.shadows = softShadows(this.sun, B, casters, B.cascades > 0 ? farCasters : [], {
+        meshes: new Set<AbstractMesh>([...crewMeshes, ...this.kael.meshes]),
+        distant: () => Vector3.DistanceSquared(this.camera.globalPosition, ship.root.position) > 25 * 25,
+      });
       // An overcast sun throws soft shade, not black.
       if (isGale) this.shadows.setDarkness(0.28);
       // Keep the contact-hardening filter on solid receivers. The water already carries cloud shade and the mirror.
@@ -663,6 +672,7 @@ export class VoyageScene {
     const hidden = this.bolts.map(b => b.material!.forceCompilationAsync(b));
     await Promise.all([scene.whenReadyAsync(), ...hidden]);
     if (!this.scene) throw new Error("disposed");
+    opts.onProgress?.();
     // Catch the sky again now every material is ready, then take its spherical harmonics: the diffuse light
     // the sky and the sea throw on everything (a render target computes none by itself, so without this the
     // ship's shadowed sides go black).
@@ -678,6 +688,7 @@ export class VoyageScene {
     // frame and the reveal (when the far side of an island comes into view) would stall on it.
     await scene.whenReadyAsync();
     if (!this.scene) throw new Error("disposed");
+    opts.onProgress?.();
     // Pre-roll: draw the first frames of every shot (and either side of the beats) and hold each until every
     // shader it asked for has compiled. What a camera brings into view can need a variant the frame at t = 0
     // did not (an instanced rock drawn alone or in a batch, a light reaching a mesh), and Babylon hot-swaps
@@ -692,6 +703,7 @@ export class VoyageScene {
         await new Promise(resolve => setTimeout(resolve, 16));
         if (!this.scene) throw new Error("disposed");
       }
+      opts.onProgress?.();
     }
     // The GPU is still behind on all those frames: the film's first ones would queue after them and stall.
     await gpuIdle(engine as Engine);

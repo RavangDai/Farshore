@@ -149,7 +149,7 @@ export function cuesBetween<Cue extends CinemaCue>(cues: readonly Cue[], from: n
 }
 
 /** A title card. `story` marks a `line` that is a sentence of the story (set in the display face), not a label. */
-export type Caption = { from: number; to: number; eyebrow: string; title: string; line?: string; story?: boolean };
+export type Caption = { from: number; to: number; eyebrow: string; title: string; line?: string; story?: boolean; /** Small chapter type, not a title. */ chapter?: boolean };
 
 export function cinemaCaptions(kind: CinemaKind, past: { number: number; title: string } | null, next: { number: number; title: string; kind: string }): Caption[] {
   if (kind === "unlock") return [{ from: 5.25, to: DURATION.unlock, eyebrow: "The seal breaks", title: next.title, line: `Trial ${next.number} of 8 · ${next.kind}` }];

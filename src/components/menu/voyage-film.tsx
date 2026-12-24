@@ -43,8 +43,11 @@ type Props = {
   onFail: () => void;
 };
 
-/** How long the scene may take to load before the painted film is shown instead. */
-const LOAD_LIMIT = 20000;
+/**
+ * When the painted film takes over from a scene still loading: nothing finished for LOAD_STALL, or LOAD_LIMIT
+ * in all. A slow GPU (the Gale Reaches at Cinematic on a laptop on battery) takes well over 20 s yet works.
+ */
+const LOAD_STALL = 20000, LOAD_LIMIT = 60000;
 
 function chooseTier(quality: VoyageQuality): VoyageTier {
   const forced = (window as unknown as { __farshoreVoyageTier?: string }).__farshoreVoyageTier;
@@ -129,12 +132,18 @@ export function VoyageFilm(props: Props) {
     import("../../engine/voyage/voyage-scene").then(async ({ VoyageScene }) => {
       if (cancelled || !host.current) return;
       try {
-        world = new VoyageScene(host.current, { from, to, cleared, quality, tier });
+        let stuck = (_: Error) => {};
+        const timeout = new Promise<never>((_, reject) => { stuck = reject; });
+        const started = performance.now();
+        const progress = () => {
+          clearTimeout(deadline);
+          const wait = Math.max(0, Math.min(LOAD_STALL, LOAD_LIMIT - (performance.now() - started)));
+          deadline = window.setTimeout(() => stuck(new Error("The voyage took too long to load.")), wait);
+        };
+        progress();
+        world = new VoyageScene(host.current, { from, to, cleared, quality, tier, onProgress: progress });
         // Everything loads and compiles before the first frame is shown: never a half-built ship.
-        await Promise.race([
-          Promise.all([world.ready, sounds]),
-          new Promise((_, reject) => { deadline = window.setTimeout(() => reject(new Error("The voyage took too long to load.")), LOAD_LIMIT); }),
-        ]);
+        await Promise.race([Promise.all([world.ready, sounds]), timeout]);
       } catch (error) {
         // Development builds say why the 3D voyage gave way to the painted film.
         if (process.env.NODE_ENV !== "production") console.error("[voyage] could not be built:", error);
@@ -252,6 +261,9 @@ export function VoyageFilm(props: Props) {
           {caption.story ? <>
             <p className="fs-voyage-stones">{caption.eyebrow}</p>
             <p className="fs-voyage-revelation">{caption.line}</p>
+          </> : caption.chapter ? <>
+            <p className="fs-voyage-stones">{caption.eyebrow}</p>
+            <p className="fs-voyage-chapter">{caption.title}</p>
           </> : <h2>{caption.title}</h2>}
         </div>}
       </section>

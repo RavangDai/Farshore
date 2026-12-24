@@ -123,8 +123,10 @@ export function voyageTimelineTime(to: TrialId, action: number) {
 export function voyageWarmupTimes(to: TrialId) {
   const script = crossingScript(to);
   if (!script) return [0.15, 3.05, 6.05, 7.0, 9.05, 10.0, 12.05, 15.2, 17.7, 0];
-  const cuts = script.shots.flatMap((s, i) => [s.from + 0.12, ((script.shots[i + 1]?.from ?? script.duration) + s.from) / 2]);
-  return [...cuts, filmTime(script, VOYAGE_BEATS.ignite) + 0.1, ...script.bursts.map(b => b + 0.3), script.captions.reveal[0] + 0.1, ...script.stills, script.fade[1] - 0.2, 0];
+  // Each shot's first frame and the beats: the rest of a shot compiles nothing new, and on a slow GPU every
+  // extra frame pushed the film past its load limit.
+  const cuts = script.shots.map(s => s.from + 0.12);
+  return [...cuts, filmTime(script, VOYAGE_BEATS.ignite) + 0.1, ...script.bursts.map(b => b + 0.3), script.captions.reveal[0] + 0.1, script.fade[1] - 0.2, 0];
 }
 
 const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -469,7 +471,8 @@ export function voyageCaptions(past: { id: TrialId; number: number; title: strin
   const [cleared, stone, reveal] = own
     ? [own.cleared, own.stone, own.reveal]
     : [[0.6, 2.8], [VOYAGE_BEATS.ignite + 0.35, 11.7], [VOYAGE_BEATS.reveal + 0.1, VOYAGE_DURATION]];
-  if (past) out.push({ from: cleared[0], to: cleared[1], eyebrow: `Trial ${past.number} cleared`, title: past.title });
+  // On a directed crossing only the island ahead gets a title: the one astern is a chapter line.
+  if (past) out.push({ from: cleared[0], to: cleared[1], eyebrow: `Trial ${past.number} cleared`, title: past.title, chapter: !!own });
   if (past && stones > 0) out.push({ from: stone[0], to: stone[1], eyebrow: `${WORLD.stone} ${stones} of 8`, title: TRIAL_LORE[past.id].short, line: REVELATIONS[past.id], story: true });
   out.push({ from: reveal[0], to: reveal[1], eyebrow: `Trial ${next.number} of 8`, title: next.title, line: next.place ? `${next.place} · ${next.kind}` : next.kind });
   return out;

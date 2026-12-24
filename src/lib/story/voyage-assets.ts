@@ -36,7 +36,7 @@ export const GALE_ROWERS = ["oarsman", "oarswoman", "veteran", "youth"].map(cast
 /** The stations on deck: helmsman, rope handler, navigator, lookout, cook (engine/voyage/crew.ts). */
 export const GALE_HANDS = ["helmsman", "rigger", "navigator", "lookout", "cook"].map(castMember);
 export const GALE_CREW = [...GALE_ROWERS, ...GALE_HANDS];
-/** The rowers as the low and medium tiers draw them (small, down the deck): a third of the triangles. */
+/** The rowers as the low and medium tiers draw them (small, down the deck): under half the triangles. */
 export const GALE_ROWERS_FAR = GALE_ROWERS.map(url => url.replace(/\.glb$/, "-far.glb"));
 export const galeRowers = (tier: VoyageTier) => (tier === "low" || tier === "medium" ? GALE_ROWERS_FAR : GALE_ROWERS);
 /** The deck hands a tier draws: the low tier seats the four its shots show, far-detail (no cook). */

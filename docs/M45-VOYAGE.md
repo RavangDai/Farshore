@@ -1,6 +1,6 @@
 # M4.5: the cinematic 3D voyage
 
-The crossing between two islands is a 15.5-second film rendered in real time with Babylon.js 9 on WebGL 2. It replaces the M4 voyage scene. When the 3D film cannot run, the painted film plays instead (see [Fallbacks](#fallbacks)). This note covers how the film is built, what was measured, and what is still open. The working log is `docs/M45-CHECKPOINT.md`. Credits and licences are in `docs/ART-CREDITS.md` and `docs/ASSET_LICENSES.md`. The film's UI and sound are in `docs/UI_DESIGN.md` and `docs/AUDIO-DESIGN.md`.
+The crossing between two islands is a film rendered in real time with Babylon.js 9 on WebGL 2: 15.5 seconds, or 21.6 for the Gale Reaches, which has a script of its own (see [Directed crossings](#directed-crossings)). It replaces the M4 voyage scene. When the 3D film cannot run, the painted film plays instead (see [Fallbacks](#fallbacks)). This note covers how the film is built, what was measured, and what is still open. The working log is `docs/M45-CHECKPOINT.md`. Credits and licences are in `docs/ART-CREDITS.md` and `docs/ASSET_LICENSES.md`. The film's UI and sound are in `docs/UI_DESIGN.md` and `docs/AUDIO-DESIGN.md`.
 
 ## The film
 
@@ -16,6 +16,23 @@ The crossing between two islands is a 15.5-second film rendered in real time wit
 
 Each route is mirrored (`voyageRoute(to).side`) so the sail always faces the establishing camera, and each route has its own camera variant. Skipping works with Enter, Space, Escape, a controller's A, B or Start, or the small Skip button.
 
+## Directed crossings
+
+A crossing can be written as data and played by the director (`src/lib/story/director.ts`): its shots and camera splines, a clock that maps film time to the deck script's time (so the stone catches and the title falls on their shots), keyframed performance tracks, captions, the still frames for reduced motion, and its own sounds. Everything is a pure function of film time, so a seek, a held frame and the pre-roll draw what the film draws, and skipping leaves nothing to clean up. A route without a script keeps the shots above. So far only the Gale Reaches has one (`src/lib/story/gale-crossing.ts`); add a crossing by writing its script and naming it in `SCRIPTS` in `voyage.ts`.
+
+| Time (s) | Shot | What it shows |
+| --- | --- | --- |
+| 0 – 4 | departure | Wide: the ship under her navy sail, the island just cleared falling astern. |
+| 4 – 5.6 | oars | Down the deck: the rowers' faces as they pull. |
+| 5.6 – 6.8 | halyard | The rope handler hauls as a gust takes the sail. |
+| 6.8 – 7.8 | helm | The helmsman at the steering oar, the navigator beside with the astrolabe. |
+| 7.8 – 9 | lookout | The lookout rises off the rail, points to the beacons and calls them. |
+| 9 – 12.6 | medallion | Close on Kael: he takes the compass at his chest, the Veilstone catches, and he looks up. |
+| 12.6 – 15 | sea | Over his shoulder: she drops, a sea breaks over the stem, and he grips the rail. |
+| 15 – 21.6 | reveal | The camera leaves his shoulder and rises over the bow to the Gale Reaches; its title at 17.2 s, then the fade to the briefing. |
+
+Scripted tracks drive Kael (looks, medallion, grip, brace, a smile), the lookout's point, the gust in the sail, the bow's dip, camera shake, and the shot's lighting (fill, rim and exposure). Each shot can hang its own crew fill light, and the reveal hides the forestay so no line crosses the island. `tests/director.test.mjs` checks the script's ordering, clock, beats, tracks, camera continuity and pre-roll coverage.
+
 ## Where the code is
 
 | File | What it does |
@@ -23,6 +40,7 @@ Each route is mirrored (`voyageRoute(to).side`) so the sail always faces the est
 | `src/engine/voyage/voyage-scene.ts` | The scene. Builds everything, waits until all of it has loaded and compiled (`ready`), then draws frames. It also owns lights, shadows, post-processing, the weather, lightning and the camera. |
 | `src/lib/story/voyage.ts` | The shot list, beats, camera per shot, captions, cues, and the seven route weathers (`VOYAGE_WEATHER`, `routeWeather`). Pure. |
 | `src/lib/story/voyage-deck.ts` | The deck script: Kael's walk with distance-timed feet, the stroke, oar poses, rower seats and lean. Pure. |
+| `src/lib/story/director.ts`, `gale-crossing.ts` | The crossing director and the Gale Reaches' script (see [Directed crossings](#directed-crossings)). Pure. |
 | `src/lib/story/voyage-quality.ts` | The four tiers and their budgets, the mapping from the game's setting, and the step-down after a slow crossing. Pure. |
 | `src/lib/story/voyage-assets.ts` | The files each route loads, and which ground set each island uses. |
 | `src/systems/ship/farshore-layout.ts` | The ship's lines as data: deck heights, half-breadths, the stem, the castle, the Veilstone ring and its sockets. |
@@ -81,7 +99,7 @@ Each route is mirrored (`voyageRoute(to).side`) so the sail always faces the est
 - **Kael in other scenes (spec §13).** Verified in the browser with the same look in the Prologue (`/journey`), on the open-world shore and in the harbor. Captures are in `.tmp/m45-review/kael-scenes*/`.
 - **Crew.**
   - Sixteen rowers face aft on the benches, with their hands on the oar handles by IK and leaning with the stroke.
-  - Each side shares one pose across eight instanced bodies, and LOW draws four a side.
+  - Each side shares two poses across its eight instanced bodies.
   - A helmsman stands on the castle and a hand at the mast hauls the halyard.
 - **The cast (Gale Reaches).** That crossing carries its own people, built by `scripts/cast` (see [CAST.md](CAST.md)): Kael in a close-up variant, four rowers of different builds, and a helmsman, rope handler, navigator, lookout and cook at their own work, with blinking eyes and face morphs.
 
@@ -124,18 +142,33 @@ On Balanced and higher, a procedural cloud deck drifts with the wind, lights up 
 
 | Tier | DPR cap × render scale | Sea grid | Islands | Shadows | Post | Rowers a side | Coat springs | Rain / spray | Probe |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| LOW | 1 | 96 × 72 | about half the rocks and dressing | none | none | 4 | off | 700 / 120 | 64 |
+| LOW | 1 | 96 × 72 | about half the rocks and dressing | none | none | 8 | off | 700 / 120 | 64 |
 | MEDIUM | 1 × 0.90 | 160 × 100 | simplified scans, full dressing | 1024 PCF | bloom, FXAA | 8 | on | 1400 / 260 | 128 |
 | HIGH | 1.25 | 224 × 128 | all | 2 × 1536 PCF | bloom, MSAA 4× | 8 | on | 2200 / 400 | 256 |
 | CINEMATIC | 1.5 × 0.85 | 256 × 144 | all | 3 × 1536 PCSS | bloom, MSAA 2×, depth of field, SSAO | 8 | on | 2800 / 520 | 256 |
 
-- **The Gale Reaches' own budget.** LOW and MEDIUM seat the far rowers (`*-far.glb`: a third of the triangles, no morphs or lashes); the crew's hair, trim and fittings cast no shadow and their hair stays out of the occlusion buffer. Its budget also throws more spray (MEDIUM 420, HIGH 700, CINEMATIC 900).
+- **The Gale Reaches' own budget.** LOW and MEDIUM seat the far rowers (`*-far.glb`: under half the triangles, no morphs or lashes). LOW also seats the four hands its shots show (helmsman, rope handler, navigator, lookout) in far detail, with more cloth kept than the rowers', and darkens the headland to the textured rock's colour. The crew's hair, trim and fittings cast no shadow and their hair stays out of the occlusion buffer. Its budget also throws more spray (MEDIUM 420, HIGH 700, CINEMATIC 900).
 - **Which tier plays.** The game's Cinematic setting plays CINEMATIC, and Balanced plays MEDIUM. Lite shows the painted film. With reduced motion (the device's setting, unless the player turns the game's Reduced motion off) the crossing is shown as a few composed stills of the same scene, one per caption, faded through black (`voyageTableaux`).
 - **Lighting.** Cinematic adds near-field sun bounce from the ship's planking, screen-space ambient occlusion from the geometry buffer, the sea mirror and sun shafts on clear routes. The geometry buffer draws the ship and crew, and the islands enter the far shadow cascade. The sea takes cloud shade and planar reflections. A lens flare is available from Balanced upward when the sun is visible.
 - **Balanced performance.** The sea interpolates Gerstner normals from the grid and still shades fine ripples and foam per pixel. The single PCF map covers the ship.
 - **Step-down.** LOW, MEDIUM and HIGH step down after a median frame over 20 ms or a 90th percentile over 33 ms. CINEMATIC targets 30 FPS and steps down at 33.4 ms median or 50 ms at the 90th percentile (`noteFrameTimes`). The player's choice sets the ceiling.
 
 ## Performance
+
+### The Gale Reaches with the new cast, 2026-12-23
+
+The build before this work (commit `a1e6306`) and the current one, measured back to back and alternating, two passes each, Gale Reaches only: laptop on mains, headless Edge at 1366 × 768, vsync on the 90 Hz display, development build, audio running. Each cell is before → now, over the two passes. The far rowers were re-packed after these runs (about 2 % more triangles at MEDIUM).
+
+| Tier | Median frame (ms) | 95th percentile (ms) | GPU median (ms) | Peak draw calls | Submitted triangles |
+| --- | --- | --- | --- | --- | --- |
+| MEDIUM | 11.1 → 11.2 | 22.2 → 22.3 | 7.9–8.2 → 10.0 | 204 → 245 | 0.70 → 1.13 M |
+| HIGH | 11.1 → 22.1–22.2 | 22.3 → 22.4–33.3 | 8.6–8.8 → 12.7–13.0 | 203 → 256 | 0.84 → 1.64 M |
+| CINEMATIC | 22.7–33.2 → 22.6–33.3 | 33.4–33.5 → 44.4–44.5 | 20.9–23.7 → 25.4–26.7 | 649 → 687 | 2.37 → 4.11 M |
+
+- **What costs more.** The new people: more detailed than the old crew, and drawn again for shadows, depth and occlusion. HIGH is only reached by stepping down from CINEMATIC; its 22 ms median on this display is over the 20 ms step-down line, so a machine that steps down to it goes on to MEDIUM (the old build held HIGH). HIGH keeps the full rowers: the far ones show it up close in the oar shot.
+- **Found while measuring, and fixed.** The reveal's exposure ramp made every material work out its shader again every frame (6,500–7,200 effect requests a film, 600–900 now). With the rope tubes' per-vertex trigonometry, that had raised MEDIUM's median on battery from 22 to 33 ms. Exposure now steps on cuts (`tests/director.test.mjs` holds it). With two cascades the distant shadow map also redrew everyone aboard; they are left out of it unless the camera stands well off her (about 0.5 M fewer triangles a frame at CINEMATIC).
+- **Memory.** JS heap at a film's end, garbage included: 414–477 MB (before: 343–474). Eight crossings in one page, skipped at different points: 45–49 MB after collection (before: 43–45), one live WebGL context, two canvases.
+- **Load.** Development build, to the first frame: 11.1–13.3 s at MEDIUM and HIGH (before: 9.8–10.6 s), 17.8–18.0 s at CINEMATIC (before: 14.4–15.8 s). Production build, through Settings' Showcase films: 17.1 s for the first film in a page, 7.6 s after. On battery every tier is slower.
 
 ### Graphics upgrade, 2026-12-20
 
@@ -203,6 +236,7 @@ Browser QA found these. None of them would show in TypeScript or the unit tests.
   - The result screen renders the next crossing's sounds while the player reads it (`voyageSounds`, the same pattern the briefing already uses for its trial).
   - The film waits for any that are left before its first frame (`VoyageAudio.prepare` now returns a promise).
   - The plucked-string synthesis behind the sail and the game's lyre sounds now uses the damped-sine recurrence instead of an `exp` and a `sin` per sample. It is 14.7 times faster over the 19 sounds that use it, and its output matches the old to within −129 dB.
+- **Joined character meshes drew inside out.** `mergeByMaterial` made a new mesh without the side orientation the glTF loader gives its meshes, so wherever parts were joined the back faces showed: the far rowers' eyes stared out of a black face, Ithaca's townsfolk and the open-world hero showed the inside of their coats. The joined mesh now copies the orientation (`shared-skeleton.ts`).
 - **Every blink rebuilt the face's shaders.** Babylon re-marks a mesh's materials when a morph weight goes to or from zero, so the cast's blinks asked for hundreds of effects a film. Weights now stay at 0.0001 or more (`express` in `crew.ts`).
 - **The first frames stalled on the warm-up.** The pre-roll renders many frames back to back, and the film started while the GPU was still drawing them: a 110 – 230 ms gap in its first 0.15 s. The build now waits on a WebGL fence (`gpuIdle`) before it reports ready.
 
@@ -210,7 +244,7 @@ After these fixes, no shader effect is created and no sound is rendered at any t
 
 ## Fallbacks
 
-The scene shows nothing until every file has loaded and every shader has compiled. If anything fails, the screen calls `onFail` and the game plays the painted film instead. Development builds log the reason as `[voyage] could not be built: …`. Failures include no WebGL 2, a missing or blocked file, an error in a frame, or a load over 20 s. The ship and islands never fall back to placeholder primitives.
+The scene shows nothing until every file has loaded and every shader has compiled. If anything fails, the screen calls `onFail` and the game plays the painted film instead. Development builds log the reason as `[voyage] could not be built: …`. Failures include no WebGL 2, a missing or blocked file, an error in a frame, or a load that stops advancing: no part of the build finishes for 20 s, or it passes 60 s in all. One failure sends the rest of that session's crossings to the painted film, so a slow build must not count as one. The ship and islands never fall back to placeholder primitives.
 
 This was checked by blocking `/assets/voyage/**` in the browser: 17 requests were aborted and the painted film played. The captures are in `.tmp/m45-review/transition/fallback-*.png`.
 
@@ -249,7 +283,7 @@ See `docs/ASSET_LICENSES.md` and `docs/ART-CREDITS.md`.
 - **Loading.** The first crossing also fetches the scene code and prepares audio when the result screen has not had time to. The latest development-build timings are in [Performance](#performance). Rendering sounds on the result screen blocks the page for up to about 0.4 s at a time.
 - **One machine.** All numbers come from one integrated GPU in headless Edge, and they vary from run to run with the laptop's power state (see [Performance](#performance)). Weaker GPUs, mobile devices, Firefox and Safari were not measured, so the step-down after a slow crossing is the safety net there.
 - **Steep views of the sea.** Seen steeply from close above, the ripple normal map reads as a cellular pattern. Only an inspection camera sees the water like that; the film's shots do not.
-- **The rowers row in unison.** Each side shares one pose across its instanced bodies. They row in time by design; on the Gale Reaches each bench pair of a side is a different person, but the stroke is the same.
+- **The rowers row nearly in unison.** Each side shares two poses across its instanced bodies, mixed bench by bench, the second trailing the catch a little. Each pose has its own lean, sway and glance; on the Gale Reaches the two are different people.
 - **Memory.** The first film leaves about 110 MB of code and module state resident. It stays flat across later films, measured over five crossings in one page, so it is not a leak.
 - **Measuring needs a development build.** The measurement script drives the film through development-only hooks.
 - **Saltspire's own sky is never seen in a crossing.** No crossing leaves the eighth island, so its cold clear dawn never plays.

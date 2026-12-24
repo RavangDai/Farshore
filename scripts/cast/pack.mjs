@@ -14,7 +14,7 @@
  * The crew are simplified to the distance they are seen from (DETAIL); Kael,
  * the close-up, is kept whole. Hair cards are thinned in Blender instead.
  * The rowers also get a far version (<name>-far.glb) for the tiers that draw
- * them small: a third of the triangles, fewer hair cards, no blink, no lashes.
+ * them small: under half the triangles, fewer hair cards, no blink, no lashes.
  *
  *   node scripts/cast/pack.mjs [name...]
  */
@@ -52,9 +52,19 @@ const HAND = { head: 0.6, hands: 0.55, eyes: 0.6, "cast-cloth": 0.62, "cast-leat
 const DETAIL = { oarsman: ROWER, oarswoman: ROWER, veteran: ROWER, youth: ROWER, helmsman: HAND, rigger: HAND, navigator: HAND, lookout: HAND, cook: HAND };
 /** The share of a rower's hair cards kept: fewer, close to, look the same. */
 const NEAR_CARDS = 0.8;
-/** The far rowers (and deck hands), and the share of their hair cards kept. */
-const FAR = { head: 0.13, hands: 0.14, eyes: 0.3, "cast-cloth": 0.18, "cast-leather": 0.2, "cast-metal": 0.4 };
+/**
+ * The far rowers, and the share of their hair cards kept (the far deck hands' too). MEDIUM shows them close
+ * in the oar shot: the error limit is what keeps their shirts whole and their faces calm, not the share.
+ */
+const FAR = { head: 0.18, hands: 0.14, eyes: 0.3, "cast-cloth": 0.18, "cast-leather": 0.2, "cast-metal": 0.4 };
+/**
+ * The low tier's deck hands: the script's shots come close to them, and cloth
+ * simplified as far as the rowers' tears and lets the skin show through.
+ */
+const FAR_HAND = { head: 0.3, hands: 0.25, eyes: 0.5, "cast-cloth": 0.45, "cast-leather": 0.45, "cast-metal": 0.6 };
 const FAR_CARDS = 0.32;
+/** The far rowers' own, a little fewer, so their cloth can keep its shape within their budget. */
+const FAR_ROWER_CARDS = 0.27;
 const ROWERS = ["oarsman", "oarswoman", "veteran", "youth"];
 /** The deck hands a scripted crossing shows: the low tier draws them far-detail too. */
 const SHOT_HANDS = ["helmsman", "rigger", "navigator", "lookout"];
@@ -235,14 +245,14 @@ function strip(meshNodes, name) {
   });
 }
 
-function simplify(doc, name, meshNodes, detail = DETAIL[name], limit = node => LIMIT[node] ?? 0.004) {
+function simplify(doc, name, meshNodes, detail = DETAIL[name], limit = node => LIMIT[node] ?? 0.004, keepEdges = false) {
   if (!detail) return;
   for (const node of meshNodes) {
     const part = node.getName().slice(name.length + 1);
     for (const primitive of node.getMesh().listPrimitives()) {
       const material = primitive.getMaterial()?.getName() ?? "";
       const ratio = detail[part] ?? detail[material];
-      if (ratio) simplifyPrimitive(primitive, { simplifier: MeshoptSimplifier, ratio, error: limit(part) });
+      if (ratio) simplifyPrimitive(primitive, { simplifier: MeshoptSimplifier, ratio, error: limit(part), lockBorder: keepEdges && material.startsWith("cast-") });
     }
   }
 }
@@ -259,8 +269,9 @@ async function pack(name, ref, far = false) {
   await compressTextures(doc, far);
   await doc.transform(dedup({ keepUniqueNames: true }), weld());
   if (ROWERS.includes(name) || far) for (const node of meshNodes) for (const primitive of node.getMesh().listPrimitives())
-    if (primitive.getMaterial()?.getName() === "cast-hair") thinCards(primitive, far ? FAR_CARDS : NEAR_CARDS);
-  if (far) simplify(doc, name, meshNodes, FAR, () => 0.025);
+    if (primitive.getMaterial()?.getName() === "cast-hair") thinCards(primitive, !far ? NEAR_CARDS : ROWERS.includes(name) ? FAR_ROWER_CARDS : FAR_CARDS);
+  if (far && SHOT_HANDS.includes(name)) simplify(doc, name, meshNodes, FAR_HAND, part => LIMIT[part] ?? 0.006);
+  else if (far) simplify(doc, name, meshNodes, FAR, part => LIMIT[part] ?? 0.01, true);
   else simplify(doc, name, meshNodes);
   await doc.transform(prune({ keepLeaves: true, keepAttributes: true }), unpartition(), meshopt({ encoder: MeshoptEncoder, level: "high", quantizationVolume: "scene" }));
   doc.getRoot().listScenes()[0].setName(name);

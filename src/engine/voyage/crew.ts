@@ -410,12 +410,127 @@ class Wayglass {
 const _t = new Float32Array(3), _p = new Float32Array(3), _turn = new Float32Array(4), _cq = new Float32Array(4), _g = new Float32Array(3), _m = new Float32Array(3);
 const _down = new Float32Array([0, -1, 0]);
 
+type Coat = { dyn: CoatDynamics; chains: [number, number][]; scabbard: number };
+
+/** Swing the coat tails and the scabbard for the air in `s` (forward, lateral, vertical), and lay them over the pose. */
+function swingCoat(S: PoseSampler, coat: Coat, s: ReturnType<typeof createCoatSample>, t: number) {
+  s.slide = -1;
+  const pelvis = S.skeleton.parent[coat.chains[0][0]];
+  qmul(_cq, 0, S.model.rot, pelvis * 4, S.skeleton.restRot, coat.chains[0][0] * 4);
+  _cq[0] = -_cq[0]; _cq[1] = -_cq[1]; _cq[2] = -_cq[2];
+  qrot(_g, 0, _cq, 0, _down, 0);
+  s.gx = _g[0]; s.gy = _g[1]; s.gz = _g[2];
+  s.footfall = 0;
+  coat.dyn.update(s, t);
+  const o = coat.dyn.out, rest = S.skeleton.restRot, rot = S.local.rot;
+  coat.chains.forEach(([b1, b2], i) => {
+    coatTurn(o.pitch1[i], o.roll1[i], _turn);
+    qmul(rot, b1 * 4, rest, b1 * 4, _turn, 0);
+    coatTurn(o.pitch2[i], o.roll2[i], _turn);
+    qmul(rot, b2 * 4, rest, b2 * 4, _turn, 0);
+  });
+  if (coat.scabbard >= 0) {
+    coatTurn(o.scabbardPitch, o.scabbardRoll, _turn);
+    qmul(rot, coat.scabbard * 4, rest, coat.scabbard * 4, _turn, 0);
+  }
+}
+
+const coatOf = (rig: Rig, simulate: boolean): Coat | null => {
+  const chains = COAT_CHAINS.map(id => COAT_BONES[id].map(n => rig.bone(n)) as [number, number]);
+  return chains.every(([a, c]) => a >= 0 && c >= 0) ? { dyn: new CoatDynamics(simulate), chains, scabbard: rig.bone(SCABBARD_BONE) } : null;
+};
+
+/** What he is doing: clips from the motion library by weight, and the air he moves through (his own frame, m/s). */
+export type Stance = {
+  clips: readonly { name: string; weight: number; time: number }[];
+  /** Air coming at his face, at his left side, and up past him. */
+  forward: number;
+  lateral: number;
+  vertical: number;
+  /** The slope he stands on, in his own frame (rad): he leans to keep his balance. */
+  pitch: number;
+  roll: number;
+  brace: number;
+};
+
+/** Kael off his ship: on a raft, a beach. The stage places `root`; this poses him. */
+export class KaelAfoot {
+  readonly root: TransformNode;
+  private readonly rig: Rig;
+  private readonly coat: Coat | null;
+  private readonly sample = createCoatSample();
+  private readonly layers: Layer[] = [];
+  private readonly expressions: Map<string, MorphTarget[]>;
+  private readonly container: AssetContainer;
+  private readonly cloth: boolean;
+
+  constructor(scene: Scene, container: AssetContainer, motion: AssetContainer, motionBytes: Uint8Array, cloth: boolean) {
+    this.container = container;
+    this.cloth = cloth;
+    container.addAllToScene();
+    this.root = new TransformNode("kael", scene);
+    const glRoot = container.meshes.find(m => m.name === "__root__") as unknown as TransformNode;
+    glRoot.parent = this.root;
+    const meshes = container.meshes.filter(m => m.getTotalVertices() > 0);
+    for (const m of meshes) {
+      m.alwaysSelectAsActiveMesh = true;
+      m.receiveShadows = true;
+      m.isPickable = false;
+    }
+    this.rig = rigOf(container.transformNodes, meshes);
+    this.expressions = morphsOf(meshes);
+    for (const name of this.expressions.keys()) express(this.expressions, name, 0);
+    glossEyes(meshes);
+    this.rig.readClips(motion, motionBytes);
+    this.coat = coatOf(this.rig, cloth);
+  }
+
+  get meshes() {
+    return this.rig.meshes;
+  }
+
+  update(t: number, pose: Stance) {
+    const R = this.rig, S = R.sampler;
+    this.layers.length = 0;
+    for (const { name, weight, time } of pose.clips) {
+      if (weight <= 0.001) continue;
+      const clip = R.clip(name);
+      this.layers.push({ clip, weight, time: clip.loop ? time % clip.duration : Math.min(time, clip.duration - 1e-3) });
+    }
+    S.blend(this.layers);
+    S.solve();
+    const low = R.bone("spine_01"), high = R.bone("spine_02");
+    if (low >= 0) {
+      S.turn(low, 0, 0, 1, pose.roll * 0.6);
+      S.turn(low, 1, 0, 0, -pose.pitch * 0.5 + pose.brace * 0.1);
+    }
+    if (high >= 0) S.turn(high, 1, 0, 0, pose.brace * 0.08);
+    express(this.expressions, "Squint", 0.2 + pose.brace * 0.5);
+    express(this.expressions, "Concern", pose.brace * 0.5);
+    if (this.coat) {
+      this.sample.forward = pose.forward;
+      this.sample.lateral = pose.lateral;
+      this.sample.vertical = pose.vertical;
+      swingCoat(S, this.coat, this.sample, this.cloth ? t : 0);
+    }
+    R.write();
+  }
+
+  dispose() {
+    const glRoot = this.container.meshes.find(m => m.name === "__root__");
+    if (glRoot) glRoot.parent = null;
+    this.container.removeAllFromScene();
+    this.container.dispose();
+    this.root.dispose();
+  }
+}
+
 export class KaelOnShip {
   readonly root: TransformNode;
   readonly rig: Rig;
   readonly wayglass: Wayglass;
   private readonly chestGlass: AbstractMesh[];
-  private readonly coat: { dyn: CoatDynamics; chains: [number, number][]; scabbard: number } | null;
+  private readonly coat: Coat | null;
   private readonly sample = createCoatSample();
   private readonly layers: Layer[] = [];
   private readonly b: Record<string, number>;
@@ -462,8 +577,7 @@ export class KaelOnShip {
     this.rig.readClips(motion, motionBytes);
     const names = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", ...RIGHT_ARM, ...LEFT_ARM];
     this.b = Object.fromEntries(names.map(n => [n, this.rig.bone(n)]));
-    const chains = COAT_CHAINS.map(id => COAT_BONES[id].map(n => this.rig.bone(n)) as [number, number]);
-    this.coat = chains.every(([a, c]) => a >= 0 && c >= 0) ? { dyn: new CoatDynamics(simulateCloth), chains, scabbard: this.rig.bone(SCABBARD_BONE) } : null;
+    this.coat = coatOf(this.rig, simulateCloth);
     this.wayglass = new Wayglass(scene, ship.materials.brass);
     this.wayglass.node.parent = ship.root;
     this.wayglass.node.setEnabled(false);
@@ -632,26 +746,7 @@ export class KaelOnShip {
       // And across him: positive when the air comes at him from his left (as if he moved to his left).
       s.lateral = (wind[0] * fz - wind[2] * fx) * 7;
       s.vertical = 0;
-      s.slide = -1;
-      const coat = this.coat;
-      const pelvis = S.skeleton.parent[coat.chains[0][0]];
-      qmul(_cq, 0, S.model.rot, pelvis * 4, S.skeleton.restRot, coat.chains[0][0] * 4);
-      _cq[0] = -_cq[0]; _cq[1] = -_cq[1]; _cq[2] = -_cq[2];
-      qrot(_g, 0, _cq, 0, _down, 0);
-      s.gx = _g[0]; s.gy = _g[1]; s.gz = _g[2];
-      s.footfall = 0;
-      coat.dyn.update(s, this.windCloth ? t : 0);
-      const o = coat.dyn.out, rest = S.skeleton.restRot, rot = S.local.rot;
-      coat.chains.forEach(([b1, b2], i) => {
-        coatTurn(o.pitch1[i], o.roll1[i], _turn);
-        qmul(rot, b1 * 4, rest, b1 * 4, _turn, 0);
-        coatTurn(o.pitch2[i], o.roll2[i], _turn);
-        qmul(rot, b2 * 4, rest, b2 * 4, _turn, 0);
-      });
-      if (coat.scabbard >= 0) {
-        coatTurn(o.scabbardPitch, o.scabbardRoll, _turn);
-        qmul(rot, coat.scabbard * 4, rest, coat.scabbard * 4, _turn, 0);
-      }
+      swingCoat(S, this.coat, s, this.windCloth ? t : 0);
     }
     R.write();
   }

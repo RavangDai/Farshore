@@ -88,12 +88,20 @@ export function RaftScene({
   });
   useSceneLoop(canvas, { paused, still, effects, quality }, f => drawRaft(f, latest.current, fx.current, shakeRef.current), onReady);
 
-  const s = state;
-  const target = s.practice ? 1 : 5;
-  const move = (dx: number, dy: number) => active && act({ type: "move", dx, dy });
   return (
     <div className="sc-scene sc-raft">
       <canvas ref={canvas} className="sc-canvas" aria-hidden="true" />
+      <RaftReadouts state={state} active={active} act={act} />
+    </div>
+  );
+}
+
+/** Lives, driftwood and shores, and the hop buttons for touch: over the painted crossing and the one at sea alike. */
+export function RaftReadouts({ state: s, active, act }: { state: RaftState; active: boolean; act: (a: AdventureAction) => void }) {
+  const target = s.practice ? 1 : 5;
+  const move = (dx: number, dy: number) => active && act({ type: "move", dx, dy });
+  return (
+    <>
       <div className="sc-top sc-raft-top">
         <div className="sc-hull">
           <span className="sc-label">Lives</span>
@@ -120,7 +128,7 @@ export function RaftScene({
         <button disabled={!active} onClick={() => move(1, 0)} aria-label="Hop right">▶</button>
         <button disabled={!active} onClick={() => move(0, 1)} aria-label="Hop back">▼</button>
       </div>
-    </div>
+    </>
   );
 }
 

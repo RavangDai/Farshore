@@ -28,6 +28,7 @@ import {
 } from "../encounters/cave-runner.ts";
 import type { CaveSceneOptions } from "./cave-scene.ts";
 import type { SceneQuality } from "./scene-kit.ts";
+import { Atmosphere } from "./storm-three.ts";
 import { CaveHero, type CaveView } from "./cave-hero.ts";
 import { EventStamp, Particles, clamp, clamp01, easeOut, hash01, lerp, roundedRect, type StageFrame } from "./stage.ts";
 import { FLOOR_PERIOD, LANE_WIDTH, PATH_WIDTH, paintCaveTextures, type CaveTextures } from "./cave-textures.ts";
@@ -69,6 +70,11 @@ const CEILING_STEP = 26;
 const CEILING_Y = 15.5;
 const STALACTITE_STEP = 1.7;
 const SHAFT_STEP = 44;
+/** Holes in the cave's roof the daylight falls through: one every so many metres, most of them open, and how many the roof can hold at once. */
+const GAP_STEP = 17;
+const GAPS = 7;
+/** Toward the sun: high, to the right and ahead, so its shafts lean over the causeway toward the runner. */
+const SUN = new THREE.Vector3(0.36, 0.86, -0.36).normalize();
 /** Where a thrown boulder lands, metres ahead of Odysseus: at his own feet, so a hit visibly hits him and a dodge lands beside him. */
 const IMPACT_AHEAD = 0.25;
 const PIXEL_FONT = `"Cinzel Variable", "Cinzel", serif`;
@@ -232,6 +238,12 @@ export class CaveWorld {
   private sky: THREE.Mesh;
   private sunGlow: THREE.Sprite;
 
+  /** The day outside: down through the roof's gaps in the cave, over everything once it ends. Null on the Lite setting. */
+  private beam: THREE.DirectionalLight | null = null;
+  private roof: THREE.ShaderMaterial | null = null;
+  private air: Atmosphere | null = null;
+  private readonly draught = new THREE.Vector3();
+
   // Streamed scenery.
   private parapets: THREE.InstancedMesh;
   private stalactites: THREE.InstancedMesh;
@@ -310,6 +322,8 @@ export class CaveWorld {
     this.maxRatio = Math.min(1.75, window.devicePixelRatio || 1);
     this.size.ratio = this.maxRatio;
 
+    const quality = options.quality ?? "cinematic";
+    if (quality !== "lite") this.letDayIn(quality);
     const anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     this.textures = paintCaveTextures(anisotropy);
     this.kit = buildKit(this.textures);
@@ -423,6 +437,7 @@ export class CaveWorld {
 
     this.stalactites = new THREE.InstancedMesh(geometry.stalactite, m.rockDark, Math.ceil(STRIP / STALACTITE_STEP) + 4);
     this.stalactites.frustumCulled = false;
+    this.stalactites.userData.overhead = true;
     this.scene.add(this.stalactites);
 
     this.braziers = new SlotPool(this.scene, () => buildBrazier(this.kit));
@@ -432,7 +447,11 @@ export class CaveWorld {
     const ceilingGeometry = new THREE.PlaneGeometry(60, CEILING_STEP + 0.5).rotateX(Math.PI / 2);
     const ceilingUV = ceilingGeometry.getAttribute("uv") as THREE.BufferAttribute;
     for (let i = 0; i < ceilingUV.count; i++) ceilingUV.setXY(i, ceilingUV.getX(i) * 7, ceilingUV.getY(i) * 3);
-    this.ceilings = new SlotPool(this.scene, () => new THREE.Mesh(ceilingGeometry, m.rockDark));
+    this.ceilings = new SlotPool(this.scene, () => {
+      const mesh = new THREE.Mesh(ceilingGeometry, m.rockDark);
+      mesh.userData.overhead = true;
+      return mesh;
+    });
     const shaftMaterial = new THREE.MeshBasicMaterial({ map: t.shaft, color: 0xcff6ef, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, opacity: 0.2 });
     this.shafts = new SlotPool(this.scene, () => {
       const group = new THREE.Group();
@@ -505,6 +524,109 @@ export class CaveWorld {
   }
 
   /** The cave mouth: a rock wall with an arched opening onto daylight. */
+  /**
+   * Daylight as one shadow-throwing light over a roof with holes in it. The
+   * roof is never seen, only its shadow: the causeway, the runner, the boulders
+   * and the dust between them all take their light through the same gaps.
+   */
+  private letDayIn(quality: "cinematic" | "balanced") {
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    const beam = (this.beam = new THREE.DirectionalLight(0xffeed2, 8));
+    beam.target.position.set(0, 0, -23);
+    beam.position.copy(beam.target.position).addScaledVector(SUN, 52);
+    beam.castShadow = true;
+    beam.shadow.mapSize.setScalar(quality === "cinematic" ? 2048 : 1024);
+    beam.shadow.bias = -0.0007;
+    beam.shadow.normalBias = 0.035;
+    beam.shadow.radius = 2;
+    const eye = beam.shadow.camera;
+    eye.left = -30;
+    eye.right = 30;
+    eye.top = 34;
+    eye.bottom = -34;
+    eye.near = 4;
+    eye.far = 96;
+    this.scene.add(beam, beam.target);
+    this.roof = new THREE.ShaderMaterial({
+      uniforms: { gaps: { value: Array.from({ length: GAPS }, () => new THREE.Vector4()) }, mouth: { value: -1e4 } },
+      vertexShader: "varying vec2 vAt; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vAt = p.xz; gl_Position = projectionMatrix * viewMatrix * p; }",
+      fragmentShader: `
+        uniform vec4 gaps[${GAPS}];
+        uniform float mouth;
+        varying vec2 vAt;
+        void main() {
+          if (vAt.y < mouth) discard;
+          for (int i = 0; i < ${GAPS}; i++) {
+            vec4 g = gaps[i];
+            if (g.z <= 0.0) continue;
+            vec2 d = (vAt - g.xy) / g.z;
+            float a = atan(d.y, d.x);
+            if (length(d) < 1.0 + 0.24 * sin(a * 3.0 + g.w) + 0.14 * sin(a * 7.0 + g.w * 2.3)) discard;
+          }
+          gl_FragColor = vec4(1.0);
+        }`,
+      side: THREE.DoubleSide,
+    });
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(150, 190).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));
+    roof.customDepthMaterial = this.roof;
+    roof.castShadow = true;
+    roof.frustumCulled = false;
+    roof.position.set(0, CEILING_Y + 0.6, -30);
+    // Whatever is put into the cave from here on throws and takes shade.
+    const shade = (object: THREE.Object3D) => object.traverse(child => {
+      const mesh = child as THREE.Mesh, material = mesh.material as THREE.Material | undefined;
+      // The rock overhead is the unseen roof's business: it alone knows where the gaps are.
+      if (mesh.userData.overhead) return;
+      if (!mesh.isMesh || !material || Array.isArray(material)) {
+        if (mesh.isMesh && material) mesh.castShadow = mesh.receiveShadow = true;
+        return;
+      }
+      if (!(material instanceof THREE.MeshStandardMaterial) || material.transparent) return;
+      mesh.castShadow = mesh.receiveShadow = true;
+    });
+    this.scene.addEventListener("childadded", event => shade(event.child));
+    this.scene.add(roof);
+    this.air = new Atmosphere(this.renderer, beam, quality, { far: 90, rain: false, grain: 4 });
+  }
+
+  /** The daylight and the air for this frame: `outside` 0 in the cave, 1 under the open sky. */
+  private breathe(distance: number, now: number, outside: number, collapse: number, dt: number, still: boolean) {
+    const { beam, roof, air } = this;
+    if (!beam || !roof || !air) return;
+    const gaps = roof.uniforms.gaps.value as THREE.Vector4[], [g0, g1] = slotRange(distance, GAP_STEP, 10, 84), H = CEILING_Y + 0.6;
+    let n = 0;
+    for (let slot = g0; slot <= g1 && n < GAPS; slot++) {
+      if (hash01(slot * 8.1) > 0.8) continue;
+      // Placed by where the light lands: on the causeway or just off it.
+      const x = (hash01(slot * 2.7) - 0.5) * 5, z = -(slot * GAP_STEP - distance);
+      gaps[n++].set(x + (SUN.x / SUN.y) * H, z + (SUN.z / SUN.y) * H, 1.5 + hash01(slot * 5.3) * 1.9, hash01(slot * 3.9) * 6.28);
+    }
+    for (; n < GAPS; n++) gaps[n].z = 0;
+    roof.uniforms.mouth.value = this.mouthAt === null ? -1e4 : -(this.mouthAt - distance) - 4;
+    beam.intensity = lerp(17, 3.6, outside);
+    beam.color.set(0xffeed2);
+    this.sun.intensity *= lerp(0.55, 0.12, outside);
+    this.hemi.intensity *= lerp(0.85, 0.8, outside);
+    const L = air.look;
+    // Smoke from the lava and dust off the roof; clean sea air outside.
+    L.density = lerp(lerp(0.0125, 0.019, collapse), 0.0016, outside);
+    L.thin = 0.035;
+    L.ground = WATER_Y;
+    L.drift = still ? 0.5 : 0.9;
+    L.sun.set(0xffe6c0).multiplyScalar(lerp(8, 0.8, outside));
+    L.sky.copy(this.mood.fog).multiplyScalar(lerp(1.5, 0.75, outside));
+    L.lobe = 0.5;
+    L.far = outside;
+    this.torches.forEach((torch, i) => {
+      const lamp = air.lamps[i] ?? (air.lamps[i] = { x: 0, y: 0, z: 0, strength: 0, colour: torch.color });
+      lamp.x = torch.position.x; lamp.y = torch.position.y; lamp.z = torch.position.z;
+      lamp.strength = torch.intensity > 0 ? 0.035 * (1 - outside) : 0;
+    });
+    this.draught.set(still ? 0 : 0.5, 0, still ? 0 : 1.2);
+    air.update(still ? 0 : dt, this.draught, this.camera);
+  }
+
   private buildMouth() {
     const { m, g, geometry } = this.kit;
     const group = new THREE.Group();
@@ -592,7 +714,10 @@ export class CaveWorld {
     this.animateMotes(s.distance, now, collapse, outside, options);
     this.animateFalling(travelled, frame.dt, collapse, options);
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.air) {
+      this.breathe(s.distance, now, outside, collapse, frame.dt, options.still);
+      this.air.render(this.scene, this.camera);
+    } else this.renderer.render(this.scene, this.camera);
     this.drawOverlay(s, frame, now, options, travelled, collapse);
   }
 
@@ -955,7 +1080,8 @@ export class CaveWorld {
     const [h0, h1] = slotRange(distance, SHAFT_STEP, 6, AHEAD);
     this.shafts.begin();
     for (let n = h0; n <= h1; n++) {
-      if (hash01(n * 8.1) > 0.62 || !inside(n * SHAFT_STEP)) continue;
+      // Painted beams, only where no real ones fall (the Lite setting).
+      if (this.air || hash01(n * 8.1) > 0.62 || !inside(n * SHAFT_STEP)) continue;
       const shaft = this.shafts.take(n, 0);
       const at = z(n * SHAFT_STEP);
       shaft.position.set((hash01(n * 2.7) - 0.5) * 9, WATER_Y + 1, at);
@@ -1650,6 +1776,9 @@ export class CaveWorld {
     // The rig shares geometry and textures with the loaded character, which the
     // next round reuses: take it out of the scene before the sweep below.
     this.hero3d.dispose();
+    this.air?.dispose();
+    this.roof?.dispose();
+    this.beam?.shadow.map?.dispose();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     const collect = (object: THREE.Object3D) => {

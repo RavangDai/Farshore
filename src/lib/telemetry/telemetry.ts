@@ -177,7 +177,7 @@ class WindProbe implements Probe<WindState> {
     if (lift !== undefined && lift !== prev.liftHistory.at(-1)) { this.lifts++; if (this.lastLift) this.gaps.push(lift - this.lastLift); this.lastLift = lift; }
     this.bands[next.y < 140 ? 0 : next.y > 260 ? 2 : 1] += dt;
     for (const g of next.gates) if (g.passed && prev.gates.some(p => p.x >= g.x && p.center === g.center && !p.passed)) this.gates++;
-    if (next.hits > prev.hits) note(/headland/i.test(next.feedback) ? "a gate's headland" : "the open shore", next.y < 200 ? "on the north side" : "on the south side");
+    if (next.hits > prev.hits) note(/headland/i.test(next.feedback) ? "a gate's headland" : "the open shore", next.y < 200 ? "on the left side" : "on the right side");
   }
   read(s: WindState): Reading {
     const b = shares(["high", "middle", "low"], this.bands);

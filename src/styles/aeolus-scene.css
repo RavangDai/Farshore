@@ -51,3 +51,33 @@
   .aeo-touch button.aeo-sail { width: 88px; height: 88px; align-self: end; letter-spacing: 0.1em; text-transform: uppercase; font-size: 15px; }
   .aeo-touch button[data-on] { background: rgba(120, 86, 24, 0.9); box-shadow: 0 0 22px #ffd77a99; }
 }
+
+/* The channel at sea (gale-scene.tsx): the stage fills the frame; the readouts lie over it. */
+.aeo-stage { position: absolute; inset: 0; background: #22333d; }
+.aeo-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.5s; }
+.aeo-sea[data-shown] .aeo-stage canvas { opacity: 1; }
+.aeo-pops { position: absolute; left: 50%; top: 20.5%; transform: translateX(-50%); display: grid; justify-items: center; gap: 0.6cqh; pointer-events: none; }
+.aeo-pops b {
+  color: #f3f7f8;
+  font: 600 max(17px, 3.7cqh)/1.1 var(--fs-font-display, "Cinzel Variable", serif);
+  text-shadow: 0 0 14px rgba(8, 16, 22, 0.85), 0 1px 3px rgba(8, 16, 22, 0.9);
+  animation: aeo-pop 1.5s ease-out both;
+}
+.aeo-pops b[data-tone="gold"] { color: #ffdf8f; }
+.aeo-pops b[data-tone="mend"] { color: #a9f6bd; }
+.aeo-pops b[data-tone="hurt"] { color: #ffb09a; }
+.aeo-pops b[data-tone="cross"] { color: #dcc6ff; }
+@keyframes aeo-pop {
+  0% { opacity: 0; transform: translateY(14px); }
+  12% { opacity: 1; transform: none; }
+  72% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-12px); }
+}
+[data-motion="reduced"] .aeo-pops b { animation: none; }
+@media (pointer: coarse) { .aeo-helm-side { grid-auto-flow: column; align-self: end; } }
+
+/* The other trials at sea (crossing-scene.tsx, strait and choir): the same stage, and the mist between two shores. */
+.sc-stage { position: absolute; inset: 0; background: #1d2b2d; }
+.sc-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.5s; }
+.sc-sea[data-shown] .sc-stage canvas { opacity: 1; }
+.sc-mist { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 60%, #b9cbc6, #6f8582 70%, #4a5c5b); }

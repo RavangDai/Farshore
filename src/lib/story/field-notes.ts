@@ -64,7 +64,7 @@ export function encounterCue(s: GameState): { title: string; detail: string; val
     }
     if (s.id === "aeolus") {
     const g = s.gates.find(g => g.x > 110), crosswind = s.winds.some(w => w.warn <= 0 && w.x < 300 && w.x + w.len > 100);
-    const title = crosswind ? "CROSSWIND · REEF AND STEER AGAINST IT" : g ? s.y > g.center + 20 ? "STEER NORTH FOR THE GATE" : s.y < g.center - 20 ? "STEER SOUTH FOR THE GATE" : "HOLD THE GOLDEN LINE" : "MAKE FOR THE HARBOUR";
+    const title = crosswind ? "CROSSWIND · REEF AND STEER AGAINST IT" : g ? s.y > g.center + 20 ? "STEER LEFT FOR THE GATE" : s.y < g.center - 20 ? "STEER RIGHT FOR THE GATE" : "HOLD THE GOLDEN LINE" : "MAKE FOR THE HARBOUR";
     return { title, detail: "Ride the golden gust between the buoys for a perfect passage. Ease the sail under purple crosswinds.", value: `${s.perfectPasses} perfect gates`, fill: Math.min(1, s.perfectPasses / 3), danger: crosswind || s.y < 50 || s.y > 350 };
   }
     return { title: s.lightning ? "LIGHTNING · LEAVE THE RED TIMBER" : s.row === 0 ? "CHOOSE YOUR NEXT LANDING" : "RIDE THE CURRENT", detail: s.lightning ? "The strike is locked. Hop to an unmarked timber." : "Bright driftwood bundles reward a careful detour. Three pieces repair a life at shore.", value: `${s.wood} driftwood / 3`, fill: Math.min(1, s.wood / 3), danger: !!s.lightning };

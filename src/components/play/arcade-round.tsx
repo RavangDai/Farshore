@@ -17,8 +17,8 @@ import { AdventureGame } from "./adventure-game";
 import { MythicGame } from "./mythic-games";
 import { SirensScene } from "./scenes/sirens-scene";
 import { StraitScene } from "./scenes/strait-scene";
-import { RaftScene } from "./scenes/raft-scene";
-import { WindScene } from "./scenes/wind-scene";
+import { CrossingScene } from "./scenes/crossing-scene";
+import { GaleScene } from "./scenes/gale-scene";
 import { LotusScene } from "./scenes/lotus-scene";
 import { CirceScene } from "./scenes/circe-scene";
 import type { PotionState, StraitState } from "../../lib/encounters/mythic";
@@ -166,8 +166,8 @@ export function ArcadeRound({
       }
     },
     onPhysicalPress: action => {
-      if (id === "aeolus" && (action === "up" || action === "down")) {
-        lastHelm.current = action === "up" ? -1 : 1;
+      if (id === "aeolus" && (action === "left" || action === "right")) {
+        lastHelm.current = action === "left" ? -1 : 1;
         helm();
       }
     },
@@ -179,7 +179,7 @@ export function ArcadeRound({
         else pause();
         return;
       }
-      if (id === "aeolus" && (action === "up" || action === "down")) {
+      if (id === "aeolus" && (action === "left" || action === "right")) {
         if (edge === "released" || edge === "cancelled") helm();
         return;
       }
@@ -265,7 +265,7 @@ export function ArcadeRound({
   const ready = assets.ready && sceneReady;
   const readyRef = useRef(ready);
   readyRef.current = ready;
-  const heldSince = useRef(0);
+  const heldSince = useRef(0), holdFor = id === "aeolus" || id === "calypso" ? 30000 : 12000;
   const markReady = useRef(() => setSceneReady(true)).current;
   function skipFilm() {
     if (readyRef.current && countdown.current > 900) countdown.current = 900;
@@ -380,8 +380,8 @@ export function ArcadeRound({
 
   /** Aeolus: the helm from the steering keys held now (both held: the last pressed). */
   function helm() {
-    const north = input.isHeld("up"), south = input.isHeld("down");
-    act({ type: "steer", dir: north && south ? lastHelm.current : north ? -1 : south ? 1 : 0 });
+    const left = input.isHeld("left"), right = input.isHeld("right");
+    act({ type: "steer", dir: left && right ? lastHelm.current : left ? -1 : right ? 1 : 0 });
   }
   function release() {
     input.clear();
@@ -495,10 +495,10 @@ export function ArcadeRound({
       }
       if (phase === "countdown") {
         // The opening film holds on its first beat until the trial is really
-        // ready (at most 12 s, so a failed image can never strand the round).
+        // ready (for a limited time, so a failed image can never strand the round).
         if (opening && !readyRef.current) {
           heldSince.current += delta;
-          if (heldSince.current < 12000) {
+          if (heldSince.current < holdFor) {
             countdown.current = demo ? 0 : 3000;
             handle = requestAnimationFrame(frame);
             return;
@@ -597,7 +597,7 @@ export function ArcadeRound({
           <TrialCinematic
             id={id}
             clock={() => 3000 - countdown.current}
-            ready={ready || heldSince.current >= 12000}
+            ready={ready || heldSince.current >= holdFor}
             progress={assets.progress * (sceneReady ? 1 : 0.9)}
             still={still}
             effects={effects}
@@ -767,6 +767,7 @@ export function ArcadeRound({
             still={still}
             shakeStrength={shake}
             effectStrength={effects}
+            quality={quality}
             onAction={act}
             input={input}
           />
@@ -793,9 +794,9 @@ export function ArcadeRound({
         ) : isAdventure(view) && view.id === "lotus" ? (
           <LotusScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} onFootstep={footstep} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
         ) : isAdventure(view) && view.id === "aeolus" ? (
-          <WindScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} input={input} onReady={markReady} />
+          <GaleScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} input={input} onReady={markReady} />
         ) : isAdventure(view) && view.id === "calypso" ? (
-          <RaftScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+          <CrossingScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : view.id === "circe" ? (
           <CirceScene state={view as PotionState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : view.id === "scylla" ? (

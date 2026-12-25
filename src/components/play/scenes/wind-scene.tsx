@@ -118,10 +118,10 @@ export function WindScene({
       </div>
       <div className="aeo-touch">
         <div className="aeo-helm">
-          <button aria-label="Steer north" disabled={!active} data-on={s.steer < 0 || undefined} {...pointerBinding(input, "up")}>
+          <button aria-label="Steer left" disabled={!active} data-on={s.steer < 0 || undefined} {...pointerBinding(input, "left")}>
             ▲
           </button>
-          <button aria-label="Steer south" disabled={!active} data-on={s.steer > 0 || undefined} {...pointerBinding(input, "down")}>
+          <button aria-label="Steer right" disabled={!active} data-on={s.steer > 0 || undefined} {...pointerBinding(input, "right")}>
             ▼
           </button>
         </div>
@@ -139,7 +139,7 @@ export function windKnots(s: WindState) {
   return Math.round(6 + Math.abs(s.gust) * 0.55 + (cross ? cross.push / 14 : 0) + (s.boost > 0 ? 6 : 0));
 }
 
-function ShipIcon({ on }: { on: boolean }) {
+export function ShipIcon({ on }: { on: boolean }) {
   return (
     <svg viewBox="0 0 32 24" width="30" height="22" data-on={on || undefined} aria-hidden="true">
       <path d="M15 2v15" stroke="currentColor" strokeWidth="1.6" />
@@ -150,7 +150,7 @@ function ShipIcon({ on }: { on: boolean }) {
   );
 }
 
-function WindIcon() {
+export function WindIcon() {
   return (
     <svg viewBox="0 0 28 20" width="26" height="18" aria-hidden="true">
       <path d="M2 7h15a4 4 0 1 0-4-4M2 12h20a4 4 0 1 1-4 4M2 16.5h9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />

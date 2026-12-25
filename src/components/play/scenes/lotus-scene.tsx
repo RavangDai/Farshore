@@ -168,6 +168,8 @@ export function LotusScene({
           intro,
           victory: doneAt >= 0 ? Math.min(1, (clock - doneAt) / VICTORY_MS) : 0,
           shake: o.shake * hurt * 0.6,
+          // "The storm closes in" when the clock runs out: it is on its way from the start.
+          storm: Math.min(1, 0.12 + (s.elapsed / Math.max(1, s.duration)) * 1.5),
           // The cast's limbs keep real time in reduced motion: a still screen, not frozen legs.
           motionDt: Math.min(0.05, raw / 1000),
           onFootstep: o.onFootstep,

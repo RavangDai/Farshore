@@ -43,10 +43,12 @@ float lobe(float c, float g) {
 export type MarchOptions = {
   /** Steps along each ray. */
   steps: number;
-  /** The sun's shadow map: "depth" holds 0 - 1 along the light in red, "none" leaves the air unshaded. */
-  shadow: "depth" | "packed" | "none";
+  /** The sun's shadow map: "depth" holds 0 - 1 along the light in red, "compare" is a depth texture the hardware compares (three.js), "none" leaves the air unshaded. */
+  shadow: "depth" | "compare" | "none";
   /** Farthest the ray is walked (m); past it the fog is worked out in one go. */
   far: number;
+  /** How fine the fog's clouds are: 1 at sea (some 90 m across), more in a garden or a room. */
+  grain?: number;
 };
 
 /**
@@ -59,7 +61,7 @@ precision highp float;
 varying vec2 vUV;
 uniform highp sampler2D depthMap;
 uniform sampler2D noiseMap;
-${o.shadow === "none" ? "" : "uniform highp sampler2D shadowMap;"}
+${o.shadow === "none" ? "" : o.shadow === "compare" ? "uniform highp sampler2DShadow shadowMap;" : "uniform highp sampler2D shadowMap;"}
 uniform mat4 invViewProjection;
 uniform mat4 lightMatrix;
 uniform vec3 eye;
@@ -80,17 +82,21 @@ float lit(vec3 p) {
 ${o.shadow === "none" ? "  return 1.0;" : `  vec4 s = lightMatrix * vec4(p, 1.0);
   vec3 q = s.xyz / s.w;
   vec2 uv = q.xy * 0.5 + 0.5;
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return sunDir.w;
+  // Toward the map's edge the shade gives way to the light the air beyond it is given: no seam down the sky.
+  vec2 rim = abs(q.xy);
+  float inside = 1.0 - smoothstep(0.62, 0.98, max(rim.x, rim.y));
   float d = (q.z + shadowInfo.x) / shadowInfo.y;
-  ${o.shadow === "packed" ? "float m = dot(texture2D(shadowMap, uv), vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));" : "float m = texture2D(shadowMap, uv).r;"}
+  ${o.shadow === "compare" ? "float open = texture(shadowMap, vec3(uv, min(1.0, d - shadowInfo.z)));" : `float m = texture2D(shadowMap, uv).r;
   // Soft over a hand's breadth of depth: the fog has no hard edges.
-  return clamp(1.0 - (d - m - shadowInfo.z) * shadowInfo.w, 0.0, 1.0);`}
+  float open = clamp(1.0 - (d - m - shadowInfo.z) * shadowInfo.w, 0.0, 1.0);`}
+  return mix(sunDir.w, open, inside);`}
 }
 float thick(vec3 p) {
   float h = max(0.0, p.y - air.z);
   float d = air.x * exp(-h * air.y);
   // Drifting: two sizes of cloud, sliding over one another.
-  vec3 q = p + drift.xyz;
+  vec3 q = (p + drift.xyz) * ${(o.grain ?? 1).toFixed(2)};
   float n = texture2D(noiseMap, q.xz * 0.0105 + q.y * 0.011).g * 0.62 + texture2D(noiseMap, q.zx * 0.031 + vec2(q.y * 0.037, 0.0)).b * 0.38;
   d *= 1.0 + (n - 0.5) * 2.6 * drift.w;
   float b = smoothstep(bank.x, bank.x + max(1.0, bank.y), p.z);
@@ -110,7 +116,7 @@ void main(void) {
   ray /= reach;
   float to = min(reach, ${o.far.toFixed(1)});
   float c = dot(ray, sunDir.xyz);
-  float forward = lobe(c, air.w) * 0.72 + 0.28;
+  float forward = lobe(c, air.w) * 0.8 + 0.13;
   // A 4 x 4 ordered dither: the composite's own 4 x 4 filter cancels it exactly.
   vec2 cell = floor(mod(gl_FragCoord.xy, 4.0));
   vec2 half2 = floor(cell * 0.5), odd = cell - half2 * 2.0;
@@ -219,10 +225,10 @@ ${o.rainLayers > 0 ? `
       float away = radius / out2;
       if (away > reach) break;
       // As many streaks round each cylinder as keep the same count of drops in every cubic metre.
-      float cells = floor(34.0 + 30.0 * k + radius * 9.0);
+      float cells = floor(60.0 + 64.0 * k + radius * 20.0);
       float across = turn * cells, id = floor(across);
       float r1 = hash1(vec2(id, k * 7.0 + 1.0)), r2 = hash1(vec2(id, k * 7.0 + 3.0));
-      float period = 3.0 + 5.0 * r2;
+      float period = 1.6 + 2.6 * r2;
       float run = (radius * along / out2 + rainAxis.w * (0.92 + 0.16 * r1)) / period + r1 * 17.0;
       float lap = floor(run), r3 = hash1(vec2(id + lap * 13.0, k + 11.0));
       if (r3 > rain.x * 1.05) continue;

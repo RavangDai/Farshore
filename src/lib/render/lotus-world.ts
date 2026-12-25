@@ -21,6 +21,7 @@
 // and the camera's opening move and victory reveal.
 
 import * as THREE from "three";
+import { Atmosphere, type Lamp } from "./storm-three.ts";
 import type { Point } from "../encounters/odyssey-games";
 import { LotusCast } from "./lotus-cast.ts";
 import { paintWayglassCharm } from "./farshore-ornament.ts";
@@ -71,6 +72,8 @@ export type LotusFrame = {
   /** 0-1 through the victory reveal. */
   victory: number;
   shake: number;
+  /** 0-1: how near the storm is. Mist lies in the garden from the start; rain, wind and lightning come with this. */
+  storm?: number;
   /** Real seconds since the last frame, even in reduced motion (`dt` is 0 then): the cast keeps walking. */
   motionDt?: number;
   /**
@@ -82,6 +85,10 @@ export type LotusFrame = {
 
 const MOTE_HOT = new THREE.Color(0xff7ac0);
 const MOTE_CALM = new THREE.Color(0xd6a0ff);
+const FLAME = new THREE.Color(0xff9a40);
+const SPLASH = new THREE.Color(0x9fb6d8);
+const COLD_MOON = new THREE.Color(0xa9c0ee);
+const GOLD_AIR = new THREE.Color(0xffd98a);
 const WALL_T = 0.46;
 const WALL_H = 0.74;
 const CAP_H = 0.07;
@@ -746,6 +753,15 @@ export class LotusWorld {
   private tip = new THREE.Vector3();
   private head = new THREE.Vector3();
   private stepsAnnounced = false;
+  /** Mist, moonbeams and rain over the finished picture (storm-three.ts); null on the Lite setting. */
+  private air: Atmosphere | null = null;
+  private airFor = "";
+  /** Paving, rock and wall tops, which darken and shine as they get wet. */
+  private wettable: { material: THREE.MeshStandardMaterial; rough: number; colour: THREE.Color }[] = [];
+  private wet = 0;
+  private strikeAt = -10;
+  private nextStrike = 6;
+  private readonly gale = new THREE.Vector3(1.6, 0, 0.8);
 
   constructor(host: HTMLElement) {
     this.host = host;
@@ -804,6 +820,8 @@ export class LotusWorld {
     const floor = paintFloor(maze, 96);
     const floorMat = new THREE.MeshStandardMaterial({ map: keep(tex(floor.color, true, false, aniso)), normalMap: keep(tex(floor.normal, false, false, aniso)), roughness: 0.92, metalness: 0 });
     floorMat.normalScale.set(0.9, 0.9);
+    const wets = (material: THREE.MeshStandardMaterial) => this.wettable.push({ material, rough: material.roughness, colour: material.color.clone() });
+    wets(floorMat);
     const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(cols, rows).rotateX(-Math.PI / 2), floorMat);
     floorMesh.position.set(cx, 0, cz);
     floorMesh.receiveShadow = true;
@@ -815,6 +833,7 @@ export class LotusWorld {
     const topMap = keep(tex(top.color, true, true, aniso)), topNormal = keep(tex(top.normal, false, true, aniso));
     const sideMat = new THREE.MeshStandardMaterial({ map: sideMap, normalMap: sideNormal, roughness: 0.95 });
     const topMat = new THREE.MeshStandardMaterial({ map: topMap, normalMap: topNormal, roughness: 1 });
+    wets(sideMat);
     const b = new MergedBuilder();
     const H = WALL_H, half = WALL_T / 2, o = 0.035;
     // Only cells inside the grid are walls: the border must show its outer faces.
@@ -843,6 +862,7 @@ export class LotusWorld {
     // Rock plinth under the paving, hidden by the shore boulders.
     const rock = paintRock();
     const rockMat = new THREE.MeshStandardMaterial({ map: keep(tex(rock.color, true, true, aniso)), normalMap: keep(tex(rock.normal, false, true, aniso)), roughness: 0.9 });
+    wets(rockMat);
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(cols + 0.5, 1.2, rows + 0.5), rockMat);
     plinth.position.set(cx, -0.6 - 0.001, cz);
     plinth.receiveShadow = true;
@@ -1150,6 +1170,11 @@ export class LotusWorld {
       this.moon.shadow.map?.dispose();
       this.moon.shadow.map = null;
     }
+    if (this.airFor !== q) {
+      this.air?.dispose();
+      this.air = q === "lite" ? null : new Atmosphere(this.renderer, this.moon, q, { far: 60, rain: true, grain: 7 });
+      this.airFor = q;
+    }
     this.size.ratio = Math.min(q === "cinematic" ? 1.75 : q === "balanced" ? 1.25 : 1, window.devicePixelRatio || 1);
   }
 
@@ -1300,9 +1325,67 @@ export class LotusWorld {
     this.placeWardens(view, t, f);
     this.placeItems(view, t, f);
     this.events(view, t, f);
+    this.weather(f, t, dawn);
     this.motes.update(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (this.air) this.air.render(this.scene, this.camera);
+    else this.renderer.render(this.scene, this.camera);
     return true;
+  }
+
+  /** The storm coming in over the garden: mist among the hedges, then wind, rain on the paving, and lightning. */
+  private weather(f: LotusFrame, t: number, dawn: number) {
+    const air = this.air;
+    if (!air) return;
+    const L = air.look, storm = f.still ? Math.min(0.35, f.storm ?? 0) : (f.storm ?? 0) * (1 - f.victory), rain = f.still ? 0 : clamp01((storm - 0.15) / 0.6);
+    this.wet += (rain - this.wet) * (f.still ? 1 : Math.min(1, f.dt * 0.35));
+    for (const w of this.wettable) {
+      w.material.roughness = lerp(w.rough, 0.34, this.wet);
+      w.material.color.copy(w.colour).multiplyScalar(lerp(1, 0.68, this.wet));
+    }
+    // Lightning, out over the sea behind the garden.
+    if (!f.still && storm > 0.45 && t > this.nextStrike) {
+      if (this.nextStrike > 0) this.strikeAt = t;
+      this.nextStrike = t + lerp(13, 5, storm) * (0.6 + 0.8 * Math.abs(Math.sin(t * 12.9898)));
+      air.flash.at.set((this.cols - 1) / 2 + Math.sin(t * 7) * this.cols, 9, -this.rows * 0.5);
+    }
+    const since = t - this.strikeAt, flash = since < 0 ? 0 : Math.max(Math.exp(-since * 11), since > 0.13 ? 0.7 * Math.exp(-(since - 0.13) * 9) : 0);
+    air.flash.power = flash * 1.6;
+    air.flash.reach = 0.004;
+    this.hemi.intensity += flash * 2.2;
+    this.moon.intensity *= lerp(0.86, 0.34, storm);
+    this.moon.color.set(0xfff0dc).lerp(COLD_MOON, 0.35 + 0.65 * storm);
+    this.hemi.intensity *= lerp(0.8, 0.62, storm);
+    this.fill.intensity *= lerp(1, 0.4, storm);
+    // Mist pools between the walls and thins above them; as the rain comes it lifts and fills the air.
+    L.ground = SEA_Y;
+    L.thin = lerp(1.1, 0.4, storm);
+    L.density = lerp(0.24, 0.05, storm) * dawn;
+    L.drift = f.still ? 0.4 : 1;
+    L.lobe = 0.35;
+    L.far = 0.8;
+    L.sun.set(0xffe9cf).multiplyScalar(0.5 * dawn * lerp(1, 0.4, storm)).lerp(GOLD_AIR, f.victory * 0.4);
+    L.sky.set(0x7f95c8).multiplyScalar(lerp(0.34, 0.3, storm) * dawn);
+    L.rain = rain;
+    L.sheets = rain * 0.7;
+    L.shine = 0.75;
+    L.drop = 0.0028;
+    this.lampsLit(air.lamps, dawn);
+    this.gale.set(lerp(0.5, 3.2, storm), 0, lerp(0.25, 1.5, storm));
+    air.update(f.dt, this.gale, this.camera, 11);
+    // Drops striking the paving.
+    if (rain > 0 && f.fx > 0) for (let i = 0; i < rain * f.fx * 5; i++) {
+      this.motes.emit(Math.random() * (this.cols - 1), 0.03, Math.random() * (this.rows - 1), (Math.random() - 0.5) * 0.5, 0.55 + Math.random() * 0.5, (Math.random() - 0.5) * 0.5, 0.2 + Math.random() * 0.1, 0.035, SPLASH, 5);
+    }
+  }
+
+  private lampsLit(lamps: Lamp[], dawn: number) {
+    let n = 0;
+    for (const torch of this.torches.slice(0, 5)) {
+      const lamp = lamps[n] ?? (lamps[n] = { x: 0, y: 0, z: 0, strength: 0, colour: FLAME });
+      lamp.x = torch.x; lamp.y = torch.y; lamp.z = torch.z;
+      lamp.strength = 0.05 * torch.light.intensity / 7 * dawn;
+      n++;
+    }
   }
 
   /** Whether a point is out on the dock's planks rather than the maze's paving. */
@@ -1620,6 +1703,7 @@ export class LotusWorld {
     this.dot.dispose();
     this.shadowTex.dispose();
     this.moon.shadow.map?.dispose();
+    this.air?.dispose();
     this.renderer.dispose();
     // dispose() frees the GPU resources but not the context itself: release it, or every round leaves one alive.
     this.renderer.forceContextLoss();

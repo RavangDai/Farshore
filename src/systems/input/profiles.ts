@@ -24,8 +24,8 @@ interface ControlProfile {
 
 const control = (action: Action, label: string, keys: string[], pad?: PadControl, essential = false): Control =>
   ({ action, label, keys, pad, essential });
-const left = (label = "Move left") => control("left", label, ["KeyA", "ArrowLeft"], "left", true);
-const right = (label = "Move right") => control("right", label, ["KeyD", "ArrowRight"], "right", true);
+const left = (label = "Move left", extra: string[] = []) => control("left", label, ["KeyA", "ArrowLeft", ...extra], "left", true);
+const right = (label = "Move right", extra: string[] = []) => control("right", label, ["KeyD", "ArrowRight", ...extra], "right", true);
 const up = (label = "Move up", extra: string[] = []) => control("up", label, ["KeyW", "ArrowUp", ...extra], "up", true);
 const down = (label = "Move down") => control("down", label, ["KeyS", "ArrowDown"], "down", true);
 const move = () => [up(), left(), down(), right()];
@@ -41,7 +41,7 @@ export const profiles: Record<ProfileId, ControlProfile> = {
     control("jump", "Leap", ["Space", "KeyW", "ArrowUp"], "b0", true),
     control("slide", "Slide", ["KeyS", "ArrowDown"], "b1", true)], { tone: "bronze", side: "left" }),
   lotus: profile("Hushbloom Garden", move(), { tone: "lotus", side: "right" }),
-  aeolus: profile("Gale Reaches", [up("Helm north"), down("Helm south"), control("sail", "Hold for full sail", ["Space"], "b0", true)], { side: "left" }),
+  aeolus: profile("Gale Reaches", [left("Steer left", ["KeyW", "ArrowUp"]), right("Steer right", ["KeyS", "ArrowDown"]), control("sail", "Hold for full sail", ["Space"], "b0", true)], { side: "left" }),
   circe: profile("Glass Conservatory", [left("Column left"), right("Column right"),
     control("rotate", "Rotate potions", ["KeyW", "ArrowUp"], "b1", true),
     control("drop", "Drop potions", ["Space"], "b0", true)], { pointer: { label: "Select a column", kind: "click" }, side: "left" }),

@@ -47,9 +47,9 @@ import { GALE_DECK, GALE_KAEL, GALE_ROWERS, VOYAGE_CHARACTERS, VOYAGE_ROOT, gale
 import { oarAt, seatStroke, type KaelOnDeck } from "../../lib/story/voyage-deck.ts";
 import { voyageBudget, type TierBudget, type VoyageTier } from "../../lib/story/voyage-quality.ts";
 import { FarshoreShip, PropKit } from "../ships/farshore-ship.ts";
-import { loadShipTextures, type ShipTextures } from "../ships/ship-materials.ts";
+import { loadShipTextures, shipMaterials, type ShipMaterials, type ShipTextures } from "../ships/ship-materials.ts";
 import { CastWardrobe } from "../voyage/cast.ts";
-import { Crew, KaelOnShip } from "../voyage/crew.ts";
+import { Crew, KaelAfoot, KaelOnShip } from "../voyage/crew.ts";
 import { SkyCloudPlugin, cloudState, disposeClouds, type CloudState } from "../voyage/clouds.ts";
 import { buildOcean, type Ocean, type OceanExtension } from "../voyage/ocean/ocean.ts";
 import { GALE_WAVES, seaState, seaUniforms, waterHeight, type SeaState } from "../voyage/ocean/gerstner.ts";
@@ -104,7 +104,7 @@ export class SeaStage {
   readonly hull: FloatingHull;
   readonly sun: DirectionalLight;
   readonly shadows: ShadowGenerator | null;
-  readonly ground: GroundLibrary;
+  readonly library: GroundLibrary;
   ship: FarshoreShip | null = null;
   props: PropKit | null = null;
   /** The sea's clock (s): stops when the round is paused or the player wants stillness. */
@@ -141,7 +141,6 @@ export class SeaStage {
   private readonly blow = new Vector3();
   private readonly tmp = new Vector3();
   private readonly deck: KaelOnDeck = { x: 0.95, y: FARSHORE.castle.deck, z: -7.3, yaw: 0, speed: 0, phase: 0, lookYaw: 0, lookPitch: 0, reach: 0, hold: 0, brace: 0.5, grip: 0, signal: 0, inspect: 0 } as KaelOnDeck;
-  private slow = 0;
   private scaleBy = 1;
   private baseScale: number;
 
@@ -278,8 +277,8 @@ export class SeaStage {
     this.base = { sun: sun.intensity, hemi: hemi.intensity, haze, lightning: lin("#cfdcff"), airSun, airSky, density: 0.0062 };
     this.air.look.sun.copyFrom(airSun);
     this.air.look.sky.copyFrom(airSky);
-    this.ground = new GroundLibrary(scene, this.abort.signal, false);
-    this.owned.push(this.ground);
+    this.library = new GroundLibrary(scene, this.abort.signal, false);
+    this.owned.push(this.library);
     this.setStorm(w.storm);
   }
 
@@ -347,7 +346,8 @@ export class SeaStage {
   /** The Farshore, her fittings, her crew and Kael on the stern castle. */
   async loadShip() {
     const { scene, budget: B, opts } = this, signal = this.abort.signal, w = this.weather;
-    const crewFiles = [GALE_DECK, ...galeRowers(opts.tier), ...(B.hands ? galeHands(opts.tier) : [])];
+    // Seen from well astern: the far-detail crew, whatever the tier.
+    const crewFiles = [GALE_DECK, ...galeRowers("low"), ...(B.hands ? galeHands("low") : [])];
     const [textures, wardrobe, propBytes, heroBytes, motionBytes, crewBytes] = await Promise.all([
       loadShipTextures(scene, signal),
       CastWardrobe.load(scene, signal),
@@ -400,18 +400,52 @@ export class SeaStage {
     const crewMeshes = new Set(this.crew.meshes());
     this.aboard = [...ship.allMeshes(), ...fittings, ...this.kael.meshes, ...crewMeshes];
     // A soft second light from the open sky astern, or her own shade swallows everyone aboard.
-    const fill = new DirectionalLight("trial-fill", new Vector3(0.42, -0.6, 0.68), scene);
-    fill.diffuse = lin("#c6d5e4");
-    fill.specular = lin("#8ea4ba");
-    fill.intensity = 0.95;
-    fill.includedOnlyMeshes = this.aboard;
-    for (const m of this.aboard) if (m.material instanceof PBRMaterial) m.material.maxSimultaneousLights = 5;
-    this.cast(this.aboard.filter(m => {
-      const name = m.material?.name ?? "";
-      return !/(?:MI_Eyes|^brow-|lash)/.test(name) && !(crewMeshes.has(m) && /^cast-(?:hair|trim|metal)/.test(name));
-    }));
+    this.fillLight(this.aboard, new Vector3(0.42, -0.6, 0.68), 0.95);
+    // What throws a shade: her hull, spars, sail and lines, the oars, and Kael. Everyone else's falls inside hers, and
+    // small brass casts nothing anyone can see; drawing it all a second time cost a third of the frame.
+    this.cast(this.aboard.filter(m => !crewMeshes.has(m) && (/^farshore-(?:hull|paint|deck|timber|dark|dark-wood|sail|rope|tarp|pennant)$|^Gale kit oak$/.test(m.material?.name ?? "") && !/collar|roband/.test(m.name) || /^kael-(?:cloth|leather)/.test(m.name))));
+    // Brows and buckles down the benches are smaller than a pixel from here.
+    for (const m of crewMeshes) if (/^(?:brow-|cast-(?:trim|metal))/.test(m.material?.name ?? "")) m.isVisible = false;
     this.receive(this.aboard);
     if (this.kael) this.owned.push({ dispose: () => { this.kael?.dispose(); this.crew?.dispose(); this.ship?.dispose(); this.props?.dispose(); } });
+  }
+
+  /** Kael alone, and the ship's own woods and rope to build with: for a trial played off her decks. */
+  async loadAfoot(): Promise<{ kael: KaelAfoot; materials: ShipMaterials }> {
+    const { scene, budget: B, weather: w } = this, signal = this.abort.signal;
+    const [textures, wardrobe, heroBytes, motionBytes] = await Promise.all([
+      loadShipTextures(scene, signal),
+      CastWardrobe.load(scene, signal),
+      fetchBytes(GALE_KAEL, undefined, signal),
+      fetchBytes(VOYAGE_CHARACTERS[2], undefined, signal),
+    ]);
+    this.live();
+    this.textures = textures;
+    this.owned.push(wardrobe);
+    const [heroC, motionC] = await Promise.all([loadContainer(heroBytes, scene, "kael.glb"), loadContainer(motionBytes, scene, "farshore-motion.glb")]);
+    this.live();
+    wardrobe.dress(heroC);
+    shareSkeleton(heroC);
+    mergeByMaterial(heroC);
+    const materials = shipMaterials(scene, textures, Math.max(w.rain, w.storm * 0.6), B.surface);
+    this.owned.push(...materials.all);
+    const kael = new KaelAfoot(scene, heroC, motionC, motionBytes, B.coat);
+    motionC.dispose();
+    this.owned.push(kael);
+    this.fillLight(kael.meshes, new Vector3(0.2, -0.55, 0.8), 1.2);
+    this.cast(kael.meshes);
+    return { kael, materials };
+  }
+
+  /** A soft second light on these meshes alone, from the open sky behind the eye. */
+  fillLight(meshes: AbstractMesh[], direction: Vector3, intensity: number) {
+    const fill = new DirectionalLight("trial-fill", direction, this.scene);
+    fill.diffuse = lin("#c6d5e4");
+    fill.specular = lin("#8ea4ba");
+    fill.intensity = intensity;
+    fill.includedOnlyMeshes = [...meshes];
+    for (const m of meshes) if (m.material instanceof PBRMaterial) m.material.maxSimultaneousLights = 5;
+    return fill;
   }
 
   /** Throws once the stage has been closed, so a load that finishes late stops there. */
@@ -553,6 +587,13 @@ export class SeaStage {
     }
   }
 
+  /** Move the sea alone on by `dt` seconds, its fine water round `x`, `z`: for a trial with no ship of its own. */
+  drift(dt: number, x: number, z: number) {
+    this.time += dt;
+    this.ocean.plugin.time = this.time;
+    this.ocean.mesh.position.set(x, 0, z);
+  }
+
   /** Draw the frame. `wind` is what carries the rain and the fog (m/s). */
   draw(dt: number, wind: Vector3) {
     const { scene, engine, camera, sun, hull, base, air, clouds, opts } = this;
@@ -620,16 +661,40 @@ export class SeaStage {
     this.engine.resize();
   }
 
-  /** Keep the round playable on a slow device: draw fewer pixels when frames run long. */
+  /**
+   * Keep the round playable on a slow device: draw fewer pixels when frames run long. A step that buys nothing (the
+   * time was going on geometry or script) is taken back, and no more are tried.
+   */
   pace(ms: number) {
-    if (ms <= 0 || ms > 250) return;
-    this.slow += (ms - this.slow) * 0.02;
-    if (this.slow > 21 && this.scaleBy < 1.9) this.scale(this.scaleBy * 1.14);
+    if (ms <= 0 || ms > 120 || this.settled) return;
+    this.window += ms;
+    if (++this.counted < 60) return;
+    const mean = this.window / this.counted;
+    this.window = this.counted = 0;
+    if (this.before > 0) {
+      const helped = mean < this.before * 0.92;
+      this.before = 0;
+      if (!helped) {
+        this.scale(this.scaleBy / 1.15);
+        this.settled = true;
+        return;
+      }
+    }
+    if (mean < 19) return;
+    if (this.scaleBy > 1.45) {
+      this.settled = true;
+      return;
+    }
+    this.before = mean;
+    this.scale(this.scaleBy * 1.15);
   }
+  private window = 0;
+  private counted = 0;
+  private before = 0;
+  private settled = false;
 
   private scale(by: number) {
     this.scaleBy = by;
-    this.slow = 16;
     this.engine.setHardwareScalingLevel(this.baseScale * by);
   }
 

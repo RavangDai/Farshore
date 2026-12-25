@@ -653,7 +653,7 @@ function sendCrosswind(s: WindState, stage: Stage): boolean {
   const push = Math.min(400, tuned(AEOLUS.crossPush, s.difficulty, stage, s.adapt) * (pincer ? 1.1 : 1));
   s.windCount++;
   s.winds.push({ x, len: CROSS_LEN, dir, push, warn: WIND_WARN_MS, id: s.windCount });
-  s.rivalLine = `Saevra draws breath · a crosswind will shove you ${dir < 0 ? "north" : "south"}${pincer && after ? " just before the next gate" : ""}.`;
+  s.rivalLine = `Saevra draws breath · a crosswind will shove you ${dir < 0 ? "left" : "right"}${pincer && after ? " just before the next gate" : ""}.`;
   s.debug = { algorithm: t === 0 ? "Telegraphed crosswinds" : t === 1 ? "Variable wind field" : "Adaptive counter-gust + predicted crosswinds", state: "Inhale", target: `Shove ${dir < 0 ? "north" : "south"} at ${Math.round(x - SHIP_X)} ahead`, prediction: after ? `Next gate centre ${Math.round(after.center)}` : "No gate ahead", confidence: t === 2 || ai ? 0.8 : 0.4, pathLength: 0, decision: `${how}; force ${Math.round(push)}; warned ${WIND_WARN_MS} ms` };
   return true;
 }
@@ -738,7 +738,7 @@ function windTick(s: WindState, dt: number) {
     s.gates.push({ x: SHIP_X + (at - s.distance), center, gap: tuned(AEOLUS.gapPx, d, st, s.adapt), passed: false, pickup: s.wave % 4 === 3 ? "repair" : "wind", collected: false, look: (s.wave * 5 + s.seed) % LOOK_COUNT });
     s.wave++;
     s.nextGateAt = at + windSpacing(s, at);
-    if (s.mood === "watch") s.rivalLine = `Gate ${s.wave} · the clear passage lies ${center < 170 ? "north" : center > 230 ? "south" : "mid-channel"}. Read ahead.`;
+    if (s.mood === "watch") s.rivalLine = `Gate ${s.wave} · the clear passage lies ${center < 170 ? "to the left" : center > 230 ? "to the right" : "mid-channel"}. Read ahead.`;
   }
   s.spawn = Math.max(0, (s.nextGateAt - (SPAWN_X - SHIP_X) - s.distance) / Math.max(1, windPace(s)) * 1000);
 
@@ -752,7 +752,7 @@ function windTick(s: WindState, dt: number) {
   const mood: AeolusMood = s.winds.some(w => w.warn > 0) ? "inhale" : s.winds.some(w => w.x < SHIP_X + 700 && w.x + w.len > SHIP_X - HULL) ? "blow" : "watch";
   if (mood !== s.mood) {
     s.mood = mood; s.moodAt = s.elapsed;
-    if (mood === "blow") { const w = s.winds.find(q => q.warn <= 0 && q.x + q.len > SHIP_X - HULL); if (w) s.rivalLine = `Saevra blows · the crosswind shoves ${w.dir < 0 ? "north" : "south"}. Reef and steer against it.`; }
+    if (mood === "blow") { const w = s.winds.find(q => q.warn <= 0 && q.x + q.len > SHIP_X - HULL); if (w) s.rivalLine = `Saevra blows · the crosswind shoves ${w.dir < 0 ? "left" : "right"}. Reef and steer against it.`; }
     if (mood === "watch") s.rivalLine = "Saevra circles overhead, choosing her next wind.";
   }
 

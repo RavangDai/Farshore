@@ -137,8 +137,8 @@ export function AdventureGame({ state: s, active, act, still }: { state: Adventu
   const move = (dx: number, dy: number) => act({ type: "move", dx, dy });
   return <div className="od-game"><canvas ref={canvas} width={800} height={480} className="od-canvas" role="img" aria-label={`${s.id} game. ${adventureStatus(s)}. ${s.feedback}`}/><div className="od-touch-controls" aria-label="Game controls">
     {s.id === "aeolus" ? <>
-      <button className="a-btn" disabled={!active} onPointerDown={() => act({ type: "steer", dir: -1 })} onPointerUp={() => act({ type: "steer", dir: 0 })}>Steer north ↑</button>
-      <button className="a-btn" disabled={!active} onPointerDown={() => act({ type: "steer", dir: 1 })} onPointerUp={() => act({ type: "steer", dir: 0 })}>Steer south ↓</button>
+      <button className="a-btn" disabled={!active} onPointerDown={() => act({ type: "steer", dir: -1 })} onPointerUp={() => act({ type: "steer", dir: 0 })}>Steer left ←</button>
+      <button className="a-btn" disabled={!active} onPointerDown={() => act({ type: "steer", dir: 1 })} onPointerUp={() => act({ type: "steer", dir: 0 })}>Steer right →</button>
       <button className="a-btn a-primary" disabled={!active} onPointerDown={() => act({ type: "sail", held: true })} onPointerUp={() => act({ type: "sail", held: false })}>Full sail <kbd>SPACE</kbd></button>
     </> : <>
       <button className="a-btn" disabled={!active} aria-label="Move left" onClick={() => move(-1, 0)}>←</button>

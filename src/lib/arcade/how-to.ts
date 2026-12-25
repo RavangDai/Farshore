@@ -29,7 +29,7 @@ export const HOW_TO: Record<TrialId, HowTo> = {
   aeolus: {
     goal: "Sail Saevra's channel to the harbour, through every gate between the golden buoys.",
     controls: [
-      { id: "steer", keys: ["↑", "↓"], does: "Steer north or south across the channel (or W and S)" },
+      { id: "steer", keys: ["←", "→"], does: "Steer left or right across the channel (or A and D)" },
       { id: "sail", keys: ["Space"], does: "Hold for full sail: faster, but every wind pushes harder" },
     ],
     win: "Reach the harbour.",

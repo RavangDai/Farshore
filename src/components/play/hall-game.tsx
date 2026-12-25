@@ -1,4 +1,5 @@
 "use client";
+import type { SceneQuality } from "../../lib/render/scene-kit";
 import type { InputManager } from "../../systems/input/manager";
 import { useEffect, useRef, useState } from "react";
 import { statusLabel, type BowState } from "../../lib/encounters/mythic";
@@ -44,6 +45,7 @@ export function HallGame({
   still,
   shakeStrength,
   effectStrength,
+  quality = "cinematic",
   onAction,
   input,
 }: {
@@ -52,11 +54,14 @@ export function HallGame({
   still: boolean;
   shakeStrength: number;
   effectStrength: number;
+  quality?: SceneQuality;
   onAction: (action: HallAction) => void;
   input: InputManager;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const tier = useRef(quality);
+  tier.current = quality;
   const latest = useRef(state);
   const [touch, setTouch] = useState(false);
   const options = useRef<HallOverlayOptions & { shakeStrength: number; effectStrength: number }>({ still, shakeStrength, effectStrength, coach: true, touch, stageHeight: VIEW_H });
@@ -96,7 +101,7 @@ export function HallGame({
       .then(({ HallWorld }) => {
         if (disposed) return;
         try {
-          world = new HallWorld(host, node);
+          world = new HallWorld(host, node, { quality: tier.current });
         } catch {
           host.querySelector(".fs-cave-gl")?.remove();
           flat = standIn;

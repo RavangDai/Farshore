@@ -12,6 +12,8 @@
 // draw, the scoreboard, the draught and the twelve-axe track.
 
 import * as THREE from "three";
+import { Atmosphere } from "./storm-three.ts";
+import type { SceneQuality } from "./scene-kit.ts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { BOW, arrowTime, axeZ, bowSway, openingOf, strikeZ, type BowState, type Shot } from "../encounters/mythic.ts";
 import { LINE_M, LINE_Y, arrowPoint, axeAt, flightOf, hallCamera, sightPoint, type Vec3 } from "./hall-view.ts";
@@ -34,6 +36,10 @@ const HALL_MID = (BACK_Z + DOOR_Z) / 2;
 /** Where the lamp stands are, either side of the line. */
 const LAMP_X = 2.35;
 const LAMP_ZS = [-2.1, -5.1, -8.1, -11.1, -14.1];
+/** The high windows in the side walls, one between each pair of columns: the sun comes in by the left row. */
+const WINDOW = { low: 5.05, high: 6.3, half: 0.62 };
+/** Toward the sun: high on the left and a little ahead, so its beams slant across the line of rings toward the archer. */
+const SUN = new THREE.Vector3(-0.68, 0.62, -0.39).normalize();
 const COLUMN_ZS = [2.4, -0.6, -3.6, -6.6, -9.6, -12.6, -15.6];
 /** The bow's cant, top to the right, so its upper limb clears the line of axes. */
 const CANT = 0.5;
@@ -52,6 +58,7 @@ const ARROW = 0.76;
 const BRACE = 0.2;
 const DRAW_LENGTH = 0.5;
 
+const LAMPLIGHT = new THREE.Color(0xffa24a);
 const v3 = (p: Vec3, out = new THREE.Vector3()) => out.set(p.x, p.y, p.z);
 
 type Axe = { group: THREE.Group; rim: THREE.Mesh; rimMaterial: THREE.MeshStandardMaterial; narrowed: THREE.Mesh };
@@ -121,9 +128,13 @@ export class HallWorld {
   private slowFrames = 0;
   private lastFrameAt = 0;
   private lastElapsed = 0;
+  /** The sun through the windows, and the dusty air its beams stand in (storm-three.ts); null on the Lite setting. */
+  private beam: THREE.DirectionalLight | null = null;
+  private air: Atmosphere | null = null;
+  private readonly draught = new THREE.Vector3();
   private scratch = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
 
-  constructor(host: HTMLElement, overlay: HTMLCanvasElement) {
+  constructor(host: HTMLElement, overlay: HTMLCanvasElement, options: { quality?: SceneQuality } = {}) {
     this.host = host;
     this.overlay = overlay;
     this.glCanvas = document.createElement("canvas");
@@ -179,7 +190,17 @@ export class HallWorld {
       this.scene.add(light);
     }
 
+    const quality = options.quality ?? "cinematic";
     this.buildRoom();
+    if (quality !== "lite") {
+      this.letSunIn(quality);
+      // The beams carry the light now: the rest of the hall falls back into shade.
+      hemi.intensity = 0.36;
+      door.intensity = 0.34;
+      key.intensity = 0.4;
+      this.scene.environmentIntensity = 0.2;
+      this.scene.fog = new THREE.Fog(0x3a2814, 26, 80);
+    }
     this.buildBanners();
     this.buildLamps();
     this.bow = this.buildBow();
@@ -238,6 +259,7 @@ export class HallWorld {
         cap.position.set(x, CEILING - 0.39, z);
         const ab = new THREE.Mesh(abacus, this.m.gold);
         ab.position.set(x, CEILING - 0.07, z);
+        for (const part of [s, b, cap, ab]) part.castShadow = true;
         this.scene.add(s, b, cap, ab);
       }
     }
@@ -296,6 +318,87 @@ export class HallWorld {
     back.rotation.y = Math.PI;
     back.position.set(0, CEILING / 2, BACK_Z);
     this.scene.add(back);
+  }
+
+  /**
+   * Sunlight, let in only where the wall is open: a shadow-throwing light, and
+   * walls and a roof nobody sees that throw the shadow. The floor, the columns,
+   * the rings and the dust in the air are all lit from this one light, so each
+   * beam lands where it hangs.
+   */
+  private letSunIn(quality: "cinematic" | "balanced") {
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    const beam = (this.beam = new THREE.DirectionalLight(0xffe2b0, 16));
+    beam.target.position.set(0.5, 1, HALL_MID);
+    beam.position.copy(beam.target.position).addScaledVector(SUN, 24);
+    beam.castShadow = true;
+    beam.shadow.mapSize.setScalar(quality === "cinematic" ? 2048 : 1024);
+    beam.shadow.bias = -0.0006;
+    beam.shadow.normalBias = 0.02;
+    beam.shadow.radius = 2.2;
+    const eye = beam.shadow.camera;
+    eye.left = -17;
+    eye.right = 17;
+    eye.top = 12;
+    eye.bottom = -12;
+    eye.near = 1;
+    eye.far = 48;
+    this.scene.add(beam, beam.target);
+
+    const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+    const block = (x: number, y0: number, y1: number, z0: number, z1: number, thick = 0.3) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(thick, y1 - y0, z1 - z0), unseen);
+      m.position.set(x, (y0 + y1) / 2, (z0 + z1) / 2);
+      m.castShadow = true;
+      this.scene.add(m);
+    };
+    const wall = -WALL_X - 0.16, z0 = DOOR_Z - 14, z1 = BACK_Z + 8;
+    block(wall, -2, WINDOW.low, z0, z1);
+    block(wall, WINDOW.high, 14, z0, z1);
+    const centres = COLUMN_ZS.slice(0, -1).map((z, i) => (z + COLUMN_ZS[i + 1]) / 2).sort((a, b) => a - b);
+    let from = z0;
+    for (const z of centres) {
+      block(wall, WINDOW.low, WINDOW.high, from, z - WINDOW.half);
+      // A mullion and a transom split each beam in four.
+      block(wall, WINDOW.low, WINDOW.high, z - 0.05, z + 0.05, 0.1);
+      block(wall, (WINDOW.low + WINDOW.high) / 2 - 0.04, (WINDOW.low + WINDOW.high) / 2 + 0.04, z - WINDOW.half, z + WINDOW.half, 0.1);
+      from = z + WINDOW.half;
+    }
+    block(wall, WINDOW.low, WINDOW.high, from, z1);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(WALL_X * 2 + 1, 0.3, z1 - z0), unseen);
+    roof.position.set(0, CEILING + 0.2, (z0 + z1) / 2);
+    roof.castShadow = true;
+    this.scene.add(roof);
+
+    // The windows themselves: bright sky on the sunny side, paler across the hall.
+    for (const side of [-1, 1]) {
+      const sky = new THREE.MeshBasicMaterial({ color: side < 0 ? new THREE.Color(3.4, 2.7, 1.7) : new THREE.Color(0.9, 1.0, 1.15), fog: false });
+      for (const z of centres) {
+        const pane = new THREE.Mesh(new THREE.PlaneGeometry(WINDOW.half * 2, WINDOW.high - WINDOW.low), sky);
+        pane.rotation.y = -side * Math.PI / 2;
+        pane.position.set(side * (WALL_X - 0.012), (WINDOW.low + WINDOW.high) / 2, z);
+        this.scene.add(pane);
+        for (const [w, h, y, dz] of [[WINDOW.half * 2 + 0.3, 0.16, WINDOW.low - 0.06, 0], [WINDOW.half * 2 + 0.3, 0.16, WINDOW.high + 0.06, 0], [0.13, WINDOW.high - WINDOW.low, (WINDOW.low + WINDOW.high) / 2, WINDOW.half + 0.05], [0.13, WINDOW.high - WINDOW.low, (WINDOW.low + WINDOW.high) / 2, -WINDOW.half - 0.05], [0.09, WINDOW.high - WINDOW.low, (WINDOW.low + WINDOW.high) / 2, 0], [WINDOW.half * 2, 0.08, (WINDOW.low + WINDOW.high) / 2, 0]] as const) {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, w), this.m.stone);
+          bar.position.set(side * (WALL_X - 0.05), y, z + dz);
+          this.scene.add(bar);
+        }
+      }
+    }
+    this.scene.traverse(child => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh && mesh.material instanceof THREE.MeshStandardMaterial) mesh.receiveShadow = true;
+    });
+
+    const air = (this.air = new Atmosphere(this.renderer, beam, quality, { far: 34, rain: false, grain: 10 })), L = air.look;
+    L.density = 0.024;
+    L.thin = 0.03;
+    L.drift = 0.75;
+    L.sun.set(0xffdca4).multiplyScalar(6);
+    L.sky.set(0x6b4c2c).multiplyScalar(0.16);
+    L.lobe = 0.42;
+    L.far = 0;
   }
 
   /** Crimson banners with a gold compass rose, hanging between the columns on both walls; they stir in the draught. */
@@ -370,6 +473,7 @@ export class HallWorld {
         b.position.y = 2.08;
         stand.add(b);
         stand.position.set(x, 0, z);
+        stand.traverse(part => { part.castShadow = part.receiveShadow = true; });
         this.scene.add(stand);
         const at = new THREE.Vector3(x, 2.32, z);
         const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.flame, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -416,6 +520,7 @@ export class HallWorld {
       tight.position.y = LINE_Y;
       tight.visible = false;
       group.add(h, shaft, ring, tight);
+      for (const part of [h, shaft, ring]) part.castShadow = part.receiveShadow = true;
       group.position.z = axeAt(i).z;
       this.scene.add(group);
       this.axes.push({ group, rim: ring, rimMaterial, narrowed: tight });
@@ -517,7 +622,14 @@ export class HallWorld {
     this.swayBanners(now);
     this.animateMotes(s, now, options);
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.air) {
+      // The draught that pushes the arrows carries the dust across the beams.
+      this.draught.set(options.still ? 0 : 0.12 + s.wind * 0.02, 0, options.still ? 0 : 0.1);
+      const near = [...this.lamps].filter(l => l.at.z < this.camera.position.z).sort((a, b) => b.at.z - a.at.z).slice(0, 8);
+      near.forEach((l, i) => { this.air!.lamps[i] = { x: l.at.x, y: l.at.y, z: l.at.z, strength: 0.028, colour: LAMPLIGHT }; });
+      this.air.update(options.still ? 0 : frame.dt, this.draught, this.camera);
+      this.air.render(this.scene, this.camera);
+    } else this.renderer.render(this.scene, this.camera);
     this.drawOverlay(s, cam, frame, options);
   }
 
@@ -708,6 +820,8 @@ export class HallWorld {
   }
 
   dispose() {
+    this.air?.dispose();
+    this.beam?.shadow.map?.dispose();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     this.scene.traverse(child => {

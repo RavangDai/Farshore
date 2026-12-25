@@ -38,7 +38,7 @@ export const TUTORIAL: Record<TrialId, TutorialBeat[]> = {
   ],
   aeolus: [
     { id: "aeolus-1", text: `${FIGURES.skyray}, the sky-ray, guards these waters with gates of wind and rock.`, control: null },
-    { id: "aeolus-2", text: "Steer with the up and down arrows. Ride the golden gust between the buoys.", control: "steer" },
+    { id: "aeolus-2", text: "Steer with the left and right arrows. Ride the golden gust between the buoys.", control: "steer" },
     { id: "aeolus-3", text: "Hold Space for full sail. When her purple crosswind blows, let it go.", control: "sail" },
     { id: "aeolus-4", text: "Strike the rocks three times, and the voyage ends. Your turn.", control: null },
   ],

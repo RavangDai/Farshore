@@ -28,7 +28,7 @@ export const PLAN_EFFECTS: Partial<Record<TrialId, Partial<Record<PlanId, string
   },
   aeolus: {
     patrol: "The gates follow a gentle wave; crosswinds shove toward the nearer shore.",
-    pincer: "The gate openings swing further north and south, and Saevra lays her crosswinds just before the narrows, shoving you off the gate.",
+    pincer: "The gate openings swing further left and right, and Saevra lays her crosswinds just before the narrows, shoving you off the gate.",
     undertow: "From Medium up, the steady wind leans against your helm, and Saevra's crosswinds shove against the way you are steering.",
   },
   calypso: {

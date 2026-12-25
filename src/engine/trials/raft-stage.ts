@@ -62,16 +62,16 @@ float fsxDrops = 0.0;
 `;
   readonly ruffle = `
   if (fsx_rain.x > 0.0) {
-    float close = 1.0 - smoothstep(14.0, 46.0, fsDist);
+    float close = 1.0 - smoothstep(9.0, 30.0, fsDist);
     for (int k = 0; k < 2; k++) {
-      float size = k == 0 ? 0.62 : 0.94;
+      float size = k == 0 ? 0.36 : 0.52;
       vec2 at = fsWorld / size + float(k) * vec2(0.37, 0.71), id = floor(at), cell = at - id - 0.5;
       float beat = fsx_rain.y * 1.7 + fsHash(id + float(k) * 5.0) * 9.0, lap = floor(beat), age = beat - lap;
       vec2 off = (vec2(fsHash(id + lap * 1.7), fsHash(id * 1.3 + lap * 2.3)) - 0.5) * 0.5;
       float falls = step(fsHash(id * 0.7 + lap * 3.1), fsx_rain.x) * close;
       vec2 d = cell - off;
       float r = length(d), q = (r - age * 0.4) / 0.055;
-      fsSlope += d / max(r, 0.02) * exp(-q * q) * (1.0 - age) * 0.55 * falls;
+      fsSlope += d / max(r, 0.02) * exp(-q * q) * (1.0 - age) * 0.4 * falls;
       fsxDrops += falls * exp(-r * r / 0.0045) * (1.0 - smoothstep(0.0, 0.3, age));
     }
   }
@@ -136,7 +136,7 @@ function sand(x: number, z: number) {
   if (inland < 0) return inland * 0.75;
   // Cliffs behind the sand, notched where the old light stands.
   const start = 9 + 5 * noise3(x * 0.06, 0, 0, 3) - 5 * ease((Math.abs(x) - 14) / 16), rock = ease((inland - start) / 5.5) * 0.62 + ease((inland - start - 7) / 9) * 0.38;
-  const top = 4.5 + 6.5 * noise3(x * 0.045, 0, z * 0.03, 17) + 5 * ease((Math.abs(x) - 22) / 30) - 2.5 * Math.exp(-(((x - 11) / 8) ** 2));
+  const top = 4.5 + 6.5 * noise3(x * 0.045, 0, z * 0.03, 17) + 5 * ease((Math.abs(x) - 22) / 30) ;
   const crag = (noise3(x * 0.32, inland * 0.12, z * 0.32, 21) - 0.5) * 2.8 * rock + (noise3(x * 0.9, 0, z * 0.9, 27) - 0.5) * 1.1 * rock;
   return flat + ripple * ease(inland / 4) * (1 - rock) + rock * top + crag;
 }
@@ -272,7 +272,7 @@ export class RaftStage extends SeaStage {
     this.live();
     this.man = kael;
     const shingle = groundMaterial("raft-beach", scene, beach, null, { tintA: "#c4a87c", tiles: [3.4, 3, 0.9] });
-    const crag = groundMaterial("raft-far-shore", scene, cliff, beach, { tintA: "#7f8480", tintB: "#b7a27c", tiles: [6, 3.4, 0.9], cover: [0.72, 0.9, -5, 1] });
+    const crag = groundMaterial("raft-far-shore", scene, cliff, beach, { tintA: "#7f8480", tintB: "#b7a27c", tiles: [6, 3.4, 0.9], cover: [0.87, 0.97, -5, 1] });
     const stone = groundMaterial("raft-stone", scene, masonry, null, { tintA: "#8d948c", tiles: [2.6, 3, 0.9] });
     const flame = emissive("raft-flame", scene, "#bfffe2", 5);
     this.owned.push(shingle, crag, stone, flame);
@@ -284,7 +284,8 @@ export class RaftStage extends SeaStage {
     tower(walls, roofs, lights, 2.5, 13);
     for (const [geo, name, material] of [[walls, "wall", stone], [roofs, "roof", M.dark], [lights, "lamp", flame]] as const) {
       const mesh = meshFrom(geo, `raft-light-${name}`, scene, material, null);
-      mesh.position.set(LIGHT.x, LIGHT.y, LIGHT.z);
+      mesh.position.set(LIGHT.x, sand(LIGHT.x, LIGHT.z), LIGHT.z);
+      mesh.scaling.setAll(LIGHT.k);
       mesh.receiveShadows = true;
       this.owned.push(mesh);
       this.cast([mesh]);
@@ -330,7 +331,7 @@ export class RaftStage extends SeaStage {
       return mesh;
     };
     // The strike's ring is the very circle the rules strike in.
-    this.mark = hoop("raft-mark", 0.6 * UNIT - 0.13, 0.6 * UNIT, "#ff6a4c", 3.4);
+    this.mark = hoop("raft-mark", 0.6 * UNIT - 0.2, 0.6 * UNIT, "#ff6a4c", 3.4);
     this.landing = hoop("raft-landing", 0.52, 0.6, "#ffd98a", 1.6);
     this.refused = hoop("raft-refused", 0.52, 0.6, "#ff7a62", 1.1);
 
@@ -610,13 +611,13 @@ export class RaftStage extends SeaStage {
       l.x = x; l.y = y; l.z = z; l.colour = colour; l.strength = strength;
       lit++;
     };
-    lamp(LIGHT.x, LIGHT.y + 16, LIGHT.z, 0.9 * (f.still ? 1 : 1 + 0.06 * Math.sin(time * 9)), PALE);
+    lamp(LIGHT.x, sand(LIGHT.x, LIGHT.z) + LAMP, LIGHT.z, 1.5 * (f.still ? 1 : 1 + 0.06 * Math.sin(time * 9)), PALE);
     mark?.setEnabled(!!warn);
     if (bolt) {
       const x = raftX(bolt.x), z = raftZ(bolt.row), y = this.deckAt(bolt.row, bolt.x, f.still), pulse = f.still ? 1 : 0.5 + 0.5 * Math.sin(time * 16);
       mark?.position.set(x, y + 0.06, z);
       mark?.scaling.set(1 - pulse * 0.05, 1, 1 - pulse * 0.05);
-      if (warn) lamp(x, y + 0.7, z, 0.1 + pulse * 0.16, EMBER);
+      if (warn) lamp(x, y + 0.5, z, (0.035 + pulse * 0.06) * ease((Vector3.Distance(this.camera.position, mark!.position) - 4) / 10), EMBER);
       else if (this.struckId !== bolt.row + bolt.x) {
         this.struck = 0.5;
         if (!f.still) {
@@ -630,7 +631,7 @@ export class RaftStage extends SeaStage {
     } else this.struckId = 0;
 
     // The ring of the next hop forward: gold over wood, red over water.
-    const nr = s.row + 1, show = nr <= ROWS && !s.done && this.act.kind === "stand", ok = nr === ROWS || onTimber(s, s.x, nr, 0);
+    const nr = s.row + 1, show = nr <= ROWS && !s.done && this.act.kind === "stand", ok = show && (nr === ROWS || onTimber(s, s.x, nr, 0));
     landing?.setEnabled(show && ok);
     refused?.setEnabled(show && !ok);
     const ring = ok ? landing : refused;
@@ -651,8 +652,8 @@ export class RaftStage extends SeaStage {
     const snap = still || this.first || Math.abs(z - this.track) > 15, k = snap ? 1 : 1 - Math.exp(-dt / 0.22);
     this.track += (z - this.track) * k;
     this.trackX += (across - this.trackX) * k;
-    eye.set(this.trackX * mix(0.45, 0.7, tall), mix(6.5, 12.5, tall), this.track * 0.86 - mix(9.4, 13.5, tall));
-    aim.set(this.trackX * mix(0.5, 0.75, tall), 0.4, this.track * 0.86 + mix(12, 8, tall));
+    eye.set(this.trackX * mix(0.45, 0.7, tall), mix(6.1, 12.5, tall), this.track * 0.92 - mix(8.8, 13.5, tall));
+    aim.set(this.trackX * mix(0.5, 0.75, tall), 0.4, this.track * 0.92 + mix(12.4, 8, tall));
     camera.position.copyFrom(eye);
     this.jolt = Math.max(0, this.jolt - dt * 1.9);
     const j = this.jolt * this.jolt * f.shake * (still ? 0 : 1);
@@ -697,5 +698,5 @@ export class RaftStage extends SeaStage {
   }
 }
 
-const LIGHT = { x: 11, y: 3, z: CHANNEL + 14 };
+const LIGHT = { x: -11, z: CHANNEL + 31, k: 0.45 }, LAMP = 7.1;
 const PALE = lin("#bfffe2"), EMBER = lin("#ff6a4c");

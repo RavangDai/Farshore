@@ -55,6 +55,7 @@ class OceanDefines extends MaterialDefines {
  * it in the crossings' shader. Each hook is GLSL placed where the names it needs are in scope:
  *
  *   defs      functions, before main
+ *   swell     in the vertex shader, once the waves have moved it: may move `worldPos` and turn `vFsWaveNormal`
  *   ruffle    after the ripples: may add to `fsSlope` and `fsPaw` (a cat's paw: dark, ruffled water)
  *   surface   after the foam: may add to `fsFoam` and `fsShallow`
  *   light     before the light is summed: may add to `finalEmissive`
@@ -63,6 +64,7 @@ export type OceanExtension = {
   uniforms: { name: string; size: number; type: string; arraySize?: number }[];
   samplers: string[];
   defs: string;
+  swell?: string;
   ruffle: string;
   surface: string;
   light: string;
@@ -200,6 +202,7 @@ const VERTEX_WORLD = `
   worldPos.xyz += fsD.xyz;
   vPositionW = worldPos.xyz;
   vFsBase = vec4(fsP, fsD.y, fsFar);
+  //#EXT_SWELL
 #ifdef FS_AUTHORED_SHORE
   vec2 fromShore = worldPos.xz - fs_shoreFrame.xy;
   mat2 shoreRotation = mat2(fs_shoreFrame.z, fs_shoreFrame.w, -fs_shoreFrame.w, fs_shoreFrame.z);
@@ -677,7 +680,7 @@ export class OceanPlugin extends MaterialPluginBase {
   }
 
   getCustomCode(shaderType: string): Record<string, string> | null {
-    if (shaderType === "vertex") return { CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFS, CUSTOM_VERTEX_UPDATE_WORLDPOS: VERTEX_WORLD };
+    if (shaderType === "vertex") return { CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFS, CUSTOM_VERTEX_UPDATE_WORLDPOS: VERTEX_WORLD.replace("//#EXT_SWELL", this.extension?.swell ?? "") };
     const ext = this.extension;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: ext ? `${FRAGMENT_DEFS}\n#ifdef FS_OCEAN\n${ext.defs}\n#endif\n` : FRAGMENT_DEFS,

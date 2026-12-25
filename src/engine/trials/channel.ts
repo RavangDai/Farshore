@@ -82,7 +82,7 @@ export function noise3(x: number, y: number, z: number, seed = 0, wrap = 0) {
   return (row(j, k0) * (1 - v) + row(j + 1, k0) * v) * (1 - w) + (row(j, k1) * (1 - v) + row(j + 1, k1) * v) * w;
 }
 
-function fbm(x: number, y: number, z: number, seed: number, octaves: number, wrap = 0) {
+export function fbm(x: number, y: number, z: number, seed: number, octaves: number, wrap = 0) {
   let sum = 0, amp = 0.5, total = 0;
   for (let o = 0; o < octaves; o++) {
     sum += noise3(x, y, z, seed + o * 7, wrap) * amp;
@@ -134,7 +134,7 @@ function sheet(rows: number, cols: number, at: (i: number, j: number) => { p: [n
   return m;
 }
 
-function normals(m: RockMesh, seam = 0) {
+export function normals(m: RockMesh, seam = 0) {
   const { positions: P, normals: N, indices: I } = m;
   N.fill(0);
   for (let t = 0; t < I.length; t += 3) {

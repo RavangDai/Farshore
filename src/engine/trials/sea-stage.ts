@@ -76,6 +76,8 @@ export type SeaStageOptions = {
   /** Islands cleared: her marks and stones. */
   cleared?: readonly TrialId[];
   hull?: HullSpec;
+  /** The soft second light aboard: which way it shines (away from the eye) and how strongly. */
+  fill?: { direction: Vector3; intensity: number };
 };
 
 /** What moves her this frame: where she is on the chart, and what leans her. */
@@ -140,7 +142,10 @@ export class SeaStage {
   private readonly eyeSpeed = new Vector3();
   private readonly blow = new Vector3();
   private readonly tmp = new Vector3();
-  private readonly deck: KaelOnDeck = { x: 0.95, y: FARSHORE.castle.deck, z: -7.3, yaw: 0, speed: 0, phase: 0, lookYaw: 0, lookPitch: 0, reach: 0, hold: 0, brace: 0.5, grip: 0, signal: 0, inspect: 0 } as KaelOnDeck;
+  /** Where he stands aboard and what he is doing: a trial may move him. */
+  protected readonly deck: KaelOnDeck = { x: 0.95, y: FARSHORE.castle.deck, z: -7.3, yaw: 0, speed: 0, phase: 0, lookYaw: 0, lookPitch: 0, reach: 0, hold: 0, brace: 0.5, grip: 0, signal: 0, inspect: 0 } as KaelOnDeck;
+  /** The bench's clock in strokes while the crew rows (a whole number is a catch); null: the oars held clear. */
+  protected oars: number | null = null;
   private scaleBy = 1;
   private baseScale: number;
 
@@ -400,7 +405,7 @@ export class SeaStage {
     const crewMeshes = new Set(this.crew.meshes());
     this.aboard = [...ship.allMeshes(), ...fittings, ...this.kael.meshes, ...crewMeshes];
     // A soft second light from the open sky astern, or her own shade swallows everyone aboard.
-    this.fillLight(this.aboard, new Vector3(0.42, -0.6, 0.68), 0.95);
+    this.fillLight(this.aboard, this.opts.fill?.direction ?? new Vector3(0.42, -0.6, 0.68), this.opts.fill?.intensity ?? 0.95);
     // What throws a shade: her hull, spars, sail and lines, the oars, and Kael. Everyone else's falls inside hers, and
     // small brass casts nothing anyone can see; drawing it all a second time cost a third of the frame.
     this.cast(this.aboard.filter(m => !crewMeshes.has(m) && (/^farshore-(?:hull|paint|deck|timber|dark|dark-wood|sail|rope|tarp|pennant)$|^Gale kit oak$/.test(m.material?.name ?? "") && !/collar|roband/.test(m.name) || /^kael-(?:cloth|leather)/.test(m.name))));
@@ -432,7 +437,7 @@ export class SeaStage {
     const kael = new KaelAfoot(scene, heroC, motionC, motionBytes, B.coat);
     motionC.dispose();
     this.owned.push(kael);
-    this.fillLight(kael.meshes, new Vector3(0.2, -0.55, 0.8), 1.2);
+    this.fillLight(kael.meshes, new Vector3(0.2, -0.55, 0.8), 2.4);
     this.cast(kael.meshes);
     return { kael, materials };
   }
@@ -578,7 +583,8 @@ export class SeaStage {
       ship.root.computeWorldMatrix(true);
       ship.update(time, { strength: helm.sail, side: 1, gust: helm.gust }, hull.pitch, hull.roll);
       const wind = apparentWind(this.weather, 1);
-      this.crew?.update(time + HELD_AT, HELD, ship, Math.min(1, 0.25 + this.storm * 0.5 + hull.slam * 0.5));
+      if (this.oars !== null) for (const s of [-1, 1]) for (let k = 0; k < FARSHORE.oars.count; k++) ship.setOar(k, s, oarAt(seatStroke(this.oars, 1, k)));
+      this.crew?.update(this.oars ?? time + HELD_AT, this.oars === null ? HELD : 1, ship, Math.min(1, 0.25 + this.storm * 0.5 + hull.slam * 0.5));
       this.deck.brace = Math.min(1, 0.35 + this.storm * 0.5 + hull.slam);
       this.deck.lookYaw = helm.yaw * 0.6;
       this.kael?.update(time, this.deck, ship, -1, 0, wind, hull.roll, hull.pitch);

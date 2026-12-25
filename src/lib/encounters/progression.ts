@@ -118,11 +118,26 @@ export const AEOLUS = {
   crossPush: [[150, 170, 190], [210, 240, 270], [250, 290, 330]] as ByTier,
 };
 
-export const CIRCE = {
-  /** Time to place your potion before it drops by itself, ms. */
-  yourDropMs: [[8000, 7400, 6800], [6200, 5600, 5000], [4600, 4100, 3600]] as ByTier,
-  /** Between Circe's potions, ms. */
-  herDropMs: [[6500, 6200, 5800], [5400, 5000, 4600], [4400, 4100, 3800]] as ByTier,
+/** The Glass Conservatory (glasshouse.ts). Kael sneaks at 2.3 m/s and runs at 4.7. */
+export const GLASSHOUSE = {
+  /** Vessaline's pace on her rounds, m/s. */
+  walk: [[1.35, 1.45, 1.55], [1.6, 1.75, 1.95], [1.85, 2.05, 2.25]] as ByTier,
+  /** Her pace when she is after you, m/s: always slower than Kael at a run. */
+  hunt: [[3.0, 3.2, 3.4], [3.6, 3.85, 4.05], [4.05, 4.25, 4.4]] as ByTier,
+  /** How far her lamp shows you, m. */
+  sight: [[7.5, 8, 8.5], [9.5, 10.5, 11.5], [11.5, 12.5, 14]] as ByTier,
+  /** How long she needs to be sure of what she sees at middling distance, ms. */
+  sureMs: [[1900, 1750, 1600], [1250, 1100, 1000], [850, 760, 680]] as ByTier,
+  /** How far your running carries, m (hard rain drowns most of it). */
+  hearing: [[6, 6.5, 7], [8, 9, 10], [10, 11.5, 13]] as ByTier,
+  /** How far breaking glass carries, m. */
+  crackReach: [[10, 11, 12], [15, 17, 19], [20, 24, 28]] as ByTier,
+  /** How long it takes to break a crewmate out, ms. */
+  freeMs: [[1700, 1800, 1900], [2300, 2500, 2700], [2900, 3200, 3500]] as ByTier,
+  /** How long she searches after losing you, ms. */
+  searchMs: [[4000, 4500, 5000], [7000, 8000, 9000], [10000, 11500, 13000]] as ByTier,
+  /** Between lightning strikes, ms (each is announced 2.4 s before it shows you). */
+  lightningMs: [[32000, 28000, 24000], [23000, 20000, 17000], [17000, 14500, 12000]] as ByTier,
 };
 
 export const SIRENS = {
@@ -200,12 +215,19 @@ export const PROGRESSION: Record<TrialId, TrialProgression> = {
   },
   circe: {
     trial: "circe",
-    driver: "Time on the clock",
-    stages: ["The first brew", "The thickening spell", "The final curse"],
-    announce: ["The spell thickens. Potions fall faster.", "The final curse. Vessaline brews as fast as she can."],
+    driver: "Crew set free",
+    stages: ["The first crewmate", "The second crewmate", "The last, and the door"],
+    announce: ["She knows someone is here. She walks faster.", "The last one. Then get to the door."],
     tunings: [
-      { key: "yourDropMs", label: "Your time to place", unit: "ms", harder: "lower", table: CIRCE.yourDropMs, note: "How long you have to place a potion before it drops where it is.", limit: 3000 },
-      { key: "herDropMs", label: "Vessaline's pace", unit: "ms", harder: "lower", table: CIRCE.herDropMs, note: "Time between Vessaline's potions.", limit: 3200 },
+      { key: "walk", label: "Vessaline's walk", unit: "m/s", harder: "higher", table: GLASSHOUSE.walk, note: `Her pace on her rounds. ${HERO.first} sneaks at 2.3 m/s.`, limit: 2.6 },
+      { key: "hunt", label: "Vessaline's chase", unit: "m/s", harder: "higher", table: GLASSHOUSE.hunt, note: `Her pace when she is after you. ${HERO.first} runs at 4.7 m/s, so a clear run always gets away.`, limit: 4.5 },
+      { key: "sight", label: "Her lamp's reach", unit: "m", harder: "higher", table: GLASSHOUSE.sight, note: "How far ahead of her she can see you. Hedges block it, and so does a bench beside you while you sneak.", limit: 16 },
+      { key: "sureMs", label: "Time to be sure", unit: "ms", harder: "lower", table: GLASSHOUSE.sureMs, note: "How long you can be in her sight, at middling distance, before she comes after you. Nearer is quicker.", limit: 600 },
+      { key: "hearing", label: "How far running carries", unit: "m", harder: "higher", table: GLASSHOUSE.hearing, note: "Sneaking is silent. Hard rain covers most of the noise of running.", limit: 15 },
+      { key: "crackReach", label: "How far breaking glass carries", unit: "m", harder: "higher", table: GLASSHOUSE.crackReach, note: "Freeing a crewmate is loud. If she is within this distance she comes to look.", limit: 32 },
+      { key: "freeMs", label: "Time to free a crewmate", unit: "ms", harder: "higher", table: GLASSHOUSE.freeMs, note: "You must stand still beside them until the glass gives.", limit: 4000 },
+      { key: "searchMs", label: "How long she searches", unit: "ms", harder: "higher", table: GLASSHOUSE.searchMs, note: "How long she goes from fern to fern after losing you.", limit: 16000 },
+      { key: "lightningMs", label: "Between lightning strikes", unit: "ms", harder: "lower", table: GLASSHOUSE.lightningMs, note: "Each strike is announced 2.4 seconds before it shows you to her.", limit: 10000 },
     ],
   },
   sirens: {

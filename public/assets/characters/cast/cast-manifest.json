@@ -169,6 +169,14 @@
       "sha256": "4990ab5231d18701f2f2dc3246e7cb15b1fb189cc305c2fb8d296a8fc767585d"
     },
     {
+      "url": "/assets/characters/cast/vessaline.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 1266232,
+      "sha256": "580c1e984518ed446c0e7631772a2a4bbdbfe9eb647966871d898613aeab45a3"
+    },
+    {
       "url": "/assets/characters/cast/veteran-far.glb",
       "source": "Farshore's crossing cast",
       "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",

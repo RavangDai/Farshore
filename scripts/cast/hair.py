@@ -320,6 +320,17 @@ def bun(part, head, colour, radius=0.034, height=-0.02):
         G.tube(part, loop, 0.0052, tone(rng, colour, 0.2), HEAD, sides=5)
 
 
+def pins(part, head, colour, height=0.05, length=0.15):
+    """Two glass pins through the bun."""
+    m = head.m
+    at = head.surface(unit(v3(0, 1.0, (m["eye"][2] + height - head.centre[2]) / 0.09)), 0.02)
+    for lean, rise in ((0.9, 0.42), (-0.75, 0.6)):
+        way = unit(v3(lean, 0.12, rise))
+        path = [at + way * length * (t - 0.42) for t in (0.0, 0.06, 0.5, 0.86, 0.94, 1.0)]
+        G.tube(part, path, 0.0034, colour, HEAD, sides=6)
+        G.disc(part, path[-1], way, 0.0075, 0.006, colour * 1.3, HEAD, sides=8, dome=0.004)
+
+
 def braid(part, head, body, colour, side=1, length=0.3, radius=0.0125, band=None, metal=None):
     """One thick plait from the nape, brought forward over a shoulder to the chest."""
     m = head.m

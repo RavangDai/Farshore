@@ -14,7 +14,7 @@ COLOURS = {k: C.srgb(v) for k, v in {
     "leather": "#4a2f1e", "leather_dark": "#2e1e14", "boot": "#3a281c", "sole": "#19120d", "brass": "#c29a55",
     "brass_dark": "#8a6a36", "teal": "#1f8a90", "cord": "#3a291c", "sand": "#a3906a", "olive": "#4f4e30",
     "olive_dark": "#383a23", "rust": "#77392a", "red": "#6b2b20", "charcoal": "#38342f", "slate": "#3e4553",
-    "umber": "#4f3a28", "blue": "#2f3d5c", "rope": "#a48a5e", "parchment": "#cdbd97", "white": "#cfc8b8",
+    "umber": "#4f3a28", "blue": "#2f3d5c", "rope": "#a48a5e", "parchment": "#cdbd97", "white": "#cfc8b8", "plum": "#3a1f36", "plum_dark": "#27142a", "stained": "#4a2f27",
 }.items()}
 
 
@@ -893,7 +893,7 @@ def headscarf(body, F, kit, colour, marks):
         G.slab(kit("cloth"), rows, 0.004, colour, lambda r, c, p: C.mix_weights([({"head": 1.0}, 1 - r / 6), ({"neck_01": 1.0}, r / 6)]))
 
 
-def apron(body, F, kit, colour, phi=0.0, width=0.24, length=0.34, stripe=None, gap=0.03):
+def apron(body, F, kit, colour, phi=0.0, width=0.24, length=0.34, stripe=None, gap=0.03, material="cloth"):
     """A cloth hung from the belt."""
     top = F.waist - 0.03
     rows, cols = 16, 16
@@ -923,7 +923,46 @@ def apron(body, F, kit, colour, phi=0.0, width=0.24, length=0.34, stripe=None, g
         u = c / cols - 0.5
         return base * (0.9 + 0.1 * math.sin(u * 19 + r / rows * 4) - 0.1 * (r / rows) ** 2)
 
-    G.slab(kit("cloth"), grid, 0.004, tone, weights)
+    G.slab(kit(material), grid, 0.004, tone, weights)
+
+
+def bib(body, F, kit, colour, gap=0.026, half=0.105):
+    """The apron's chest: a leather panel on two straps over the shoulders."""
+    top, foot = F.neck_base - 0.115, F.waist - 0.03
+    rows, cols = 14, 12
+    panel = []
+    for i in range(rows + 1):
+        t = i / rows
+        z = lerp(top, foot, t)
+        reach = lerp(half * 0.86, half * 1.18, smooth01(0.35, 1.0, t))
+        line = []
+        for j in range(cols + 1):
+            x = lerp(-reach, reach, j / cols)
+            hit, n = body.ray(v3(x, F.centre[1] - 0.5, z), v3(0, 1, 0))
+            if hit is None:
+                hit, n = body.nearest(v3(x, F.centre[1] - 0.1, z))
+            line.append(v3(x, hit[1] - gap - 0.003 * G.fbm((x, z, 0), 14.0), z))
+        panel.append(line)
+    # Leather hangs flat: straight down from the fullest of the chest, and in to the belt.
+    furthest = 1e9
+    belt_front = F.centre[1] - body.support(F.waist, 0.0, F.centre) - 0.036
+    for i, line in enumerate(panel):
+        furthest = min(furthest, min(float(p[1]) for p in line) - 0.012)
+        hang = lerp(furthest, belt_front, smooth01(0.5, 1.0, i / rows))
+        for p in line:
+            p[1] = min(float(p[1]) - 0.004, hang + 0.9 * abs(float(p[0])) ** 1.7)
+    G.slab(kit("leather"), panel, 0.005, lambda r, c: colour * (0.86 + 0.14 * math.sin(c * 1.9 + r * 0.6)), lambda r, c, p: body.w(p))
+    for s in (1, -1):
+        x = s * half * 0.72
+        # The way over the shoulder starts below the ears: from higher the ray would find them first.
+        high, wide = F.neck_base + 0.07, s * 0.118
+        front = G.surface_path(body, [v3(x, 0, top + 0.012), v3(wide * 0.96, 0, F.neck_base - 0.045)], v3(0, 1, 0), gap, steps=8)
+        over = G.surface_path(body, [v3(wide, -0.05, high), v3(wide, 0.01, high), v3(wide * 0.97, 0.06, high)], v3(0, 0, -1), gap - 0.004, steps=12)
+        back = G.surface_path(body, [v3(wide * 0.94, 0, F.neck_base - 0.055), v3(-x * 0.7, 0, F.waist + 0.01)], v3(0, -1, 0), gap - 0.002, steps=22)
+        points, normals = front[0] + over[0][1:-1] + back[0], front[1] + over[1][1:-1] + back[1]
+        G.ribbon(kit("leather"), points, normals, 0.032, 0.005, colour * 0.8, lambda p: body.w(p))
+        p, n = points[3], normals[3]
+        buckle(kit("metal"), p + unit(n) * 0.008, n, unit(points[4] - points[2]), 0.04, 0.036, COLOURS["brass_dark"], body.w(p))
 
 
 def rope_coil(part, centre, a, b, radii, turns, weights, seed=0.0, thickness=0.0085, spread=0.0):
@@ -1148,6 +1187,33 @@ def cook(body, F, kit, marks):
     headscarf(body, F, kit, COLOURS["blue"], marks)
 
 
+def lens(body, F, kit, z, gap):
+    """A magnifying lens in a brass ring, on a chain round the neck."""
+    hit, n = body.ray(v3(0, F.centre[1] - 0.5, z), v3(0, 1, 0))
+    at = hit + v3(0, -gap - 0.006, 0)
+    out, w = v3(0, -1, 0), body.w(hit)
+    ring = [at + v3(math.cos(k / 24 * math.tau), 0, math.sin(k / 24 * math.tau)) * 0.034 for k in range(24)]
+    G.tube(kit("metal"), ring, 0.0052, COLOURS["brass"], w, sides=7, closed=True)
+    G.disc(kit("gem", "lens"), at, out, 0.032, 0.004, C.srgb("#cfc4e6"), w, sides=24, dome=0.006)
+    for s in (1, -1):
+        way = G.surface_path(body, [v3(s * 0.006, 0, z + 0.04), v3(s * 0.05, 0, F.neck_base - 0.06), v3(s * 0.075, 0, F.neck_base - 0.02)], v3(0, 1, 0), gap, steps=20)
+        G.tube(kit("metal"), way[0], 0.0028, COLOURS["brass_dark"], lambda p: body.w(p), sides=5)
+
+
+def vessaline(body, F, kit, marks):
+    """The Glass Alchemist: a plum robe to the floor (no feet are ever seen), a stained leather apron, a lens on a chain."""
+    plum, dark = COLOURS["plum"], COLOURS["plum_dark"]
+    coat_top(body, F, kit, plum, sleeve_end=F.elbow_x + 0.03, offset=0.017, v_bottom=F.neck_base - 0.05, v_half=0.02, loose=0.35)
+    collar(body, F, kit, dark, height_front=0.05, height_back=0.085, open_half=0.34, flare=0.022)
+    elbow_rolls(body, F, kit, plum, COLOURS["linen"])
+    coat_skirt(body, F, kit, plum, hem=0.012, open_front=False, trim=False, flare=0.17, vent=False, bones=False, pleat=0.06)
+    belt(body, F, kit, F.waist + 0.004, 0.05, 0.03, COLOURS["leather_dark"], buckle_size=None)
+    bib(body, F, kit, COLOURS["stained"])
+    apron(body, F, kit, COLOURS["stained"], width=0.27, length=0.56, gap=0.036, material="leather")
+    pouch(body, F, kit, 1.25, F.waist - 0.1, COLOURS["leather"])
+    lens(body, F, kit, z=F.waist + 0.13, gap=0.036)
+
+
 def _kael(body, F, kit, marks):
     kael(body, F, kit)
 
@@ -1170,5 +1236,6 @@ OUTFITS = {
     "lookout": (lookout, keep_for(_shoulder, legs=lambda F: F.knee - 0.06, feet=True, v_depth=0.14, v_half=0.05, armpit=True)),
     "rigger": (rigger, keep_for(_elbow, v_depth=0.2, v_half=0.06)),
     "navigator": (navigator, keep_for(lambda F: F.elbow_x + 0.02, legs=lambda F: F.knee - 0.1, v_depth=0.11, v_half=0.05)),
+    "vessaline": (vessaline, keep_for(lambda F: F.elbow_x - 0.012, v_depth=0.07, v_half=0.03)),
     "cook": (cook, keep_for(_elbow, v_depth=0.16, v_half=0.06)),
 }

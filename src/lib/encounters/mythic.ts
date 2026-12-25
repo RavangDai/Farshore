@@ -4,20 +4,19 @@ import { bowMenu, errorScale, intendedAim, intentOf, type BowPhysics } from "../
 import { BLOCK_SHOT_CAP } from "../ai/ithaca.ts";
 import { commitDecision, logEvent, newRuntime, recordOutcome, type AIRuntime, type Reading } from "../ai/types.ts";
 import { FIGURES, HERO, RIVAL } from "../lore/names.ts";
-import { BOW_RAMP, CIRCE, PROGRESSION, stageOfCount, stageOfShare, tuned } from "./progression.ts";
+import { BOW_RAMP, PROGRESSION, stageOfCount, tuned } from "./progression.ts";
+import { glasshouseAction, glasshouseStatus, glasshouseTick, newGlasshouse, type GlasshouseAction, type GlasshouseState } from "./glasshouse.ts";
 import { newSong, songAction, songStatus, songTick, type SongState } from "./sirens-rhythm.ts";
 import { newStrait, straitAction, straitStatus, straitTick, type StraitState } from "./scylla-boss.ts";
 export type { Attack, StraitJudge, StraitState } from "./scylla-boss.ts";
 export type { ChartNote, SongJudge, SongMind, SongNote, SongState } from "./sirens-rhythm.ts";
+export type { GlasshouseState } from "./glasshouse.ts";
 
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 export const tierOf = (d: Difficulty) => ["easy", "normal", "hard"].indexOf(d);
 type Base = { id: TrialId; difficulty: Difficulty; plan: OpponentPlan; practice: boolean; seed: number; /** Adaptive pressure from the player's last five rounds, 0-1 (arcade/adaptive.ts). */ adapt?: number; elapsed: number; done: boolean; won: boolean; feedback: string; rivalLine: string; score: number; rivalScore: number; hits: number; successes: number; misses: number; combo: number; bestCombo: number };
 export type Point = { x: number; y: number };
 export type GridState = Base & { id: "cyclops"; player: Point; sheep: Point[]; walls: Point[]; noise: Point[]; heat: number[]; target: Point; turn: number; phase: "player" | "warning"; timer: number; evaded: boolean; stance: "sneak" | "dash"; hidden: boolean };
-export type Tile = 0 | 1 | 2 | 3 | 4 | 5;
-export const TILE_NAMES = ["Empty", "Wine", "Wakeroot", "Husk", "Rune", "Curse"];
-export type PotionState = Base & { id: "circe"; board: Tile[]; rivalBoard: Tile[]; piece: Tile[]; rivalPiece: Tile[]; next: Tile[]; rivalNext: Tile[]; column: number; rivalColumn: number; rivalRotation: number; timer: number; rivalTimer: number; bank: number; turn: number; chains: number };
 /** A sight (`aim` sideways, `elevation` up, in sight units) and how far the string is drawn (`tension`, 0-100). */
 export type Aim = { aim: number; elevation: number; tension: number };
 export type Shot = { aim: Aim; wind: number; rings: number; path: Point[]; block: number; owner: "player" | "rival" };
@@ -32,8 +31,8 @@ export type BowState = Base & { id: "bow"; aim: Aim; wind: number; turn: number;
  * measured for his next arrow. He plays its top option when his aim is set.
  */
 export type BowMind = { ai: AIRuntime; decision: PendingDecision | null };
-export type MythicState = GridState | PotionState | SongState | StraitState | BowState;
-export type Action = { type: "move"; dx: number; dy: number } | { type: "stance"; stance: "sneak" | "dash" } | { type: "hide" } | { type: "column"; direction: number } | { type: "rotate" } | { type: "drop" } | { type: "note"; lane: number; at?: number } | { type: "guard"; lane: number } | { type: "guard-step"; dir: number } | { type: "row"; held: boolean } | { type: "aim"; field: "aim" | "elevation"; value: number } | { type: "sight"; aim: number; elevation: number } | { type: "draw"; held: boolean } | { type: "shoot" } | { type: "letdown" };
+export type MythicState = GridState | GlasshouseState | SongState | StraitState | BowState;
+export type Action = { type: "move"; dx: number; dy: number } | { type: "stance"; stance: "sneak" | "dash" } | { type: "hide" } | GlasshouseAction | { type: "note"; lane: number; at?: number } | { type: "guard"; lane: number } | { type: "guard-step"; dir: number } | { type: "row"; held: boolean } | { type: "aim"; field: "aim" | "elevation"; value: number } | { type: "sight"; aim: number; elevation: number } | { type: "draw"; held: boolean } | { type: "shoot" } | { type: "letdown" };
 function roll(s: Base) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 const covers = (t: Point, p: Point) => p.x >= t.x && p.x <= t.x + 1 && p.y >= t.y && p.y <= t.y + 1;
@@ -46,11 +45,7 @@ export function newMythic(id: LegacyTrialId, difficulty: Difficulty, plan: Oppon
   if (!validPlan(id, plan) || !["easy", "normal", "hard"].includes(difficulty)) throw new Error("Unsupported trial rules");
   const b: Base = { id, difficulty, plan: { ...plan }, practice, seed, ...(options.adapt && !practice ? { adapt: Math.max(0, Math.min(1, options.adapt)) } : {}), elapsed: 0, done: false, won: false, feedback: "", rivalLine: "", score: 0, rivalScore: 0, hits: 0, successes: 0, misses: 0, combo: 0, bestCombo: 0 };
   if (id === "cyclops") return { ...b, id, player: { x: 0, y: 7 }, sheep: [{ x: 1, y: 7 }, { x: 3, y: 5 }, { x: 5, y: 3 }, { x: 6, y: 7 }, { x: 4, y: 0 }], walls: [{ x: 2, y: 6 }, { x: 2, y: 5 }, { x: 4, y: 4 }, { x: 4, y: 3 }, { x: 1, y: 2 }, { x: 5, y: 1 }], noise: [], heat: Array(64).fill(0), target: { x: 3, y: 3 }, turn: 0, phase: "player", timer: 0, evaded: false, stance: "sneak", hidden: false, feedback: "Sneak toward either gold exit. Sheep conceal your footsteps.", rivalLine: `Little thief... where are you?` };
-  if (id === "circe") {
-    const s: PotionState = { ...b, id, board: Array(60).fill(0), rivalBoard: Array(60).fill(0), piece: [], rivalPiece: [], next: [], rivalNext: [], column: 2, rivalColumn: 2, rivalRotation: 0, timer: 0, rivalTimer: 0, bank: 0, turn: 0, chains: 0, feedback: "Match three potions. Wakeroot frees glass husks and curses the other board.", rivalLine: "Your crew will make such lovely glass." };
-    for (let y = 8; y < 10; y++) for (let x = 0; x < 6; x++) { s.board[y * 6 + x] = ((x + y) % 4 + 1) as Tile; s.rivalBoard[y * 6 + x] = ((x * 3 + y) % 4 + 1) as Tile; }
-    s.piece = [2, 2, 2]; s.next = nextPiece(s); s.rivalPiece = nextPiece(s); s.rivalNext = nextPiece(s); planPotion(s); return s;
-  }
+  if (id === "circe") return newGlasshouse({ ...b, id });
   if (id === "sirens") return newSong({ ...b, id: "sirens" });
   if (id === "scylla") return newStrait({ ...b, id: "scylla" });
   const s: BowState = { ...b, id: "bow", aim: { aim: 0, elevation: 0, tension: 0 }, wind: 0, turn: 1, phase: "player", timer: 0, shot: null, blocked: 0, rivalAim: { aim: 0, elevation: 0, tension: 100 }, shots: [], rivalShots: [], drawing: false, draw: 0, pull: 0, lastShot: null, feedback: "Shoot through the twelve bronze rings. Hold to draw, let go to loose.", rivalLine: "My harbor. My contest.", ai: newRuntime("antinous", RIVAL.name, bowAlgorithm(difficulty)), decision: null }; setWind(s); return s;
@@ -92,76 +87,6 @@ function gridMove(s: GridState, dx: number, dy: number) {
   if (!s.hidden) { const noise = steps === 2 ? s.player : from; s.noise = [...s.noise, { ...noise }].slice(-4); s.heat[noise.y * 8 + noise.x] += steps === 2 ? 4 : 2; }
   else { s.noise = []; }
   chooseSmash(s);
-}
-
-function nextPiece(s: Base): Tile[] { return Array.from({ length: 3 }, () => (Math.floor(roll(s) * 4) + 1) as Tile); }
-export function rotatePiece(piece: Tile[], n = 1) { return [...piece.slice(n % 3), ...piece.slice(0, n % 3)]; }
-export function columnHeight(board: Tile[], x: number) { const y = Array.from({ length: 10 }, (_, y) => y).find(y => board[y * 6 + x] !== 0); return y === undefined ? 0 : 10 - y; }
-export function resolveBoard(input: Tile[]) {
-  const board = [...input]; let cleared = 0, moly = 0, chains = 0;
-  for (let pass = 0; pass < 20; pass++) {
-    const remove = new Set<number>();
-    for (let y = 0; y < 10; y++) for (let x = 0; x < 6; x++) {
-      const i = y * 6 + x, tile = board[i]; if (!tile || tile === 5) continue;
-      for (const [dx, dy] of [[1, 0], [0, 1]]) {
-        const run = [i]; for (let k = 1; x + dx * k < 6 && y + dy * k < 10; k++) { const j = (y + dy * k) * 6 + x + dx * k; if (board[j] !== tile) break; run.push(j); }
-        if (run.length >= 3) run.forEach(j => remove.add(j));
-      }
-    }
-    if (!remove.size) break;
-    chains++; let herbs = 0;
-    for (const i of remove) { if (board[i] === 2) herbs++; board[i] = 0; }
-    moly += herbs; cleared += remove.size;
-    // Moly purifies pigs anywhere on the board and curses bordering a match.
-    if (herbs >= 3) for (let i = 59, left = herbs; i >= 0 && left; i--) if (board[i] === 3 || board[i] === 5) { board[i] = 0; cleared++; left--; }
-    for (let x = 0; x < 6; x++) { const col = Array.from({ length: 10 }, (_, y) => board[y * 6 + x]).filter(Boolean) as Tile[]; for (let y = 0; y < 10; y++) board[y * 6 + x] = y < 10 - col.length ? 0 : col[y - (10 - col.length)]; }
-  }
-  return { board, cleared, moly, chains, attack: Math.floor(moly / 3) + Math.max(0, chains - 1) * 2 };
-}
-export function dropPiece(board: Tile[], piece: Tile[], column: number) {
-  const h = columnHeight(board, column);
-  if (h + 3 > 10) return null;
-  const next = [...board]; piece.forEach((tile, i) => { next[(10 - h - 3 + i) * 6 + column] = tile; });
-  return resolveBoard(next);
-}
-function curse(s: PotionState, rival: boolean, count: number) {
-  const board = rival ? s.rivalBoard : s.board;
-  for (let k = 0; k < count && !s.done; k++) {
-    const options = [0, 1, 2, 3, 4, 5].sort((a, b) => columnHeight(board, a) - columnHeight(board, b));
-    const x = options[Math.floor(roll(s) * 2)], h = columnHeight(board, x);
-    if (h >= 10) { end(s, rival, rival ? `${FIGURES.alchemist}'s board overflowed. Your crew is free!` : "The curse filled your board. Try a wakeroot match to purify it."); break; }
-    board[(9 - h) * 6 + x] = 5;
-  }
-}
-export function potionChoice(board: Tile[], piece: Tile[], next: Tile[], adaptive: boolean) {
-  let best = -Infinity, choice = { column: 0, rotation: 0 };
-  for (let x = 0; x < 6; x++) for (let rotation = 0; rotation < 3; rotation++) {
-    const result = dropPiece(board, rotatePiece(piece, rotation), x); if (!result) continue;
-    const heights = [0, 1, 2, 3, 4, 5].map(c => columnHeight(result.board, c));
-    let value = result.cleared * 8 + result.attack * 12 - Math.max(...heights) * 3 - heights.reduce((a, b) => a + b * b, 0) * .3;
-    if (adaptive) { let future = 0; for (let c = 0; c < 6; c++) for (let r = 0; r < 3; r++) { const second = dropPiece(result.board, rotatePiece(next, r), c); if (second) future = Math.max(future, second.cleared * 4 + second.attack * 7); } value += future; }
-    if (value > best) { best = value; choice = { column: x, rotation }; }
-  }
-  return choice;
-}
-function planPotion(s: PotionState) { const c = potionChoice(s.rivalBoard, s.rivalPiece, s.rivalNext, s.difficulty === "hard" || s.plan.source === "ai"); s.rivalColumn = c.column; s.rivalRotation = c.rotation; }
-function potionDrop(s: PotionState, rival: boolean) {
-  const result = dropPiece(rival ? s.rivalBoard : s.board, rival ? rotatePiece(s.rivalPiece, s.rivalRotation) : s.piece, rival ? s.rivalColumn : s.column);
-  if (!result) { end(s, rival, rival ? `${FIGURES.alchemist}'s board reaches the ceiling. The enchantment breaks!` : "Your board reaches the ceiling. Keep columns open and brew wakeroot."); return; }
-  if (rival) {
-    s.rivalBoard = result.board; s.rivalScore += result.cleared * 10 * Math.max(1, result.chains); s.bank += result.attack;
-    const crowded = Math.max(...[0, 1, 2, 3, 4, 5].map(x => columnHeight(s.board, x))) >= 7;
-    const release = s.plan.planId !== "hoard" || s.bank >= 4 || crowded;
-    s.rivalLine = release && s.bank ? `${FIGURES.alchemist} sends ${s.bank} curse blocks!` : result.chains > 1 ? `${FIGURES.alchemist} brews a ${result.chains}-chain combo.` : s.bank ? `${FIGURES.alchemist} banks ${s.bank} curses for later.` : `${FIGURES.alchemist} drops into column ${s.rivalColumn + 1}.`;
-    if (release) { curse(s, false, s.bank); s.bank = 0; }
-    s.rivalPiece = s.rivalNext; s.rivalNext = nextPiece(s); planPotion(s); s.rivalTimer = 0;
-  } else {
-    s.board = result.board; s.score += result.cleared * 10 * Math.max(1, result.chains); s.successes += result.cleared; s.chains = Math.max(s.chains, result.chains); streak(s, result.cleared > 0); s.turn++;
-    s.feedback = result.moly >= 3 ? `Wakeroot freed the glass husks! ${result.attack} curses sent to ${FIGURES.alchemist}.` : result.chains ? `${result.chains}-chain brew! ${result.cleared} potions cleared.` : "Potions placed. Build a match of three.";
-    curse(s, true, result.attack); s.piece = s.next; s.next = nextPiece(s); s.timer = 0;
-  }
-  if (!s.done && (rival ? s.rivalBoard : s.board).slice(0, 6).some(Boolean)) end(s, rival, rival ? `${FIGURES.alchemist}'s board is full. The enchantment breaks!` : "Your board is full. Match wakeroot before curses pile up.");
-  if (s.practice && s.turn >= 4 && !s.done) end(s, true, `Potion practice complete. You can now challenge ${FIGURES.alchemist}.`);
 }
 
 /** ms per beat of the Sirens' song. */
@@ -399,6 +324,7 @@ export function mythicAction(state: MythicState, action: Action): MythicState {
   if (state.done) return state;
   if (state.id === "sirens") return action.type === "note" ? songAction(state, action) : state;
   if (state.id === "scylla") return action.type === "guard" || action.type === "guard-step" || action.type === "row" ? straitAction(state, action) : state;
+  if (state.id === "circe") return action.type === "walk" || action.type === "use" ? glasshouseAction(state, action) : state;
   const s = clone(state);
   if (s.id === "cyclops") {
     if (action.type === "move") gridMove(s, action.dx, action.dy);
@@ -407,10 +333,6 @@ export function mythicAction(state: MythicState, action: Action): MythicState {
       if (!s.sheep.some(p => same(p, s.player))) { s.feedback = "Move onto a mossgoat tile before hiding."; return s; }
       s.turn++; s.hidden = true; s.noise = []; s.heat = s.heat.map(h => h * .3); chooseSmash(s);
     }
-  } else if (s.id === "circe") {
-    if (action.type === "column") s.column = clamp(s.column + action.direction, 0, 5);
-    if (action.type === "rotate") s.piece = rotatePiece(s.piece);
-    if (action.type === "drop") potionDrop(s, false);
   } else if (s.id === "bow" && s.phase === "player") {
     if (action.type === "aim" && (action.field === "aim" || action.field === "elevation") && Number.isFinite(action.value)) s.aim[action.field] = clamp(action.value, -BOW.sightLimit, BOW.sightLimit);
     if (action.type === "sight" && Number.isFinite(action.aim) && Number.isFinite(action.elevation)) {
@@ -431,6 +353,7 @@ export function tickMythic(state: MythicState, delta: number): MythicState {
   if (state.done || !Number.isFinite(delta) || delta <= 0) return state;
   if (state.id === "sirens") return songTick(state, delta);
   if (state.id === "scylla") return straitTick(state, delta);
+  if (state.id === "circe") return glasshouseTick(state, delta);
   const s = clone(state), dt = Math.min(100, delta), tier = tierOf(s.difficulty); s.elapsed += dt;
   if (s.id === "cyclops" && s.phase === "warning") {
     s.timer += dt;
@@ -440,15 +363,6 @@ export function tickMythic(state: MythicState, delta: number): MythicState {
       if (s.hits >= 3) end(s, false, `${FIGURES.giant} catches you. Use the mossgoats and evade the warned smash.`);
       else if (s.turn >= (s.practice ? 4 : [32, 26, 22][tier])) end(s, s.practice, s.practice ? "Stealth practice complete." : "The cave door closes. Dash when you have an open path.");
     }
-  } else if (s.id === "circe") {
-    // The brew quickens in thirds of the clock (progression.ts): less time to place, and Circe brews faster.
-    const length = s.practice ? 25000 : 120000, stage = s.practice ? 1 : stageOfShare(s.elapsed / length), was = s.practice ? 1 : stageOfShare((s.elapsed - dt) / length);
-    if (stage > was) s.feedback = PROGRESSION.circe.announce[stage - 2];
-    s.timer += dt; s.rivalTimer += dt;
-    if (s.timer >= tuned(CIRCE.yourDropMs, s.difficulty, stage, s.adapt)) potionDrop(s, false);
-    if (!s.done && s.rivalTimer >= tuned(CIRCE.herDropMs, s.difficulty, stage, s.adapt)) potionDrop(s, true);
-    // Long duels finish on a visible score comparison; no unbounded demonstration.
-    if (!s.done && s.elapsed >= (s.practice ? 25000 : 120000)) end(s, s.practice || s.score > s.rivalScore, `Brew time is over. You ${s.score}, ${FIGURES.alchemist} ${s.rivalScore}. ${s.score > s.rivalScore ? "Your crew is free." : `${FIGURES.alchemist} holds the spell. A tie belongs to the defending alchemist.`}`);
   } else if (s.id === "bow") {
     s.timer += dt;
     if (s.phase === "player") {
@@ -466,7 +380,7 @@ export function mythicSummary(s: MythicState): AttemptSummary {
 }
 export function statusLabel(s: MythicState) {
   if (s.id === "cyclops") return `Turn ${s.turn}/${s.practice ? 4 : [32, 26, 22][tierOf(s.difficulty)]} · ${3 - s.hits} lives · ${s.phase === "warning" ? "Evade once" : "Your move"}`;
-  if (s.id === "circe") return `${Math.ceil(((s.practice ? 25000 : 120000) - s.elapsed) / 1000)}s · Chain record ${s.chains} · Curses banked ${s.bank}`;
+  if (s.id === "circe") return glasshouseStatus(s);
   if (s.id === "sirens") return songStatus(s);
   if (s.id === "scylla") return straitStatus(s);
   const flying = s.phase === "rival" && s.timer < BOW.flightMs + BOW.resultMs;

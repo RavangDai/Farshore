@@ -50,7 +50,9 @@ const SHARED = [["cloth_albedo", false], ["cloth_normal", false], ["leather_albe
 /** The share of each part's triangles kept: the rowers are seen down the deck, the other hands closer. */
 const ROWER = { head: 0.34, hands: 0.34, eyes: 0.5, "cast-cloth": 0.42, "cast-leather": 0.45, "cast-metal": 0.6 };
 const HAND = { head: 0.6, hands: 0.55, eyes: 0.6, "cast-cloth": 0.62, "cast-leather": 0.65, "cast-metal": 0.8 };
-const DETAIL = { oarsman: ROWER, oarswoman: ROWER, veteran: ROWER, youth: ROWER, helmsman: HAND, rigger: HAND, navigator: HAND, lookout: HAND, cook: HAND };
+const DETAIL = { oarsman: ROWER, oarswoman: ROWER, veteran: ROWER, youth: ROWER, helmsman: HAND, rigger: HAND, navigator: HAND, lookout: HAND, cook: HAND,
+  // The Glass Conservatory's hunter: seen across a room, and once a round face to face.
+  vessaline: { hands: 0.5, eyes: 0.7, "cast-cloth": 0.5, "cast-leather": 0.55, "cast-metal": 0.6, "cast-gem": 0.7 } };
 /** The share of a rower's hair cards kept: fewer, close to, look the same. */
 const NEAR_CARDS = 0.8;
 /**

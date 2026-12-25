@@ -124,11 +124,14 @@ def build(name, ref, tex):
         hair.fringe(kit("hair"), roots, colour, raise_front=raised)
     for style, options in spec.get("hair", ()):
         kwargs = dict(options)
+        colour = C.srgb(kwargs.pop("colour")) if "colour" in kwargs else C.srgb(spec.get("hair_colour", "#3b2a1f"))
         if style == "swept_back":
             tie = outfits.COLOURS["brass"] if kwargs.get("tail", True) else None
             hair.swept_back(kit("hair"), kit("metal", "tie"), roots, colour, tie_colour=tie, **kwargs)
         elif style == "braid":
             hair.braid(kit("cloth", "braid"), roots, measured, colour, band=outfits.COLOURS["brass"], metal=kit("metal", "tie"), **kwargs)
+        elif style == "pins":
+            hair.pins(kit("gem", "pins"), roots, colour, **kwargs)
         elif style == "bun":
             hair.bun(kit("cloth", "braid"), roots, colour, **kwargs)
         else:

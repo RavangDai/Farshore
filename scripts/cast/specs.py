@@ -140,6 +140,24 @@ CAST.update({
 })
 
 
+CAST.update({
+    # Vessaline, the Glass Alchemist: tall and gaunt, black hair gone silver in streaks and pinned up with
+    # glass, dye to the elbows. The Glass Conservatory's hunter, so her face is built for a close look.
+    "vessaline": _crew(1.84, 0.0, 0.8, 0.42, 0.3, _race(0.8, 0.05, 0.15), _skin("middleage_caucasian_female", "middleage_lightskinned_female_diffuse.png"),
+                       "ice_eye", 4, {**_sym("cheek-volume-decr", 0.9), **_sym("cheek-bones-incr", 0.75), "chin-prominent-incr": 0.35,
+                                      "nose-hump-incr": 0.4, "neck-scale-vert-incr": 0.6, "head-oval": 0.4, "eyebrows-angle-down": 0.6,
+                                      "chin-bones-incr": 0.3, "mouth-angles-down": 0.4},
+                       texture=2048, subdivide=True,
+                       paint={"tone": (0.74, 0.69, 0.71), "age": 0.9, "weathered": 0.2, "lips": (0.56, 0.4, 0.5), "hair_colour": (0.1, 0.08, 0.09),
+                              "stain": ((0.36, 0.14, 0.42), 0.5), "hollow": 0.75},
+                       hair_colour="#1c1619",
+                       hair=[("swept_back", {"count": 720, "volume": 0.034, "tail": False, "wave": 0.009, "width": 0.0105}),
+                             ("swept_back", {"count": 150, "volume": 0.037, "tail": False, "wave": 0.011, "width": 0.0105, "colour": "#b9b3b6"}),
+                             ("bun", {"radius": 0.052, "height": 0.055}), ("bun", {"radius": 0.05, "height": 0.058, "colour": "#8f898d"}),
+                             ("pins", {"height": 0.055, "colour": "#b58cff"})]),
+})
+
+
 def resolve(spec, assets):
     def fill(v):
         return v.replace(A, assets) if isinstance(v, str) else v

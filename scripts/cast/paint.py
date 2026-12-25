@@ -169,7 +169,8 @@ def scalp_weight(p, m, raise_front=0.0, soft=0.008):
 
 
 def skin(objects, source, out, m, tone=(1.0, 1.0, 1.0), beard=0.0, beard_colour=(0.13, 0.09, 0.07), hair_colour=(0.11, 0.07, 0.05),
-         scalp=True, raise_front=0.0, scar=False, weathered=0.0, age=0.0, freckles=0.0, size=2048, lips=(0.95, 0.9, 0.9)):
+         scalp=True, raise_front=0.0, scar=False, weathered=0.0, age=0.0, freckles=0.0, size=2048, lips=(0.95, 0.9, 0.9),
+         stain=None, hollow=0.0):
     """Paint a character's skin from a CC0 diffuse."""
     rgb = load(source, size)[..., :3].copy()
     surf = Surface(objects, size)
@@ -197,6 +198,20 @@ def skin(objects, source, out, m, tone=(1.0, 1.0, 1.0), beard=0.0, beard_colour=
     # Lips a little darker and browner than the doll-pink source.
     mouth = np.exp(-((np.abs(x) / 0.025) ** 4 + ((z - m["mouth"][2]) / 0.0085) ** 4)) * (p[:, 1] < m["mouth"][1] + 0.02)
     surf.scale(rgb, lips, mouth)
+    if hollow:
+        # Sunken eyes and cheeks: the shadow a lamp held low would find.
+        for side in (1, -1):
+            d = np.sqrt(((x - side * 0.031) / 0.021) ** 2 + ((z - m["eye"][2] + 0.004) / 0.015) ** 2)
+            surf.scale(rgb, (0.5, 0.4, 0.46), np.exp(-(d ** 4)) * (p[:, 1] < m["head"][1]) * hollow)
+            cheek = np.exp(-(((x - side * 0.05) / 0.016) ** 2 + ((z - m["mouth"][2] - 0.006) / 0.022) ** 2)) * (p[:, 1] < m["head"][1])
+            surf.scale(rgb, (0.76, 0.7, 0.72), cheek * hollow)
+    if stain:
+        # Dye to the wrists, darkest at the fingertips (x runs out along the arm), thinning up the forearm.
+        colour, wrist = stain
+        out_ = np.abs(x) + (value_noise(p, 70.0, 31) - 0.5) * 0.09 + (value_noise(p, 420.0, 32) - 0.5) * 0.03
+        w = C.smoothstep(wrist - 0.06, wrist + 0.13, out_)
+        surf.scale(rgb, colour, w * 0.92)
+        surf.blend(rgb, tuple(c * 0.5 for c in colour), w * w * 0.45)
     if beard:
         # The stubble reaches past the cards, broken into dots where it thins.
         jittered = p.copy()

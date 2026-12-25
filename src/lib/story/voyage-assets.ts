@@ -30,6 +30,8 @@ export const GALE_SHORE_SIZE = 160;
 export const CAST_ROOT = "/assets/characters/cast";
 export const CAST_TEXTURES = ["cloth_albedo", "cloth_normal", "leather_albedo", "leather_normal", "trim_albedo", "hair_strands"].map(name => `${CAST_ROOT}/textures/${name}.webp`);
 export const GALE_KAEL = `${CAST_ROOT}/kael.glb`;
+/** Kael for a trial that shows him from well off the ship. */
+export const KAEL_FAR = `${CAST_ROOT}/kael-far.glb`;
 const castMember = (name: string) => `${CAST_ROOT}/${name}.glb`;
 /** Four rowers, each on every other bench of a side (port: oarsman, oarswoman; starboard: veteran, youth). */
 export const GALE_ROWERS = ["oarsman", "oarswoman", "veteran", "youth"].map(castMember);

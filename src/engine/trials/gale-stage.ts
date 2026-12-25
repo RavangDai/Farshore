@@ -15,13 +15,11 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { GOLD_HALF, GOLD_LANE, crosswindAt, goldenGustAt, type WindState } from "../../lib/encounters/odyssey-games.ts";
 import { LOOK_COUNT, SHIP_X, gateHeadlands, type Headland } from "../../lib/encounters/aeolus-course.ts";
 import type { TrialId } from "../../lib/arcade/arcade.ts";
@@ -34,7 +32,7 @@ import { emissive, meshFrom } from "../voyage/islands/kit.ts";
 import { tower } from "../voyage/islands/shapes.ts";
 import { GroundPlugin, groundMaterial } from "../voyage/islands/terrain.ts";
 import { skyRayBody } from "../voyage/islands/sky-ray.ts";
-import { ALONG, COAST_PERIOD, SHORE_MAP, SHORE_X, across, coastMesh, headlandMesh, narrowsOf, seaX, seaZ, waterlineAt, writeShore, type Narrows, type RockMesh } from "./channel.ts";
+import { ALONG, COAST_PERIOD, SHORE_MAP, SHORE_X, across, coastMesh, headlandMesh, narrowsOf, seaX, seaZ, waterlineAt, writeShore, type Narrows } from "./channel.ts";
 import { Loose, bell, clamp, ease, frac, mix } from "./loose.ts";
 import { SeaStage, lin, type Helm } from "./sea-stage.ts";
 
@@ -223,23 +221,6 @@ export class GaleStage extends SeaStage {
     this.ready.catch(() => undefined);
   }
 
-  private solid(rock: RockMesh, name: string, material: PBRMaterial) {
-    const mesh = new Mesh(name, this.scene), data = new VertexData();
-    data.positions = rock.positions;
-    data.normals = rock.normals;
-    data.colors = rock.colors;
-    data.uvs = rock.uvs;
-    data.indices = rock.indices;
-    data.applyToMesh(mesh);
-    mesh.material = material;
-    mesh.isPickable = false;
-    mesh.receiveShadows = true;
-    // The source draws nothing: only its instances stand in the channel.
-    mesh.position.y = -1e4;
-    this.owned.push(mesh);
-    return mesh;
-  }
-
   private async build() {
     const { scene, budget: B } = this, fine = B.islands > 0 ? 1 : 0;
     const [limestone, turf, masonry] = await Promise.all([this.library.get("limestone"), this.library.get("grass"), this.library.get("masonry"), this.loadShip()]);
@@ -253,10 +234,10 @@ export class GaleStage extends SeaStage {
     // The six headlands the gates are built from, and a length of each open shore.
     for (let look = 0; look < LOOK_COUNT; look++) for (const h of Object.values(gateHeadlands(look))) {
       const key = this.keyOf(h);
-      if (!this.rocks.has(key)) this.rocks.set(key, this.solid(headlandMesh(h, fine), `gale-headland-${key}`, rock));
+      if (!this.rocks.has(key)) this.rocks.set(key, this.solid(headlandMesh(h, fine), `gale-headland-${key}`, rock, true));
     }
     ([-1, 1] as const).forEach((side, i) => {
-      const source = this.solid(coastMesh(side, fine), `gale-coast-${i}`, rock);
+      const source = this.solid(coastMesh(side, fine), `gale-coast-${i}`, rock, true);
       for (let k = 0; k < 3; k++) {
         const inst = source.createInstance(`gale-coast-${i}-${k}`);
         inst.position.set(side * SHORE_X, 0, 0);

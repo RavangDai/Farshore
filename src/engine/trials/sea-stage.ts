@@ -26,6 +26,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import "@babylonjs/core/Meshes/instancedMesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
@@ -43,7 +44,7 @@ import { STORY_ORDER, shipMarks } from "../../systems/ship/voyage-marks.ts";
 import { FARSHORE, lanternAt } from "../../systems/ship/farshore-layout.ts";
 import type { TrialId } from "../../lib/arcade/arcade.ts";
 import { apparentWind, sunDirection, type VoyageWeather } from "../../lib/story/voyage.ts";
-import { GALE_DECK, GALE_KAEL, GALE_ROWERS, VOYAGE_CHARACTERS, VOYAGE_ROOT, galeHands, galeRowers } from "../../lib/story/voyage-assets.ts";
+import { GALE_DECK, GALE_KAEL, KAEL_FAR, GALE_ROWERS, VOYAGE_CHARACTERS, VOYAGE_ROOT, galeHands, galeRowers } from "../../lib/story/voyage-assets.ts";
 import { oarAt, seatStroke, type KaelOnDeck } from "../../lib/story/voyage-deck.ts";
 import { voyageBudget, type TierBudget, type VoyageTier } from "../../lib/story/voyage-quality.ts";
 import { FarshoreShip, PropKit } from "../ships/farshore-ship.ts";
@@ -57,6 +58,7 @@ import { Spray } from "../voyage/ocean/spray.ts";
 import { GroundLibrary } from "../voyage/islands/terrain.ts";
 import { seeded, skyDome } from "../voyage/sky.ts";
 import { FARSHORE_HULL, FloatingHull, type HullSpec } from "./buoyancy.ts";
+import type { RockMesh } from "./channel.ts";
 import { StormAir } from "./storm-air.ts";
 
 export const lin = (hex: string) => Color3.FromHexString(hex).toLinearSpace();
@@ -76,6 +78,12 @@ export type SeaStageOptions = {
   /** Islands cleared: her marks and stones. */
   cleared?: readonly TrialId[];
   hull?: HullSpec;
+  /** Its sun is the moon: a broader disc, and clouds it hardly lights. */
+  night?: boolean;
+  /** She moves slowly and is seen from well off: the shadow map and the crew take turns, each redone every second frame. */
+  turns?: boolean;
+  /** The share of the picture's pixels drawn each way, where the page covers much of it (1). */
+  sharp?: number;
   /** The soft second light aboard: which way it shines (away from the eye) and how strongly. */
   fill?: { direction: Vector3; intensity: number };
 };
@@ -171,7 +179,7 @@ export class SeaStage {
       throw error;
     }
     this.engine = engine;
-    this.baseScale = 1 / (Math.min(window.devicePixelRatio || 1, B.dpr) * (B.renderScale ?? 1));
+    this.baseScale = 1 / (Math.min(window.devicePixelRatio || 1, B.dpr) * (B.renderScale ?? 1) * (opts.sharp ?? 1));
     engine.setHardwareScalingLevel(this.baseScale);
 
     // The sky's shading comes from the world plugin's shared values, put back on dispose.
@@ -237,12 +245,12 @@ export class SeaStage {
 
     // The clouds, torn open toward the sun: that is where the shafts come from.
     const [ax, , az] = apparentWind(w, 1), len = Math.hypot(ax, az) || 1, speed = 8 + 26 * w.wind;
-    const lit = lin(w.sun.colour).scale(Math.min(1.7, 0.55 * w.sun.intensity) * (1 - 0.4 * w.clouds)).add(lin(w.ambient.sky).scale(0.8 * w.ambient.intensity));
+    const lit = lin(w.sun.colour).scale(Math.min(1.7, 0.55 * w.sun.intensity) * (1 - 0.4 * w.clouds)).add(lin(w.ambient.sky).scale(0.8 * w.ambient.intensity)).scale(opts.night ? 0.3 : 1);
     const dark = lin(w.cloudColour).scale((0.3 + 0.25 * w.ambient.intensity) * 0.72);
     this.clouds = cloudState(scene, seed + 21, {
       scale: 2600, height: 900 - 420 * w.storm, cover: w.clouds, drift: [(ax / len) * speed, (az / len) * speed],
-      sun: [...sunDir, 1], disc: [...arr(disc), 0.0125], lit: [...arr(lit), 0.85 + 0.1 * w.clouds], dark: arr(dark), shade: 0,
-      break: [...sunDir, 0.8],
+      sun: [...sunDir, 1], disc: [...arr(disc), opts.night ? 0.024 : 0.0125], lit: [...arr(lit), 0.85 + 0.1 * w.clouds], dark: arr(dark), shade: 0,
+      break: [...sunDir, opts.night ? 0 : 0.8],
     });
     new SkyCloudPlugin(sky.material);
 
@@ -265,6 +273,7 @@ export class SeaStage {
       sun.shadowMinZ = 1;
       sun.shadowMaxZ = 420;
       ocean.mesh.receiveShadows = true;
+      if (opts.turns) gen.getShadowMap()!.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     } else this.shadows = null;
 
     this.air = new StormAir(scene, camera, opts.tier, sun, this.shadows, this.clouds.noise);
@@ -357,7 +366,7 @@ export class SeaStage {
       loadShipTextures(scene, signal),
       CastWardrobe.load(scene, signal),
       fetchBytes(`${VOYAGE_ROOT}/voyage-props.glb`, undefined, signal),
-      fetchBytes(GALE_KAEL, undefined, signal),
+      fetchBytes(KAEL_FAR, undefined, signal),
       fetchBytes(VOYAGE_CHARACTERS[2], undefined, signal),
       Promise.all(crewFiles.map(url => fetchBytes(url, undefined, signal))),
     ]);
@@ -456,6 +465,23 @@ export class SeaStage {
   /** Throws once the stage has been closed, so a load that finishes late stops there. */
   live() {
     if (this.abort.signal.aborted) throw new Error("disposed");
+  }
+
+  /** Rock from its arrays. `source`: never drawn itself, only its instances. */
+  protected solid(rock: RockMesh, name: string, material: PBRMaterial, source = false) {
+    const mesh = new Mesh(name, this.scene), data = new VertexData();
+    data.positions = rock.positions;
+    data.normals = rock.normals;
+    data.colors = rock.colors;
+    data.uvs = rock.uvs;
+    data.indices = rock.indices;
+    data.applyToMesh(mesh);
+    mesh.material = material;
+    mesh.isPickable = false;
+    mesh.receiveShadows = true;
+    if (source) mesh.position.y = -1e4;
+    this.owned.push(mesh);
+    return mesh;
   }
 
   /** Meshes that throw the sun's shadow (on the sea, the rock, the deck, and through the fog). */
@@ -562,6 +588,7 @@ export class SeaStage {
    */
   sail(dt: number, helm: Helm, calm: boolean) {
     this.time += dt;
+    this.turn++;
     const { hull, ocean, ship, time } = this, c = Math.cos(helm.yaw), s = Math.sin(helm.yaw), P = ocean.plugin;
     if (calm) {
       // Stillness asked for: she lies level on her mean waterline and only her heading shows.
@@ -584,7 +611,7 @@ export class SeaStage {
       ship.update(time, { strength: helm.sail, side: 1, gust: helm.gust }, hull.pitch, hull.roll);
       const wind = apparentWind(this.weather, 1);
       if (this.oars !== null) for (const s of [-1, 1]) for (let k = 0; k < FARSHORE.oars.count; k++) ship.setOar(k, s, oarAt(seatStroke(this.oars, 1, k)));
-      this.crew?.update(this.oars ?? time + HELD_AT, this.oars === null ? HELD : 1, ship, Math.min(1, 0.25 + this.storm * 0.5 + hull.slam * 0.5));
+      if (calm || !this.opts.turns || this.turn % 2 === 1) this.crew?.update(this.oars ?? time + HELD_AT, this.oars === null ? HELD : 1, ship, Math.min(1, 0.25 + this.storm * 0.5 + hull.slam * 0.5));
       this.deck.brace = Math.min(1, 0.35 + this.storm * 0.5 + hull.slam);
       this.deck.lookYaw = helm.yaw * 0.6;
       this.kael?.update(time, this.deck, ship, -1, 0, wind, hull.roll, hull.pitch);
@@ -592,6 +619,9 @@ export class SeaStage {
       this.lantern.position.copyFrom(ship.world(lx, ly - 0.15, lz + 0.05, this.tmp));
     }
   }
+
+  private turn = 0;
+  private readonly shaded = { x: 0, z: 0 };
 
   /** Move the sea alone on by `dt` seconds, its fine water round `x`, `z`: for a trial with no ship of its own. */
   drift(dt: number, x: number, z: number) {
@@ -604,7 +634,18 @@ export class SeaStage {
   draw(dt: number, wind: Vector3) {
     const { scene, engine, camera, sun, hull, base, air, clouds, opts } = this;
     // Where her shadow map lies: over her and the water ahead, moved by whole texels so its edges hold still.
-    if (this.shadows) {
+    if (this.shadows && opts.turns && dt > 0 && this.turn % 2 === 1) {
+      // Not its turn: the last map, carried along with her so that her own shadows stay put on her.
+      const P = this.ocean.plugin.ship;
+      sun.position.addInPlaceFromFloats(P.x - this.shaded.x, 0, P.z - this.shaded.z);
+      this.shaded.x = P.x;
+      this.shaded.z = P.z;
+    } else if (this.shadows) {
+      if (opts.turns) {
+        this.shadows.getShadowMap()?.resetRefreshCounter();
+        this.shaded.x = this.ocean.plugin.ship.x;
+        this.shaded.z = this.ocean.plugin.ship.z;
+      }
       const d = sun.direction, texel = opts.shade.span / this.shadows.mapSize, l = this.tmp.copyFrom(d).normalize();
       const P = this.ocean.plugin.ship, x = opts.crew ? P.x * 0.6 : 0, z = (opts.crew ? P.z : camera.position.z) + opts.shade.ahead;
       const rx = l.z, rz = -l.x, rl = Math.hypot(rx, rz) || 1;
@@ -740,6 +781,8 @@ export class SeaStage {
         this.live();
       }
     }
+    // The rehearsal's lightning is over: in a round played without motion its flash would never fade.
+    this.strikeAt = this.time - 100;
   }
 
   stats() {

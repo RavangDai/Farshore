@@ -265,7 +265,7 @@ export function ArcadeRound({
   const ready = assets.ready && sceneReady;
   const readyRef = useRef(ready);
   readyRef.current = ready;
-  const heldSince = useRef(0), holdFor = id === "aeolus" || id === "calypso" || id === "scylla" ? 30000 : 12000;
+  const heldSince = useRef(0), holdFor = id === "aeolus" || id === "calypso" || id === "scylla" || id === "sirens" ? 30000 : 12000;
   const markReady = useRef(() => setSceneReady(true)).current;
   function skipFilm() {
     if (readyRef.current && countdown.current > 900) countdown.current = 900;
@@ -790,7 +790,7 @@ export function ArcadeRound({
             onAction={act}
           />
         ) : isSong(view) ? (
-          <SirensScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} act={act} onReady={markReady} temporaryTiming={!!demo} inputCommands={songInput} input={input} />
+          <SirensScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} temporaryTiming={!!demo} inputCommands={songInput} input={input} />
         ) : isAdventure(view) && view.id === "lotus" ? (
           <LotusScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} onFootstep={footstep} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
         ) : isAdventure(view) && view.id === "aeolus" ? (

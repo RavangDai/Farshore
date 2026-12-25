@@ -16,8 +16,7 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Viewport } from "@babylonjs/core/Maths/math.viewport";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import type { Attack, StraitState } from "../../lib/encounters/scylla-boss.ts";
 import { STRAIT } from "../../lib/encounters/strait-physics.ts";
@@ -190,7 +189,7 @@ export class StraitStage extends SeaStage {
 
   constructor(host: HTMLElement, opts: { tier: VoyageTier }) {
     const pool = new StraitWater();
-    super(host, { tier: opts.tier, weather: WEATHER, sea: pool, shade: { span: 104, ahead: 14 }, crew: true, fill: { direction: new Vector3(-0.8, -0.45, 0.25), intensity: 1.9 } });
+    super(host, { tier: opts.tier, turns: true, weather: WEATHER, sea: pool, shade: { span: 104, ahead: 14 }, crew: true, fill: { direction: new Vector3(-0.8, -0.45, 0.25), intensity: 1.9 } });
     this.pool = pool;
     // The sea she floats on is the one that is drawn: sunk toward the eye, its waves dying on the slope.
     this.water = (x, z) => this.waterAt(x, z, this.time);
@@ -219,17 +218,7 @@ export class StraitStage extends SeaStage {
     const rock = groundMaterial("strait-rock", scene, cliff, moss, { tintA: "#7d7684", tintB: "#5a6350", tiles: [7, 5, 0.9], cover: [0.72, 0.94, 10, 0.7] });
     (rock.pluginManager?.getPlugin("FarshoreIslandGround") as GroundPlugin).bakedPigment = 1;
     this.owned.push(rock);
-    const shape = cragMesh(B.islands > 0), crag = new Mesh("strait-crag", scene), data = new VertexData();
-    data.positions = shape.positions;
-    data.normals = shape.normals;
-    data.colors = shape.colors;
-    data.uvs = shape.uvs;
-    data.indices = shape.indices;
-    data.applyToMesh(crag);
-    crag.material = rock;
-    crag.isPickable = false;
-    crag.receiveShadows = true;
-    this.owned.push(crag);
+    const crag = this.solid(cragMesh(B.islands > 0), "strait-crag", rock);
     this.cast([crag]);
 
     const tendrils = (this.tendrils = new Tendrils(scene, REST.map((r, i) => ({ at: this.den(i), thick: r.thick }))));

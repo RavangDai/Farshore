@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 import type { Action as InputAction } from "../../../systems/input/profiles";
 import type { InputManager } from "../../../systems/input/manager";
 import { pointerBinding, useControlLabels } from "../../../systems/input/use-input";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Action, SongState } from "../../../lib/encounters/mythic";
 import { passageProgress, sectionStart } from "../../../lib/encounters/sirens-rhythm";
 import { SPRITE_POINTS, SPRITES, environmentUrl } from "../../../lib/assets/manifest";
@@ -24,6 +24,9 @@ import {
   type SceneFrame,
   type SceneQuality,
 } from "../../../lib/render/scene-kit";
+import type { VoyageTier } from "../../../lib/story/voyage-quality";
+import type { ChoirStage } from "../../../engine/trials/choir-stage";
+import { STAGE_TIER, usePainted, useSeaStage } from "./use-sea-stage";
 
 /**
  * Sirens' Passage: a four-lane rhythm passage on the golden lyre.
@@ -122,7 +125,42 @@ type SirenFx = {
   real: number;
 };
 
-export function SirensScene({
+type Props = {
+  state: SongState;
+  active: boolean;
+  paused: boolean;
+  still: boolean;
+  effects: number;
+  quality: SceneQuality;
+  shake: number;
+  act: (action: Action) => void;
+  onReady?: () => void;
+  temporaryTiming?: boolean;
+  inputCommands: RefObject<((action: InputAction) => void) | null>;
+  input: InputManager;
+};
+
+/**
+ * The harp over the Choir Narrows at sea (engine/trials/choir-stage.ts). The painted passage stands in on the Lite
+ * setting, without WebGL 2, or if the stage cannot load.
+ */
+export function SirensScene(props: Props) {
+  const [painted, fail] = usePainted("sirens", props.quality);
+  if (painted || props.quality === "lite") return <Harp {...props} />;
+  return <HarpAtSea {...props} tier={STAGE_TIER[props.quality]} onFail={fail} />;
+}
+
+function HarpAtSea({ tier, onFail, ...props }: Props & { tier: VoyageTier; onFail: () => void }) {
+  const { state, paused, still, effects, shake, onReady } = props;
+  const { host, shown } = useSeaStage<SongState, ChoirStage>(`sirens|${tier}`, async () => {
+    const { ChoirStage } = await import("../../../engine/trials/choir-stage");
+    return at => new ChoirStage(at, { tier });
+  }, { state, paused, still, effects, shake, onReady, onFail });
+  return <Harp {...props} onReady={undefined} shown={shown} sea={<div ref={host} className="sc-stage" aria-hidden="true" />} />;
+}
+
+/** The harp, its notes and the singer beside it. `sea`: what they stand in front of; without it, the painted passage. */
+function Harp({
   state,
   active,
   paused,
@@ -134,19 +172,9 @@ export function SirensScene({
   temporaryTiming = false,
   inputCommands,
   input,
-}: {
-  state: SongState;
-  active: boolean;
-  paused: boolean;
-  still: boolean;
-  effects: number;
-  quality: SceneQuality;
-  act: (action: Action) => void;
-  onReady?: () => void;
-  temporaryTiming?: boolean;
-  inputCommands: RefObject<((action: InputAction) => void) | null>;
-  input: InputManager;
-}) {
+  sea,
+  shown,
+}: Props & { sea?: ReactNode; shown?: boolean }) {
   useTrialAssets("sirens");
   const label = useControlLabels("sirens");
   const keys = NOTE_ACTIONS.map(label);
@@ -215,7 +243,8 @@ export function SirensScene({
   });
 
   // When the practice notes are done: if the strikes were consistently early or late, shift the offset toward them.
-  const calibrated = useRef(false);
+  // Not again if this scene is swapped for the other one while the song plays.
+  const calibrated = useRef(state.phase !== "tutorial");
   useEffect(() => {
     if (calibrated.current || state.phase === "tutorial") return;
     calibrated.current = true;
@@ -241,7 +270,7 @@ export function SirensScene({
     };
   }, []);
 
-  useSceneLoop(canvas, { paused, still, effects, quality }, frame => drawSirens(frame, latest.current, fx.current, songNow()), onReady);
+  useSceneLoop(canvas, { paused, still, effects, quality }, frame => drawSirens(frame, latest.current, fx.current, songNow(), !!sea), onReady, !!sea);
 
   const s = state;
   const L = lyreLayout(box.w, box.h);
@@ -249,7 +278,8 @@ export function SirensScene({
   const banner = sinceSection < 1600 ? (s.section === 1 ? "The song begins" : `Verse ${s.section} of ${s.sections}`) : null;
   const tutorialLeft = s.phase === "tutorial" ? s.chart.filter(n => n.section === 0 && !n.result).length : 0;
   return (
-    <div ref={host} className="sc-scene sc-sirens2" data-phase={s.phase}>
+    <div ref={host} className={`sc-scene sc-sirens2${sea ? " sc-sea" : ""}`} data-shown={shown || undefined} data-phase={s.phase}>
+      {sea}
       <canvas ref={canvas} className="sc-canvas" aria-hidden="true" />
       {s.phase === "tutorial" && !temporaryTiming && (
         <div className="sr2-tutorial" role="status">
@@ -303,8 +333,9 @@ export function SirensScene({
 // Drawing
 // ---------------------------------------------------------------------------
 
-function drawSirens(f: SceneFrame, s: SongState, fx: SirenFx, now: number) {
+function drawSirens(f: SceneFrame, s: SongState, fx: SirenFx, now: number, atSea: boolean) {
   const { c, w, h, t, dt } = f;
+  if (atSea) c.clearRect(0, 0, w, h);
   const L = lyreLayout(w, h);
   const temptation = clamp01(s.temptation / 100);
   // Feedback runs on real time: in reduced motion the scene clock stands still, but a
@@ -366,8 +397,9 @@ function drawSirens(f: SceneFrame, s: SongState, fx: SirenFx, now: number) {
 
   c.save();
   c.translate(shake.x, shake.y);
-  drawPassage(f, s, fx, L, temptation);
-  drawLyre(f, s, fx, L, now);
+  if (!atSea) drawPassage(f, s, L, temptation);
+  drawSinger(f, fx, L, temptation);
+  drawLyre(f, s, fx, L, now, atSea ? 0.8 : 0.7);
   fx.particles.draw(c);
   c.restore();
   // Temptation closes in at the edges, violet.
@@ -380,8 +412,8 @@ function drawSirens(f: SceneFrame, s: SongState, fx: SirenFx, now: number) {
   }
 }
 
-/** The moonlit strait, the ship working through it, and the Siren on her rock. */
-function drawPassage(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, temptation: number) {
+/** The painted strait by moonlight, and the ship working through it. */
+function drawPassage(f: SceneFrame, s: SongState, L: Layout, temptation: number) {
   const { c, w, h, t } = f;
   const plate = imageFor(environmentUrl("sirens"));
   if (plate) drawCover(c, plate, -20, -20, w + 40, h + 40, 0.5 + (f.still ? 0 : Math.sin(t / 9000) * 0.01), 0.46, 1.04);
@@ -431,8 +463,11 @@ function drawPassage(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, tempta
     const lamp = SPRITE_POINTS.ship.lantern;
     glowDot(c, sx + (lamp.x - 0.5) * sw, sy - (1 - lamp.y) * sh, 14, "#ffb763", 0.55);
   }
+}
 
-  // One Choir wraith on the rocks to the right, singing toward the harp (painted facing it).
+/** One Choir wraith to the right, singing toward the harp (painted facing it). */
+function drawSinger(f: SceneFrame, fx: SirenFx, L: Layout, temptation: number) {
+  const { c, w, h, t } = f;
   const siren = sprite("siren");
   const right = L.left + L.lyreW;
   const size = Math.min(h * 0.72, Math.max(h * 0.42, (w - right) * 1.2));
@@ -503,13 +538,13 @@ function drawSong(f: SceneFrame, fx: SirenFx, L: Layout, temptation: number) {
   }
 }
 
-function drawLyre(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, now: number) {
+function drawLyre(f: SceneFrame, s: SongState, fx: SirenFx, L: Layout, now: number, field: number) {
   const { c, t } = f;
   const lyre = sprite("lyre");
   // A dark field behind the lanes, so the gems read against the night.
   const pad = L.spacing * 0.6;
   const tl = along(L, 0, -0.02), tr = along(L, 3, -0.02), bl = along(L, 0, (L.keyY - L.strings[0].top.y) / (L.hitY - L.strings[0].top.y)), br = along(L, 3, (L.keyY - L.strings[3].top.y) / (L.hitY - L.strings[3].top.y));
-  c.fillStyle = "rgba(5,7,22,0.7)";
+  c.fillStyle = `rgba(5,7,22,${field})`;
   c.beginPath();
   c.moveTo(tl.x - pad * 0.7, tl.y);
   c.lineTo(tr.x + pad * 0.7, tr.y);

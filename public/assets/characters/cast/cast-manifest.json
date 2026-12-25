@@ -25,6 +25,14 @@
       "sha256": "7daab40941418ac3ba141ad8fbe5688a3bad3b7a600d04628ec7024d398c6162"
     },
     {
+      "url": "/assets/characters/cast/kael-far.glb",
+      "source": "Farshore's crossing cast",
+      "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",
+      "licence": "CC0-1.0",
+      "bytes": 604516,
+      "sha256": "6a9c3a31c9be156543487322d67ed80359b689adb42e42f334aac7dbc69dd009"
+    },
+    {
       "url": "/assets/characters/cast/kael.glb",
       "source": "Farshore's crossing cast",
       "generator": "scripts/cast/build.py, scripts/cast/pack.mjs",

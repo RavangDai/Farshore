@@ -15,6 +15,7 @@
  * the close-up, is kept whole. Hair cards are thinned in Blender instead.
  * The rowers also get a far version (<name>-far.glb) for the tiers that draw
  * them small: under half the triangles, fewer hair cards, no blink, no lashes.
+ * Kael has one too, for the trials that show him from well off the ship.
  *
  *   node scripts/cast/pack.mjs [name...]
  */
@@ -68,6 +69,9 @@ const FAR_ROWER_CARDS = 0.27;
 const ROWERS = ["oarsman", "oarswoman", "veteran", "youth"];
 /** The deck hands a scripted crossing shows: the low tier draws them far-detail too. */
 const SHOT_HANDS = ["helmsman", "rigger", "navigator", "lookout"];
+/** Kael from thirty metres and more: a twentieth of the picture high at most. */
+const FAR_KAEL = { head: 0.12, hands: 0.12, eyes: 0.3, "cast-cloth": 0.4, "cast-leather": 0.35, "cast-metal": 0.4 };
+const FAR_KAEL_CARDS = 0.22;
 /** The simplifier's error limit, as a share of the mesh's radius (a head is small: it may move more). */
 const LIMIT = { head: 0.012, hands: 0.006 };
 
@@ -269,8 +273,9 @@ async function pack(name, ref, far = false) {
   await compressTextures(doc, far);
   await doc.transform(dedup({ keepUniqueNames: true }), weld());
   if (ROWERS.includes(name) || far) for (const node of meshNodes) for (const primitive of node.getMesh().listPrimitives())
-    if (primitive.getMaterial()?.getName() === "cast-hair") thinCards(primitive, !far ? NEAR_CARDS : ROWERS.includes(name) ? FAR_ROWER_CARDS : FAR_CARDS);
-  if (far && SHOT_HANDS.includes(name)) simplify(doc, name, meshNodes, FAR_HAND, part => LIMIT[part] ?? 0.006);
+    if (primitive.getMaterial()?.getName() === "cast-hair") thinCards(primitive, !far ? NEAR_CARDS : ROWERS.includes(name) ? FAR_ROWER_CARDS : name === "kael" ? FAR_KAEL_CARDS : FAR_CARDS);
+  if (far && name === "kael") simplify(doc, name, meshNodes, FAR_KAEL, () => 0.02);
+  else if (far && SHOT_HANDS.includes(name)) simplify(doc, name, meshNodes, FAR_HAND, part => LIMIT[part] ?? 0.006);
   else if (far) simplify(doc, name, meshNodes, FAR, part => LIMIT[part] ?? 0.01, true);
   else simplify(doc, name, meshNodes);
   await doc.transform(prune({ keepLeaves: true, keepAttributes: true }), unpartition(), meshopt({ encoder: MeshoptEncoder, level: "high", quantizationVolume: "scene" }));
@@ -304,7 +309,7 @@ await mkdir(OUT, { recursive: true });
 const ref = await reference();
 for (const name of names) {
   await pack(name, ref);
-  if (ROWERS.includes(name) || SHOT_HANDS.includes(name)) await pack(name, ref, true);
+  if (ROWERS.includes(name) || SHOT_HANDS.includes(name) || name === "kael") await pack(name, ref, true);
 }
 await shared();
 console.log(`cast total ${(await manifest() / 1048576).toFixed(2)} MiB`);

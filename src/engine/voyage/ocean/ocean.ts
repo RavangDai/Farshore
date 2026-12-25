@@ -50,6 +50,25 @@ class OceanDefines extends MaterialDefines {
   FS_GUSTS = false;
 }
 
+/**
+ * What a trial adds to the sea it is played on (its own coast, its rain, the lanes its wind draws), without a word of
+ * it in the crossings' shader. Each hook is GLSL placed where the names it needs are in scope:
+ *
+ *   defs      functions, before main
+ *   ruffle    after the ripples: may add to `fsSlope` and `fsPaw` (a cat's paw: dark, ruffled water)
+ *   surface   after the foam: may add to `fsFoam` and `fsShallow`
+ *   light     before the light is summed: may add to `finalEmissive`
+ */
+export type OceanExtension = {
+  uniforms: { name: string; size: number; type: string; arraySize?: number }[];
+  samplers: string[];
+  defs: string;
+  ruffle: string;
+  surface: string;
+  light: string;
+  bind(ubo: UniformBuffer): void;
+};
+
 /** Ripple rings at most (the oars' blades: eight a side). */
 export const RIPPLES = 16;
 
@@ -304,6 +323,7 @@ const FRAGMENT_SURFACE = `
   fsSlope += (fsWind * fsFlurry.y + fsAcross * fsFlurry.x * 0.5) * fsPaw * 0.17 * (1.0 - smoothstep(0.1, 0.45, length(fwidth(fsPawUV))));
 #endif
 
+  //#EXT_RUFFLE
   // Oar rings: an expanding ripple and a little white water where each blade bit.
   float fsRing = 0.0;
   if (dot(fsRel, fsRel) < 2500.0) {
@@ -440,6 +460,7 @@ const FRAGMENT_SURFACE = `
     fsFoam += surf * smoothstep(0.2, 0.7, fsBreak + 0.3 * sin(d * 0.35 - fs_time.x * 1.4));
   }
 
+  //#EXT_SURFACE
   if (fs_hole.w > 0.0) {
     // Spiral streaks of foam drawn in toward the funnel.
     float ang = atan(vPositionW.z - fs_hole.y, vPositionW.x - fs_hole.x);
@@ -526,6 +547,7 @@ finalRadianceScaled *= mix(0.72, 1.0, fsSunlit) * (1.0 - 0.45 * fsLee) * (1.0 - 
   float fsLift = clamp(vFsBase.z / max(0.2, fs_sea.x) * 0.5 + 0.5, 0.0, 1.0);
   finalEmissive += fs_scatter.rgb * fs_sunDir.w * fsBack * fsLift * fsLift * (1.0 - fsFoamMix) * mix(0.25, 1.0, fsSunlit);
 }
+//#EXT_LIGHT
 #endif
 `;
 
@@ -563,7 +585,7 @@ export class OceanPlugin extends MaterialPluginBase {
   shoreline: RawTexture | null = null;
   private shoreFrame: [number, number, number, number] = [0, 0, 1, 0];
 
-  constructor(material: PBRMaterial, rippleMap: Texture, foamMap: Texture, private readonly detail: 0 | 1 | 2, private readonly windSea: boolean) {
+  constructor(material: PBRMaterial, rippleMap: Texture, foamMap: Texture, private readonly detail: 0 | 1 | 2, private readonly windSea: boolean, private readonly extension: OceanExtension | null = null) {
     super(material, NAME, 230, new OceanDefines(), true, true);
     this.rippleMap = rippleMap;
     this.foamMap = foamMap;
@@ -611,12 +633,13 @@ export class OceanPlugin extends MaterialPluginBase {
   }
 
   getSamplers(samplers: string[]) {
-    samplers.push("fs_ripple", "fs_foam", "fs_spume", "fs_mirror", "fs_shore");
+    samplers.push("fs_ripple", "fs_foam", "fs_spume", "fs_mirror", "fs_shore", ...(this.extension?.samplers ?? []));
   }
 
   getUniforms() {
-    const decl = UNIFORMS.map(u => `uniform ${u.type} ${u.name}${u.arraySize ? `[${u.arraySize}]` : ""};`).join("\n");
-    return { ubo: UNIFORMS, vertex: decl, fragment: decl };
+    const ubo = this.extension ? [...UNIFORMS, ...this.extension.uniforms] : UNIFORMS;
+    const decl = ubo.map(u => `uniform ${u.type} ${u.name}${u.arraySize ? `[${u.arraySize}]` : ""};`).join("\n");
+    return { ubo, vertex: decl, fragment: decl };
   }
 
   bindForSubMesh(ubo: UniformBuffer) {
@@ -644,6 +667,7 @@ export class OceanPlugin extends MaterialPluginBase {
     ubo.setTexture("fs_ripple", this.rippleMap);
     ubo.setTexture("fs_foam", this.foamMap);
     if (this.spumeMap) ubo.setTexture("fs_spume", this.spumeMap);
+    this.extension?.bind(ubo);
     if (this.mirrorTexture) {
       // The size of whatever is being drawn into (the picture, or a post-process's target at its own scale).
       const engine = this._material.getScene().getEngine();
@@ -654,9 +678,10 @@ export class OceanPlugin extends MaterialPluginBase {
 
   getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType === "vertex") return { CUSTOM_VERTEX_DEFINITIONS: VERTEX_DEFS, CUSTOM_VERTEX_UPDATE_WORLDPOS: VERTEX_WORLD };
+    const ext = this.extension;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFS,
-      CUSTOM_FRAGMENT_UPDATE_ALPHA: FRAGMENT_SURFACE,
+      CUSTOM_FRAGMENT_DEFINITIONS: ext ? `${FRAGMENT_DEFS}\n#ifdef FS_OCEAN\n${ext.defs}\n#endif\n` : FRAGMENT_DEFS,
+      CUSTOM_FRAGMENT_UPDATE_ALPHA: FRAGMENT_SURFACE.replace("//#EXT_RUFFLE", ext?.ruffle ?? "").replace("//#EXT_SURFACE", ext?.surface ?? ""),
       "!float microSurface=reflectivityOut\\.microSurface;float roughness=reflectivityOut\\.roughness;": ROUGHNESS,
       // A wave face tilted past the horizon reflects more water, not the flat dark floor of the probe, whose hard
       // edge cut black holes in the sea: it takes the sky as far above the horizon, dimmed below (BEFORE_COMPOSITION).
@@ -671,7 +696,7 @@ reflectionCoords=reflectionVector;`,
       // The sky it mirrors is broken up by ripples finer than any the map holds: never sharper than about two degrees,
       // or every cloud and gap overhead shows as a cut-out on the face of a wave. (The sun's glitter is not from here.)
       "!float requestedReflectionLOD=reflectionLOD;": "reflectionLOD=max(reflectionLOD,log2(vReflectionMicrosurfaceInfos.x)-5.2);float requestedReflectionLOD=reflectionLOD;",
-      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: BEFORE_COMPOSITION,
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: BEFORE_COMPOSITION.replace("//#EXT_LIGHT", ext?.light ?? ""),
     };
   }
 }
@@ -838,7 +863,7 @@ let foamPixels: Uint8Array | undefined;
 let spume: Uint8Array | undefined;
 
 /** The sea: its material, its textures and its grid (segments and rings by quality). */
-export function buildOcean(scene: Scene, detail: { segments: number; rings: number }, storm: number, displacement: 0 | 1 | 2 = 0, windSea = false): Ocean {
+export function buildOcean(scene: Scene, detail: { segments: number; rings: number }, storm: number, displacement: 0 | 1 | 2 = 0, windSea = false, extension: OceanExtension | null = null): Ocean {
   const rippleMap = mapTexture(scene, ripplePixels ??= rippleSlopes(), 256, "voyage-ripples");
   const foamMap = mapTexture(scene, foamPixels ??= foamLace(), 256, "voyage-foam");
   const material = new PBRMaterial("voyage-ocean", scene);
@@ -855,7 +880,7 @@ export function buildOcean(scene: Scene, detail: { segments: number; rings: numb
   // horizon and radiance occlusion would black out every wave face turned from the camera.
   material.useHorizonOcclusion = false;
   material.useRadianceOcclusion = false;
-  const plugin = new OceanPlugin(material, rippleMap, foamMap, displacement, windSea);
+  const plugin = new OceanPlugin(material, rippleMap, foamMap, displacement, windSea, extension);
   if (windSea) plugin.spumeMap = mapTexture(scene, spume ??= spumePixels(), 256, "voyage-spume");
   const sea = seaUniforms(storm);
   plugin.height = sea.height;

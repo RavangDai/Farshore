@@ -16,7 +16,7 @@ import { detectMoment } from "../../lib/arcade/commentary";
 import { AdventureGame } from "./adventure-game";
 import { MythicGame } from "./mythic-games";
 import { SirensScene } from "./scenes/sirens-scene";
-import { StraitScene } from "./scenes/strait-scene";
+import { GulletScene } from "./scenes/gullet-scene";
 import { CrossingScene } from "./scenes/crossing-scene";
 import { GaleScene } from "./scenes/gale-scene";
 import { LotusScene } from "./scenes/lotus-scene";
@@ -265,7 +265,7 @@ export function ArcadeRound({
   const ready = assets.ready && sceneReady;
   const readyRef = useRef(ready);
   readyRef.current = ready;
-  const heldSince = useRef(0), holdFor = id === "aeolus" || id === "calypso" ? 30000 : 12000;
+  const heldSince = useRef(0), holdFor = id === "aeolus" || id === "calypso" || id === "scylla" ? 30000 : 12000;
   const markReady = useRef(() => setSceneReady(true)).current;
   function skipFilm() {
     if (readyRef.current && countdown.current > 900) countdown.current = 900;
@@ -800,7 +800,7 @@ export function ArcadeRound({
         ) : view.id === "circe" ? (
           <CirceScene state={view as PotionState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : view.id === "scylla" ? (
-          <StraitScene state={view as StraitState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} input={input} onReady={markReady} />
+          <GulletScene state={view as StraitState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} input={input} onReady={markReady} />
         ) : (
           <div className="fs-legacy-inner" inert={phase !== "active"}>
             {isAdventure(view) ? (

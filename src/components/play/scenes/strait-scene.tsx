@@ -189,7 +189,6 @@ export function StraitScene({
   onReady?: () => void;
 }) {
   useTrialAssets("scylla");
-  const label = useControlLabels("scylla");
   const canvas = useRef<HTMLCanvasElement>(null);
   const seaCanvas = useRef<HTMLCanvasElement>(null);
   const sea = useRef<StraitSea | null | undefined>(undefined);
@@ -278,9 +277,7 @@ export function StraitScene({
   const anchor = shipAnchor(s.pos);
   const lanes = lanePoints(anchor, shipScaleAt(anchor));
   const laneGap = (lanes[1].y - lanes[0].y) * cam.k;
-  const warned = s.attacks.filter(a => !a.result && s.clock >= a.warnAt).sort((a, b) => a.hitAt - b.hitAt)[0];
-  const phaseStarted = s.phase >= 1 && s.strategy && s.clock - (s.ai.decisions.at(-1)?.at ?? -1e9) < 2600;
-  const cue = s.done ? null : warned ? { mode: "defend", text: `${LANE_NAMES[warned.lane]} strike: shield ${LANE_NAMES[warned.lane].toLowerCase()}, stop rowing` } : s.lull > 0 || s.phase >= 1 ? { mode: "row", text: s.lull > 0 ? "Vhorrak gathers its tendrils: row!" : "Vhorrak recovering: row now" } : null;
+  const warned = warnedStrike(s);
   return (
     <div ref={host} className="sc-scene sc-strait2" data-phase={s.phase} data-rowing={s.rowing || undefined}>
       <canvas ref={seaCanvas} className="sc-canvas st3-sea" aria-hidden="true" />
@@ -310,6 +307,22 @@ export function StraitScene({
         })}
       </div>
 
+      <StraitReadouts state={s} active={active} input={input} />
+    </div>
+  );
+}
+
+/** The strike the player must answer next. */
+export const warnedStrike = (s: StraitState) => s.attacks.filter(a => !a.result && s.clock >= a.warnAt).sort((a, b) => a.hitAt - b.hitAt)[0];
+
+/** What the strait says and the keys it is played with, over whichever scene draws it. */
+export function StraitReadouts({ state: s, active, input }: { state: StraitState; active: boolean; input: InputManager }) {
+  const label = useControlLabels("scylla");
+  const warned = warnedStrike(s);
+  const phaseStarted = s.phase >= 1 && s.strategy && s.clock - (s.ai.decisions.at(-1)?.at ?? -1e9) < 2600;
+  const cue = s.done ? null : warned ? { mode: "defend", text: `${LANE_NAMES[warned.lane]} strike: shield ${LANE_NAMES[warned.lane].toLowerCase()}, stop rowing` } : s.lull > 0 || s.phase >= 1 ? { mode: "row", text: s.lull > 0 ? "Vhorrak gathers its tendrils: row!" : "Vhorrak recovering: row now" } : null;
+  return (
+    <>
       {s.phase === 0 && s.tutorial > 0 && (
         <div className="st2-tutorial" role="status" key={s.tutorial}>
           <span className="st2-step">Practice {s.tutorial} of 2</span>
@@ -366,7 +379,7 @@ export function StraitScene({
         </button>
         <span className="st2-label">Shield</span>
         <span className="st2-guard" aria-label={`Shield ${LANE_NAMES[s.guard].toLowerCase()}${s.rowing ? ", lowered while rowing" : ""}`}>
-          {lanes.map((_, lane) => (
+          {LANE_NAMES.map((_, lane) => (
             <i key={lane} data-on={s.guard === lane || undefined} data-down={(s.guard === lane && s.rowing) || undefined} />
           ))}
         </span>
@@ -387,7 +400,7 @@ export function StraitScene({
       <p className="sr-only" aria-live="polite">
         {warned ? `${LANE_NAMES[warned.lane]} strike coming` : s.judge ? (s.judge.grade === "hit" ? "The hull is struck" : s.judge.grade === "perfect" ? "Perfect parry" : "Blocked") : ""}
       </p>
-    </div>
+    </>
   );
 }
 

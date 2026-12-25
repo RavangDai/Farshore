@@ -66,7 +66,7 @@ function loft(geo: Geo, sections: readonly (readonly [number, number, number, nu
   }
 }
 
-const BACK = [0.2, 0.15, 0.36], BELLY = [0.62, 0.56, 0.7];
+const BACK = [0.085, 0.075, 0.15], BELLY = [0.25, 0.21, 0.25];
 const RINGS = 26, SIDES = 14, SPINES = 9;
 
 type Tendril = {
@@ -79,8 +79,10 @@ export type TendrilPose = { x: number; y: number; z: number; yaw: number; pitch:
 
 export class Tendrils {
   readonly heads: Tendril[] = [];
-  /** What throws a shadow and what the storm lights. */
+  /** What throws a shadow. */
   readonly meshes: (Mesh | InstancedMesh)[] = [];
+  /** The meshes lights are chosen by: an instance takes its source's. */
+  readonly lit: Mesh[] = [];
   private readonly owned: { dispose(): void }[] = [];
   private readonly eyes: PBRMaterial;
 
@@ -93,7 +95,7 @@ export class Tendrils {
       m.environmentIntensity = 0.8;
       m.sheen.isEnabled = true;
       m.sheen.color = Color3.FromHexString("#7d5cc8");
-      m.sheen.intensity = 0.4;
+      m.sheen.intensity = 0.16;
       this.owned.push(m);
       return m;
     };
@@ -135,6 +137,7 @@ export class Tendrils {
       m.receiveShadows = true;
       m.position.y = -1e4;
       this.owned.push(m);
+      this.lit.push(m);
       return m;
     };
     const upper = [source(skull, "tendril-skull", hide, skullColours), source(teeth, "tendril-teeth", bone), source(spikes, "tendril-horns", dark), source(eyes, "tendril-eyes", this.eyes)];
@@ -166,8 +169,10 @@ export class Tendrils {
       const n = (RINGS + 1) * (SIDES + 1), positions = new Float32Array(n * 3), normals = new Float32Array(n * 3), uvs = new Float32Array(n * 2), colours = new Float32Array(n * 4), indices: number[] = [];
       for (let r = 0; r <= RINGS; r++) for (let j = 0; j <= SIDES; j++) {
         const v = r * (SIDES + 1) + j, k = (0.5 - 0.5 * Math.cos((j / SIDES) * Math.PI * 2)) ** 2;
-        uvs.set([(j / SIDES) * 3, r * 0.42], v * 2);
-        colours.set([mix(BACK[0], BELLY[0], k), mix(BACK[1], BELLY[1], k), mix(BACK[2], BELLY[2], k), 1], v * 4);
+        uvs.set([(j / SIDES) * 2, r * 0.7], v * 2);
+        // Banded and blotched along the back, plain below.
+        const mottle = 0.72 + 0.5 * Math.abs(Math.sin(r * 1.9 + Math.sin(j * 1.7 + i) * 0.9)) * (1 - k * 0.7);
+        colours.set([mix(BACK[0], BELLY[0], k) * mottle, mix(BACK[1], BELLY[1], k) * mottle, mix(BACK[2], BELLY[2], k) * mottle, 1], v * 4);
         if (r < RINGS && j < SIDES) {
           const a = v, b = a + 1, d = a + SIDES + 1, c = d + 1;
           indices.push(a, d, c, a, c, b);
@@ -185,6 +190,7 @@ export class Tendrils {
       neck.receiveShadows = true;
       this.owned.push(neck, head, hinge);
       this.heads.push({ head, jaw: hinge, neck, positions, normals, spines, parts, thick });
+      this.lit.push(neck);
       this.meshes.push(neck, ...parts, ...spines);
     });
   }
@@ -205,7 +211,8 @@ export class Tendrils {
     const ex = p.x - fx * back, ey = p.y - fy * back, ez = p.z - fz * back;
     const reach = Math.hypot(ex - base[0], ey - base[1], ez - base[2]);
     const wag = Math.sin(sway * 0.7 + i * 1.9) * reach * 0.05, lift = reach * 0.42;
-    const c1 = [base[0] + wag, base[1] + lift * 0.75, base[2] + (ez - base[2]) * 0.18], c2 = [ex - fx * reach * 0.42 - wag, ey - fy * reach * 0.42 + lift * 0.62, ez - fz * reach * 0.42];
+    const sweep = Math.min(13, reach * 0.42);
+    const c1 = [base[0] + Math.max(17, reach * 0.4) + wag * 0.4, base[1] + lift * 0.06, base[2]], c2 = [ex - fx * sweep - wag, ey - fy * sweep + Math.min(9, lift * 0.5), ez - fz * sweep];
     const P = t.positions, N = t.normals, at = [0, 0, 0], d = [0, 0, 0];
     let ux = 0, uy = 1, uz = 0;
     for (let r = 0; r <= RINGS; r++) {
@@ -217,7 +224,7 @@ export class Tendrils {
       }
       const l = Math.hypot(d[0], d[1], d[2]) || 1, dx = d[0] / l, dy = d[1] / l, dz = d[2] / l;
       // The back of the neck stays the outside of its bend, carried from ring to ring.
-      if (r === 0) { ux = 0; uy = 0.5; uz = -1; }
+      if (r === 0) { ux = 0; uy = 1; uz = 0.2; }
       const dot = ux * dx + uy * dy + uz * dz;
       ux -= dx * dot; uy -= dy * dot; uz -= dz * dot;
       const ul = Math.hypot(ux, uy, uz) || 1;

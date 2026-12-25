@@ -8,18 +8,18 @@
 import { fbm, noise3, normals, type RockMesh } from "./channel.ts";
 import { clamp, ease, mix } from "./loose.ts";
 
-/** Metres of sea to a metre of the rules' strait (strait-physics.ts): 200 of theirs are 90 here. */
-export const REACH = 0.45;
+/** Metres of sea to a metre of the rules' strait (strait-physics.ts): 200 of theirs are 80 here. */
+export const REACH = 0.4;
 export const shipZ = (pos: number) => pos * REACH;
 
 /** The whirlpool: how deep its throat is, and how wide the bowl. */
-export const POOL = { depth: 13, bowl: 8.5 } as const;
+export const POOL = { depth: 11, bowl: 7.5 } as const;
 
 /** How far the sea has sunk `r` metres from the eye, 0 - 1 of its depth. */
 export const sunk = (r: number) => 1 / (1 + (r * r) / (POOL.bowl * POOL.bowl));
 
 /** The foot of the crag: straight along the strait, then round its end in an arc. */
-export const CRAG = { x: -27, turn: 92, radius: 52 } as const;
+export const CRAG = { x: -27, turn: 100, radius: 52 } as const;
 
 /** Metres of open water between a place and the crag's foot (negative: under the rock). */
 export function offCrag(x: number, z: number) {
@@ -29,9 +29,9 @@ export function offCrag(x: number, z: number) {
 
 /** The six dens: how far along the strait, how high, how wide the mouth. Two to a lane: high, middle, low. */
 export const DENS = [
-  { z: 46, y: 22, r: 3.4 }, { z: 84, y: 24, r: 3.6 },
-  { z: 58, y: 14, r: 3.2 }, { z: 76, y: 13.5, r: 3.6 },
-  { z: 66, y: 6.5, r: 3 }, { z: 92, y: 6.8, r: 3.2 },
+  { z: 50, y: 15.5, r: 3.7 }, { z: 84, y: 16.5, r: 3.8 },
+  { z: 60, y: 10, r: 3.5 }, { z: 77, y: 9.6, r: 3.8 },
+  { z: 69, y: 4.8, r: 3.4 }, { z: 93, y: 5.2, r: 3.6 },
 ] as const;
 
 /** The crag: a sheer wall of broken rock with the dens' mouths in it, and rough ground on top. */
@@ -46,7 +46,7 @@ export function cragMesh(fine: boolean): RockMesh {
     const fx = CRAG.x - CRAG.radius - inX * CRAG.radius, fz = s <= straight ? from + s : CRAG.turn - inZ * CRAG.radius;
     // Peaks over the dens, a saddle where the light comes through, and the end stepping down to the sea.
     const peak = Math.exp(-(((s + from - 66) / 34) ** 2)), low = ease((s - straight - 10) / 60);
-    const top = (21 + 15 * peak + 13 * (noise3(0, 3, s * 0.045, 31) - 0.4) + 6 * (noise3(0, 5, s * 0.16, 33) - 0.5)) * (1 - 0.62 * low);
+    const top = (13.5 + 11 * peak + 11 * (noise3(0, 3, s * 0.045, 31) - 0.4) + 6 * (noise3(0, 5, s * 0.16, 33) - 0.5)) * (1 - 0.62 * low);
     let y: number, d: number, dark = 1;
     if (i <= wall) {
       const u = i / wall;

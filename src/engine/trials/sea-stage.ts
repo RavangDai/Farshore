@@ -648,7 +648,7 @@ export class SeaStage {
 
   /** Her speed through the water, for the spray (m/s). */
   speed = 0;
-  private readonly waterAt = (x: number, z: number, at: number) => waterHeight(this.sea, x, z, at);
+  protected waterAt = (x: number, z: number, at: number) => waterHeight(this.sea, x, z, at);
 
   /** The base light of the air, brighter or darker as the storm changes. */
   setAir(sunK: number, skyK: number, density: number) {

@@ -144,57 +144,79 @@
   text-shadow: 0 1px 2px #000, 0 0 16px #000d;
 }
 
+/* The words. Three voices, as on a chart: the islands in Cinzel, the story in Cormorant italic (the hand charts
+   keep for water), plain facts in Inter. The film sets --light (how brightly they stand) and --reach (how much is
+   uncovered) from its own clock on the box that holds them, so nothing here is a CSS animation: a pause holds them,
+   and the stills of reduced motion show them whole. */
 .fs-voyage-edge {
   position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(to top, #04070ceb 0%, #04070c80 10%, #04070c22 21%, transparent 33%);
+  background: linear-gradient(to top, #04070cc7 0%, #04070c57 11%, transparent 26%);
 }
-.fs-voyage .fs-voyage-caption {
-  position: absolute; z-index: 4; inset: auto 17% calc(6% + 29px);
-  text-align: center; pointer-events: none;
-  color: #fff6e9; text-shadow: 0 2px 4px #08090c, 0 2px 18px #08090c;
+.fs-voyage-words {
+  --light: 0; --reach: 0;
+  position: absolute; z-index: 4; inset: auto 10% calc(6% + 3.6vh);
+  text-align: center; pointer-events: none; opacity: var(--light);
+  color: #fff6e9; text-shadow: 0 1px 3px #05070b, 0 0 22px #05070bd9;
 }
-.fs-voyage-type { animation: fs-voyage-type-in 620ms ease-out both; }
-.fs-voyage-type h2 {
-  margin: 0; font: 600 clamp(28px, 4.15vw, 64px)/0.97 var(--cn-font-serif, Georgia, serif);
-  letter-spacing: 0.026em; text-wrap: balance;
-  animation: fs-voyage-title-in 860ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
+/* A soft shade of their own, there only while they are: the picture stays clean when nobody speaks. */
+.fs-voyage-words::before {
+  content: ""; position: absolute; z-index: -1; inset: -9vh 2% -7vh;
+  background: radial-gradient(closest-side, #04070ca6, #04070c5c 48%, transparent);
 }
-.fs-voyage .fs-voyage-line, .fs-voyage-revelation {
-  font: 450 max(var(--fs-font-floor, 0px), clamp(14px, 1.05vw, 19px))/1.48 var(--cn-font-ui, system-ui);
-  color: #faf4ec; text-wrap: balance; letter-spacing: 0.006em;
-  text-shadow: 0 2px 4px #08090c, 0 2px 13px #08090c;
+.fs-voyage-words p, .fs-voyage-words h2 { margin: 0 auto; }
+.fs-voyage-words .fs-voyage-tale {
+  max-width: 46ch; text-wrap: balance;
+  font: italic 600 clamp(21px, min(2.1vw, 4.2vh), 40px)/1.26 var(--cn-font-serif, Georgia, serif);
 }
-.fs-voyage .fs-voyage-revelation { max-width: 47ch; margin: 0 auto; }
-.fs-voyage .fs-voyage-chapter {
-  margin: 0; font: 600 clamp(19px, 1.75vw, 28px)/1.15 var(--cn-font-serif, Georgia, serif);
-  letter-spacing: 0.04em; text-wrap: balance;
+.fs-voyage-words .fs-voyage-fact {
+  font: 550 clamp(15px, min(1.1vw, 2.4vh), 21px)/1.4 var(--cn-font-ui, system-ui); color: #f7e6c9;
+  /* Small type needs a closer shade than the titles: the sun's road on the water runs right behind it. */
+  text-shadow: 0 0 2px #05070b, 0 1px 3px #05070b, 0 0 9px #05070b, 0 0 16px #05070b;
 }
-.fs-voyage-stones {
-  font: 550 max(var(--fs-font-floor, 0px), 11px)/1.3 var(--cn-font-ui, system-ui);
-  margin: 0 0 6px; letter-spacing: 0.11em; color: #f0d6af;
+.fs-voyage-words .fs-voyage-fact + .fs-voyage-tale { margin-top: 0.22em; }
+.fs-voyage-words .fs-voyage-astern {
+  font: 600 clamp(22px, min(2.4vw, 4.4vh), 44px)/1.15 var(--cn-font-title, Georgia, serif); letter-spacing: 0.03em; text-wrap: balance;
 }
-.fs-voyage .fs-voyage-line {
-  z-index: 4; width: min(51ch, calc(100% - 64px)); bottom: calc(6% + 29px);
-  background: none; border: 0; box-shadow: none; backdrop-filter: none;
-  padding: 0; filter: none; animation: fs-voyage-type-in 400ms ease-out both;
+/* The island ahead, written on the open water below it: light crosses the letters once, left to right. The
+   padding keeps the letters' shade inside the mask's box. */
+.fs-voyage-words .fs-voyage-island {
+  padding: 0.3em 0.5em 0.2em; margin: 0 -0.5em;
+  font: 600 clamp(30px, min(5vw, 9vh), 96px)/1 var(--cn-font-title, Georgia, serif); letter-spacing: 0.035em; text-wrap: balance;
+  -webkit-mask-image: linear-gradient(100deg, #000 calc(var(--reach) * 140% - 40%), transparent calc(var(--reach) * 140%));
+  mask-image: linear-gradient(100deg, #000 calc(var(--reach) * 140% - 40%), transparent calc(var(--reach) * 140%));
+}
+/* The eight Veilstones: cut like the lantern's, dark until won; the newest catches as its story comes up. */
+.fs-voyage-stones { display: inline-flex; gap: 0.62em; margin-right: 0.9em; vertical-align: -0.04em; }
+.fs-voyage-stones i {
+  position: relative; width: 0.72em; height: 0.72em; border-radius: 50%;
+  background: #10161f; box-shadow: inset 0 0 0 1px #d9c7a48c, 0 0 5px #05070b;
+}
+.fs-voyage-stones i[data-stone]::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff, var(--stone) 62%); box-shadow: 0 0 0.5em var(--stone);
+}
+.fs-voyage-stones i[data-stone="new"]::after {
+  opacity: var(--reach); transform: scale(calc(0.6 + var(--reach) * 0.75)); box-shadow: 0 0 1.1em 0.18em var(--stone);
+}
+.od-contrast .fs-voyage-words { color: #fff; }
+.od-contrast .fs-voyage-words .fs-voyage-fact { color: #fff; }
+.od-contrast .fs-voyage-words::before { background: radial-gradient(closest-side, #04070cf2 60%, transparent); }
+
+.fs-voyage .fs-voyage-loading {
+  font: italic 600 clamp(20px, min(1.95vw, 3.7vh), 36px)/1.28 var(--cn-font-serif, Georgia, serif);
+  letter-spacing: 0; text-transform: none; color: #f3dfbd;
 }
 .fs-voyage .fs-voyage-skip {
-  z-index: 5; min-height: 44px; padding: 8px 12px; gap: 7px;
-  font: 550 12px/1 var(--cn-font-ui, system-ui); letter-spacing: 0.02em;
-  color: #f8f2e8; background: transparent; border: 1px solid transparent; box-shadow: none;
-  text-shadow: 0 1px 6px #050609; right: clamp(10px, 2.5vw, 36px);
+  z-index: 5; min-height: 44px; padding: 8px 14px; gap: 8px; right: clamp(10px, 2.5vw, 36px);
+  font: 500 15px/1 var(--cn-font-ui, system-ui); letter-spacing: 0; text-transform: none;
+  color: #fff6e9; background: transparent; border: 1px solid transparent; box-shadow: none;
+  text-shadow: 0 1px 3px #05070b, 0 0 12px #05070b;
 }
+.fs-voyage .fs-voyage-skip svg { filter: drop-shadow(0 1px 2px #05070b); }
 .fs-voyage .fs-voyage-skip:hover, .fs-voyage .fs-voyage-skip:focus-visible { background: #070a11ae; }
 .fs-voyage .fs-voyage-skip:focus-visible { outline: 2px solid #f9e6bf; outline-offset: 2px; }
-@keyframes fs-voyage-type-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fs-voyage-title-in {
-  from { opacity: 0; letter-spacing: 0.065em; transform: translateY(4px); }
-  to { opacity: 1; letter-spacing: 0.026em; transform: none; }
-}
 @media (max-width: 760px) {
-  .fs-voyage .fs-voyage-caption { inset: auto 22px calc(6% + 62px); }
-  .fs-voyage .fs-voyage-line { width: calc(100% - 44px); bottom: calc(6% + 62px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fs-voyage-type, .fs-voyage-type h2, .fs-voyage .fs-voyage-line { animation: none; }
+  .fs-voyage-words { inset: auto 22px calc(6% + 66px); }
+  /* The painted film's narrow layout pins this button's top as well, which stretched it down the screen. */
+  .fs-voyage .fs-voyage-skip { top: auto; bottom: calc(6% + 8px); }
 }

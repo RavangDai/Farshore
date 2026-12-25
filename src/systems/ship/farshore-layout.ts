@@ -28,6 +28,8 @@ export const FARSHORE = {
   bowDeck: 9.35,
   stem: { z: 10.35, top: 5.35 },
   mast: { z: 0.35, radius: 0.19, height: 11.7 },
+  /** The staff above the masthead the pennant flies from. */
+  staff: 0.72,
   yard: { height: 10.65, half: 5.35, radius: 0.13 },
   /** The square sail hung from the yard: its top and foot above the deck, half-widths, and where it hangs (z, before the mast). */
   sail: { top: 10.5, foot: 3.35, halfTop: 4.95, halfFoot: 4.6, z: 0.66 },

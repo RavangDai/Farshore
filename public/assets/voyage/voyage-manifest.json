@@ -1,7 +1,7 @@
 {
   "$schema": "Farshore voyage asset manifest v1",
   "note": "The voyage's runtime assets (the crossing between islands). Rebuild with scripts/build-voyage-assets.mjs; licences are summarised in docs/ASSET_LICENSES.md. The ship, sail, lanterns, Wayglass, sky and sea are generated in code.",
-  "built": "2026-12-20",
+  "built": "2026-12-25",
   "licencesAllowed": [
     "CC0-1.0"
   ],
@@ -83,22 +83,22 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "rough_linen (texture)",
-          "page": "https://polyhaven.com/a/rough_linen",
-          "download": "https://api.polyhaven.com/files/rough_linen",
-          "file": "rough_linen",
+          "pack": "hessian_380 (texture)",
+          "page": "https://polyhaven.com/a/hessian_380",
+          "download": "https://api.polyhaven.com/files/hessian_380",
+          "file": "hessian_380",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "The sail's weave (normal and roughness) and cargo tarps",
+      "use": "Canvas aboard: the oiled tarp over the cargo (the sail and pennant are painted in code)",
       "id": "voyage.texture.canvas.albedo",
-      "label": "The sail's weave (normal and roughness) and cargo tarps: albedo",
+      "label": "Canvas aboard: the oiled tarp over the cargo (the sail and pennant are painted in code): albedo",
       "modifications": [
         "1k JPG albedo resized to 512px; WebP"
       ],
       "url": "/assets/voyage/textures/canvas_albedo.webp",
-      "bytes": 15146,
-      "sha256": "95443dec6f73e98f85feeab157bcb5baa88fac8f21a6eeae68f20e59fc218b2c",
+      "bytes": 64950,
+      "sha256": "4be6906d058dbbce9a2a76fda1307e9c8a237144ffa4df814800aad14f1b3272",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -107,22 +107,22 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "rough_linen (texture)",
-          "page": "https://polyhaven.com/a/rough_linen",
-          "download": "https://api.polyhaven.com/files/rough_linen",
-          "file": "rough_linen",
+          "pack": "hessian_380 (texture)",
+          "page": "https://polyhaven.com/a/hessian_380",
+          "download": "https://api.polyhaven.com/files/hessian_380",
+          "file": "hessian_380",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "The sail's weave (normal and roughness) and cargo tarps",
+      "use": "Canvas aboard: the oiled tarp over the cargo (the sail and pennant are painted in code)",
       "id": "voyage.texture.canvas.arm",
-      "label": "The sail's weave (normal and roughness) and cargo tarps: AO, roughness, metal",
+      "label": "Canvas aboard: the oiled tarp over the cargo (the sail and pennant are painted in code): AO, roughness, metal",
       "modifications": [
         "1k ARM map resized to 256px; WebP"
       ],
       "url": "/assets/voyage/textures/canvas_arm.webp",
-      "bytes": 5026,
-      "sha256": "115ad9bb095923eaced964be3903cc8e83f39033db3adb83c44737e4e6127f55",
+      "bytes": 3090,
+      "sha256": "9b27bad47291627c52ab6a17ae5805e459983d38705aa82f76bd3785dec8fcca",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -131,23 +131,23 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "rough_linen (texture)",
-          "page": "https://polyhaven.com/a/rough_linen",
-          "download": "https://api.polyhaven.com/files/rough_linen",
-          "file": "rough_linen",
+          "pack": "hessian_380 (texture)",
+          "page": "https://polyhaven.com/a/hessian_380",
+          "download": "https://api.polyhaven.com/files/hessian_380",
+          "file": "hessian_380",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "The sail's weave (normal and roughness) and cargo tarps",
+      "use": "Canvas aboard: the oiled tarp over the cargo (the sail and pennant are painted in code)",
       "id": "voyage.texture.canvas.normal",
-      "label": "The sail's weave (normal and roughness) and cargo tarps: OpenGL normal map",
+      "label": "Canvas aboard: the oiled tarp over the cargo (the sail and pennant are painted in code): OpenGL normal map",
       "modifications": [
         "1k OpenGL normal map resized to 512px; WebP",
         "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/canvas_normal.webp",
-      "bytes": 231524,
-      "sha256": "5c01d40d8ea01dfd6f21ba01bfabf3629c90ecba38d5310f96b6724d05757f23",
+      "bytes": 283768,
+      "sha256": "a377510800259d821a43f1f750efaff6083f1feba20269127619e798d13451bd",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -228,22 +228,22 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "old_wood_floor (texture)",
-          "page": "https://polyhaven.com/a/old_wood_floor",
-          "download": "https://api.polyhaven.com/files/old_wood_floor",
-          "file": "old_wood_floor",
+          "pack": "wood_planks (texture)",
+          "page": "https://polyhaven.com/a/wood_planks",
+          "download": "https://api.polyhaven.com/files/wood_planks",
+          "file": "wood_planks",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "The Farshore's deck, benches and stair treads",
+      "use": "The Farshore's deck, bulwark linings and bulkheads",
       "id": "voyage.texture.deck.albedo",
-      "label": "The Farshore's deck, benches and stair treads: albedo",
+      "label": "The Farshore's deck, bulwark linings and bulkheads: albedo",
       "modifications": [
         "1k JPG albedo resized to 1024px; WebP"
       ],
       "url": "/assets/voyage/textures/deck_albedo.webp",
-      "bytes": 138668,
-      "sha256": "ac0d1c21059914f4f591136a1ec0c1842926fb5a9edd8ea939ab7ddc5c2900e2",
+      "bytes": 72504,
+      "sha256": "3f20efa05138cea9ec6884258106031c20827a9aaaaf24cbd2ea0bc965e5cb87",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -252,22 +252,22 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "old_wood_floor (texture)",
-          "page": "https://polyhaven.com/a/old_wood_floor",
-          "download": "https://api.polyhaven.com/files/old_wood_floor",
-          "file": "old_wood_floor",
+          "pack": "wood_planks (texture)",
+          "page": "https://polyhaven.com/a/wood_planks",
+          "download": "https://api.polyhaven.com/files/wood_planks",
+          "file": "wood_planks",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "The Farshore's deck, benches and stair treads",
+      "use": "The Farshore's deck, bulwark linings and bulkheads",
       "id": "voyage.texture.deck.arm",
-      "label": "The Farshore's deck, benches and stair treads: AO, roughness, metal",
+      "label": "The Farshore's deck, bulwark linings and bulkheads: AO, roughness, metal",
       "modifications": [
         "1k ARM map resized to 512px; WebP"
       ],
       "url": "/assets/voyage/textures/deck_arm.webp",
-      "bytes": 12878,
-      "sha256": "9f3c824d1baa6e431c43b32853ecaa81f781df7a6878fc44cc09cb7f84b36fca",
+      "bytes": 6280,
+      "sha256": "79c400127fd896fc36c29f3a9cf4cd7f44c56ea2d5edb3f75eb3b30eded248c4",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -276,23 +276,23 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "old_wood_floor (texture)",
-          "page": "https://polyhaven.com/a/old_wood_floor",
-          "download": "https://api.polyhaven.com/files/old_wood_floor",
-          "file": "old_wood_floor",
+          "pack": "wood_planks (texture)",
+          "page": "https://polyhaven.com/a/wood_planks",
+          "download": "https://api.polyhaven.com/files/wood_planks",
+          "file": "wood_planks",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "The Farshore's deck, benches and stair treads",
+      "use": "The Farshore's deck, bulwark linings and bulkheads",
       "id": "voyage.texture.deck.normal",
-      "label": "The Farshore's deck, benches and stair treads: OpenGL normal map",
+      "label": "The Farshore's deck, bulwark linings and bulkheads: OpenGL normal map",
       "modifications": [
         "1k OpenGL normal map resized to 1024px; WebP",
         "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/deck_normal.webp",
-      "bytes": 389776,
-      "sha256": "9128dc46bf1fe763af2b8f06f5ca63d1869a6e45074129ed810a0cd29817465f",
+      "bytes": 258074,
+      "sha256": "a3c6e2928be04dbf2a7ccf7bcf9f83ed5b2acd1bd64a0c8fdeca8e53eac5d0d8",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -373,22 +373,22 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "dark_wooden_planks (texture)",
-          "page": "https://polyhaven.com/a/dark_wooden_planks",
-          "download": "https://api.polyhaven.com/files/dark_wooden_planks",
-          "file": "dark_wooden_planks",
+          "pack": "weathered_brown_planks (texture)",
+          "page": "https://polyhaven.com/a/weathered_brown_planks",
+          "download": "https://api.polyhaven.com/files/weathered_brown_planks",
+          "file": "weathered_brown_planks",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "The Farshore's hull strakes, wales and stern castle",
+      "use": "The Farshore's hull strakes, one board to a strake",
       "id": "voyage.texture.hull.albedo",
-      "label": "The Farshore's hull strakes, wales and stern castle: albedo",
+      "label": "The Farshore's hull strakes, one board to a strake: albedo",
       "modifications": [
         "1k JPG albedo resized to 1024px; WebP"
       ],
       "url": "/assets/voyage/textures/hull_albedo.webp",
-      "bytes": 125408,
-      "sha256": "547ad8f051b32d623930b06a2da61f0c1e128e8451a898a9fcf793c5cb125bd2",
+      "bytes": 162462,
+      "sha256": "da95b1dc61e1ffd8bc9661447a759029841c3aa8d2d448344ff66c438a619b59",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -397,22 +397,22 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "dark_wooden_planks (texture)",
-          "page": "https://polyhaven.com/a/dark_wooden_planks",
-          "download": "https://api.polyhaven.com/files/dark_wooden_planks",
-          "file": "dark_wooden_planks",
+          "pack": "weathered_brown_planks (texture)",
+          "page": "https://polyhaven.com/a/weathered_brown_planks",
+          "download": "https://api.polyhaven.com/files/weathered_brown_planks",
+          "file": "weathered_brown_planks",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "The Farshore's hull strakes, wales and stern castle",
+      "use": "The Farshore's hull strakes, one board to a strake",
       "id": "voyage.texture.hull.arm",
-      "label": "The Farshore's hull strakes, wales and stern castle: AO, roughness, metal",
+      "label": "The Farshore's hull strakes, one board to a strake: AO, roughness, metal",
       "modifications": [
         "1k ARM map resized to 512px; WebP"
       ],
       "url": "/assets/voyage/textures/hull_arm.webp",
-      "bytes": 20178,
-      "sha256": "4dcc5d5821c37894d8121050edf674af894823d1d3ba9a898d7268cfda1fc468",
+      "bytes": 27204,
+      "sha256": "4eeddfe840a84541b1e3b64173ddd5babd73c3e63b858432b2ca96ad7e7cca29",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -421,23 +421,23 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "dark_wooden_planks (texture)",
-          "page": "https://polyhaven.com/a/dark_wooden_planks",
-          "download": "https://api.polyhaven.com/files/dark_wooden_planks",
-          "file": "dark_wooden_planks",
+          "pack": "weathered_brown_planks (texture)",
+          "page": "https://polyhaven.com/a/weathered_brown_planks",
+          "download": "https://api.polyhaven.com/files/weathered_brown_planks",
+          "file": "weathered_brown_planks",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "The Farshore's hull strakes, wales and stern castle",
+      "use": "The Farshore's hull strakes, one board to a strake",
       "id": "voyage.texture.hull.normal",
-      "label": "The Farshore's hull strakes, wales and stern castle: OpenGL normal map",
+      "label": "The Farshore's hull strakes, one board to a strake: OpenGL normal map",
       "modifications": [
         "1k OpenGL normal map resized to 1024px; WebP",
         "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/hull_normal.webp",
-      "bytes": 273376,
-      "sha256": "d58f26f4fab6a98c9aa3c2b8e94572b92094b903d3491ddec74a1dfb5282b39f",
+      "bytes": 423078,
+      "sha256": "72b29c0974a821e7bf782f9e78d3cf3da6655c1a04b8651cebe509ff3d06b430",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -509,8 +509,8 @@
         "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/iron_normal.webp",
-      "bytes": 107064,
-      "sha256": "2cc0f958ad821c0d64480b6903e8daaa6fc620a6d8f0b1a75a3a630e89fda41f",
+      "bytes": 97916,
+      "sha256": "bf78351941e8f0add3d76993a54b3a2e730402f71f609b7e416f3f240e3daf5b",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -735,22 +735,22 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "weathered_planks (texture)",
-          "page": "https://polyhaven.com/a/weathered_planks",
-          "download": "https://api.polyhaven.com/files/weathered_planks",
-          "file": "weathered_planks",
+          "pack": "rough_wood (texture)",
+          "page": "https://polyhaven.com/a/rough_wood",
+          "download": "https://api.polyhaven.com/files/rough_wood",
+          "file": "rough_wood",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "Mast, yard, oars, rails, posts, crates' frames and wrecks",
+      "use": "Single timbers (mast, yard, oars, rails, posts, wrecks) and the fine grain over every plank",
       "id": "voyage.texture.timber.albedo",
-      "label": "Mast, yard, oars, rails, posts, crates' frames and wrecks: albedo",
+      "label": "Single timbers (mast, yard, oars, rails, posts, wrecks) and the fine grain over every plank: albedo",
       "modifications": [
-        "1k JPG albedo resized to 512px; WebP"
+        "1k JPG albedo resized to 1024px; WebP"
       ],
       "url": "/assets/voyage/textures/timber_albedo.webp",
-      "bytes": 18540,
-      "sha256": "40eafa67653844efa808f9b800947cfec58f57b7cf5eeca31eb511fe6f8497da",
+      "bytes": 220688,
+      "sha256": "75cf70bd34033c88510e1fdcb84790772149786a40930b33de5999a3bf5d081b",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -759,22 +759,22 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "weathered_planks (texture)",
-          "page": "https://polyhaven.com/a/weathered_planks",
-          "download": "https://api.polyhaven.com/files/weathered_planks",
-          "file": "weathered_planks",
+          "pack": "rough_wood (texture)",
+          "page": "https://polyhaven.com/a/rough_wood",
+          "download": "https://api.polyhaven.com/files/rough_wood",
+          "file": "rough_wood",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "Mast, yard, oars, rails, posts, crates' frames and wrecks",
+      "use": "Single timbers (mast, yard, oars, rails, posts, wrecks) and the fine grain over every plank",
       "id": "voyage.texture.timber.arm",
-      "label": "Mast, yard, oars, rails, posts, crates' frames and wrecks: AO, roughness, metal",
+      "label": "Single timbers (mast, yard, oars, rails, posts, wrecks) and the fine grain over every plank: AO, roughness, metal",
       "modifications": [
-        "1k ARM map resized to 256px; WebP"
+        "1k ARM map resized to 512px; WebP"
       ],
       "url": "/assets/voyage/textures/timber_arm.webp",
-      "bytes": 2826,
-      "sha256": "f30d8c18c0d7f3b027b233a07646496a0e538f9fdfd14812aaed7f2d7718d6e9",
+      "bytes": 14854,
+      "sha256": "521f6954566841f1dc39235fb66ce4316b90b971ff39306ca17e0b0e95218be0",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -783,23 +783,23 @@
       "sources": [
         {
           "author": "Poly Haven",
-          "pack": "weathered_planks (texture)",
-          "page": "https://polyhaven.com/a/weathered_planks",
-          "download": "https://api.polyhaven.com/files/weathered_planks",
-          "file": "weathered_planks",
+          "pack": "rough_wood (texture)",
+          "page": "https://polyhaven.com/a/rough_wood",
+          "download": "https://api.polyhaven.com/files/rough_wood",
+          "file": "rough_wood",
           "licence": "CC0-1.0"
         }
       ],
-      "use": "Mast, yard, oars, rails, posts, crates' frames and wrecks",
+      "use": "Single timbers (mast, yard, oars, rails, posts, wrecks) and the fine grain over every plank",
       "id": "voyage.texture.timber.normal",
-      "label": "Mast, yard, oars, rails, posts, crates' frames and wrecks: OpenGL normal map",
+      "label": "Single timbers (mast, yard, oars, rails, posts, wrecks) and the fine grain over every plank: OpenGL normal map",
       "modifications": [
-        "1k OpenGL normal map resized to 512px; WebP",
+        "1k OpenGL normal map resized to 1024px; WebP",
         "Poly Haven displacement map stored as alpha for parallax occlusion"
       ],
       "url": "/assets/voyage/textures/timber_normal.webp",
-      "bytes": 73882,
-      "sha256": "524b722603f9f543634639cc30322029f9df8571217a11cb91ca69cc2b45c8e4",
+      "bytes": 405784,
+      "sha256": "88e492aaffb1361655711fe19448c230b3d5e7b4a47440f44934824623fb914c",
       "licence": "CC0-1.0",
       "attributionRequired": false
     },
@@ -1001,99 +1001,39 @@
   ],
   "downloads": [
     {
-      "id": "rock_face_01",
+      "id": "weathered_brown_planks",
       "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_face_01/rock_face_01_1k.gltf",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_arm_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_diff_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_01/rock_face_01.bin"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_disp_1k.jpg"
       ]
     },
     {
-      "id": "rock_face_02",
+      "id": "wood_planks",
       "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_face_02/rock_face_02_1k.gltf",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_arm_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_02/rock_face_02.bin",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_diff_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_disp_1k.jpg"
       ]
     },
     {
-      "id": "mountainside",
+      "id": "rough_wood",
       "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/mountainside/mountainside_1k.gltf",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/mountainside/mountainside_arm_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/mountainside/mountainside_diff_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/mountainside/mountainside.bin",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/mountainside/mountainside_nor_gl_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_wood/rough_wood_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_wood/rough_wood_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_wood/rough_wood_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_wood/rough_wood_disp_1k.jpg"
       ]
     },
     {
-      "id": "coastal_cliff_02",
+      "id": "hessian_380",
       "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coastal_cliff_02/coastal_cliff_02_1k.gltf",
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/coastal_cliff_02/coastal_cliff_02.bin",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/coastal_cliff_02/coastal_cliff_02_arm_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/coastal_cliff_02/coastal_cliff_02_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/coastal_cliff_02/coastal_cliff_02_diff_1k.jpg"
-      ]
-    },
-    {
-      "id": "rock_moss_set_01",
-      "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_moss_set_01/rock_moss_set_01_1k.gltf",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_moss_set_01/rock_moss_set_01.bin",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_rough_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_diff_1k.jpg"
-      ]
-    },
-    {
-      "id": "namaqualand_cliff_01",
-      "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/namaqualand_cliff_01/namaqualand_cliff_01_1k.gltf",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_cliff_01/namaqualand_cliff_01_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/namaqualand_cliff_01/namaqualand_cliff_01.bin",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_cliff_01/namaqualand_cliff_01_diff_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_cliff_01/namaqualand_cliff_01_arm_1k.jpg"
-      ]
-    },
-    {
-      "id": "dark_wooden_planks",
-      "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_diff_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_arm_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_disp_1k.jpg"
-      ]
-    },
-    {
-      "id": "old_wood_floor",
-      "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_wood_floor/old_wood_floor_diff_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_wood_floor/old_wood_floor_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_wood_floor/old_wood_floor_arm_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_wood_floor/old_wood_floor_disp_1k.jpg"
-      ]
-    },
-    {
-      "id": "weathered_planks",
-      "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_diff_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_arm_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_disp_1k.jpg"
-      ]
-    },
-    {
-      "id": "rough_linen",
-      "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_nor_gl_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_arm_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_disp_1k.jpg"
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_disp_1k.jpg"
       ]
     },
     {
@@ -1160,6 +1100,66 @@
       ]
     },
     {
+      "id": "rock_face_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_face_01/rock_face_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_01/rock_face_01.bin"
+      ]
+    },
+    {
+      "id": "rock_face_02",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_face_02/rock_face_02_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_02/rock_face_02.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_diff_1k.jpg"
+      ]
+    },
+    {
+      "id": "mountainside",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/mountainside/mountainside_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/mountainside/mountainside_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/mountainside/mountainside_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/mountainside/mountainside.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/mountainside/mountainside_nor_gl_1k.jpg"
+      ]
+    },
+    {
+      "id": "coastal_cliff_02",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/coastal_cliff_02/coastal_cliff_02_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/coastal_cliff_02/coastal_cliff_02.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/coastal_cliff_02/coastal_cliff_02_arm_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/coastal_cliff_02/coastal_cliff_02_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/coastal_cliff_02/coastal_cliff_02_diff_1k.jpg"
+      ]
+    },
+    {
+      "id": "rock_moss_set_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_moss_set_01/rock_moss_set_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_moss_set_01/rock_moss_set_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_rough_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_diff_1k.jpg"
+      ]
+    },
+    {
+      "id": "namaqualand_cliff_01",
+      "files": [
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/namaqualand_cliff_01/namaqualand_cliff_01_1k.gltf",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_cliff_01/namaqualand_cliff_01_nor_gl_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/namaqualand_cliff_01/namaqualand_cliff_01.bin",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_cliff_01/namaqualand_cliff_01_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_cliff_01/namaqualand_cliff_01_arm_1k.jpg"
+      ]
+    },
+    {
       "id": "wine_barrel_01",
       "files": [
         "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wine_barrel_01/wine_barrel_01_1k.gltf",
@@ -1200,16 +1200,6 @@
         "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_wooden_pier/modular_wooden_pier_poles_diff_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_wooden_pier/modular_wooden_pier_poles_nor_gl_1k.jpg",
         "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_wooden_pier/modular_wooden_pier_planks_nor_gl_1k.jpg"
-      ]
-    },
-    {
-      "id": "boulder_01",
-      "files": [
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/boulder_01/boulder_01_1k.gltf",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_arm_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_diff_1k.jpg",
-        "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/boulder_01/boulder_01.bin",
-        "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_nor_gl_1k.jpg"
       ]
     }
   ]

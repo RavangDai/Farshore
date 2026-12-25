@@ -6,7 +6,9 @@
 //
 //   - wind streaks: thin lines of blown spray and rain racing past the camera
 //     downwind (the sense of the wind and of her speed);
-//   - spindrift: spray torn off the crests near her, blowing downwind;
+//   - wisps: long threads of vapour the wind draws out round her and over the
+//     swell, more and brighter as a gust strikes;
+//   - spindrift: spray torn off the crests near her, streaming downwind;
 //   - mist: low banks of haze lying on the water (the misty routes);
 //   - the Veilstone: sparks thrown as the new stone catches, then motes rising
 //     from the lantern for the rest of the film;
@@ -41,20 +43,23 @@ export class QuadBatch {
   private readonly pos: Float32Array;
   private readonly col: Float32Array;
   private used = 0;
+  private stripped = 0;
   private readonly right = new Vector3();
   private readonly up = new Vector3();
   private readonly eye = new Vector3();
   private readonly s = new Vector3();
   private readonly w = new Vector3();
 
-  constructor(scene: Scene, name: string, readonly capacity: number, private readonly style: "soft" | "glow" | "ring") {
+  /** `strips`: room for that many lengths of ribbon after the quads, in the same draw. */
+  constructor(scene: Scene, name: string, readonly capacity: number, private readonly style: "soft" | "glow" | "ring", readonly strips = 0) {
     const glow = style === "glow";
-    const n = capacity;
+    const n = capacity + strips;
     this.pos = new Float32Array(n * 12);
     this.col = new Float32Array(n * 16);
     const uv = new Float32Array(n * 8), idx = new Uint32Array(n * 6);
     for (let i = 0; i < n; i++) {
-      uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8);
+      // A ribbon takes the texture's middle line all along: soft at both edges, even down its length.
+      uv.set(i < capacity ? [0, 0, 1, 0, 1, 1, 0, 1] : [0, 0.5, 1, 0.5, 1, 0.5, 0, 0.5], i * 8);
       const o = i * 4;
       idx.set([o, o + 2, o + 1, o, o + 3, o + 2], i * 6);
     }
@@ -101,7 +106,7 @@ export class QuadBatch {
 
   /** Start a frame: the camera's right, up and position in the world. */
   begin(camera: Camera) {
-    this.used = 0;
+    this.used = this.stripped = 0;
     const view = camera.getViewMatrix();
     this.right.set(view.m[0], view.m[4], view.m[8]);
     this.up.set(view.m[1], view.m[5], view.m[9]);
@@ -149,10 +154,46 @@ export class QuadBatch {
     }
   }
 
+  /**
+   * A ribbon along `path` (x, y, z for each of `points`), facing the camera, `r` its half-width where `shade`
+   * (the opacity at each point) is greatest, thinning as it fades.
+   */
+  ribbon(path: Float32Array, shade: Float32Array, points: number, r: number, cr: number, cg: number, cb: number) {
+    if (this.stripped + points - 1 > this.strips) return;
+    const P = this.pos, C = this.col, { s, w, eye } = this;
+    let peak = 1e-4;
+    for (let i = 0; i < points; i++) peak = Math.max(peak, shade[i]);
+    for (let i = 0; i < points; i++) {
+      const a = Math.max(0, i - 1) * 3, b = Math.min(points - 1, i + 1) * 3, o = i * 3;
+      s.set(path[b] - path[a], path[b + 1] - path[a + 1], path[b + 2] - path[a + 2]);
+      w.set(path[o] - eye.x, path[o + 1] - eye.y, path[o + 2] - eye.z);
+      Vector3.CrossToRef(s, w, w);
+      const k = (r * (0.3 + 0.7 * (shade[i] / peak))) / (w.length() || 1);
+      for (const [quad, near, far] of [[i, 0, 1], [i - 1, 3, 2]]) {
+        // This point is the start of one length and the end of the one before.
+        if (quad < 0 || quad >= points - 1) continue;
+        const at = this.capacity + this.stripped + quad;
+        for (const [corner, side] of [[near, -1], [far, 1]]) {
+          const p = at * 12 + corner * 3, c = at * 16 + corner * 4;
+          P[p] = path[o] + w.x * k * side;
+          P[p + 1] = path[o + 1] + w.y * k * side;
+          P[p + 2] = path[o + 2] + w.z * k * side;
+          C[c] = cr;
+          C[c + 1] = cg;
+          C[c + 2] = cb;
+          C[c + 3] = shade[i];
+        }
+      }
+    }
+    this.stripped += points - 1;
+  }
+
   /** End a frame: clear what was not used, upload. */
   end() {
-    this.pos.fill(0, this.used * 12);
-    this.col.fill(0, this.used * 16);
+    this.pos.fill(0, this.used * 12, this.capacity * 12);
+    this.col.fill(0, this.used * 16, this.capacity * 16);
+    this.pos.fill(0, (this.capacity + this.stripped) * 12);
+    this.col.fill(0, (this.capacity + this.stripped) * 16);
     writeVertices(this.mesh, VertexBuffer.PositionKind, this.pos);
     writeVertices(this.mesh, VertexBuffer.ColorKind, this.col);
   }
@@ -181,6 +222,8 @@ export type AirState = {
   storm: number;
   rain: number;
   mist: number;
+  /** The gust on her now, 0 - 1 (voyage-motion.ts). */
+  gust: number;
   /** The light on the air (linear): white water and mist take it. */
   light: Color3;
   /** Where the new stone sits (world: its socket on the ring), its colour (linear, or null), when it catches. */
@@ -192,6 +235,9 @@ export type AirState = {
   /** Open fires (world x, y, z) whose smoke the wind takes. */
   smoke?: readonly (readonly [number, number, number])[];
 };
+
+/** Wisps in the air at full density, and the points along each. */
+const WISPS = 16, WISP_POINTS = 22;
 
 /** Puffs of smoke per fire, at full density. */
 export const SMOKE_PUFFS = 14;
@@ -205,9 +251,11 @@ export class Air {
   readonly glow: QuadBatch;
   readonly rings: QuadBatch;
   private readonly deck = new Vector3();
+  private readonly path = new Float32Array(WISP_POINTS * 3);
+  private readonly shade = new Float32Array(WISP_POINTS);
 
   constructor(scene: Scene, readonly density: number, extra = 0) {
-    this.soft = new QuadBatch(scene, "voyage-air", Math.round(780 * density) + 60 + extra, "soft");
+    this.soft = new QuadBatch(scene, "voyage-air", Math.round(780 * density) + 60 + extra, "soft", Math.round(WISPS * density) * (WISP_POINTS - 1));
     this.glow = new QuadBatch(scene, "voyage-sparks", Math.round(260 * density) + 40, "glow");
     this.rings = new QuadBatch(scene, "voyage-rain-rings", Math.round(260 * density), "ring");
   }
@@ -234,8 +282,43 @@ export class Air {
       const y = Math.max(s.water(x, z) + 0.2, eye.y + wrap(by + fall * s.t, 4.5));
       const near = Math.hypot(x - eye.x, z - eye.z, y - eye.y);
       if (near < 1.2) continue;
-      const a = (0.1 + 0.18 * s.rain) * Math.min(1, (near - 1.2) / 3) * (0.5 + 0.5 * rand(k, 4, 7));
+      const a = (0.1 + 0.18 * s.rain + 0.14 * s.gust) * Math.min(1, (near - 1.2) / 3) * (0.5 + 0.5 * rand(k, 4, 7));
       this.soft.quad(x, y, z, 0.012 + 0.01 * rand(k, 5, 7), L.r, L.g, L.b, a, ax, fall, az, 0.05 + 0.03 * windK);
+    }
+
+    // Wisps: each is drawn along its own wandering line downwind, its head running out ahead and its tail fading
+    // after it. They start to weather of her, from the wave tops to above the yard.
+    if (windK > 0.45) {
+      const ux = ax / (Math.hypot(ax, az) || 1), uz = az / (Math.hypot(ax, az) || 1), pace = Math.hypot(ax, az);
+      const wisps = Math.round(WISPS * this.density), show = Math.min(1, (windK - 0.45) / 0.35);
+      for (let k = 0; k < wisps; k++) {
+        const span = 2.4 + rand(k, 60, 7) * 1.4, phase = rand(k, 61, 7) * span;
+        const cycle = Math.floor((s.t + phase) / span), age = s.t + phase - cycle * span, life = age / span;
+        const low = k % 3 === 0, aside = (rand(k, cycle, 62) - 0.5) * 34, from = -13 - rand(k, cycle, 63) * 12;
+        const height = low ? 0.9 + rand(k, cycle, 64) : 2.5 + rand(k, cycle, 64) * 11;
+        const long = 8 + rand(k, cycle, 65) * 10, head = from + pace * 0.92 * age, bend = rand(k, cycle, 66) * 6.28;
+        const lift = 0.2 + rand(k, cycle, 67) * 0.35, strength = show * Math.sin(Math.PI * life) * (0.06 + 0.17 * s.gust) * (0.55 + 0.45 * rand(k, cycle, 68));
+        let near = 1e9;
+        for (let p = 0; p < WISP_POINTS; p++) {
+          const f = p / (WISP_POINTS - 1), d = head - long * (1 - f), o = p * 3;
+          const off = aside + Math.sin(d * 0.17 + bend) * lift * 1.5 + Math.sin(d * 0.41 + bend * 2.1) * lift * 0.25;
+          const x = ux * d - uz * off, z = s.shipZ + uz * d + ux * off;
+          const y = Math.max(low ? 0.35 + s.water(x, z) : 0, height + Math.sin(d * 0.22 + bend * 1.7) * lift + Math.sin(d * 0.53 + bend) * lift * 0.18);
+          this.path[o] = x;
+          this.path[o + 1] = y;
+          this.path[o + 2] = z;
+          const away = Math.hypot(x - eye.x, y - eye.y, z - eye.z) || 1, along = ((x - eye.x) * ux + (z - eye.z) * uz) / away;
+          // One that blows at the lens is drawn out into an arc up the sky, like a smear on the glass: only those that
+          // cross the picture show.
+          this.shade[p] = strength * Math.pow(Math.sin(Math.PI * Math.pow(f, 1.6)), 1.3) * Math.min(1, 1.5 * (1 - along * along)) * Math.min(1, Math.max(0, (away - 4) / 8));
+          near = Math.min(near, away);
+        }
+        // None across the lens; far off they are air, not thread: broader and fainter.
+        if (near < 2.5) continue;
+        const far = Math.min(1, near / 30);
+        for (let p = 0; p < WISP_POINTS; p++) this.shade[p] *= 1 - 0.55 * far;
+        this.soft.ribbon(this.path, this.shade, WISP_POINTS, (0.08 + 0.08 * rand(k, cycle, 69)) * (1 + 1.6 * far), L.r * 1.15, L.g * 1.15, L.b * 1.15);
+      }
     }
 
     // Spindrift: from slots round her bow and beam, a puff torn off the water where a crest stands, blowing
@@ -252,8 +335,10 @@ export class Air {
       if (born < 0.25 + 0.5 * (1 - s.storm)) continue;
       const vy = 0.8 + rand(k, cycle, 11) * 1.8;
       const x = x0 + ax * 0.55 * age, z = z0 + az * 0.55 * age, y = born + vy * age + 0.5 * G * 0.35 * age * age;
-      const a = 0.32 * (1 - age / life) * Math.min(1, age * 8);
-      this.soft.quad(x, y, z, 0.25 + age * 0.6, L.r * 1.1, L.g * 1.1, L.b * 1.1, a);
+      const near = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+      const a = (0.3 + 0.25 * s.gust) * (1 - age / life) * Math.min(1, age * 8) * Math.min(1, Math.max(0, (near - 2) / 4));
+      // Torn into streaks, thin at first and spreading as it goes: never a round puff.
+      this.soft.quad(x, y, z, 0.022 + age * 0.05 * (0.5 + rand(k, cycle, 12)), L.r * 1.1, L.g * 1.1, L.b * 1.1, a, ax, vy + G * 0.35 * age, az, 0.05 + 0.09 * rand(k, cycle, 13));
     }
 
     // Mist: big soft banks low on the water, drifting slowly, kept off the lens.

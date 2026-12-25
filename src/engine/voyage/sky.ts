@@ -123,24 +123,30 @@ export function skyDome(scene: Scene, weather: VoyageWeather, seed: number) {
   return { mesh, material: mat, texture };
 }
 
-/** The Veil's light: vertical shafts of pale storm, brightest at the sea and fading upwards. */
+/** The Veil's light: vertical shafts of pale storm, brightest at the sea and fading upwards, none with an edge. */
 export function paintVeil(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number) {
   const random = seeded(seed);
-  ctx.clearRect(0, 0, w, h);
-  const base = ctx.createLinearGradient(0, h, 0, 0);
-  base.addColorStop(0, "rgba(255,255,255,0.55)");
-  base.addColorStop(0.35, "rgba(255,255,255,0.22)");
-  base.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 220; i++) {
-    const x = random() * w, width = 2 + random() * 14, top = h * (0.05 + random() * 0.6);
-    const g = ctx.createLinearGradient(0, h, 0, top);
-    g.addColorStop(0, `rgba(255,255,255,${0.12 + random() * 0.3})`);
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = g;
-    for (const dx of [0, -w, w]) ctx.fillRect(x + dx, top, width, h - top);
+  // How bright each column stands and how high it reaches: soft-sided shafts, summed round the ring.
+  const bright = new Float32Array(w), reach = new Float32Array(w);
+  for (let i = 0; i < 90; i++) {
+    const x = random() * w, half = 5 + random() * random() * 46, strength = 0.1 + random() * 0.3, tall = 0.35 + random() * 0.6;
+    for (let k = Math.ceil(-half * 2.4); k <= half * 2.4; k++) {
+      const at = (Math.round(x + k) + w * 2) % w, soft = strength * Math.exp(-((k / half) ** 2));
+      bright[at] += soft;
+      reach[at] += soft * tall;
+    }
   }
+  const image = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    const up = 1 - (y + 0.5) / h, base = 0.5 * Math.exp(-up * 3.6) * (1 - up);
+    for (let x = 0; x < w; x++) {
+      const tall = bright[x] > 0 ? reach[x] / bright[x] : 0.5, k = Math.max(0, 1 - up / tall);
+      const o = (y * w + x) * 4;
+      image.data[o] = image.data[o + 1] = image.data[o + 2] = 255;
+      image.data[o + 3] = 255 * Math.min(1, base + bright[x] * 0.5 * k * k * (3 - 2 * k));
+    }
+  }
+  ctx.putImageData(image, 0, 0);
 }
 
 /** The Veil itself: an open ring `radius` out, `height` tall, added to whatever is behind it and untouched by the fog. */

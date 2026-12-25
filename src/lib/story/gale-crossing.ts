@@ -41,7 +41,7 @@ export const GALE_CROSSING: CrossingScript = {
   // The walk is the deck script's own; the stone catches as he holds the compass, and the title beat falls in the reveal.
   clock: [[0, 0], [6, 6], [10.2, 6.9], [15, 12], [17.2, 15.1], [20.8, 17.7], [21.6, 18.4]],
   narration: [4.4, 8.6],
-  captions: { cleared: [0.6, 2.8], stone: [10.55, 14.6], reveal: [17.2, 21.6] },
+  captions: { cleared: [0.6, 2.8], stone: [10.55, 14.9], reveal: [17.2, 21.6] },
   stills: [1.9, 8.4, 11.3, 19.8],
   fade: [20.8, 21.6],
   tracks: {

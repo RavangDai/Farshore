@@ -159,5 +159,8 @@ export function cinemaCaptions(kind: CinemaKind, past: { number: number; title: 
   return out;
 }
 
+/** Text set with real quotation marks and apostrophes, for the large type of a film. */
+export const typeset = (text: string) => text.replace(/(^|[\s(])"/g, "$1\u201c").replace(/"/g, "\u201d").replace(/'/g, "\u2019");
+
 /** The caption showing at time `t`, if any. */
 export const captionAt = (captions: readonly Caption[], t: number) => captions.find(c => t >= c.from && t < c.to) ?? null;

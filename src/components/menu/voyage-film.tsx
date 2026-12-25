@@ -1,21 +1,22 @@
 "use client";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import { SkipForward } from "lucide-react";
 import { trials, type TrialId } from "../../lib/arcade/arcade";
-import { captionAt, cuesBetween, type Caption } from "../../lib/story/cinema";
-import { tableauAt, voyageCaptions, voyageCues, voyageDuration, voyageFade, voyageNarration, voyageSounds, voyageTableaux } from "../../lib/story/voyage";
+import { captionAt, cuesBetween, typeset, type Caption } from "../../lib/story/cinema";
+import { tableauAt, voyageCaptions, voyageCues, voyageDuration, voyageFade, voyageNarration, voyageSounds, voyageTableaux, wordsLight, wordsReach } from "../../lib/story/voyage";
 import { TIER_KEY, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier, type VoyageTier } from "../../lib/story/voyage-quality";
 import { crossingLines } from "../../lib/story/crossing";
 import type { SoundName } from "../../lib/audio/sounds";
 import type { VoyageQuality, VoyageScene } from "../../engine/voyage/voyage-scene";
-import { HERO, TRIAL_LORE, cap } from "../../lib/lore/names";
+import { HERO, cap } from "../../lib/lore/names";
+import { STONE_COLOURS, STORY_ORDER } from "../../systems/ship/voyage-marks";
 
 /**
  * The voyage between islands, in real time: the Farshore crossing the
  * Sundered Sea from the trial just won to the next (engine/voyage/
  * voyage-scene.ts, loaded on demand). The timeline is lib/story/voyage.ts;
- * this screen runs the clock, plays the cues, shows one caption at a time in
- * the lower third and ends the film. Enter, Space, Escape, a controller's
+ * this screen runs the clock, plays the cues, shows one caption or the
+ * narrator's line at a time in the lower third and ends the film. Enter, Space, Escape, a controller's
  * A, B or Start, or the button skip it.
  *
  * Nothing plays until the whole scene has loaded and compiled; if it cannot be
@@ -61,6 +62,7 @@ export function VoyageFilm(props: Props) {
   const { from, to, cleared, quality, preview = false, still = false, headingRef } = props;
   const host = useRef<HTMLDivElement>(null);
   const fade = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(false);
   const [late, setLate] = useState(false);
   const [caption, setCaption] = useState<Caption | null>(null);
@@ -73,7 +75,7 @@ export function VoyageFilm(props: Props) {
   const toIndex = trials.findIndex(t => t.id === to), trial = trials[toIndex];
   const fromIndex = trials.findIndex(t => t.id === from);
   const hasStone = cleared.includes(from);
-  const captions = useRef(voyageCaptions({ id: from, number: fromIndex + 1, title: trials[fromIndex].title }, { number: toIndex + 1, title: trial.title, kind: trial.kind, place: TRIAL_LORE[to]?.island }, hasStone ? cleared.length : 0, to));
+  const captions = useRef(voyageCaptions({ id: from, number: fromIndex + 1, title: trials[fromIndex].title }, { number: toIndex + 1, title: trial.title, kind: trial.kind }, hasStone ? cleared.length : 0, to));
 
   function finish() {
     if (finished.current) return;
@@ -163,6 +165,15 @@ export function VoyageFilm(props: Props) {
       const play = (sound: SoundName) => {
         for (const cue of cues) if (cue.sound === sound) { live.current.onSound(cue.sound, cue.gain, cue.pan); return; }
       };
+      // The words' light and how much of them is uncovered, set on the box that holds them (farshore-mythic.css).
+      let lit = "";
+      const light = (at: number, reach: number) => {
+        const next = `${at.toFixed(3)} ${reach.toFixed(3)}`;
+        if (next === lit || !words.current) return;
+        lit = next;
+        words.current.style.setProperty("--light", at.toFixed(3));
+        words.current.style.setProperty("--reach", reach.toFixed(3));
+      };
       // One tableau at a time: draw it, then stop drawing until the next (a still picture moves nothing).
       const tickStill = (plan: NonNullable<typeof stills>, dt: number) => {
         if (!held && !document.hidden) clock = Math.min(plan.length, clock + dt);
@@ -180,6 +191,7 @@ export function VoyageFilm(props: Props) {
         if (next !== shown) { shown = next; setCaption(next); }
         const lineNow = at.time >= narration[0] && at.time < narration[1];
         if (lineNow !== lineShown) { lineShown = lineNow; setLine(lineNow); }
+        light(1, 1);
         if (fade.current) fade.current.style.opacity = String(at.black);
         return clock < plan.length;
       };
@@ -219,6 +231,8 @@ export function VoyageFilm(props: Props) {
         if (next !== shown) { shown = next; setCaption(next); }
         const lineNow = t >= narration[0] && t < narration[1];
         if (lineNow !== lineShown) { lineShown = lineNow; setLine(lineNow); }
+        const [from, until] = next ? [next.from, next.to] : lineNow ? narration : [0, 0];
+        light(until ? wordsLight(t, from, until, duration) : 0, until ? wordsReach(t, from) : 0);
         if (fade.current) fade.current.style.opacity = String(voyageFade(t, to));
         if (pad()) { finish(); return; }
         if (t >= duration) { finish(); return; }
@@ -253,18 +267,27 @@ export function VoyageFilm(props: Props) {
       <div className="fs-voyage-edge" aria-hidden="true" />
       <span className="fs-letterbox fs-letterbox-top fs-mythic-bar" aria-hidden="true" />
       <span className="fs-letterbox fs-letterbox-bottom fs-mythic-bar" aria-hidden="true" />
-      {!ready && <p className="fs-mythic-loading" role="status">{late ? `${cap(HERO.ship)} is putting to sea…` : ""}</p>}
-      {line && <p className="fs-mythic-line fs-voyage-line" aria-live="polite">{crossingLines[to]}</p>}
+      {!ready && <p className="fs-mythic-loading fs-voyage-loading" role="status">{late ? `${cap(HERO.ship)} is putting to sea…` : ""}</p>}
       <h1 id="fs-voyage-title" className="sr-only">{cap(HERO.ship)} sails on to {trial.title}</h1>
-      <section className="fs-voyage-caption" aria-live="polite">
-        {caption && <div className="fs-voyage-type" key={caption.title + caption.eyebrow}>
+      <section ref={words} className="fs-voyage-words" aria-live="polite">
+        {line && <p className="fs-voyage-tale">{typeset(crossingLines[to])}</p>}
+        {caption && <div key={caption.title + caption.eyebrow}>
           {caption.story ? <>
-            <p className="fs-voyage-stones">{caption.eyebrow}</p>
-            <p className="fs-voyage-revelation">{caption.line}</p>
+            {/* The prow lantern's ring, laid flat: the stones won in their own colours, the newest catching. */}
+            <p className="fs-voyage-fact">
+              <span className="fs-voyage-stones" aria-hidden="true">
+                {STORY_ORDER.map(id => <i key={id} data-stone={id === from ? "new" : cleared.includes(id) ? "won" : undefined} style={{ "--stone": STONE_COLOURS[id] } as CSSProperties} />)}
+              </span>
+              {caption.eyebrow}
+            </p>
+            <p className="fs-voyage-tale">{typeset(caption.line ?? "")}</p>
           </> : caption.chapter ? <>
-            <p className="fs-voyage-stones">{caption.eyebrow}</p>
-            <p className="fs-voyage-chapter">{caption.title}</p>
-          </> : <h2>{caption.title}</h2>}
+            <p className="fs-voyage-astern">{typeset(caption.title)}</p>
+            <p className="fs-voyage-fact">{caption.eyebrow}</p>
+          </> : <>
+            <h2 className="fs-voyage-island">{typeset(caption.title)}</h2>
+            <p className="fs-voyage-fact">{caption.eyebrow}, {caption.line?.toLowerCase()}</p>
+          </>}
         </div>}
       </section>
       <div ref={fade} className="fs-mythic-flash" data-kind="journey" aria-hidden="true" />

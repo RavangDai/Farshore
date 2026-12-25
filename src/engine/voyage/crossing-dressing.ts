@@ -4,11 +4,11 @@ import type { Material } from "@babylonjs/core/Materials/material";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
-import { Geo } from "../ships/geo.ts";
+import { EDGE_ATTRIBUTE, Geo } from "../ships/geo.ts";
 import type { ShipMaterials } from "../ships/ship-materials.ts";
 import { VOYAGE_SHIP } from "../../lib/story/voyage.ts";
 import { smooth, span } from "../../lib/story/cinema.ts";
-import { wreck } from "./islands/islands.ts";
+import { plank, raft, ropeGeo, woodGeo, wreck } from "./flotsam.ts";
 import { seeded } from "./sky.ts";
 
 type Piece = { mesh: Mesh; x: number; y: number; z: number; seed: number; born: number };
@@ -22,6 +22,7 @@ function dress(scene: Scene, name: string, geo: Geo, material: Material) {
   data.indices = geo.indices;
   const mesh = new Mesh(name, scene);
   data.applyToMesh(mesh);
+  if (geo.edges.length) mesh.setVerticesData(EDGE_ATTRIBUTE, geo.edges, false, 4);
   mesh.material = material;
   mesh.isPickable = false;
   return mesh;
@@ -36,17 +37,27 @@ export class CrossingDressing {
   constructor(scene: Scene, ship: ShipMaterials, options: { petals: boolean; wrecks: boolean; detail: number }) {
     const random = seeded(1_740_821);
     if (options.wrecks) {
-      const timber = new Geo(), dark = new Geo();
+      const timber = woodGeo(), planking = new Geo();
       const field = [[-17, 74, 0.65, -0.32, 19], [23, 118, -0.28, 0.29, 24], [-27, 142, 1.2, -0.51, 27], [12, 190, 0.71, 0.82, 21], [-35, 230, 2.4, -0.68, 31]] as const;
-      for (const [x, z, yaw, roll, length] of field.slice(0, options.detail ? field.length : 3)) wreck(timber, dark, x, z, yaw, roll, length);
-      this.owned.push(dress(scene, "driftwreck-channel-ribs", timber, ship.timber), dress(scene, "driftwreck-channel-planking", dark, ship.dark));
+      for (const [x, z, yaw, roll, length] of field.slice(0, options.detail ? field.length : 3)) wreck(timber, planking, x, z, yaw, roll, length);
+      this.owned.push(dress(scene, "driftwreck-channel-ribs", timber, ship.timber), dress(scene, "driftwreck-channel-planking", planking, ship.hull));
+      // Adrift between them: broken planks in twos and threes, spars trailing line, and here and there a raft.
       for (let i = 0; i < (options.detail ? 15 : 7); i++) {
-        const size = 0.55 + random() * 2.1, geo = new Geo();
-        geo.box(0, 0, 0, size * 0.25, 0.11, size, 0, 1);
-        if (i % 3 === 0) geo.box(0.11, 0.11, 0, size * 0.52, 0.07, size * 0.29, 0.52, 1);
-        const mesh = dress(scene, `driftwreck-debris-${i}`, geo, ship.timber);
+        const wood = woodGeo(), rope = ropeGeo(), lashed = i % 6 === 1, long = 0.9 + random() * 2.1;
+        if (lashed) raft(wood, rope, 31 + i * 7);
+        else if (i % 3 === 0) {
+          wood.tube([[0, 0, -long], [0.04, 0.03, 0], [0.02, 0, long * 0.9], [0, 0.02, long]], [0.09, 0.11, 0.09, 0.02], 8, 1.2, true);
+          rope.tube(Array.from({ length: 40 }, (_, k) => [Math.cos(k * 0.62) * 0.128, Math.sin(k * 0.62) * 0.128, -0.5 + k * 0.011] as const), 0.015, 5, 1);
+          rope.tube([[0.12, 0, -0.07], [0.35, -0.01, 0.2], [0.42, -0.03, 0.8], [0.75, -0.04, 1.4]], 0.015, 5, 1);
+        } else for (let n = 0; n < 2 + (i % 2); n++) plank(wood, (random() - 0.5) * 0.7, n * 0.06, (random() - 0.5) * 0.8, 0.2 + random() * 0.14, 0.05, long * (0.7 + random() * 0.5), (random() - 0.5) * 1.1, i * 37 + n * 11 + 3);
+        const mesh = dress(scene, `driftwreck-debris-${i}`, wood, ship.timber);
         this.owned.push(mesh);
-        this.flotsam.push({ mesh, x: (i % 2 ? -1 : 1) * (9 + random() * 27), y: 0, z: 37 + i * 7.8, seed: random() * 6.28, born: 0 });
+        if (rope.count) {
+          const lines = dress(scene, `driftwreck-debris-lines-${i}`, rope, ship.rope);
+          lines.parent = mesh;
+          this.owned.push(lines);
+        }
+        this.flotsam.push({ mesh, x: (i % 2 ? -1 : 1) * (lashed ? 8 + random() * 9 : 9 + random() * 27), y: 0, z: 37 + i * 7.8, seed: random() * 6.28, born: 0 });
       }
     }
     if (options.petals) {

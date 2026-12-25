@@ -41,6 +41,7 @@ import { FARSHORE, deckHeightAt, halfBeamAt, halfWidthAt, hullPoint, hullU, keel
 import { STONE_COLOURS, STORY_ORDER, type ShipMarks } from "../../systems/ship/voyage-marks.ts";
 import { oarFrame, rowerSeat, type OarPose } from "../../lib/story/voyage-deck.ts";
 import { EDGE_ATTRIBUTE, Geo, ropePath, type V3 } from "./geo.ts";
+import { ROPE_LAY } from "./cordage.ts";
 import { SailCloth, type SailWind } from "./sail-cloth.ts";
 import { Pennant } from "./pennant.ts";
 import { shipMaterials, type ShipMaterials, type ShipTextures } from "./ship-materials.ts";
@@ -63,6 +64,28 @@ export type FarshoreShipOptions = {
 const lin = (hex: string) => Color3.FromHexString(hex).toLinearSpace();
 const STRAKES = 12;
 const PAINTED = new Set([9, 11]);
+/** The hull texture's boards: how many across it, and how far below its foot the first one starts (v). */
+const BOARDS = 13, BOARD_FOOT = 40 / 1024;
+/** Metres of deck a texture of nine boards covers. */
+const PLANKING = 1.7;
+
+/** Timber (the grain runs along each piece) and rope (its strands laid round it). */
+function timberGeo() {
+  const geo = new Geo();
+  geo.grain = true;
+  return geo;
+}
+function ropeGeo(lay = ROPE_LAY) {
+  const geo = new Geo();
+  geo.lay = lay;
+  return geo;
+}
+
+/** The yard's radius at `x` along it: it tapers to both arms. */
+function yardRadius(x: number) {
+  const Y = FARSHORE.yard, f = Math.abs(x) / (Y.half / 2);
+  return f < 1 ? Y.radius - (Y.radius - 0.11) * f : 0.11 - 0.04 * (f - 1);
+}
 
 function toMesh(geo: Geo, name: string, scene: Scene, material: Material, parent: TransformNode, normals = true, updatable = false) {
   if (normals) geo.computeNormals();
@@ -187,7 +210,7 @@ export class FarshoreShip {
     this.owned.push(...M.all);
     const stations = opts.detail === "high" ? 64 : opts.detail === "medium" ? 46 : 30;
 
-    const G = { hull: new Geo(), paint: new Geo(), deck: new Geo(), timber: new Geo(), dark: new Geo(), iron: new Geo(), brass: new Geo(), rope: new Geo(), canvas: new Geo(), tarp: new Geo() };
+    const G = { hull: new Geo(), paint: new Geo(), deck: new Geo(), timber: timberGeo(), dark: timberGeo(), iron: new Geo(), brass: new Geo(), rope: ropeGeo(), canvas: new Geo(), tarp: new Geo() };
     this.buildHull(G, stations);
     this.buildDecks(G);
     this.buildCastle(G);
@@ -204,28 +227,29 @@ export class FarshoreShip {
     this.yard.parent = this.root;
     this.yard.position.set(0, FARSHORE.yard.height, FARSHORE.mast.z + 0.3);
     this.yard.rotation.y = this.brace;
-    const yardGeo = new Geo();
+    const yardGeo = timberGeo();
     const Y = FARSHORE.yard;
     yardGeo.tube([[-Y.half, 0, 0], [-Y.half * 0.5, 0, 0], [0, 0, 0], [Y.half * 0.5, 0, 0], [Y.half, 0, 0]], [0.07, 0.11, Y.radius, 0.11, 0.07], 8, 1.5, true);
     this.meshes.push(toMesh(yardGeo, "farshore-yard-spar", scene, M.timber, this.yard));
     const yardIron = new Geo();
-    for (const x of [-Y.half + 0.25, -1.8, 1.8, Y.half - 0.25]) yardIron.tube([[x - 0.06, 0, 0], [x + 0.06, 0, 0]], 0.125, 8, 1, false);
+    // Each band shrunk on to the spar where it is, as it tapers.
+    for (const x of [-Y.half + 0.25, -1.8, 1.8, Y.half - 0.25]) yardIron.tube([[x - 0.061, 0, 0], [x - 0.06, 0, 0], [x + 0.06, 0, 0], [x + 0.061, 0, 0]], [0.05, yardRadius(x) + 0.012, yardRadius(x) + 0.012, 0.05], 10, 1, false);
     this.meshes.push(toMesh(yardIron, "farshore-yard-iron", scene, M.iron, this.yard));
 
     // Columns come in multiples of the nine cloths, so the seams land on the grid.
-    this.sail = new SailCloth(scene, this.yard, opts.detail === "high" ? { cols: 54, rows: 24 } : opts.detail === "medium" ? { cols: 36, rows: 18 } : { cols: 18, rows: 11 }, textures.canvas.normal, { patches: opts.marks.patches, frayed: opts.surface > 0, rope: M.rope });
+    this.sail = new SailCloth(scene, this.yard, opts.detail === "high" ? { cols: 54, rows: 24 } : opts.detail === "medium" ? { cols: 36, rows: 18 } : { cols: 18, rows: 11 }, { patches: opts.marks.patches, frayed: opts.surface > 0, rope: M.rope });
     this.sail.mesh.position.z = 0.16;
     this.buildRobands(scene, M);
     this.owned.push(this.sail);
-    this.pennant = opts.surface > 0 ? new Pennant(scene, this.root) : null;
+    this.pennant = opts.surface > 0 ? new Pennant(scene, this.root, opts.detail === "high") : null;
     if (this.pennant) {
       this.owned.push(this.pennant);
     }
 
     this.buildRigging(G);
     // The forestay to the stem's head is a mesh of its own: a scripted shot looking past the bow can leave it out.
-    const stay = new Geo();
-    stay.tube(ropePath([0, FARSHORE.mast.height - 0.25, FARSHORE.mast.z], [0, FARSHORE.stem.top - 0.2, FARSHORE.stem.z + 0.25], 0.06, 10), 0.03, 5, 1);
+    const stay = ropeGeo();
+    stay.tube(ropePath([0, FARSHORE.mast.height - 0.25, FARSHORE.mast.z], [0, FARSHORE.stem.top - 0.2, FARSHORE.stem.z + 0.25], 0.06, 10), 0.03, 6, 1);
     this.forestay = toMesh(stay, "farshore-forestay", scene, M.rope, this.root);
     this.meshes.push(this.forestay);
     this.buildRails(G);
@@ -241,7 +265,8 @@ export class FarshoreShip {
 
     // The sheets run from the sail's clews to the rail; their ends move with the cloth.
     this.sheetFrom = [-1, 1].map(s => [s * (halfWidthAt(-1.6, FARSHORE.deck + FARSHORE.bulwark) - 0.05), FARSHORE.deck + FARSHORE.bulwark + 0.05, -1.6] as [number, number, number]);
-    const sheetGeo = new Geo();
+    // Built a metre long and stretched to some four and a half: the lay is shortened to match.
+    const sheetGeo = ropeGeo(ROPE_LAY / 4.5);
     for (let i = 0; i < 2; i++) sheetGeo.tube(ropePath([0, 0, 0], [0, 1, 0], 0, 6), 0.022, 5, 1);
     this.sheets = toMesh(sheetGeo, "farshore-sheets", scene, M.rope, this.root, false, true);
     // They follow the cloth every frame (writeVertices), beyond the bounds they were built with.
@@ -253,13 +278,13 @@ export class FarshoreShip {
     this.steering = new TransformNode("farshore-steering-oar", scene);
     this.steering.parent = this.root;
     this.steering.position.set(1.43, FARSHORE.castle.deck + 0.64, -9.36);
-    const steeringLoom = new Geo(), steeringBlade = new Geo();
+    const steeringLoom = timberGeo(), steeringBlade = timberGeo();
     steeringLoom.tube([[-0.47, 0.17, 0.46], [0, 0, 0], [0.37, -1.7, -0.78], [0.50, -3.3, -1.55]], [0.044, 0.063, 0.071, 0.052], 9, 1, true);
     steeringBlade.tube([[0.35, -2.55, -1.19], [0.41, -2.90, -1.45], [0.51, -3.62, -1.80], [0.54, -3.83, -1.91]], [0.055, 0.16, 0.19, 0.082], 5, 1, true);
     const collar = new Geo();
     collar.tube([[-0.13, 0.046, 0.12], [0.12, -0.05, -0.10]], 0.074, 8, 1, true);
     this.meshes.push(toMesh(steeringLoom, "farshore-steering-loom", scene, M.timber, this.steering));
-    this.meshes.push(toMesh(steeringBlade, "farshore-steering-blade", scene, M.hull, this.steering));
+    this.meshes.push(toMesh(steeringBlade, "farshore-steering-blade", scene, M.timber, this.steering));
     this.meshes.push(toMesh(collar, "farshore-steering-collar", scene, M.brass, this.steering));
     const lantern = this.buildLantern(scene, M, opts.marks);
     this.lantern = lantern.node;
@@ -283,13 +308,13 @@ export class FarshoreShip {
     const us: number[] = [];
     for (let m = 0; m <= stations; m++) us.push(0.5 - 0.5 * Math.cos((Math.PI * m) / stations));
     const lap = 0.028;
-    // Arc length along the sheer for the planks' grain (u in metres).
+    // Metres along her for the planks' grain; each strake is cut from one board of the texture, never its neighbour's.
     const arc = (u: number) => -FARSHORE.length / 2 + u * FARSHORE.length;
     for (const side of [-1, 1]) {
       for (let s = 0; s < STRAKES; s++) {
         const geo = PAINTED.has(s) ? G.paint : G.hull;
         const v0 = s / STRAKES, v1 = (s + 1) / STRAKES;
-        const shift = ((s * 7919) % 13) / 13;
+        const shift = ((s * 7919) % 13) / 13, board = (s * 5 + (side > 0 ? 0 : 7)) % BOARDS;
         const o = geo.count;
         const bottom = hullPoint(0.5, v0, side), top = hullPoint(0.5, v1, side);
         const width = Math.hypot(top[0] - bottom[0], top[1] - bottom[1]);
@@ -301,7 +326,7 @@ export class FarshoreShip {
             // The lower edge laps outside the strake below it.
             const out = lap * (1 - r / 2) * Math.min(1, halfBeamAt(u) * 2);
             const dy = r === 0 ? -0.012 : 0;
-            const vertex = geo.vertex(p[0] + side * out, p[1] + dy, p[2], arc(u) / 2.3 + shift, (s + 0.08 + (r / 2) * 0.84) / 9);
+            const vertex = geo.vertex(p[0] + side * out, p[1] + dy, p[2], arc(u) / 3.2 + shift, (board + 0.08 + (r / 2) * 0.84) / BOARDS - BOARD_FOOT);
             geo.setEdge(vertex, u * FARSHORE.length, width * r / 2, FARSHORE.length, width);
           }
         }
@@ -324,8 +349,8 @@ export class FarshoreShip {
           }
         }
       }
-      // The bulwark's inner face, from the deck to the sheer (frames stand against it).
-      const inner = G.timber;
+      // The bulwark's inner face, from the deck to the sheer: planked like the deck (frames stand against it).
+      const inner = G.deck;
       const o = inner.count;
       const zs: number[] = [];
       for (let m = 0; m <= stations; m++) zs.push(-FARSHORE.length / 2 + 0.25 + us[m] * (FARSHORE.length - 0.6));
@@ -334,7 +359,7 @@ export class FarshoreShip {
         for (let r = 0; r <= 1; r++) {
           const y = r ? sheer - 0.02 : deck - 0.02;
           const x = side * Math.max(0.05, halfWidthAt(z, y) - 0.07);
-          inner.vertex(x, y, z, z / 1.6, y / 1.6);
+          inner.setEdge(inner.vertex(x, y, z, z / PLANKING, y / PLANKING), z - zs[0], r ? sheer - deck : 0, zs[zs.length - 1] - zs[0], sheer - deck);
         }
       }
       for (let m = 0; m < zs.length - 1; m++) {
@@ -445,19 +470,20 @@ export class FarshoreShip {
         const half = Math.max(0.05, halfWidthAt(z, y + 0.02) - 0.06);
         const x = -half + (2 * half * j) / cols;
         const camber = 0.05 * (1 - (x / Math.max(half, 0.1)) ** 2);
-        return [x, y + camber, z, z / 3.2, x / 3.2];
+        return [x, y + camber, z, z / PLANKING, x / PLANKING];
       });
     };
     deck(C.to, F.from, FARSHORE.deck, 36);
     deck(-FARSHORE.length / 2 + 0.35, C.to, C.deck, 10);
     deck(F.from, FARSHORE.length / 2 - 0.25, F.deck, 10);
-    // The castle's front bulkhead and the foredeck's face (timber, with the door and windows added by the castle).
+    // The castle's front bulkhead and the foredeck's face (planked, with the door and windows added by the castle).
     const face = (z: number, y0: number, y1: number, toward: number) => {
       const half = halfWidthAt(z, y1) - 0.06;
-      const o = G.timber.count;
-      for (const [x, y] of [[-half, y0], [half, y0], [half, y1], [-half, y1]] as const) G.timber.vertex(x, y, z, y / 1.4, x / 1.4);
-      if (toward > 0) G.timber.quad(o, o + 3, o + 2, o + 1);
-      else G.timber.quad(o, o + 1, o + 2, o + 3);
+      const o = G.deck.count;
+      for (const [x, y] of [[-half, y0], [half, y0], [half, y1], [-half, y1]] as const)
+        G.deck.setEdge(G.deck.vertex(x, y, z, x / PLANKING, y / PLANKING), x + half, y - y0, 2 * half, y1 - y0);
+      if (toward > 0) G.deck.quad(o, o + 3, o + 2, o + 1);
+      else G.deck.quad(o, o + 1, o + 2, o + 3);
     };
     // The castle's front looks forward along the main deck; the foredeck's face looks aft, back down it
     // (single-sided: facing the bow, it was culled from the deck and the sea showed through under the foredeck).
@@ -539,8 +565,15 @@ export class FarshoreShip {
       });
       G.rope.tube(wrap, 0.019, 4, 0.3);
     }
-    G.dark.box(0, height + 0.12, z, 0.42, 0.34, 0.36, 0, 1);
-    G.iron.lathe([[0.06, 0], [0.06, 0.1]], 8, 0, height + 0.28, z, 1);
+    // The masthead: cheeks bolted either side for the halyard's sheave, a turned cap, and the staff the pennant flies from.
+    for (const side of [-1, 1]) {
+      G.timber.box(side * 0.135, height - 0.14, z, 0.055, 0.5, 0.2, 0, 1);
+      for (const dy of [-0.32, 0.04]) G.brass.lathe([[0.001, -0.012], [0.03, -0.008], [0.03, 0.008], [0.001, 0.012]], 8, side * 0.17, height + dy, z, 1);
+    }
+    G.brass.lathe([[0.001, -0.02], [0.085, -0.016], [0.085, 0.016], [0.001, 0.02]], 10, 0, height - 0.02, z, 1);
+    G.timber.lathe([[0.125, -0.02], [0.165, 0], [0.165, 0.05], [0.1, 0.085], [0.07, 0.15], [0.085, 0.2], [0.05, 0.25], [0.03, 0.3], [0.024, FARSHORE.staff]], 12, 0, height + 0.02, z, 1);
+    G.brass.lathe([[0.168, 0.012], [0.176, 0.025], [0.168, 0.04]], 12, 0, height + 0.02, z, 1);
+    G.brass.lathe([[0.001, -0.05], [0.036, -0.03], [0.046, 0.005], [0.03, 0.045], [0.008, 0.075], [0.001, 0.13]], 10, 0, height + 0.04 + FARSHORE.staff, z, 1);
   }
 
   /** Oar ports in riveted brass plates, chain plates, belaying pins, rope coils. */
@@ -577,7 +610,7 @@ export class FarshoreShip {
     for (const side of [-1, 1]) {
       const feet: V3[] = [-0.9, 0, 0.9].map(dz => [side * (halfWidthAt(mz + dz, rail - 0.1) + 0.06), rail - 0.25, mz + dz]);
       for (const f of feet) {
-        G.rope.tube(ropePath(head, f, 0.02, 6), 0.026, 5, 1);
+        G.rope.tube(ropePath(head, f, 0.02, 6), 0.026, 6, 1);
         // Deadeye and chain plate.
         G.dark.lathe([[0.001, -0.06], [0.09, -0.04], [0.09, 0.04], [0.001, 0.06]], 8, f[0], f[1] + 0.05, f[2], 1);
         G.iron.tube([[f[0], f[1] - 0.05, f[2]], [f[0] + side * 0.03, f[1] - 0.55, f[2]]], 0.025, 4, 1);
@@ -604,11 +637,7 @@ export class FarshoreShip {
   /** The rope lashings that hold the sail's head to the yard, and the halyard's strop at its middle. */
   private buildRobands(scene: Scene, M: ShipMaterials) {
     const Y = FARSHORE.yard, S = FARSHORE.sail;
-    const radiusAt = (x: number) => {
-      const f = Math.abs(x) / (Y.half / 2);
-      return f < 1 ? Y.radius - (Y.radius - 0.11) * f : 0.11 - 0.04 * (f - 1);
-    };
-    const geo = new Geo();
+    const geo = ropeGeo();
     const loop = (x: number, r: number, thick: number) => {
       const path: V3[] = Array.from({ length: 13 }, (_, k) => {
         const a = (k / 12) * Math.PI * 2;
@@ -618,7 +647,7 @@ export class FarshoreShip {
     };
     const head = S.top - Y.height;
     for (let k = 0; k <= 16; k++) {
-      const x = S.halfTop * (1 - 2 * (0.028 + (k / 16) * 0.944)), r = radiusAt(x) + 0.012;
+      const x = S.halfTop * (1 - 2 * (0.028 + (k / 16) * 0.944)), r = yardRadius(x) + 0.012;
       loop(x - 0.012, r, 0.01);
       loop(x + 0.012, r, 0.01);
       geo.tube([[x, -r * 0.7, r * 0.7], [x, (head - r * 0.7) / 2 - 0.01, 0.15], [x, head, 0.16]], 0.01, 4, 0.3);
@@ -685,7 +714,7 @@ export class FarshoreShip {
 
   private buildOars(scene: Scene, M: ShipMaterials) {
     const O = FARSHORE.oars;
-    const geo = new Geo();
+    const geo = timberGeo();
     // In the oar's frame: x along the loom from the handle (-inboard) to the blade's tip, the blade square to the water.
     const tip = O.length - O.inboard;
     geo.tube([[-O.inboard, 0, 0], [-O.inboard + 0.32, 0, 0], [0, 0, 0], [tip - 1.2, 0, 0], [tip - 1.05, 0, 0]], [0.028, 0.036, 0.05, 0.042, 0.036], 6, 1.5, true);
@@ -1103,6 +1132,8 @@ export class FarshoreShip {
     const pos = this.sheetPos;
     const ring = 6;
     const per = 7 * ring;
+    // A loaded sheet hangs straighter and hums.
+    const load = Math.min(1.3, wind.strength + 0.5 * (wind.gust ?? 0)), sag = 0.4 * (1 - 0.62 * Math.min(1, load));
     for (let s = 0; s < 2; s++) {
       this.sail.clew(s === 0 ? 0 : 1, this._clew);
       Vector3.TransformCoordinatesFromFloatsToRef(this._clew[0], this._clew[1] + this.sail.mesh.position.y, this._clew[2] + this.sail.mesh.position.z, yardToShip, this._v);
@@ -1110,7 +1141,8 @@ export class FarshoreShip {
       const b = this.sheetFrom[s === 0 ? 1 : 0];
       for (let i = 0; i <= 6; i++) {
         const f = i / 6;
-        const cx = a[0] + (b[0] - a[0]) * f, cy = a[1] + (b[1] - a[1]) * f - 0.08 * 4 * f * (1 - f), cz = a[2] + (b[2] - a[2]) * f;
+        const hum = load * 0.02 * (Math.sin(Math.PI * f) * Math.sin(t * 27 + s * 2) + 0.6 * Math.sin(2 * Math.PI * f) * Math.sin(t * 41 + s));
+        const cx = a[0] + (b[0] - a[0]) * f + hum, cy = a[1] + (b[1] - a[1]) * f - sag * 4 * f * (1 - f), cz = a[2] + (b[2] - a[2]) * f + hum * 0.6;
         for (let k = 0; k < ring; k++) {
           const ang = (k / (ring - 1)) * Math.PI * 2;
           const o = (s * per + i * ring + k) * 3;
@@ -1121,8 +1153,9 @@ export class FarshoreShip {
       }
     }
     writeVertices(this.sheets, VertexBuffer.PositionKind, pos);
-    // The prow lantern hangs plumb as she pitches and rolls, swinging a little behind.
-    this.lantern.rotation.set(-pitch * 0.85 + Math.sin(t * 1.7) * 0.03, 0, -roll * 0.85 + Math.sin(t * 1.3 + 1) * 0.03);
+    // The prow lantern hangs plumb as she pitches and rolls, swinging a little behind; a gust carries it downwind.
+    const swing = 0.03 + 0.05 * wind.strength, carried = 0.05 * wind.strength + 0.13 * (wind.gust ?? 0);
+    this.lantern.rotation.set(-pitch * 0.85 + Math.sin(t * 2.3) * swing - carried * 0.8, 0, -roll * 0.85 + Math.sin(t * 1.9 + 1) * swing - carried * 0.6 * wind.side);
   }
 
   /** A ship-local point in the world. */

@@ -113,13 +113,15 @@ export function softShadows(sun: DirectionalLight, B: TierBudget, near: Abstract
  * PBR shader for every material, and with the sun's cascaded shadows Direct3D (ANGLE, Windows) cannot compile
  * it ("input array signature parameter cannot be indexed dynamically"), so it never becomes ready.
  */
-export function occlusion(scene: Scene, camera: Camera) {
+export function occlusion(scene: Scene, camera: Camera, samples: number) {
   const ssao = new SSAO2RenderingPipeline("voyage-ssao", scene, { ssaoRatio: 0.38, blurRatio: 0.38 }, [camera], true, Constants.TEXTURETYPE_HALF_FLOAT);
   // In metres: the scale of a bench, a coil of rope, the gap between strakes; nothing past the ship's length.
   ssao.radius = 0.85;
   ssao.totalStrength = 1.05;
   ssao.base = 0.12;
   ssao.samples = 8;
+  // First in the chain, so the scene is drawn into its target: the picture's multisampling has to be set here.
+  ssao.textureSamples = samples;
   ssao.maxZ = 80;
   ssao.minZAspect = 0.4;
   ssao.epsilon = 0.02;
@@ -200,6 +202,7 @@ export class SunShafts {
   private readonly flare: LensFlareSystem | null;
   private readonly owned: { dispose(): void }[] = [];
   private readonly dir: Vector3;
+  private readonly strength: number = 0;
   private readonly camera: Camera;
 
   constructor(scene: Scene, camera: Camera, opts: { dir: readonly [number, number, number]; colour: Color3; shafts: number; rays: boolean; flare: boolean; excluded: AbstractMesh[]; blockers: AbstractMesh[] }) {
@@ -227,19 +230,25 @@ export class SunShafts {
     disc.billboardMode = Mesh.BILLBOARDMODE_ALL;
     disc.isPickable = false;
     disc.applyFog = false;
-    // Drawn in the picture too: a defined core inside the sky's painted glow (the probe and the sea's mirror
-    // have render lists of their own, so neither catches it).
+    // Never drawn in the picture: the sky has its own sun, behind the clouds (clouds.ts), and this one would lie
+    // over them. It writes colour in the shafts' own pass alone.
+    m.disableColorWrite = true;
     this.owned.push(disc, m, tex);
 
+    // The light's own pass at half size; the picture it is laid over at full size and in half floats (one ratio
+    // for both, and the default bytes, sent every sunlit crossing through a half-size 8-bit copy of itself).
     this.rays = opts.rays
-      ? new VolumetricLightScatteringPostProcess("voyage-sun-shafts", 0.5, camera, disc, 64, Texture.BILINEAR_SAMPLINGMODE, scene.getEngine(), false, scene)
+      ? new VolumetricLightScatteringPostProcess("voyage-sun-shafts", { postProcessRatio: 1, passRatio: 0.5 }, camera, disc, 64, Texture.BILINEAR_SAMPLINGMODE, scene.getEngine(), false, scene, Constants.TEXTURETYPE_HALF_FLOAT)
       : null;
     if (this.rays) {
-      this.rays.exposure = 0.12 + 0.22 * opts.shafts;
+      this.rays.exposure = this.strength = 0.12 + 0.22 * opts.shafts;
       this.rays.decay = 0.968;
       this.rays.weight = 0.55;
       this.rays.density = 0.94;
       this.rays.excludedMeshes = opts.excluded;
+      const pass = this.rays.getPass();
+      pass.onBeforeRenderObservable.add(() => { m.disableColorWrite = false; });
+      pass.onAfterRenderObservable.add(() => { m.disableColorWrite = true; });
     }
 
     this.flare = opts.flare ? new LensFlareSystem("voyage-sun-flare", disc, scene) : null;
@@ -291,9 +300,12 @@ export class SunShafts {
     }
   }
 
-  /** Each frame, before the render: the disc on the sky behind the camera's view of the sun. */
-  update(camera: Camera) {
+  /** Each frame, before the render: the disc on the sky behind the camera's view of the sun, `through` (0 - 1) of it past the clouds. */
+  update(camera: Camera, through = 1) {
     this.disc.position.copyFrom(camera.globalPosition).addInPlace(this.dir.scale(900));
+    // Never quite whole: a mesh leaving full visibility has its shader's defines looked at again.
+    this.disc.visibility = Math.min(0.98, 0.08 + 0.9 * through);
+    if (this.rays) this.rays.exposure = this.strength * (0.3 + 0.7 * through);
   }
 
   dispose() {

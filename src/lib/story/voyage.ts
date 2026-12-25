@@ -37,7 +37,7 @@ export const VOYAGE_SHOTS = [
 export type VoyageShotName = (typeof VOYAGE_SHOTS)[number]["name"];
 
 export const VOYAGE_BEATS = { ignite: 6.9, needle: [9.9, 11.5], reveal: 15.1, fade: [17.7, VOYAGE_DURATION] } as const;
-export const VOYAGE_NARRATION = [3.25, 6.3] as const;
+export const VOYAGE_NARRATION = [3.05, 7.45] as const;
 
 type V3 = [number, number, number];
 
@@ -283,13 +283,17 @@ const W = (w: Omit<VoyageWeather, "shallow" | "mist" | "grade" | "shafts" | "bir
   shallow: "#3fb6b0", mist: 0, grade: { tint: "#ffffff", saturation: 1, contrast: 1.1 }, shafts: 0, birds: false, ...w,
 });
 
-/** Each island's sky. A crossing sails under the sky of the island it leaves (routeWeather). */
+/**
+ * Each island's sky. The sun is the key: it and the sky's light stand apart in colour (a warm sun over a cool sky, or
+ * the other way about), and the sun is the stronger by far wherever it can be seen, so she has a lit side and a
+ * shaded one. A crossing sails under the sky of the island it leaves (routeWeather).
+ */
 export const VOYAGE_WEATHER: Record<TrialId, VoyageWeather> = {
   lotus: W({
-    label: "Violet dusk", sky: ["#2b2350", "#d98fb0"], clouds: 0.4, cloudColour: "#7a5478", stars: false,
-    haze: "#b9a3b9", fog: 0.00165, sun: { elevation: 7, azimuth: 100, colour: "#ffd0a8", intensity: 2.3 },
-    ambient: { sky: "#b3a5d0", ground: "#4c414c", intensity: 0.84 }, sea: "#343c59", shallow: "#657d91", storm: 0.16, wind: 0.32, rain: 0, mist: 0.4, lightning: null, exposure: 1.05,
-    grade: { tint: "#f6e8fd", saturation: 0.89, contrast: 1.07 }, shafts: 0.5, birds: true,
+    label: "Violet dusk", sky: ["#2e2a62", "#e29caa"], clouds: 0.4, cloudColour: "#7d5a86", stars: false,
+    haze: "#b49dbd", fog: 0.00165, sun: { elevation: 10, azimuth: 100, colour: "#ffbe86", intensity: 3.3 },
+    ambient: { sky: "#9897d6", ground: "#5a4c58", intensity: 0.8 }, sea: "#343c59", shallow: "#657d91", storm: 0.16, wind: 0.32, rain: 0, mist: 0.4, lightning: null, exposure: 1.05,
+    grade: { tint: "#fbf1f8", saturation: 0.98, contrast: 1.08 }, shafts: 0.5, birds: true,
   }),
   cyclops: W({
     label: "Grey coastal drizzle", sky: ["#454f59", "#9aa3a8"], clouds: 0.92, cloudColour: "#5d666e", stars: false,
@@ -298,21 +302,21 @@ export const VOYAGE_WEATHER: Record<TrialId, VoyageWeather> = {
     grade: { tint: "#e4eef2", saturation: 0.82, contrast: 1.08 }, shafts: 0.15, birds: true,
   }),
   aeolus: W({
-    label: "Clear windy daylight", sky: ["#3a7cc2", "#c4e6f3"], clouds: 0.45, cloudColour: "#f4f7fa", stars: false,
-    haze: "#cfe6ee", fog: 0.0009, sun: { elevation: 46, azimuth: 28, colour: "#fff3dc", intensity: 3.2 },
-    ambient: { sky: "#b9daf0", ground: "#3d5866", intensity: 0.85 }, sea: "#1e5a7a", shallow: "#3fd0c4", storm: 0.5, wind: 1, rain: 0, lightning: null, exposure: 0.95,
-    grade: { tint: "#fffaf0", saturation: 1.1, contrast: 1.1 }, shafts: 0.3, birds: true,
+    label: "Clear windy daylight", sky: ["#2f70bd", "#b6dcee"], clouds: 0.45, cloudColour: "#f4f7fa", stars: false,
+    haze: "#c2dde9", fog: 0.0009, sun: { elevation: 38, azimuth: 42, colour: "#ffecc8", intensity: 4.6 },
+    ambient: { sky: "#a6cbec", ground: "#5b5a50", intensity: 0.8 }, sea: "#17506e", shallow: "#37bdb4", storm: 0.5, wind: 1, rain: 0, lightning: null, exposure: 1.02,
+    grade: { tint: "#fffaf0", saturation: 1.04, contrast: 1.1 }, shafts: 0.3, birds: true,
   }),
   circe: W({
-    label: "Crimson sunset", sky: ["#3a1d2e", "#e8603c"], clouds: 0.3, cloudColour: "#8a3444", stars: false,
-    haze: "#c86a55", fog: 0.0015, sun: { elevation: 4, azimuth: -9, colour: "#ff6a3a", intensity: 2.7 },
-    ambient: { sky: "#c48a8a", ground: "#3a1c22", intensity: 0.65 }, sea: "#3a2a3e", shallow: "#c0806a", storm: 0.05, wind: 0.15, rain: 0, lightning: null, exposure: 1,
-    grade: { tint: "#ffd8c8", saturation: 1.1, contrast: 1.15 }, shafts: 0.8, birds: true,
+    label: "Crimson sunset", sky: ["#33305c", "#ee8558"], clouds: 0.36, cloudColour: "#9c4d60", stars: false,
+    haze: "#cb8270", fog: 0.0015, sun: { elevation: 5, azimuth: -9, colour: "#ffa464", intensity: 3.8 },
+    ambient: { sky: "#9d99d2", ground: "#6b4650", intensity: 1.35 }, sea: "#32334f", shallow: "#b98674", storm: 0.05, wind: 0.15, rain: 0, lightning: null, exposure: 1,
+    grade: { tint: "#ffe9de", saturation: 1.02, contrast: 1.12 }, shafts: 0.8, birds: true,
   }),
   sirens: W({
     label: "Moonlit mist", sky: ["#070b1c", "#2a3a5c"], clouds: 0.25, cloudColour: "#1b2440", stars: true,
-    haze: "#34445f", fog: 0.0021, sun: { elevation: 26, azimuth: -12, colour: "#a9c4ff", intensity: 0.95 },
-    ambient: { sky: "#4a5c88", ground: "#0c1222", intensity: 0.65 }, sea: "#121c33", shallow: "#2e5d78", storm: 0.12, wind: 0.2, rain: 0, mist: 0.85, lightning: null, exposure: 1.4,
+    haze: "#34445f", fog: 0.0021, sun: { elevation: 22, azimuth: -12, colour: "#bcd0ff", intensity: 1.7 },
+    ambient: { sky: "#6077ab", ground: "#232c48", intensity: 1.25 }, sea: "#16223d", shallow: "#2e5d78", storm: 0.12, wind: 0.2, rain: 0, mist: 0.85, lightning: null, exposure: 1.55,
     grade: { tint: "#cfdcff", saturation: 0.85, contrast: 1.12 }, shafts: 0.35, birds: false,
   }),
   scylla: W({
@@ -324,9 +328,9 @@ export const VOYAGE_WEATHER: Record<TrialId, VoyageWeather> = {
   }),
   calypso: W({
     label: "Green-white supernatural storm", sky: ["#10161a", "#3b4a48"], clouds: 0.96, cloudColour: "#1e2827", stars: false,
-    haze: "#34403f", fog: 0.0019, sun: { elevation: 12, azimuth: 40, colour: "#bfe9d8", intensity: 0.75 },
-    ambient: { sky: "#5a7470", ground: "#0e1414", intensity: 0.78 }, sea: "#15211f", shallow: "#2f6a5a", storm: 0.65, wind: 0.65, rain: 0.5, mist: 0.3,
-    lightning: { colour: "#c8ffe4", at: [1.5, 4.6, 7.9, 10.9, 13.8] }, exposure: 1.2,
+    haze: "#34403f", fog: 0.0019, sun: { elevation: 24, azimuth: 40, colour: "#d2efe4", intensity: 1.7 },
+    ambient: { sky: "#7b9a95", ground: "#263331", intensity: 1.25 }, sea: "#1b2f2d", shallow: "#2f6a5a", storm: 0.65, wind: 0.65, rain: 0.5, mist: 0.3,
+    lightning: { colour: "#c8ffe4", at: [1.5, 4.6, 7.9, 10.9, 13.8] }, exposure: 1.5,
     grade: { tint: "#dcfff0", saturation: 0.85, contrast: 1.16 },
   }),
   bow: W({
@@ -358,8 +362,8 @@ const GALE_APPROACH = W({
 
 const DRIFTWRECK_APPROACH = W({
   label: `${TRIAL_LORE.calypso.short} moonlight`, sky: ["#101b2e", "#526a82"], clouds: 0.47, cloudColour: "#526478", stars: true,
-  haze: "#4d6478", fog: 0.00235, sun: { elevation: 15, azimuth: -7, colour: "#bedcff", intensity: 1.5 },
-  ambient: { sky: "#7393ad", ground: "#293843", intensity: 0.75 }, sea: "#263e52", shallow: "#426a78",
+  haze: "#4d6478", fog: 0.00235, sun: { elevation: 15, azimuth: -7, colour: "#cfe2ff", intensity: 2.3 },
+  ambient: { sky: "#7393ad", ground: "#293843", intensity: 0.72 }, sea: "#263e52", shallow: "#426a78",
   storm: 0.24, wind: 0.22, rain: 0, mist: 0.84, lightning: null, exposure: 1.30,
   grade: { tint: "#e5f0fa", saturation: 0.77, contrast: 1.07 }, shafts: 0.17,
 });
@@ -465,25 +469,40 @@ export function voyageSounds(to: TrialId, hasStone = true): CinemaCue["sound"][]
  * (the lantern and the Wayglass), then the island ahead (once it has risen
  * over the sail).
  */
-export function voyageCaptions(past: { id: TrialId; number: number; title: string } | null, next: { number: number; title: string; kind: string; place?: string }, stones: number, to?: TrialId): Caption[] {
+export function voyageCaptions(past: { id: TrialId; number: number; title: string } | null, next: { number: number; title: string; kind: string }, stones: number, to?: TrialId): Caption[] {
   const out: Caption[] = [];
   const own = to ? crossingScript(to)?.captions : null;
   const [cleared, stone, reveal] = own
     ? [own.cleared, own.stone, own.reveal]
-    : [[0.6, 2.8], [VOYAGE_BEATS.ignite + 0.35, 11.7], [VOYAGE_BEATS.reveal + 0.1, VOYAGE_DURATION]];
-  // On a directed crossing only the island ahead gets a title: the one astern is a chapter line.
-  if (past) out.push({ from: cleared[0], to: cleared[1], eyebrow: `Trial ${past.number} cleared`, title: past.title, chapter: !!own });
+    : [[0.6, 2.8], [VOYAGE_BEATS.ignite + 0.8, 12.6], [VOYAGE_BEATS.reveal + 0.1, VOYAGE_DURATION]];
+  // Only the island ahead gets a title: the one astern is a chapter line, or the film would open on the wrong name.
+  if (past) out.push({ from: cleared[0], to: cleared[1], eyebrow: `Trial ${past.number} cleared`, title: past.title, chapter: true });
   if (past && stones > 0) out.push({ from: stone[0], to: stone[1], eyebrow: `${WORLD.stone} ${stones} of 8`, title: TRIAL_LORE[past.id].short, line: REVELATIONS[past.id], story: true });
-  out.push({ from: reveal[0], to: reveal[1], eyebrow: `Trial ${next.number} of 8`, title: next.title, line: next.place ? `${next.place} · ${next.kind}` : next.kind });
+  out.push({ from: reveal[0], to: reveal[1], eyebrow: `Trial ${next.number} of 8`, title: next.title, line: next.kind });
   return out;
 }
+
+/** How long the words take to come up and to go, in seconds, and to be uncovered (the title's letters, the new stone's light). */
+export const WORDS = { rise: 0.55, set: 0.4, reach: 1.5 } as const;
+
+/**
+ * How brightly words shown from `from` to `to` stand at film time `t` (0 - 1): they come up and go on the film's
+ * own clock, so a pause holds them too. Words that last to the film's `end` stay; the film's fade takes them.
+ */
+export function wordsLight(t: number, from: number, to: number, end: number) {
+  if (t < from || t > to) return 0;
+  return smooth(span(t, from, from + WORDS.rise)) * (to >= end ? 1 : 1 - smooth(span(t, to - WORDS.set, to)));
+}
+
+/** How much of them is uncovered (0 - 1). */
+export const wordsReach = (t: number, from: number) => smooth(span(t, from, from + WORDS.reach));
 
 /**
  * With reduced motion the crossing plays as stills: one composed frame of the film
  * for each caption and for the narrator's line, held and faded through black, so the
  * voyage reads the same with nothing moving. `at` are film times, `hold` and `dip` seconds.
  */
-export function voyageTableaux(to: TrialId, captions: readonly Caption[], hold = 3.6, dip = 0.45) {
+export function voyageTableaux(to: TrialId, captions: readonly Caption[], hold = 4.3, dip = 0.45) {
   const narration = voyageNarration(to), script = crossingScript(to);
   // A script names its own frames (its captions' and the narration's), dropping the stone's when there is none.
   const at = script

@@ -9,6 +9,8 @@
 //     (warped by itself so the shapes billow), and lights it: thin edges towards
 //     the sun glow, the side away from it darkens (the cloud a little way towards
 //     the sun shades it), lightning lights it from inside. It drifts with the wind.
+//     Behind it hangs the sun itself (or the moon): a disc in a tight halo, which the
+//     clouds pass over (`sunThrough` tells the light shafts how much of it is showing).
 //   - The shadows (CloudShadePlugin, on every lit PBR material): the same deck,
 //     read where the sun's ray from the surface meets it, dims the sun's light (its
 //     `shadow`), so the shade of each cloud crosses the sea, the islands and the
@@ -33,6 +35,8 @@ import { seeded } from "./sky.ts";
 /** What the deck looks like and where it is, shared by every plugin of a scene. Write it each frame; nothing re-dirties. */
 export type CloudState = {
   noise: Texture;
+  /** The noise's own pixels (NOISE across), for what the CPU needs to know of the deck. */
+  pixels: Uint8Array;
   /** World metres per noise tile. */
   scale: number;
   /** The deck's height, m. */
@@ -45,6 +49,8 @@ export type CloudState = {
   time: number;
   /** The direction to the sun (normalized), and whether it is up (0 - 1). */
   sun: [number, number, number, number];
+  /** The sun's disc as the sky shows it: its colour (linear, already dimmed by an overcast) and its radius (radians). */
+  disc: [number, number, number, number];
   /** The lit and the shadowed cloud colours (linear), the deck's opacity. */
   lit: [number, number, number, number];
   dark: [number, number, number];
@@ -57,6 +63,7 @@ export type CloudState = {
 };
 
 const STATES = new WeakMap<Scene, CloudState>();
+const NOISE = 256;
 
 /**
  * The noise tile: four channels of tiling value noise (4, 8, 16, 32 cells), smooth-stepped between lattice
@@ -82,15 +89,40 @@ export function noisePixels(size: number, seed: number) {
 }
 
 /** The scene's cloud state (and its noise texture), made once. */
-export function cloudState(scene: Scene, seed: number, init: Omit<CloudState, "noise" | "time" | "flash">): CloudState {
-  const size = 256;
-  const noise = RawTexture.CreateRGBATexture(noisePixels(size, seed), size, size, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+export function cloudState(scene: Scene, seed: number, init: Omit<CloudState, "noise" | "pixels" | "time" | "flash">): CloudState {
+  const size = NOISE, pixels = noisePixels(size, seed);
+  const noise = RawTexture.CreateRGBATexture(pixels, size, size, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
   noise.name = "voyage-cloud-noise";
   noise.wrapU = noise.wrapV = Texture.WRAP_ADDRESSMODE;
   noise.anisotropicFilteringLevel = 4;
-  const state: CloudState = { ...init, noise, time: 0, flash: [0, 1, 0, 0] };
+  const state: CloudState = { ...init, noise, pixels, time: 0, flash: [0, 1, 0, 0] };
   STATES.set(scene, state);
   return state;
+}
+
+/** How far the deck has drifted (tiles, wrapped: the noise tiles, so it stays small however long the film). */
+const drifted = (s: CloudState, axis: 0 | 1) => ((((-s.drift[axis] * s.time) / s.scale) % 1) + 1) % 1;
+
+/** How much of the sun shows through the deck from (x, y, z), 0 - 1: the shader's density along the ray to it. */
+export function sunThrough(s: CloudState, x: number, y: number, z: number) {
+  const ox = drifted(s, 0), oz = drifted(s, 1), threshold = 0.68 - 0.32 * s.cover;
+  const read = (u: number, v: number, c: number) => {
+    const px = (u - Math.floor(u)) * NOISE - 0.5, py = (v - Math.floor(v)) * NOISE - 0.5, i = Math.floor(px), j = Math.floor(py), f = px - i, g = py - j;
+    const at = (a: number, b: number) => s.pixels[(((b + NOISE) % NOISE) * NOISE + ((a + NOISE) % NOISE)) * 4 + c] / 255;
+    return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+  };
+  let open = 0;
+  // Its middle and four points of its rim, so it dims as a cloud's edge crosses it rather than blinking out.
+  for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const r = s.disc[3] * 2.2, dy = Math.max(0, s.sun[1] + b * r), reach = (s.height - y) / (dy + 0.09);
+    const u = (x + (s.sun[0] + a * r) * reach) / s.scale + ox, v = (z + s.sun[2] * reach) / s.scale + oz;
+    const n0 = read(u, v, 0), n1 = read(u, v, 1);
+    const u2 = u * 2.71 + (n0 - 0.5) * 0.22 + 0.37 + ox * 0.35, v2 = v * 2.71 + (n1 - 0.5) * 0.22 + 0.71 + oz * 0.35;
+    const f = n0 * 0.48 + n1 * 0.26 + read(u, v, 2) * 0.14 + read(u, v, 3) * 0.06 + read(u2, v2, 1) * 0.1 + read(u2, v2, 2) * 0.07 + read(u2, v2, 3) * 0.04 - 0.105;
+    const k = Math.min(1, Math.max(0, (f - threshold) / 0.16));
+    open += 1 - k * k * (3 - 2 * k);
+  }
+  return open / 5;
 }
 
 export function disposeClouds(scene: Scene) {
@@ -105,6 +137,7 @@ const UNIFORMS = [
   { name: "fs_cloudDark", size: 4, type: "vec4" },
   { name: "fs_cloudFlash", size: 4, type: "vec4" },
   { name: "fs_cloudBreak", size: 4, type: "vec4" },
+  { name: "fs_sunDisc", size: 4, type: "vec4" },
 ];
 
 // The deck's density at a point of its plane (world x, z): 0 clear to 1 thick.
@@ -122,10 +155,8 @@ float fsCloudDensity(vec2 xz) {
 `;
 
 function bindState(ubo: UniformBuffer, s: CloudState) {
-  const inv = 1 / s.scale;
-  // The offset wraps every tile (the noise tiles), so it stays small however long the film.
-  const ox = (((-s.drift[0] * s.time * inv) % 1) + 1) % 1, oz = (((-s.drift[1] * s.time * inv) % 1) + 1) % 1;
-  ubo.updateFloat4("fs_cloud", ox, oz, inv, s.cover);
+  ubo.updateFloat4("fs_cloud", drifted(s, 0), drifted(s, 1), 1 / s.scale, s.cover);
+  ubo.updateFloat4("fs_sunDisc", s.disc[0], s.disc[1], s.disc[2], s.disc[3]);
   ubo.updateFloat4("fs_cloudSun", s.sun[0], s.sun[1], s.sun[2], s.sun[3]);
   ubo.updateFloat4("fs_cloudLit", s.lit[0], s.lit[1], s.lit[2], s.lit[3]);
   ubo.updateFloat4("fs_cloudDark", s.dark[0], s.dark[1], s.dark[2], s.height);
@@ -145,6 +176,10 @@ const SKY_FRAGMENT = /* glsl */ `
 #ifdef FS_SKYCLOUD
 {
   vec3 fsD = normalize(vPositionW - vEyePosition.xyz);
+  // The sun: a hard bright disc, a halo that dies away within a hand's breadth of it, and a wide faint warmth.
+  float fsOff = acos(clamp(dot(fsD, fs_cloudSun.xyz), -1.0, 1.0));
+  surfaceAlbedo += fs_sunDisc.rgb * fs_cloudSun.w
+    * ((1.0 - smoothstep(fs_sunDisc.w * 0.82, fs_sunDisc.w, fsOff)) * 5.0 + exp(-fsOff * 24.0) * 0.85 + exp(-fsOff * 4.5) * 0.17);
   // The view ray meets the deck, bent down a little towards the horizon (as the deck over a round sea is), so
   // the clouds there keep their shapes instead of stretching into streaks; faded into the haze below.
   float fsT = (fs_cloudDark.w - vEyePosition.y) / (max(fsD.y, 0.0) + 0.09);

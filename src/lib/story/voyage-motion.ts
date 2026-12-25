@@ -44,6 +44,55 @@ export function judder(t: number, seed: number) {
   return Math.sin(t * 31 + s) * 0.55 + Math.sin(t * 47.3 + s * 3.3) * 0.3 + Math.sin(t * 13.7 + s * 7.1) * 0.15;
 }
 
+/**
+ * The gusts of a crossing: each is one squall of wind that comes down on her over the water, strikes, and blows
+ * itself out. Everything the wind moves reads the same list (the dark patch crossing the sea, the sail, the pennant,
+ * the sheets, the spray torn off the crests), so a gust is seen coming before it is seen to hit.
+ */
+export const GUST = { every: 4.6, spread: 1.6, first: 1.3, rise: 0.45, fall: 1.5, speed: 15, seen: 8 } as const;
+
+/** How many gusts can be on the water at once (the patches the sea's shader draws). */
+export const GUSTS = 5;
+
+const chance = (k: number, n: number) => {
+  const s = Math.sin(k * 127.1 + n * 311.7 + 4.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** When gust `k` strikes her (s), and how hard in this wind (0 - 1). */
+const gustTime = (k: number) => GUST.first + k * GUST.every + (chance(k, 1) - 0.5) * GUST.spread;
+const gustForce = (k: number, wind: number) => Math.min(1, wind * (0.45 + 0.6 * chance(k, 2)));
+
+/** The gust on her at `t`, 0 - 1, in a wind of 0 - 1. */
+export function gustAt(t: number, wind: number) {
+  let sum = 0;
+  const near = Math.round((t - GUST.first) / GUST.every);
+  for (let k = near - 2; k <= near + 1; k++) {
+    const since = t - gustTime(k);
+    if (since <= -GUST.rise) continue;
+    const rise = Math.min(1, since / GUST.rise + 1);
+    sum += gustForce(k, wind) * (since < 0 ? rise * rise * (3 - 2 * rise) : Math.exp(-since / GUST.fall));
+  }
+  return Math.min(1, sum);
+}
+
+/**
+ * Where the gusts are on the water at `t`: x, z, radius and strength for each of GUSTS, into `out`. They run
+ * downwind (`dx`, `dz`, a unit vector) and cross her track, at `shipZ` now and `speed` m/s, as they strike.
+ */
+export function gustPatches(t: number, wind: number, dx: number, dz: number, shipZ: number, speed: number, out: Float32Array) {
+  const near = Math.round((t - GUST.first) / GUST.every);
+  for (let i = 0; i < GUSTS; i++) {
+    const k = near + i - 2, since = t - gustTime(k), aside = (chance(k, 3) - 0.5) * 18;
+    const fade = Math.max(0, 1 - (since / GUST.seen) ** 2);
+    out[i * 4] = dx * GUST.speed * since - dz * aside;
+    out[i * 4 + 1] = shipZ - speed * since + dz * GUST.speed * since + dx * aside;
+    out[i * 4 + 2] = 20 + 16 * chance(k, 4);
+    out[i * 4 + 3] = gustForce(k, wind) * fade;
+  }
+  return out;
+}
+
 /** The bow's slam reads the pitch at `t`, `t - SLAM_STEP`, ... (SLAM_SAMPLES instants in all). */
 export const SLAM_STEP = 0.06;
 export const SLAM_SAMPLES = 7;

@@ -57,8 +57,11 @@ function standIn(scene: Scene, source: Material, light: Color3): Material {
   return m;
 }
 
-/** `light`: the colour the weather lights a typical face with (the stand-ins are unlit). */
-export function seaMirror(scene: Scene, ratio: number, meshes: AbstractMesh[], light: Color3) {
+/**
+ * `light`: the colour the weather lights a typical face with (the stand-ins are unlit). `ship`: her own meshes, and
+ * the light on the side of her the water shows, which leans out over it.
+ */
+export function seaMirror(scene: Scene, ratio: number, meshes: AbstractMesh[], light: Color3, ship: { meshes: ReadonlySet<AbstractMesh>; light: Color3 }) {
   const mirror = new MirrorTexture("voyage-sea-mirror", { ratio }, scene, false, Constants.TEXTURETYPE_HALF_FLOAT, Texture.BILINEAR_SAMPLINGMODE, true);
   // The water's mean plane, facing up: everything below it (the hull under the waterline) is clipped away.
   mirror.mirrorPlane = new Plane(0, -1, 0, 0);
@@ -77,7 +80,7 @@ export function seaMirror(scene: Scene, ratio: number, meshes: AbstractMesh[], l
     const source = mesh.material;
     if (!source) continue;
     let m = made.get(source);
-    if (!m) made.set(source, (m = standIn(scene, source, light)));
+    if (!m) made.set(source, (m = standIn(scene, source, ship.meshes.has(mesh) ? ship.light : light)));
     mirror.setMaterialForRendering(mesh, m);
   }
   // Ready when the stand-ins are. The default check (Mesh.isReady, complete) also asks every shadow generator for

@@ -278,12 +278,12 @@ pelvis track re-based), renamed to Farshore's clip names and resampled.
 
 ## The voyage between islands (M4.5, built 2026-12-19)
 
-`public/assets/voyage/voyage-manifest.json` lists the source page, licence, modifications, size and SHA-256 of each of the 36 files (3.33 MiB). `scripts/build-voyage-assets.mjs` rebuilds them from Poly Haven's CC0 assets, and `tests/voyage-m45.test.mjs` verifies their size and hash. The game loads the assets locally at runtime.
+`public/assets/voyage/voyage-manifest.json` lists the source page, licence, modifications, size and SHA-256 of each of the 36 files (3.93 MiB). `scripts/build-voyage-assets.mjs` rebuilds them from Poly Haven's CC0 assets, and `tests/voyage-m45.test.mjs` verifies their size and hash. The game loads the assets locally at runtime.
 
 | Source | Licence | What the voyage uses |
 |---|---|---|
 | [Poly Haven](https://polyhaven.com) textures (1K, resized to 512 px WebP): `lichen_rock`, `cliff_side`, `rocks_ground_06`, `seaworn_sandstone_brick`, `leafy_grass`, `coast_sand_01` | [CC0 1.0](https://polyhaven.com/license) | Island surfaces use triplanar albedo with roughness in alpha, an OpenGL normal map and a 64 × 64 terrain height tile. |
-| Poly Haven textures: `old_wood_floor`, `dark_wooden_planks`, `weathered_planks`, `rust_coarse_01`, `rough_linen` | CC0 1.0 | The Farshore's deck, hull, timber, iron and canvas use albedo, OpenGL normal with displacement in alpha, and AO/roughness/metal maps. |
+| Poly Haven textures: `wood_planks`, `weathered_brown_planks`, `rough_wood` (1024 px WebP), `rust_coarse_01`, `hessian_380` (512 px) | CC0 1.0 | The Farshore's deck, hull, timber, iron and cargo canvas, and the Driftwreck's wrecks and rafts, use albedo, OpenGL normal with displacement in alpha, and AO/roughness/metal maps. The timber set's relief is also the fine grain over every plank. |
 | Poly Haven models: `wine_barrel_01`, `wooden_crate_01`, `wooden_bucket_01`, `modular_wooden_pier` | CC0 1.0 | `voyage-props.glb` (734 KiB): cargo lashed on deck and Saltspire's docks, each simplified to its triangle budget (500–6,000) with 512 px WebP textures. |
 | Poly Haven models: `rock_face_01`, `rock_face_02`, `mountainside`, `coastal_cliff_02`, `rock_moss_set_01`, `namaqualand_cliff_01` | CC0 1.0 | The geometry-only rock packs use the islands' triplanar textures. Balanced uses lighter meshes for the same six rock groups. |
 

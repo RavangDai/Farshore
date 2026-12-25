@@ -1,6 +1,6 @@
 # M4.5: the cinematic 3D voyage
 
-The crossing between two islands is a film rendered in real time with Babylon.js 9 on WebGL 2: 15.5 seconds, or 21.6 for the Gale Reaches, which has a script of its own (see [Directed crossings](#directed-crossings)). It replaces the M4 voyage scene. When the 3D film cannot run, the painted film plays instead (see [Fallbacks](#fallbacks)). This note covers how the film is built, what was measured, and what is still open. The working log is `docs/M45-CHECKPOINT.md`. Credits and licences are in `docs/ART-CREDITS.md` and `docs/ASSET_LICENSES.md`. The film's UI and sound are in `docs/UI_DESIGN.md` and `docs/AUDIO-DESIGN.md`.
+The crossing between two islands is a film rendered in real time with Babylon.js 9 on WebGL 2: 18.4 seconds, or 21.6 for the Gale Reaches, which has a script of its own (see [Directed crossings](#directed-crossings)). It replaces the M4 voyage scene. When the 3D film cannot run, the painted film plays instead (see [Fallbacks](#fallbacks)). This note covers how the film is built, what was measured, and what is still open. The working log is `docs/M45-CHECKPOINT.md`. Credits and licences are in `docs/ART-CREDITS.md` and `docs/ASSET_LICENSES.md`. The film's UI and sound are in `docs/UI_DESIGN.md` and `docs/AUDIO-DESIGN.md`.
 
 ## The film
 
@@ -8,13 +8,23 @@ The crossing between two islands is a film rendered in real time with Babylon.js
 
 | Time (s) | Shot | What it shows |
 | --- | --- | --- |
-| 0 – 3 | Establishing | Wide, ahead and to one side: the Farshore under sail, with the island just cleared astern. Caption 0.6 – 2.8 s: "Trial *n* cleared". |
-| 3 – 6 | Hull | Low on the water, tracking the hull: oars biting, the wash, spray off the stem. Kael walks forward along the gangway. |
-| 6 – 9 | Lantern | Close on Kael at the prow lantern. The new Veilstone catches at 6.9 s (ignite) and its light spills on his face. Caption from 7.25 s: "Veilstone *k* of 8" and the island's revelation. |
+| 0 – 3 | Establishing | Wide, ahead and to one side: the Farshore under sail, with the island just cleared astern. Caption 0.6 – 2.8 s: its name, "Trial *n* cleared". |
+| 3 – 6 | Hull | Low on the water, tracking the hull: oars biting, the wash, spray off the stem. Kael walks forward along the gangway. The narrator's line, 3.05 – 7.45 s. |
+| 6 – 9 | Lantern | Close on Kael at the prow lantern. The new Veilstone catches at 6.9 s (ignite) and its light spills on his face. Caption 7.7 – 12.6 s: the eight stones, "Veilstone *k* of 8" and the island's revelation. |
 | 9 – 12 | Wayglass | Over his shoulder onto the Wayglass. The needle swings from the island astern to the one ahead (9.9 – 11.5 s). |
-| 12 – 15.5 | Reveal | The camera rises off the deck to the island ahead under its own sky. Its title comes up at 13.7 s ("Trial *n* of 8"), then the picture fades to the briefing (14.9 – 15.5 s). |
+| 12 – 18.4 | Reveal | The camera rises off the deck to the island ahead under its own sky. Its title comes up at 15.2 s, with "Trial *n* of 8" and the kind of trial, then the picture fades to the briefing (17.7 – 18.4 s). |
 
 Each route is mirrored (`voyageRoute(to).side`) so the sail always faces the establishing camera, and each route has its own camera variant. Skipping works with Enter, Space, Escape, a controller's A, B or Start, or the small Skip button.
+
+## The words
+
+One thing is said at a time, in the lower third, in three voices borrowed from charts: islands in Cinzel, the story (the narrator's line and what each Veilstone reveals) in Cormorant Garamond italic, plain facts in Inter. `src/components/menu/voyage-film.tsx` draws them and `src/styles/farshore-mythic.css` styles them.
+
+- **Only the island ahead is a title.** It is written large on the open water below the island, and light crosses its letters once. The island astern is a smaller line that says it is cleared; it used to open the film as a title of the same size.
+- **The stones.** The revelation carries the prow lantern's ring laid flat: eight stones, the ones won in their own colours (`STONE_COLOURS`), the newest catching as its story comes up.
+- **On the film's clock.** `wordsLight` and `wordsReach` (`voyage.ts`) give the words' brightness and how much is uncovered at film time `t`; the screen sets them as `--light` and `--reach`. Nothing is a CSS animation, so a held or hidden film holds its words, and the last title stays for the film's own fade.
+- **Time to read.** No line runs faster than 21 characters a second, on any route; a test checks it. The narrator's lines ran at 24 – 33 before, so the windows were lengthened and the lines for the Gullet Strait and Saltspire shortened. A still (reduced motion) holds for 4.3 s.
+- **Reading over any sky.** The words bring a soft shade of their own that comes and goes with them, so the picture is clean when nobody speaks. High contrast makes it near solid and the type white.
 
 ## Directed crossings
 
@@ -46,7 +56,12 @@ Scripted tracks drive Kael (looks, medallion, grip, brace, a smile), the lookout
 | `src/systems/ship/farshore-layout.ts` | The ship's lines as data: deck heights, half-breadths, the stem, the castle, the Veilstone ring and its sockets. |
 | `src/engine/ships/farshore-ship.ts` | The Farshore, built in code from those lines: hull, decks, rig, oars, lanterns, the stone ring, cargo, and each island's marks. |
 | `src/engine/ships/ship-materials.ts` | The ship's PBR materials and the wear plugin (paint chips, salt, algae, wet deck). |
-| `src/engine/ships/sail-cloth.ts` | The sail: a cloth grid whose shape is a pure function of time and wind, painted with the emblem. |
+| `src/engine/ships/sail-cloth.ts` | The sail: a cloth grid whose shape is a pure function of time and wind, its bolt ropes and reef ties, and the cloth material the pennant shares. |
+| `src/engine/ships/sail-paint.ts` | The faces of the sail and the pennant, painted pixel by pixel as a colour and a relief together. |
+| `src/engine/ships/pennant.ts`, `pennant-shape.ts` | The masthead pennant, and its shape as a pure function of time and wind. |
+| `src/engine/ships/cordage.ts` | The lay of the ropes and the weave of the cloth, as pixels. Pure. |
+| `src/engine/voyage/flotsam.ts`, `crossing-dressing.ts` | The Driftwreck's wrecks, broken planks and lashed log rafts, and where they float. |
+| `src/lib/story/voyage-motion.ts` | The camera's feel, and the gusts: when each strikes (`gustAt`) and where it is on the water (`gustPatches`). Pure. |
 | `src/engine/ships/write-vertices.ts` | Writes per-frame vertex animation straight into the GPU buffer (see [Found in browser QA](#found-in-browser-qa-and-fixed)). |
 | `src/engine/voyage/ocean/gerstner.ts` | The wave table and `floatShip`. The GPU and the buoyancy share it. Pure. |
 | `src/engine/voyage/ocean/ocean.ts`, `grid.ts`, `spray.ts` | The sea material and plugin, the radial grid that follows the camera, and the spray. |
@@ -70,12 +85,18 @@ Scripted tracks drive Kael (looks, medallion, grip, brace, a smile), the lookout
   - Each cleared island leaves a mark on the ship, such as petals, scars, sail patches, glass, coral or driftwood planks.
 - **Materials.**
   - Every surface is PBR: albedo, normal, and occlusion/roughness/metal maps from Poly Haven CC0 sets, with no flat colours.
-  - The wear plugin (`FS_WEAR`) works in the ship's own frame, so the waterline stays on the hull as she rolls.
+  - The wear plugin (`FS_WEAR`) works in the ship's own frame, so the waterline stays on the hull as she rolls. It lays the grain of a single timber over every plank, shades the lap under each strake, sets a row of rivets with their rust along it, and takes the paint off along the grain where the wood stands proud.
+  - Its noise is one lookup in a 256 px texture (`wearNoise`), not arithmetic. Written out in the shader, the two dozen it asks for took the driver 2.4 – 2.8 s to compile for each of seven wood materials, and Cinematic took 5 s longer to load.
+  - The ropes are three laid strands (`cordage.ts`) wound along every rope's length.
   - Balanced and higher track the edges of strakes, boxes and grids in metres. The wear shader chips paint at exposed edges, polishes iron and darkens the ambient light at deck edges and under the rails. High and Cinematic use Poly Haven height maps for parallax occlusion on wood, iron and canvas fittings.
 - **Sail.**
   - Deep navy canvas (indigo `#22344D`, lit with little translucency so it stays dark under the sky) with cream borders `#E2D3AE`, sewn in vertical cloths, carrying Kael's compass rose in a ring with a wave curling over its lower right.
   - The head is tied to the yard and the clews are held by the sheets. The cloth bellies with the wind and flutters along the leech and foot.
+  - Its face is worked out per pixel as colour and height together: seams with their stitches and puckers, gathers under the robands, strain lines out of the clews, dye faded in strokes, grime, a tide line, and an emblem whose paint has cracked along the creases.
+  - A gust drives a wave of pressure across the cloth, stretches the sheets, flicks the reef ties and swings the prow lantern.
+  - Cloth lit from behind takes no shadow from its own far side (`ClothLightPlugin`): a millimetre away, the shadow map cannot tell the two apart and blotted it black.
   - Balanced and higher cut out the frayed leeches and foot and fly a swallow-tail pennant from the masthead. The same alpha masks shape the silhouettes in the sun's shadow map.
+  - The pennant flies out over her lee side and a little aft, not along the sail: her own way draws the wind ahead at the masthead. The establishing shots look from straight downwind of the sail, where a flag flying with it shows only its end. `tests/voyage-motion.test.mjs` holds at least half its length across the picture on every route.
   - **UV orientation (spec §13):** u runs from the starboard edge to the port edge and v from head to foot, so the emblem reads true from ahead, where the establishing shots look from. From astern, lit through, it reads mirrored, as real canvas would. This was checked in the final captures from both sides (`final/x6-sail-front-cyclops.png`, `final/06-sail-cyclops.png`).
 
 ## Sea
@@ -87,6 +108,8 @@ Scripted tracks drive Kael (looks, medallion, grip, brace, a smile), the lookout
   - Foam forms on pinching crests, as whitecaps with the storm, in the hull's wash, in a Kelvin wake astern, in rings where the oars bite, and as surf at the shore.
   - The sea is cut away inside the waterline, so it never shows through the deck.
 - **The Gale's sea.** The crossing to the Gale Reaches runs its own wind sea (`GALE_WAVES`, steeper and more broken than the shared table), with the ship's bow and stern waves, clumped foam from a painted spume texture, and the authored coast's signed-distance field so surf follows the rock (`ocean/surf.ts`): spray bursts off the faces that look toward her. The buoyancy reads the same waves.
+- **Gusts.** A gust is one event that everything reads (`GUST` in `voyage-motion.ts`): a dark, ruffled patch (cat's paw) runs downwind over the sea and reaches her as the sail, the pennant, the sheets, the lantern and her heel answer it. Up to five patches are on the water at once. Threads of vapour (wisps) are drawn along the wind above 0.45; one that blows at the lens is faded out, as it would arc up the sky like a smear on the glass.
+- **Light on the water.** The ship's shadow falls on the sea from Balanced up. The sea reads one tap of the shadow map at every tier (its waves break the edge up), and her shade darkens the water's own colour as well as the sun on it. Reflected rays that dip below the horizon are turned back up, so a wave's face mirrors the sky and not the probe's dark floor. The probe's cube is stored upside down (`INVERTCUBICMAP`), so there up is −y.
 - **Spray and air.** Oar splashes at the catch, drips as the blades leave, and bow spray, drawn as fine streaks and soft mist (a two-sprite texture) rather than round puffs. Balanced and higher add wind streaks, spindrift, mist, Veilstone sparks and motes, rain rings on the sea, and splashes on the deck. Their trajectories and the pennant shape are functions of film time, so they can be sought directly.
 
 ## Kael and the crew
@@ -135,8 +158,11 @@ On Balanced and higher, a procedural cloud deck drifts with the wind, lights up 
 | Glass Conservatory | Clear windy daylight |
 | Choir Narrows | Crimson sunset |
 | Gullet Strait | Moonlit mist |
-| Driftwreck Crossing | Violet thunderstorm (lightning, rain) |
+| Driftwreck Crossing | Moonlight through broken cloud, mist |
 | Saltspire | Green-white supernatural storm |
+
+- **Key and fill.** Each sky has a strong warm or cold key and a cooler, weaker fill, so there is a lit side and a shaded side on everything. Before, the fill nearly matched the sun and the ship had no form.
+- **The sun and moon.** The disc is drawn in the sky's own shader, behind the clouds, with a halo; `sunThrough` works out how much of it the clouds leave and dims the light shafts to match. The shafts' own disc writes colour only in their pass.
 
 ## Quality tiers
 
@@ -154,6 +180,21 @@ On Balanced and higher, a procedural cloud deck drifts with the wind, lights up 
 - **Step-down.** LOW, MEDIUM and HIGH step down after a median frame over 20 ms or a 90th percentile over 33 ms. CINEMATIC targets 30 FPS and steps down at 33.4 ms median or 50 ms at the 90th percentile (`noteFrameTimes`). The player's choice sets the ceiling.
 
 ## Performance
+
+### Ship, wind and light, 2026-12-24
+
+The build before this work (commit `2be62cf`) and the current one, one pass each: laptop on mains, headless Edge at 1366 × 768, uncapped, development build, audio running. The routes were Hollow, Gale Reaches, Glass Conservatory and Saltspire. Each cell is before → now, as the range over the four.
+
+| Tier | Median frame (ms) | 95th percentile (ms) | GPU median (ms) | Load to first frame (s) |
+| --- | --- | --- | --- | --- |
+| LOW | 4.5–6.2 → 4.0–6.5 | 7.4–13.0 → 6.4–11.0 | 2.7–4.2 → 2.6–4.2 | 2.1–5.7 → 2.2–5.0 |
+| MEDIUM | 7.1–11.8 → 7.5–13.6 | 11.6–17.1 → 10.1–31.8 | 4.8–11.9 → 4.9–14.1 | 2.5–7.2 → 3.1–6.3 |
+| HIGH | 12.1–14.8 → 11.9–16.0 | 25.1–32.6 → 22.6–32.9 | 11.2–14.4 → 9.1–15.1 | 4.1–9.7 → 4.6–9.3 |
+| CINEMATIC | 21.5–28.5 → 23.1–29.7 | 31.1–45.0 → 31.0–48.7 | 21.1–28.4 → 23.1–29.3 | 6.4–14.0 → 5.6–13.2 |
+
+- **Playback.** No shader program was compiled and no frame stalled over 100 ms on any of the sixteen films.
+- **MEDIUM on the Gale Reaches.** The 95th percentile was 17.1 ms before and 30.9 and 31.8 ms now in the runs on mains. Four alternating runs of each build on battery were level (before 31.7–33.1 ms, now 32.4–33.3 ms; medians 14.0–15.0 and 14.3–15.2 ms). That film sits on the edge of a missed refresh, so one pass can fall on either side; the comparison on mains is still to be repeated.
+- **Load.** The first version of the new wood took CINEMATIC from about 13 to 19 s. Reading the wear noise from a texture brought that back (see [Ship and sail](#ship-and-sail)).
 
 ### The Gale Reaches with the new cast, 2026-12-23
 
@@ -221,6 +262,7 @@ The BEFORE baseline is the M4 scene on the same machine: 31 – 43 draw calls, 9
 
 Browser QA found these. None of them would show in TypeScript or the unit tests.
 
+- **Ship normal maps were lit from below.** `textureFromBytes` flips its images, so their rows run with v and both `invertNormalMapX` and `invertNormalMapY` are needed. With only x set, every seam and crack caught the light on the wrong side.
 - **Invisible spray and sparks.** Both used an unlit StandardMaterial with black emission. White emission linked to the diffuse term keeps the texture and vertex tint and preserves their alpha. The spray faces the current camera immediately after a seek.
 - **Every bounce-map draw invalidated shadow shaders.** Babylon's reflective shadow map temporarily disables shadows on its light. Using the voyage sun made the draw recheck every shadowed material each frame. The bounce map now has a dedicated light, and the mirror's stand-in readiness check runs during pre-roll.
 
@@ -250,14 +292,14 @@ This was checked by blocking `/assets/voyage/**` in the browser: 17 requests wer
 
 ## Assets and licences
 
-- **Voyage assets.** 36 files, 3.33 MiB in all, from Poly Haven and hosted locally in `public/assets/voyage/`. [Poly Haven CC0 licence](https://polyhaven.com/license)
+- **Voyage assets.** 36 files, 3.93 MiB in all, from Poly Haven and hosted locally in `public/assets/voyage/`. [Poly Haven CC0 licence](https://polyhaven.com/license)
   - `voyage-props.glb`: 734 KiB (barrels, crates, buckets).
   - `voyage-rocks.glb`: 212 KiB (rock scans).
   - `voyage-rocks-balanced.glb`: simplified meshes for the same rock groups and placements.
   - 27 WebP texture maps and six 64 × 64 terrain height tiles. The ship normal maps carry height in their alpha channels.
 - **Manifest.** `voyage-manifest.json` records the source, licence, size and sha256 of every file. A test checks every byte of each file against it.
 - **Characters.** Kael and the crew are the game's own rigged characters and are not counted here.
-- **Painted in code.** The sky, the Veil, cloud density, the sail and pennant, foliage cards, spray masks, and ripple maps are drawn in code.
+- **Painted in code.** The sky, the Veil, cloud density, the sail and pennant, the ropes' lay, foliage cards, spray masks, and ripple maps are drawn in code.
 
 See `docs/ASSET_LICENSES.md` and `docs/ART-CREDITS.md`.
 

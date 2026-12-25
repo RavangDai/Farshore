@@ -36,6 +36,7 @@ import type { FoliageKit } from "./foliage.ts";
 import { GlowKit, RockKit, SwayPlugin, emissive, meshFrom, plain, type GlowColour, type RockGroup } from "./kit.ts";
 import { HORIZON_ATTRIBUTE, PROFILES, arcade, shoreAt, crystal, fbm, funnel, horn, lump, mark, place, portal, smoothstep, terrain, terrainHeight, tilt, tower, type TerrainRelief, type TerrainShape } from "./shapes.ts";
 import { writeVertices } from "../../ships/write-vertices.ts";
+import { woodGeo, wreck } from "../flotsam.ts";
 
 export type IslandEnv = {
   scene: Scene;
@@ -945,36 +946,6 @@ async function gullet(b: Builder) {
   return b.finish("scylla", shape.radius * 1.1, shape.radius * 1.3);
 }
 
-/** A wreck: a broken hull's ribs and keel, a few planks, a snapped mast, lying in the shallows. */
-export function wreck(timber: Geo, dark: Geo, x: number, z: number, yaw: number, roll: number, len: number) {
-  const o = mark(timber), od = mark(dark);
-  const ribs = Math.round(len / 1.6);
-  timber.tube([[0, 0, -len / 2], [0, -0.2, 0], [0, 0.6, len / 2 + 1]], 0.45, 6, 1, true);
-  for (let i = 0; i < ribs; i++) {
-    const f = i / (ribs - 1), zz = -len / 2 + f * len, w = 3.6 * Math.sin(Math.PI * (0.15 + 0.7 * f));
-    if (i % 4 === 3) continue;
-    for (const side of [-1, 1]) {
-      const path: V3[] = [];
-      const broken = (i * 7 + side) % 3 === 0 ? 0.55 : 1;
-      for (let k = 0; k <= 6; k++) {
-        const u = (k / 6) * broken;
-        path.push([side * w * Math.sin(u * 1.4), 3.2 * (1 - Math.cos(u * 1.4)), zz]);
-      }
-      timber.tube(path, 0.2, 5, 1, false);
-    }
-  }
-  for (let k = 0; k < 5; k++) {
-    const side = k % 2 ? 1 : -1, zz = -len * 0.3 + k * len * 0.12;
-    dark.box(side * 2.6, 1.2 + k * 0.3, zz, 0.12, 0.5, len * 0.35, side * 0.25, 1);
-  }
-  dark.tube([[0, 0, -len * 0.1], [0.8, 7, -len * 0.1 - 2], [1.4, 11, -len * 0.1 - 3.5]], [0.35, 0.3, 0.26], 6, 1, true);
-  for (const g of [timber, dark]) {
-    const from = g === timber ? o : od;
-    tilt(g, from, 0.12, roll);
-    place(g, from, x, -1.2, z, yaw);
-  }
-}
-
 async function driftwreck(b: Builder) {
   const main: TerrainShape = { radius: 72, height: 15, seed: 71, profile: PROFILES.plateau(0.65), ragged: 0.42 };
   const islet: TerrainShape = { radius: 40, height: 11, seed: 77, profile: PROFILES.plateau(0.6), ragged: 0.4 };
@@ -1005,13 +976,13 @@ async function driftwreck(b: Builder) {
   b.glow("green", -10, ty + 31, 34, 22);
   b.glow("white", -10, ty + 31, 34, 9);
   // Wrecks in the shallows.
-  const timber = new Geo(), dark = new Geo();
+  const timber = woodGeo(), planking = new Geo();
   const wrecks: [number, number, number, number, number][] = [[-60, 86, 0.6, 0.5, 18], [40, 70, -1.2, -0.7, 15], [110, 66, 2.1, 0.9, 12], [-20, 118, 1.4, -0.4, 16]];
-  for (const w of wrecks.slice(0, b.env.detail ? 4 : 2)) wreck(timber, dark, ...w);
+  for (const w of wrecks.slice(0, b.env.detail ? 4 : 2)) wreck(timber, planking, ...w);
   b.mesh(timber, "drift-wreck-ribs", b.env.ship.timber);
-  b.mesh(dark, "drift-wreck-planks", b.env.ship.dark);
+  b.mesh(planking, "drift-wreck-planks", b.env.ship.hull);
   // Pilings of an old pier.
-  const piles = new Geo();
+  const piles = woodGeo();
   for (let i = 0; i < 9; i++) piles.tube([[30 + i * 5, -3, 52 + (i % 2) * 4], [30 + i * 5 + 0.3, 2.5 + (i % 3), 52 + (i % 2) * 4]], 0.4, 6, 1, true);
   b.mesh(piles, "drift-piles", b.env.ship.timber);
   b.shoreRocks(main, rock, b.env.detail ? 16 : 8, [2, 4], ["moss-rocks", "rock-face-b"], 71);

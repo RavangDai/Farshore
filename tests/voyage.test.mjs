@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { PROW, VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_SHOTS, VOYAGE_WEATHER, lightningAt, routeWeather, sunDirection, voyageActionTime, voyageCaptions, voyageCues, voyageDuration, voyageRoute, voyageShot, voyageTimelineTime, crossingScript } from "../src/lib/story/voyage.ts";
+import { PROW, VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_LAYOUT, VOYAGE_SHIP, VOYAGE_SHOTS, VOYAGE_WEATHER, WORDS, lightningAt, routeWeather, sunDirection, voyageActionTime, voyageCaptions, voyageCues, voyageDuration, voyageNarration, voyageRoute, voyageShot, voyageTimelineTime, wordsLight, wordsReach, crossingScript } from "../src/lib/story/voyage.ts";
 import { FARSHORE, deckHeightAt, halfWidthAt } from "../src/systems/ship/farshore-layout.ts";
 import { kaelAt, rowerSeat } from "../src/lib/story/voyage-deck.ts";
 import { crossingDirection } from "../src/lib/story/crossing-direction.ts";
+import { typeset } from "../src/lib/story/cinema.ts";
+import { crossingLines } from "../src/lib/story/crossing.ts";
 import { GALE_WAVES, WAVES, seaState } from "../src/engine/voyage/ocean/gerstner.ts";
 import { VOYAGE_CHARACTERS } from "../src/lib/story/voyage-assets.ts";
 import { REVELATIONS } from "../src/lib/lore/chronicle.ts";
@@ -198,6 +200,39 @@ test("captions: the trial cleared, the stone and its revelation, then the trial 
     assert.equal(without.length, 2);
     assert.ok(!without.some(c => c.story));
   }
+});
+
+test("the words of every crossing stay up long enough to read, and take turns", () => {
+  for (let n = 1; n < STORY_ORDER.length; n++) {
+    const from = STORY_ORDER[n - 1], to = STORY_ORDER[n];
+    const captions = voyageCaptions({ id: from, number: n, title: "Astern" }, { number: n + 1, title: "Ahead", kind: "Kind" }, n, to);
+    const story = captions.find(c => c.story), told = voyageNarration(to);
+    // Subtitles for grown readers run at about 20 characters a second.
+    const pace = (text, a, b) => text.length / (b - a);
+    assert.ok(pace(crossingLines[to], ...told) <= 21, `${to}: the narrator, ${pace(crossingLines[to], ...told).toFixed(1)} a second`);
+    assert.ok(pace(story.line, story.from, story.to) <= 21, `${to}: the stone, ${pace(story.line, story.from, story.to).toFixed(1)} a second`);
+    for (const c of captions) assert.ok(c.to <= told[0] || c.from >= told[1], `${to}: "${c.eyebrow}" over the narrator`);
+    // Only the island ahead is a title.
+    assert.deepEqual(captions.map(c => !c.chapter && !c.story), [false, false, true]);
+  }
+});
+
+test("the words come up and go on the film's clock, and the last ones stay for its fade", () => {
+  const [from, to, end] = [3, 7, 18];
+  assert.equal(wordsLight(from, from, to, end), 0);
+  assert.equal(wordsLight(5, from, to, end), 1);
+  assert.equal(wordsLight(to, from, to, end), 0);
+  assert.equal(wordsLight(to + 0.1, from, to, end), 0);
+  assert.equal(wordsLight(from - 0.1, from, to, end), 0);
+  assert.equal(wordsLight(end, 15, end, end), 1);
+  for (let t = from; t < to; t += 1 / 60) assert.ok(Math.abs(wordsLight(t + 1 / 60, from, to, end) - wordsLight(t, from, to, end)) < 0.08, `jumps at ${t}`);
+  assert.equal(wordsReach(from, from), 0);
+  assert.equal(wordsReach(from + WORDS.reach, from), 1);
+});
+
+test("the film sets its words with real quotation marks", () => {
+  assert.equal(typeset(`"The world was not broken," said Kael's crew. "It was locked."`), "\u201cThe world was not broken,\u201d said Kael\u2019s crew. \u201cIt was locked.\u201d");
+  for (const id of ids) assert.doesNotMatch(typeset(REVELATIONS[id] + crossingLines[id]), /["']/);
 });
 
 test("every island reveals something, short enough for a caption", () => {

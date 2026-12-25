@@ -39,10 +39,10 @@ const PH = (id, kind) => ({ author: "Poly Haven", pack: `${id} (${kind})`, page:
 
 /** Ship surfaces (albedo, normal, ARM) and island surfaces (albedo with roughness in alpha, normal). */
 const TEXTURES = [
-  { slug: "hull", id: "dark_wooden_planks", size: 1024, arm: true, use: "The Farshore's hull strakes, wales and stern castle" },
-  { slug: "deck", id: "old_wood_floor", size: 1024, arm: true, use: "The Farshore's deck, benches and stair treads" },
-  { slug: "timber", id: "weathered_planks", size: 512, arm: true, use: "Mast, yard, oars, rails, posts, crates' frames and wrecks" },
-  { slug: "canvas", id: "rough_linen", size: 512, arm: true, use: "The sail's weave (normal and roughness) and cargo tarps" },
+  { slug: "hull", id: "weathered_brown_planks", size: 1024, arm: true, use: "The Farshore's hull strakes, one board to a strake" },
+  { slug: "deck", id: "wood_planks", size: 1024, arm: true, use: "The Farshore's deck, bulwark linings and bulkheads" },
+  { slug: "timber", id: "rough_wood", size: 1024, arm: true, use: "Single timbers (mast, yard, oars, rails, posts, wrecks) and the fine grain over every plank" },
+  { slug: "canvas", id: "hessian_380", size: 512, arm: true, use: "Canvas aboard: the oiled tarp over the cargo (the sail and pennant are painted in code)" },
   { slug: "iron", id: "rust_coarse_01", size: 512, arm: true, use: "Iron straps, chains and hoops" },
   { slug: "basalt", id: "lichen_rock", size: 512, terrain: true, use: "Dark rock: basalt, sea cliffs, the strait's walls (tinted per island)" },
   { slug: "limestone", id: "rocks_ground_06", size: 512, terrain: true, use: "Pale rock: limestone terraces, chalk stacks, the harbour hill (tinted per island)" },
@@ -133,7 +133,8 @@ async function buildTextures() {
       const height = await sharp(disp).resize(t.size, t.size).toColourspace("b-w").png().toBuffer();
       normal.joinChannel(height);
     }
-    await normal.webp({ quality: 88, alphaQuality: 100 }).toFile(normalFile);
+    // The ship's own sets are large and carry a height map: the relief gives a little, the height nothing (lossy, it terraces).
+    await normal.webp({ quality: t.terrain ? 88 : 80, alphaQuality: 100 }).toFile(normalFile);
     record({ ...base, id: `voyage.texture.${t.slug}.normal`, label: `${t.use}: OpenGL normal map`, modifications: [`1k OpenGL normal map resized to ${t.size}px; WebP`, ...(!t.terrain ? ["Poly Haven displacement map stored as alpha for parallax occlusion"] : [])] }, normalFile);
     if (t.arm) {
       await sharp(arm).resize(t.size / 2, t.size / 2).webp({ quality: 80 }).toFile(armFile);
@@ -261,13 +262,15 @@ async function main() {
     const seen = new Set(downloads.map(d => d.id));
     downloads.push(...(previous.downloads ?? []).filter(d => !seen.has(d.id)));
   }
+  // Only what the built files came from: a replaced source leaves the list with its file.
+  const used = new Set(manifest.flatMap(a => a.sources.map(s => s.file)));
   const out = {
     $schema: "Farshore voyage asset manifest v1",
     note: "The voyage's runtime assets (the crossing between islands). Rebuild with scripts/build-voyage-assets.mjs; licences are summarised in docs/ASSET_LICENSES.md. The ship, sail, lanterns, Wayglass, sky and sea are generated in code.",
     built: TODAY,
     licencesAllowed: ["CC0-1.0"],
     assets: manifest.sort((a, b) => a.url.localeCompare(b.url)),
-    downloads: [...new Map(downloads.map(entry => [entry.id, entry])).values()],
+    downloads: [...new Map(downloads.filter(d => used.has(d.id)).map(entry => [entry.id, entry])).values()],
   };
   fs.writeFileSync(manifestFile, JSON.stringify(out, null, 2) + "\n");
   const total = manifest.reduce((n, a) => n + a.bytes, 0);

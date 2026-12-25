@@ -12,6 +12,13 @@ export class Geo {
   indices: number[] = [];
   /** Face-local s, t, width and height in metres. Zero dimensions mark an untracked face. */
   edges: number[] = [];
+  /**
+   * Timber: a texture whose grain runs up it (v) is laid along each box's length and each tube, and every piece
+   * is cut from a different part of it (a texture offset from its place), so no two posts share their knots.
+   */
+  grain = false;
+  /** Rope: a tube's v repeats once per turn of the lay, this many radii long (0: metres / `tile`). */
+  lay = 0;
 
   get count() {
     return this.positions.length / 3;
@@ -32,6 +39,13 @@ export class Geo {
     this.edges[i + 1] = t;
     this.edges[i + 2] = width;
     this.edges[i + 3] = height;
+  }
+
+  /** Where a timber at (x, y, z) is cut from the texture. */
+  private cut(x: number, y: number, z: number): [number, number] {
+    if (!this.grain) return [0, 0];
+    const f = (n: number) => n - Math.floor(n);
+    return [f(x * 3.71 + y * 1.93 + z * 2.37), f(x * 1.27 + y * 2.91 + z * 5.13)];
   }
 
   tri(a: number, b: number, c: number) {
@@ -79,6 +93,7 @@ export class Geo {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const P = (x: number, y: number, z: number): [number, number, number] => [cx + x * c + z * s, cy + y, cz - x * s + z * c];
     const hw = w / 2, hh = h / 2, hd = d / 2;
+    const [cu, cv] = this.cut(cx, cy, cz);
     const faces: [V3, V3, V3, V3, number, number][] = [
       [[-hw, -hh, hd], [hw, -hh, hd], [hw, hh, hd], [-hw, hh, hd], w, h],
       [[hw, -hh, -hd], [-hw, -hh, -hd], [-hw, hh, -hd], [hw, hh, -hd], w, h],
@@ -92,7 +107,9 @@ export class Geo {
       for (const [k, p] of [a, b, cc, dd].entries()) {
         const q = P(p[0], p[1], p[2]);
         const u = k === 1 || k === 2 ? fu : 0, v = k >= 2 ? fv : 0;
-        this.setEdge(this.vertex(q[0], q[1], q[2], u / tile, v / tile), u, v, fu, fv);
+        // The grain runs along the longer side of the face.
+        const along = this.grain && fu > fv;
+        this.setEdge(this.vertex(q[0], q[1], q[2], cu + (along ? v : u) / tile, cv + (along ? u : v) / tile), u, v, fu, fv);
       }
       this.indices.push(o, o + 2, o + 1, o, o + 3, o + 2);
     }
@@ -107,6 +124,8 @@ export class Geo {
     const n = path.length;
     if (n < 2) return;
     const o = this.count;
+    const [cu, cv] = this.cut(path[0][0], path[0][1], path[0][2]);
+    if (this.lay) tile = (typeof radius === "number" ? radius : Math.max(...radius)) * this.lay;
     let len = 0;
     // A frame carried along the path (parallel transport), so the tube never twists.
     let ux = 0, uy = 1, uz = 0;
@@ -128,7 +147,7 @@ export class Geo {
         const a = (k / sides) * Math.PI * 2;
         const ca = Math.cos(a), sa = Math.sin(a);
         const nx = sx * ca + bx * sa, ny = sy * ca + by * sa, nz = sz * ca + bz * sa;
-        this.vertex(p[0] + nx * r, p[1] + ny * r, p[2] + nz * r, k / sides, len / tile, nx, ny, nz);
+        this.vertex(p[0] + nx * r, p[1] + ny * r, p[2] + nz * r, cu + k / sides, cv + len / tile, nx, ny, nz);
       }
       d = 0;
     }

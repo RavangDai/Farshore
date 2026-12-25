@@ -10,6 +10,8 @@
 //              light scattered through thin crests toward the sun
 //   foam       crests that pinch, whitecaps with the storm, the hull's wash, a
 //              Kelvin wake astern, rings where the oars bite, surf at the shore
+//   gusts      cat's paws: the patches a squall darkens and ruffles as it runs
+//              downwind over the water to her (voyage-motion.ts)
 //   hull       the sea is cut away inside her waterline, so it never shows
 //              through the deck however she rolls
 //
@@ -34,6 +36,7 @@ import { GALE_SHORE_SIZE } from "../../../lib/story/voyage-assets.ts";
 import { GALE_WAVES, chopGLSL, seaUniforms, waveGLSL } from "./gerstner.ts";
 import { radialGridData } from "./grid.ts";
 import { noisePixels } from "../clouds.ts";
+import { GUSTS } from "../../../lib/story/voyage-motion.ts";
 
 const NAME = "FarshoreVoyageOcean";
 
@@ -44,6 +47,7 @@ class OceanDefines extends MaterialDefines {
   FS_VERTEX_WAVES = false;
   FS_WIND_SEA = false;
   FS_AUTHORED_SHORE = false;
+  FS_GUSTS = false;
 }
 
 /** Ripple rings at most (the oars' blades: eight a side). */
@@ -86,6 +90,7 @@ const UNIFORMS = [
   { name: "fs_hole", size: 4, type: "vec4" },
   { name: "fs_ripples", size: 4, type: "vec4", arraySize: RIPPLES },
   { name: "fs_screen", size: 4, type: "vec4" },
+  { name: "fs_gusts", size: 4, type: "vec4", arraySize: GUSTS },
 ];
 
 const COMMON = `
@@ -208,6 +213,9 @@ ${chopGLSL()}
 ${COMMON}
 float fsFoamMix = 0.0;
 float fsGloss = 0.0;
+// How far a gust has ruffled the surface here, and how much of the sky her side hides from it.
+float fsRuffle = 0.0;
+float fsLee = 0.0;
 // The waves' own slope and the ripples' (for the mirror's distortion: smooth, not the per-pixel sparkle).
 vec2 fsWaveSlope = vec2(0.0);
 vec2 fsRippleSlope = vec2(0.0);
@@ -277,6 +285,25 @@ const FRAGMENT_SURFACE = `
   fsSlope += vec2(fsChop.x * fs_time.z, fsChop.y);
 #endif
 
+  // Cat's paws: under a gust the surface goes to fine, steep ripples in ragged streaks. They mirror less sky, so
+  // the patch reads dark, and it has a brighter, whiter edge where it is freshening.
+  float fsPaw = 0.0;
+#ifdef FS_GUSTS
+  vec2 fsAcross = vec2(-fsWind.y, fsWind.x);
+  vec2 fsPawAt = vec2(dot(fsWorld, fsAcross), dot(fsWorld, fsWind));
+  for (int i = 0; i < ${GUSTS}; i++) {
+    vec4 g = fs_gusts[i];
+    vec2 d = fsWorld - g.xy;
+    vec2 q = vec2(dot(d, fsAcross) / (g.z * 1.55), dot(d, fsWind) / g.z);
+    fsPaw = max(fsPaw, g.w * exp(-dot(q, q)));
+  }
+  float fsRagged = texture2D(fs_ripple, vec2(fsPawAt.x / 31.0, fsPawAt.y / 88.0 - fs_time.x * 0.075) + fsFlow * 0.6).b;
+  fsPaw *= smoothstep(0.30, 0.62, fsRagged + fsPaw * 0.16);
+  vec2 fsPawUV = vec2(fsPawAt.x / 3.4, fsPawAt.y / 1.7 - fs_time.x * 0.9);
+  vec2 fsFlurry = texture2D(fs_ripple, fsPawUV).xy * 2.0 - 1.0;
+  fsSlope += (fsWind * fsFlurry.y + fsAcross * fsFlurry.x * 0.5) * fsPaw * 0.17 * (1.0 - smoothstep(0.1, 0.45, length(fwidth(fsPawUV))));
+#endif
+
   // Oar rings: an expanding ripple and a little white water where each blade bit.
   float fsRing = 0.0;
   if (dot(fsRel, fsRel) < 2500.0) {
@@ -310,7 +337,9 @@ const FRAGMENT_SURFACE = `
 #else
   normalW = normalize(mix(normalW, vec3(0.0, 1.0, 0.0), max(fsSpread * 0.76, fsGrazing * 0.62)));
 #endif
-  fsGloss = fsSpread;
+  fsGloss = fsSpread + fsPaw * 0.8;
+  fsRuffle = fsPaw;
+  if (fsNearHull) fsLee = exp(-fsNear / 1.15) * (1.0 - smoothstep(4.0, 6.0, fsNear));
 
   // Foam texture at two scales (it breaks every foam band into lace), its cells warped by the ripples so
   // the tiling Worley walls never read as a grid close to the hull.
@@ -378,6 +407,11 @@ const FRAGMENT_SURFACE = `
     + (fsBehind > 0.0 ? exp(-fsL.x * fsL.x / (3.0 + fsBehind * 0.6)) * exp(-fsBehind / 38.0) * smoothstep(0.0, 2.5, fsBehind) : 0.0);
 #endif
 
+#ifdef FS_GUSTS
+  // Flecks of foam drawn out downwind where the gust is hardest.
+  fsFoam += smoothstep(0.52, 0.9, fsPaw) * smoothstep(0.55, 0.9, fsBreak) * 0.3;
+#endif
+
   // Shallows and surf round the islands (x, z, shore radius, shelf radius).
   float fsShallow = 0.0;
 #ifdef FS_AUTHORED_SHORE
@@ -416,6 +450,7 @@ const FRAGMENT_SURFACE = `
   fsFoam = clamp(fsFoam, 0.0, 1.0) * (0.25 + 0.75 * fsFar);
   fsFoamMix = fsFoam;
   vec3 fsWater = mix(fs_deep.rgb, fs_shallow.rgb, fsShallow * 0.85);
+  fsWater *= 1.0 - 0.45 * fsPaw;
   // Thin crests let light through: brighter, greener water near their tops.
   fsWater += fs_shallow.rgb * 0.12 * clamp(fsD.y / max(0.2, fs_sea.x * 1.6), 0.0, 1.0);
 #ifdef FS_WIND_SEA
@@ -445,6 +480,10 @@ float microSurface=reflectivityOut.microSurface;float roughness=reflectivityOut.
 // Light scattered through the waves toward the viewer when he looks into the sun.
 const BEFORE_COMPOSITION = `
 #ifdef FS_OCEAN
+// Her shadow, the islands' and the clouds': the sun's light is already gone from the surface, and here the water
+// under it loses what the sun lit inside it. The sun is the only light with a shadow, so the mean gives it back.
+float fsSunlit = clamp(aggShadow * numLights - (numLights - 1.0), 0.0, 1.0);
+finalIrradiance *= mix(0.42, 1.0, fsSunlit) * (1.0 - 0.5 * fsLee);
 #ifdef FS_WIND_SEA
 {
   // Waves whose reflection ray points down see adjacent water, with the horizon as the limiting case.
@@ -460,6 +499,11 @@ const BEFORE_COMPOSITION = `
   finalRadianceScaled = mix(fsReflection * fsF, finalRadianceScaled, .42) * (1.0 - fsFoamMix);
   finalEmissive += fs_horizon.rgb * .1 * fsFoamMix;
 }
+#else
+{
+  vec3 fsR = reflect(-normalize(vEyePosition.xyz - vPositionW), normalW);
+  finalRadianceScaled *= mix(0.55, 1.0, smoothstep(-0.42, 0.02, fsR.y));
+}
 #endif
 #ifdef FS_MIRROR
 {
@@ -473,12 +517,14 @@ const BEFORE_COMPOSITION = `
   finalRadianceScaled = mix(finalRadianceScaled, fsM.rgb * colorSpecularEnvironmentReflectance * vLightingIntensity.z, fsMA);
 }
 #endif
+// What the surface mirrors, sky and island alike, sinks with it into her shade and under a gust.
+finalRadianceScaled *= mix(0.72, 1.0, fsSunlit) * (1.0 - 0.45 * fsLee) * (1.0 - 0.4 * fsRuffle);
 {
   vec3 fsV = normalize(vEyePosition.xyz - vPositionW);
   // A lobe round the sun's bearing only (a wide one tints the whole sea toward the shallows' colour).
   float fsBack = pow(clamp(dot(-fsV, fs_sunDir.xyz), 0.0, 1.0), 3.0);
   float fsLift = clamp(vFsBase.z / max(0.2, fs_sea.x) * 0.5 + 0.5, 0.0, 1.0);
-  finalEmissive += fs_scatter.rgb * fs_sunDir.w * fsBack * fsLift * fsLift * (1.0 - fsFoamMix);
+  finalEmissive += fs_scatter.rgb * fs_sunDir.w * fsBack * fsLift * fsLift * (1.0 - fsFoamMix) * mix(0.25, 1.0, fsSunlit);
 }
 #endif
 `;
@@ -504,6 +550,8 @@ export class OceanPlugin extends MaterialPluginBase {
   /** A whirlpool: x, z, radius, strength (0 = none). The sea opens there onto the funnel mesh. */
   hole: [number, number, number, number] = [0, 0, 0, 0];
   readonly ripples = new Float32Array(RIPPLES * 4);
+  /** The gusts on the water (voyage-motion.ts gustPatches): x, z, radius, strength. */
+  readonly gusts = new Float32Array(GUSTS * 4);
   rippleMap: Texture;
   foamMap: Texture;
   /** The Gale's spume (clumps and bubbles); null on every other sea. */
@@ -547,6 +595,15 @@ export class OceanPlugin extends MaterialPluginBase {
     defines.FS_VERTEX_WAVES = this.detail < 2 || this.windSea;
     defines.FS_WIND_SEA = this.windSea;
     defines.FS_AUTHORED_SHORE = this.shoreline !== null;
+    defines.FS_GUSTS = this.detail > 0;
+    // The sun's shadows on the water take the hardware's single filtered read, never the contact-hardening search
+    // (32 reads a pixel over half the picture): the waves break the shadow's edge up well enough.
+    const lights = defines as unknown as Record<string, boolean>;
+    for (let i = 0; i < 4; i++) {
+      if (!lights[`SHADOWPCSS${i}`]) continue;
+      lights[`SHADOWPCSS${i}`] = false;
+      lights[`SHADOWPCF${i}`] = lights[`SHADOWLOWQUALITY${i}`] = true;
+    }
   }
 
   isReadyForSubMesh() {
@@ -583,6 +640,7 @@ export class OceanPlugin extends MaterialPluginBase {
       ubo.setTexture("fs_shore", this.shoreline);
     }
     ubo.updateFloatArray("fs_ripples", this.ripples);
+    ubo.updateFloatArray("fs_gusts", this.gusts);
     ubo.setTexture("fs_ripple", this.rippleMap);
     ubo.setTexture("fs_foam", this.foamMap);
     if (this.spumeMap) ubo.setTexture("fs_spume", this.spumeMap);
@@ -600,6 +658,19 @@ export class OceanPlugin extends MaterialPluginBase {
       CUSTOM_FRAGMENT_DEFINITIONS: FRAGMENT_DEFS,
       CUSTOM_FRAGMENT_UPDATE_ALPHA: FRAGMENT_SURFACE,
       "!float microSurface=reflectivityOut\\.microSurface;float roughness=reflectivityOut\\.roughness;": ROUGHNESS,
+      // A wave face tilted past the horizon reflects more water, not the flat dark floor of the probe, whose hard
+      // edge cut black holes in the sea: it takes the sky as far above the horizon, dimmed below (BEFORE_COMPOSITION).
+      // A probe's cube is drawn upside down (INVERTCUBICMAP), so there up is -y.
+      "!reflectionCoords=reflectionVector;": `
+#ifdef INVERTCUBICMAP
+reflectionVector.y=-abs(reflectionVector.y)-0.03;
+#else
+reflectionVector.y=abs(reflectionVector.y)+0.03;
+#endif
+reflectionCoords=reflectionVector;`,
+      // The sky it mirrors is broken up by ripples finer than any the map holds: never sharper than about two degrees,
+      // or every cloud and gap overhead shows as a cut-out on the face of a wave. (The sun's glitter is not from here.)
+      "!float requestedReflectionLOD=reflectionLOD;": "reflectionLOD=max(reflectionLOD,log2(vReflectionMicrosurfaceInfos.x)-5.2);float requestedReflectionLOD=reflectionLOD;",
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: BEFORE_COMPOSITION,
     };
   }

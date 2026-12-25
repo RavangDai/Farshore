@@ -59,7 +59,7 @@ import { FARSHORE, lanternAt } from "../../systems/ship/farshore-layout.ts";
 import type { TrialId } from "../../lib/arcade/arcade.ts";
 import { VOYAGE_BEATS, VOYAGE_SHIP, VOYAGE_SHOTS, apparentWind, crossingScript, routeWeather, lightningAt, strokePeriod, sunDirection, voyageActionTime, voyageDuration, voyageRoute, voyageShot, voyageWarmupTimes, type VoyageEmitter, type VoyageRoute, type VoyageWeather } from "../../lib/story/voyage.ts";
 import { directKael, shotIndex, trackAt, type CrossingScript, type TrackName } from "../../lib/story/director.ts";
-import { SLAM_SAMPLES, SLAM_STEP, bowSlam, cameraFeel, type CameraFeel } from "../../lib/story/voyage-motion.ts";
+import { SLAM_SAMPLES, SLAM_STEP, bowSlam, cameraFeel, gustAt, gustPatches, type CameraFeel } from "../../lib/story/voyage-motion.ts";
 import { VOYAGE_ROOT, VOYAGE_CHARACTERS, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_ROWERS, GALE_SHORE, GALE_SHORE_SIZE, galeRowers, galeHands } from "../../lib/story/voyage-assets.ts";
 import { surfAnchors } from "./ocean/surf.ts";
 import { bladeAt, kaelAt, lastOarCatch, oarAt, seatStroke } from "../../lib/story/voyage-deck.ts";
@@ -77,7 +77,7 @@ import { voyageBudget, type TierBudget, type VoyageTier } from "../../lib/story/
 import { seeded, skyDome, veilRing } from "./sky.ts";
 import { SunShafts, bounce, occlusion, softShadows } from "./effects.ts";
 import { seaMirror } from "./ocean/mirror.ts";
-import { SkyCloudPlugin, cloudState, disposeClouds, shadeUnderClouds, type CloudState } from "./clouds.ts";
+import { SkyCloudPlugin, cloudState, disposeClouds, shadeUnderClouds, sunThrough, type CloudState } from "./clouds.ts";
 import { Air, SMOKE_PUFFS, type AirState } from "./particles.ts";
 import { FoliageKit } from "./islands/foliage.ts";
 import { CrossingDressing } from "./crossing-dressing.ts";
@@ -206,7 +206,8 @@ export class VoyageScene {
     try {
       // loseContextOnDispose: Babylon keeps the context alive after dispose() unless told otherwise, and a
       // session sails seven crossings; each would leave a live context behind until the browser gave out.
-      engine = new Engine(canvas, B.msaa > 1, { stencil: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false, premultipliedAlpha: false, failIfMajorPerformanceCaveat: false, loseContextOnDispose: true }, false);
+      // canvasTabIndex: Babylon makes its canvas a tab stop; this one takes no input, and Tab should reach Skip first.
+      engine = new Engine(canvas, B.msaa > 1, { stencil: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false, premultipliedAlpha: false, failIfMajorPerformanceCaveat: false, loseContextOnDispose: true, canvasTabIndex: -1 }, false);
       if (engine.webGLVersion < 2) {
         engine.dispose();
         throw new Error("The voyage needs WebGL 2.");
@@ -225,7 +226,8 @@ export class VoyageScene {
     shading.haze = arr(lin(w.haze));
     shading.sun = sunDir;
     // The sun's disc and halo in the sky (and so in the sea's reflection), hidden as the cloud closes over.
-    shading.sunGlow = arr(lin(w.sun.colour).scale(Math.min(1.2, w.sun.intensity / 2.4) * (1 - 0.85 * smoothCover(w.clouds))));
+    // With the cloud deck the sky draws its own sun (clouds.ts), and this wide wash of light is only a trace of it.
+    shading.sunGlow = arr(this.sunDisc().scale(B.clouds > 0 ? 0.22 : 1));
     shading.storm = w.storm;
     shading.wind = [0.3, 1, 0.5 + w.wind];
     shading.waterLevel = 0;
@@ -286,6 +288,8 @@ export class VoyageScene {
     // The glow through backlit crests: between the shallows' colour and the sea's, warmed by the sun.
     ocean.plugin.scatter = Color3.Lerp(lin(w.shallow), lin(w.sea), 0.4).multiply(lin(w.sun.colour)).scale(0.3);
     ocean.plugin.sun = [sunDir[0], sunDir[1], sunDir[2], w.sun.intensity];
+    // A strong sun would burn its road on the water to a white sheet.
+    ocean.material.directIntensity = 2.6 / Math.max(2.6, w.sun.intensity);
     ocean.plugin.horizon = lin(w.sky[1]);
     ocean.plugin.zenith = lin(w.sky[0]);
     // A clear calm sea is a mirror; cloud and wind roughen it into a broad sheen.
@@ -301,6 +305,12 @@ export class VoyageScene {
     this.ready = this.build(opts, [sky.mesh, veil.mesh, below], seed);
     // A failed load is the caller's to handle (the painted film); never an unhandled rejection here.
     this.ready.catch(() => undefined);
+  }
+
+  /** The colour of the sun (or moon) in this sky, linear: dimmer as the cloud closes over. */
+  private sunDisc() {
+    const w = this.weather;
+    return lin(w.sun.colour).scale(Math.min(1.2, w.sun.intensity / 2.4) * (1 - 0.85 * smoothCover(w.clouds)));
   }
 
   /**
@@ -519,6 +529,8 @@ export class VoyageScene {
         cover,
         drift: [(ax / len) * speed, (az / len) * speed],
         sun: [sx, sy, sz, sunUp],
+        // The sun a little larger than life, the moon larger still.
+        disc: [...arr(this.sunDisc()), w.stars ? 0.016 : 0.0115],
         lit: [lit.r, lit.g, lit.b, 0.85 + 0.1 * cover],
         dark: [dark.r, dark.g, dark.b],
         shade: B.clouds > 1 ? 0.6 * sunUp * (1 - Math.min(1, Math.max(0, (cover - 0.7) / 0.25))) : 0,
@@ -541,7 +553,7 @@ export class VoyageScene {
       this.airState = {
         t: 0, time: 0, water: (x, zz) => waterHeight(this.sea, x, zz, this.airState?.time ?? 0),
         wind: apparentWind(w, this.route.side), speed: VOYAGE_SHIP.speed, shipZ: 0,
-        storm: w.storm, rain: w.rain, mist: w.mist,
+        storm: w.storm, rain: w.rain, mist: w.mist, gust: 0,
         light: airLight, lantern: new Vector3(), stone: this.newStone ? lin(STONE_COLOURS[this.newStone]) : null, ignite: VOYAGE_BEATS.ignite,
         surf,
         smoke,
@@ -578,15 +590,16 @@ export class VoyageScene {
       });
       // An overcast sun throws soft shade, not black.
       if (isGale) this.shadows.setDarkness(0.28);
-      // Keep the contact-hardening filter on solid receivers. The water already carries cloud shade and the mirror.
-      this.ocean.mesh.receiveShadows = !B.contactHardening;
+      // The sea takes her shadow and the islands' at every tier (with a cheaper filter: ocean.ts prepareDefines).
+      this.ocean.mesh.receiveShadows = true;
     }
 
     // The sea's mirror: the ship, the crew, Kael and the islands standing on the water (set before anything compiles).
     if (B.mirror > 0) {
       // The stand-ins are unlit: the colour the sun (through the cloud) and the sky light a typical face with.
       const light = lin(w.sun.colour).scale(0.2 * w.sun.intensity * (1 - 0.6 * smoothCover(w.clouds))).add(lin(w.ambient.sky).scale(0.45 * w.ambient.intensity));
-      const mirror = seaMirror(scene, B.mirror, [...ship.allMeshes(), ...ashore], light);
+      const hers = lin(w.sun.colour).scale(0.09 * w.sun.intensity * (1 - 0.6 * smoothCover(w.clouds))).add(lin(w.ambient.sky).scale(0.2 * w.ambient.intensity));
+      const mirror = seaMirror(scene, B.mirror, [...ship.allMeshes(), ...ashore], light, { meshes: new Set(ship.allMeshes()), light: hers });
       this.mirror = mirror;
       this.ocean.plugin.mirrorTexture = mirror.texture;
       // A storm's sea is broken water: it mirrors less, and more broken up.
@@ -610,7 +623,7 @@ export class VoyageScene {
 
     // Post-processing runs in the order it is made: occlusion and the sun's shafts in linear light, before
     // the bloom, the depth of field and the grade.
-    if (B.ssao) this.ssao = occlusion(scene, this.camera);
+    if (B.ssao) this.ssao = occlusion(scene, this.camera, B.msaa);
     const geometryBuffer = scene.geometryBufferRenderer?.getGBuffer();
     // Nor does the occlusion buffer need the crew's hair.
     if (geometryBuffer) geometryBuffer.renderList = aboard.filter(m => m.material && !m.material.needAlphaBlendingForMesh(m) && !(crewMeshes.has(m) && /^cast-hair/.test(m.material.name)));
@@ -656,10 +669,12 @@ export class VoyageScene {
     probe.renderList?.push(...reflected);
     // A material the probe draws must not sample the probe (a feedback loop WebGL refuses).
     const own = new Set(reflected.map(m => m.material));
+    // Under a clear sky the sun does the work and the sky only fills; an overcast is all sky.
+    const skyFill = 0.8 * (0.85 + 0.15 * smoothCover(w.clouds));
     for (const material of scene.materials) {
       if (material instanceof PBRMaterial && !own.has(material)) {
         material.reflectionTexture = probe.cubeTexture;
-        if (material !== this.ocean.material) material.environmentIntensity = Math.min(material.environmentIntensity, 0.8);
+        if (material !== this.ocean.material) material.environmentIntensity = Math.min(material.environmentIntensity, skyFill);
       }
     }
 
@@ -845,8 +860,11 @@ export class VoyageScene {
     const script = this.script, cue = (name: TrackName, at = t) => (script ? trackAt(script, name, at) : 0);
     // A scripted sea drives her bow down and lets her lift clear.
     const pitch = Math.max(-0.12, Math.min(0.12, float.pitch)) + cue("wave.dip");
-    const roll = Math.max(-0.16, Math.min(0.16, float.roll + side * w.wind * 0.05));
-    const wind = apparentWind(w, side);
+    // The gust that is on her: the squalls that come over the water, and a scripted one's cue.
+    const blow = Math.max(cue("wind.gust"), gustAt(t, w.wind) * (script ? 0.45 : 1));
+    const roll = Math.max(-0.16, Math.min(0.16, float.roll + side * (w.wind * 0.05 + blow * 0.016)));
+    const wind = apparentWind(w, side), windward = Math.hypot(wind[0], wind[2]);
+    gustPatches(t, w.wind, wind[0] / windward, wind[2] / windward, z, VOYAGE_SHIP.speed, this.ocean.plugin.gusts);
     this.ocean.plugin.time = time;
     this.ocean.plugin.ship.z = z;
     this.ocean.plugin.ship.heave = float.heave - 0.08;
@@ -861,7 +879,7 @@ export class VoyageScene {
       for (const s of [-1, 1]) for (let k = 0; k < FARSHORE.oars.count; k++) ship.setOar(k, s, oarAt(seatStroke(t, period, k)));
       this.ripples(t, period);
       const gust = cue("wind.gust");
-      ship.update(t, { strength: w.wind, side, gust }, pitch, roll);
+      ship.update(t, { strength: w.wind, side, gust: blow }, pitch, roll);
       ship.forestay.isVisible = !script?.shots[shotIndex(script, t)].clearBow;
       // The new stone catches in the lantern; its light spills on the bow and on his face.
       const [lx, ly, lz] = lanternAt();
@@ -951,6 +969,7 @@ export class VoyageScene {
       st.t = action;
       st.time = time;
       st.shipZ = z;
+      st.gust = blow;
       // The sparks and motes leave the new stone in its socket on the ring (the lantern's light is inside its glass).
       if (this.newStone && ship) ship.socketWorld(STORY_ORDER.indexOf(this.newStone), st.lantern);
       else st.lantern.copyFrom(this.lantern.position);
@@ -1006,7 +1025,10 @@ export class VoyageScene {
       }
     }
     if (this.shadows && !this.budget.cascades) this.sun.position.set(-this.sun.direction.x * 60, -this.sun.direction.y * 60 + heave, z - this.sun.direction.z * 60);
-    this.shafts?.update(this.camera);
+    if (this.shafts) {
+      const eye = this.camera.position;
+      this.shafts.update(this.camera, this.clouds ? sunThrough(this.clouds, eye.x, eye.y, eye.z) : 1);
+    }
     this.rain?.update(this.camera.position, w.rain);
     // The film's clock drives this frame, not Babylon's render loop: bracket it as the loop would, so the
     // engine measures the frame's time (the rain falls by it) and counts the frame.

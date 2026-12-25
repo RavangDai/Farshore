@@ -55,9 +55,9 @@ export const crossingLines: Record<TrialId, string> = {
   aeolus: "Ahead, the Gale Reaches, where a line of old beacons marks the only safe channel.",
   circe: "Ahead lies Vitrine, where Vessaline is already brewing behind the glass.",
   sirens: "Ahead, a sweet song drifts across the water. Answer it, and keep the oars moving.",
-  scylla: "Ahead, the strait narrows between the cliffs. Vhorrak waits in the rock, and the Gullet turns below.",
+  scylla: "Ahead, the strait narrows. Vhorrak waits in the rock, and the Gullet turns below.",
   calypso: "Ahead, a graveyard of drifting hulls, and the Veilstorm gathering behind it.",
-  bow: "Ahead, at last, Saltspire, the last harbor. In the hall of twelve rings, Corvane waits with a bow.",
+  bow: "Ahead, at last, Saltspire. In the hall of twelve rings, Corvane waits with a bow.",
 };
 
 export const clamp01 = (value: number) => Math.max(0, Math.min(1, value));

@@ -75,7 +75,7 @@ export const VOYAGE_TIERS: Record<VoyageTier, TierBudget> = {
     surface: 2, displace: 2, cascades: 2, contactHardening: false, ssao: false, gi: false, mirror: 0, godRays: false, flares: true, clouds: 2, particles: 0.75, foliage: 0.75 },
   // The heavy set (AO, bounce light, the sea's mirror, god rays, cascaded soft shadows) is the Cinematic
   // setting's alone: it is filmed for 30 fps on an integrated GPU (see noteFrameTimes), the others for 60.
-  cinematic: { dpr: 1.5, renderScale: 0.85, ocean: { segments: 256, rings: 144 }, ship: "high", islands: 2, shadows: 1536, bloom: true, dof: true, msaa: 2, fxaa: false, rowers: 8, hands: true, coat: true, rain: 2800, spray: 520, probe: 256,
+  cinematic: { dpr: 1.5, renderScale: 0.85, ocean: { segments: 256, rings: 144 }, ship: "high", islands: 2, shadows: 1536, bloom: true, dof: true, msaa: 2, fxaa: true, rowers: 8, hands: true, coat: true, rain: 2800, spray: 520, probe: 256,
     surface: 2, displace: 2, cascades: 3, contactHardening: true, ssao: true, gi: true, mirror: 0.5, godRays: true, flares: true, clouds: 2, particles: 1, foliage: 1 },
 };
 

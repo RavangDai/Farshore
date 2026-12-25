@@ -51,11 +51,11 @@ function bestFern(s: GlasshouseState) {
   return best;
 }
 
-/** What the player does now: a held direction, and sometimes the action button. */
-export function sneak(s: GlasshouseState, mem: SneakMemory, dt: number): GlasshouseAction[] {
+/** What the player does now: a held direction, and sometimes the action button. `showRun`: the film is teaching the run, so it runs for a fern with nobody after it. */
+export function sneak(s: GlasshouseState, mem: SneakMemory, dt: number, showRun = false): GlasshouseAction[] {
   const still: GlasshouseAction = { type: "walk", x: 0, z: 0, run: false };
   if (s.done || s.phase !== "play") { mem.path = []; mem.fern = -1; return [still]; }
-  const h = s.her, d = far(h, s.hero), hunted = h.mode === "hunt", stirred = h.mode !== "rounds";
+  const h = s.her, d = far(h, s.hero), hunted = h.mode === "hunt" || showRun && s.hidden < 0, stirred = h.mode !== "rounds";
   mem.press = Math.max(0, mem.press - dt);
   mem.repath -= dt;
   const use = (): GlasshouseAction[] => { if (mem.press > 0) return [still]; mem.press = 500; return [still, { type: "use" }]; };
@@ -79,7 +79,7 @@ export function sneak(s: GlasshouseState, mem: SneakMemory, dt: number): Glassho
     if (mem.fern < 0) { mem.fern = bestFern(s); mem.path = []; }
     const f = FERNS[mem.fern];
     if (f && far(s.hero, f) < RULES.hideReach) {
-      if (h.lost > 750) return use();
+      if (h.lost > 750 || h.mode !== "hunt") return use();
       // She is still watching: on to another.
       mem.fern = FERNS.map((p, i) => ({ i, v: far(h, p) - far(s.hero, p) * 0.7 })).filter(p => p.i !== mem.fern).sort((a, b) => b.v - a.v)[0].i;
       mem.path = [];

@@ -37,9 +37,9 @@ export const PLAN_EFFECTS: Partial<Record<TrialId, Partial<Record<PlanId, string
     undertow: "From Medium up, lightning aims where the current will carry you.",
   },
   circe: {
-    brew: "Vessaline brews one potion at a time.",
-    chain: "Vessaline plans two drops ahead and sends her curses as soon as she brews them.",
-    hoard: "Vessaline plans two drops ahead and banks her curses until your board is crowded.",
+    rounds: "Vessaline walks the same rounds all night.",
+    guard: "Vessaline keeps coming back to the wakeroot and the crew you have not reached yet.",
+    stalk: "Vessaline is drawn to the part of the glasshouse you are in, though never straight to you.",
   },
   scylla: {
     patrol: "Vhorrak's phase planner leans toward ladders and strikes around your resting guard.",

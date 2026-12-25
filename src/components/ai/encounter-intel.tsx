@@ -15,8 +15,8 @@ export function PerformanceSeals({ state: s }: { state: GameState }) {
     ? [s.precision, "precise escapes"]
     : isAdventure(s)
       ? s.id === "lotus" ? [s.relicsFound, "relics found"] : s.id === "cyclops" ? [s.precision, "precise escapes"] : s.id === "aeolus" ? [s.perfectPasses, "perfect gates"] : [s.progress, "safe shores"]
-      : s.id === "circe" ? [s.chains, "chain reactions"] : s.id === "sirens" ? [s.perfects, "perfect strikes"] : s.id === "bow" ? [s.shots.filter(n => n === 12).length, "perfect shots"] : [s.successes, "deflections"];
-  const damage = isCave(s) || isAdventure(s) || s.id === "scylla" || s.id === "cyclops";
+      : s.id === "circe" ? [s.freed, "crew freed"] : s.id === "sirens" ? [s.perfects, "perfect strikes"] : s.id === "bow" ? [s.shots.filter(n => n === 12).length, "perfect shots"] : [s.successes, "deflections"];
+  const damage = isCave(s) || isAdventure(s) || s.id === "scylla" || s.id === "cyclops" || s.id === "circe";
   return <div className="fs-performance-seals" aria-label="Encounter performance"><span><Star size={15}/><strong>{s.bestCombo}</strong> best streak</span><span><Compass size={15}/><strong>{bonus[0]}</strong> {bonus[1]}</span><span><Sparkles size={15}/><strong>{damage ? gameSummary(s).hits : s.misses}</strong> {damage ? "damage taken" : "misses"}</span></div>;
 }
 

@@ -110,7 +110,33 @@ export const LOTUS_WARDEN: MotionProfile = {
   },
 };
 
-export const PROFILES = { CAVE_RUNNER, LOTUS_HERO, LOTUS_CREW, LOTUS_WARDEN };
+/** Kael in the Glass Conservatory: bent low and creeping, or running for a fern. */
+export const GLASSHOUSE_HERO: MotionProfile = {
+  ...LOTUS_HERO,
+  name: "glasshouse-hero",
+  locomotion: ["crouch_walk", "jog"],
+  // His own pace is the engine's: a creep at 2.3 m/s is a quick, short step.
+  maxCadence: 2.2,
+  steady: 0.5,
+};
+
+/** Vessaline on her rounds: a walk that never hurries, and the run she keeps for you. */
+export const VESSALINE: MotionProfile = {
+  name: "vessaline",
+  states: ["idle", "walk", "run", "sprint"],
+  locomotion: ["walk", "jog"],
+  speedScale: 1,
+  maxCadence: 2.2,
+  fade: 0.22,
+  steady: 0.85,
+  leanPerLateral: 0,
+  maxLean: 0,
+  twistPerLateral: 0,
+  sprintPitch: 0.16,
+  reactions: { alert: react({ clip: "flinch", to: 0.3, weight: 0.7, pitch: -0.2, release: 0.15 }) },
+};
+
+export const PROFILES = { CAVE_RUNNER, LOTUS_HERO, LOTUS_CREW, LOTUS_WARDEN, GLASSHOUSE_HERO, VESSALINE };
 
 /** Every canonical clip a profile can ask for (the asset test checks the library has them all). */
 export function profileClips(p: MotionProfile, idleClips: readonly string[] = ["idle"]) {

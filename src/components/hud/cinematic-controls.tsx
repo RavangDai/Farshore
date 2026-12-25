@@ -95,7 +95,7 @@ function Mechanics({ input, action, activeMove }: { input: InputManager; action?
   const hasWasd = wasd.some(key => layoutKeys.has(key));
   const hasArrows = arrows.some(key => layoutKeys.has(key));
   const movementLabel = input.profile === "cyclops" ? "Shift lane · Leap · Slide" : input.profile === "bow" ? "Aim"
-    : input.profile === "circe" ? "Choose column · Rotate" : input.profile === "aeolus" ? "Helm"
+    : input.profile === "circe" ? "Creep" : input.profile === "aeolus" ? "Helm"
       : input.profile === "scylla" ? "Shield" : input.profile === "calypso" ? "Hop" : "Move";
   return <div className="fh-mechanics" data-clusters={!pad && (hasWasd || hasArrows) || undefined}
     data-pad={pad || undefined} data-rhythm={input.profile === "sirens" || undefined}>

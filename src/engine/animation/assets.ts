@@ -2,6 +2,8 @@
 // `three` so the briefing preloader can warm these without loading the engine.
 
 export type CharacterId = "odysseus" | "sailor" | "warden";
+/** Vessaline, one of the crossing's own cast (scripts/cast), and the textures her costume shares with them. */
+export const VESSALINE_URL = "/assets/characters/cast/vessaline.glb";
 export type CharacterDetail = "full" | "lod1";
 
 export const MOTION_URL = "/assets/animations/farshore-motion.glb";
@@ -40,4 +42,5 @@ export const EXTRA_IDLE_CLIPS = ["idle", "dazed", "sit", "lantern", "cast_idle"]
 export const MOTION_ASSETS: Partial<Record<string, string[]>> = {
   cyclops: [characterUrl("odysseus"), characterUrl("sailor", "lod1"), MOTION_URL],
   lotus: [characterUrl("odysseus", "lod1"), characterUrl("sailor", "lod1"), characterUrl("warden", "lod1"), MOTION_URL],
+  circe: [characterUrl("odysseus", "lod1"), characterUrl("sailor", "lod1"), VESSALINE_URL, MOTION_URL],
 };

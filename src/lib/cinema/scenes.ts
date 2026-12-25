@@ -25,7 +25,7 @@ export const TRIAL_COPY: Record<TrialId, TrialCopy> = {
   lotus: { numeral: "I", short: TRIAL_LORE.lotus.short, lines: ["The Hushbloom", "Garden"], objective: "Bring three sailors back to the ship.", ambience: "garden" },
   cyclops: { numeral: "II", short: TRIAL_LORE.cyclops.short, lines: ["The Deepshepherd’s", "Hollow"], objective: "Outrun the waking giant.", ambience: "cave" },
   aeolus: { numeral: "III", short: TRIAL_LORE.aeolus.short, lines: ["The Gale", "Reaches"], objective: "Ride the beacon line through the gale.", ambience: "gale" },
-  circe: { numeral: "IV", short: TRIAL_LORE.circe.short, lines: ["The Glass", "Conservatory"], objective: "Out-brew the alchemist.", ambience: "calm" },
+  circe: { numeral: "IV", short: TRIAL_LORE.circe.short, lines: ["The Glass", "Conservatory"], objective: "Steal your crew back from the glass.", ambience: "calm" },
   sirens: { numeral: "V", short: TRIAL_LORE.sirens.short, lines: ["The Choir", "Narrows"], objective: "Answer the song, note for note.", ambience: "calm" },
   scylla: { numeral: "VI", short: TRIAL_LORE.scylla.short, lines: ["The Gullet", "Strait"], objective: "Survive the strait.", ambience: "strait" },
   calypso: { numeral: "VII", short: TRIAL_LORE.calypso.short, lines: ["The Driftwreck", "Crossing"], objective: "Cross the storm on drifting timber.", ambience: "storm" },

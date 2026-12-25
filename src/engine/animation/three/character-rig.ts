@@ -13,7 +13,7 @@ import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MotionMachine, type MotionProfile } from "../motion-machine.ts";
 import { createMotionInput, type MotionInput, type MotionPose } from "../types.ts";
-import { additiveClip, instantiate, type MotionLibrary } from "./character-library.ts";
+import { additiveClip, hipHeight, instantiate, type MotionLibrary } from "./character-library.ts";
 import { COAT_BONES, COAT_CHAINS, CoatDynamics, SCABBARD_BONE, coatTurn, createCoatSample } from "../coat-dynamics.ts";
 import { RIG_BONES, type RigBone } from "../assets.ts";
 
@@ -27,6 +27,8 @@ export type RigOptions = {
   simulateCoat?: boolean;
   /** A cool fresnel rim on the body, so the hero reads against a dark set (0 for none). */
   rim?: number;
+  /** Scale the clips' hip travel to this body's own legs: the cast's bodies are not the mannequin's height. */
+  fitLegs?: boolean;
 };
 
 type CoatBones = {
@@ -140,6 +142,8 @@ export class CharacterRig {
   /** Bones the procedural layer rotates, and their sampled pose (see `applyPose`). */
   private touched: THREE.Bone[];
   private sampled: Float32Array;
+  /** The hips' rest in the clips and in this body, and its leg length against the mannequin's (`fitLegs`). */
+  private hips: { source: THREE.Vector3; rest: THREE.Vector3; scale: number } | null = null;
 
   constructor(source: GLTF, library: MotionLibrary, profile: MotionProfile, options: RigOptions) {
     const { model, owned } = instantiate(source, { tintable: options.tintable, castShadow: options.castShadow });
@@ -173,6 +177,8 @@ export class CharacterRig {
     }
     this.touched = [bones.pelvis, bones.spine1, bones.spine2, bones.spine3, bones.neck, bones.head, bones.armL, bones.armR, bones.foreL, bones.foreR];
     this.sampled = new Float32Array(this.touched.length * 4 + 3);
+
+    if (options.fitLegs && library.hips) this.hips = { source: library.hips.rest, rest: bones.pelvis.position.clone(), scale: hipHeight(model) / library.hips.height };
 
     // Scale to the requested height from the bind pose's bounds.
     model.updateMatrixWorld(true);
@@ -279,6 +285,25 @@ export class CharacterRig {
     this.mixer.update(0);
     this.touched.forEach((bone, i) => bone.quaternion.toArray(sampled, i * 4));
     this.bones.pelvis.position.toArray(sampled, this.touched.length * 4);
+    if (this.hips) this.bones.pelvis.position.sub(this.hips.source).multiplyScalar(this.hips.scale).add(this.hips.rest);
+  }
+
+  /** After `update`: hold an arm where the scene needs it (a lamp carried ahead). Directions are in the world; `amount` 0-1. */
+  hold(side: "L" | "R", upper: THREE.Vector3, fore: THREE.Vector3, amount: number) {
+    const b = this.bones, [arm, lower, hand] = side === "L" ? [b.armL, b.foreL, b.handL] : [b.armR, b.foreR, b.handR];
+    this.aim(arm, lower, upper, amount);
+    this.aim(lower, hand, fore, amount);
+  }
+
+  /** After `update`: turn the head by `yaw` and `pitch` radians, shared with the neck. */
+  look(yaw: number, pitch: number) {
+    const b = this.bones;
+    this.root.getWorldQuaternion(_qr);
+    _side.set(1, 0, 0).applyQuaternion(_qr);
+    this.turn(b.neck, UP, yaw * 0.4);
+    this.turn(b.head, UP, yaw * 0.6);
+    this.turn(b.neck, _side, pitch * 0.4);
+    this.turn(b.head, _side, pitch * 0.6);
   }
 
   /** Rotate a bone about an axis given in world space, by `angle`. Needs fresh world matrices on its parent. */

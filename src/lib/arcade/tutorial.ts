@@ -43,11 +43,11 @@ export const TUTORIAL: Record<TrialId, TutorialBeat[]> = {
     { id: "aeolus-4", text: "Strike the rocks three times, and the voyage ends. Your turn.", control: null },
   ],
   circe: [
-    { id: "circe-1", text: `${FIGURES.alchemist} brews against you. Match three potions of one colour to clear them.`, control: null },
-    { id: "circe-2", text: "Move each potion with A and D.", spoken: "Move each potion with Eigh, and Dee.", control: "column" },
-    { id: "circe-3", text: "Turn its colours with W.", spoken: "Turn its colours with Double-you.", control: "rotate" },
-    { id: "circe-4", text: "And drop it with Space.", control: "drop" },
-    { id: "circe-5", text: "Keep your board clear, and outbrew her. Your turn.", control: null },
+    { id: "circe-1", text: `${FIGURES.alchemist} has turned three of your crew to glass. Steal them back.`, control: null },
+    { id: "circe-2", text: "Creep with W, A, S and D. She cannot hear you, and the low beds hide you.", spoken: "Creep with Double-you, Eigh, Ess, and Dee. She cannot hear you, and the low beds hide you.", control: "move" },
+    { id: "circe-3", text: "Press Space to steal the glowing wakeroot, then carry it to a crewmate.", control: "use" },
+    { id: "circe-4", text: "If her lamp turns red, hold Shift to run, and hide in a fern.", control: "run" },
+    { id: "circe-5", text: "And when lightning is coming, get out of her sight. Your turn.", control: null },
   ],
   sirens: [
     { id: "sirens-1", text: "The Hollow Choir is singing. Answer its song, and the spell will not hold.", control: null },
@@ -135,7 +135,7 @@ export const readingMs = (text: string) => 900 + text.split(/\s+/).length * 330;
 
 /** The word under a line's keys, short enough to read at a glance. */
 export const VERB: Record<string, string> = {
-  move: "Walk", lane: "Change lane", jump: "Jump", slide: "Slide", steer: "Steer", sail: "Sail", column: "Move", rotate: "Turn", drop: "Drop",
+  move: "Walk", lane: "Change lane", jump: "Jump", slide: "Slide", steer: "Steer", sail: "Sail", run: "Run", use: "Take",
   "string-0": "Red", "string-1": "Blue", "string-2": "Green", "string-3": "Gold", row: "Row", guard: "Shield",
   hop: "Hop", side: "Step", back: "Back", aim: "Aim", draw: "Draw", loose: "Loose",
   chase: "Chase", swap: "Swap hunter", third: "Third hunter",

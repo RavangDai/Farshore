@@ -49,6 +49,8 @@ export type MarchOptions = {
   far: number;
   /** How fine the fog's clouds are: 1 at sea (some 90 m across), more in a garden or a room. */
   grain?: number;
+  /** One lamp that throws a cone of light and its own shadows through the fog (three.js only). */
+  spot?: boolean;
 };
 
 /**
@@ -77,6 +79,20 @@ uniform vec4 shadowInfo;
 uniform vec4 lampAt[${LAMPS}];
 uniform vec4 lampColour[${LAMPS}];
 uniform vec4 marchSize;
+${o.spot ? `uniform highp sampler2DShadow spotMap;
+uniform mat4 spotMatrix;
+uniform vec4 spotAt;
+uniform vec4 spotWay;
+uniform vec4 spotColour;
+// The lamp's cone at a point of the air: its spread, its falling off, and whatever stands in its way.
+vec3 beamAt(vec3 p) {
+  vec3 q = p - spotAt.xyz;
+  float r2 = dot(q, q), cone = smoothstep(spotWay.w, spotColour.w, dot(q, spotWay.xyz) / sqrt(max(1e-4, r2)));
+  if (cone <= 0.0) return vec3(0.0);
+  vec4 s = spotMatrix * vec4(p, 1.0);
+  vec3 k = s.xyz / s.w * 0.5 + 0.5;
+  return spotColour.rgb * (spotAt.w * cone * texture(spotMap, vec3(k.xy, k.z - 0.0012)) / (0.7 + r2 * 0.16));
+}` : ""}
 ${WORLD}
 float lit(vec3 p) {
 ${o.shadow === "none" ? "  return 1.0;" : `  vec4 s = lightMatrix * vec4(p, 1.0);
@@ -136,6 +152,7 @@ void main(void) {
       vec3 b = flash.xyz - p;
       light += flashColour.rgb * flash.w / (1.0 + dot(b, b) * flashColour.w);
     }
+${o.spot ? "    if (spotAt.w > 0.0) light += beamAt(p);" : ""}
     sum += through * (1.0 - pass) * light;
     through *= pass;
   }

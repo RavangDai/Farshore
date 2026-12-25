@@ -545,7 +545,7 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
       next={nextTrial ? { title: TRIAL_COPY[nextTrial.id].short } : null} finale={finale} canRetry={!!run}
       best={save.records[selected].bests[result.difficulty]?.score ?? null}
       narration={mixer.subtitles && <NarrationCaption caption={director.caption} />}
-      scoreLabel={selected === "bow" ? "Rings" : selected === "circe" ? "Brew points" : "Score"} rivalScore={selected === "bow" || selected === "circe" ? `${result.rivalScore}` : undefined}
+      scoreLabel={selected === "bow" ? "Rings" : "Score"} rivalScore={selected === "bow" ? `${result.rivalScore}` : undefined}
       details={<div className="cn-details-stack"><ResultFrieze state={result} /><PerformanceSeals state={result} /><RoundReport state={result} log={roundLog} bardName={voices.bard.name} rivalName={trial.character} tactic={run && !run.lab ? { label: planLabel(selected, run.plan), reason: run.tacticReason ?? "" } : null} /></div>}
       onContinue={() => (finale ? navigate("ending") : sailTo(selected, nextTrial!.id))}
       onRetry={() => (save.started ? run && launch(result.practice, run.originalCave, run) : newVoyage())}

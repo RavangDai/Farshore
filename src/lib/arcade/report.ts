@@ -89,7 +89,7 @@ export function roundStats(s: GameState): StatRow[] {
     if (s.id === "calypso") rows.push(row("Shores reached", s.progress), row("Driftwood gathered", s.wood), row("Falls and strikes", s.hits));
     if (s.id === "cyclops") rows.push(row("Precise escapes", s.precision), row("Hits taken", s.hits));
   } else if (s.id === "circe") {
-    rows.push(row("Your brew", s.score), row(`${FIGURES.alchemist}'s brew`, s.rivalScore), row("Best chain", s.chains), row("Potions matched", s.successes));
+    rows.push(row("Crew freed", of(s.freed, s.crew.length)), row("Times she hunted you", s.misses), row("Times caught", s.hits));
   } else if (s.id === "scylla") {
     rows.push(row("Tendrils deflected", s.successes), row("Hull strikes", of(s.hits, 5)));
   }

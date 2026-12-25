@@ -28,9 +28,12 @@ export class Atmosphere {
     rain: 0, sheets: 0, shine: 0.85, drop: 0.0024,
   };
   readonly lamps: Lamp[] = [];
+  /** How brightly the shadowed lamp given as `options.spot` stands in the fog; its place, cone and colour are the light's own. */
+  spotPower = 0;
   readonly flash = { at: new THREE.Vector3(), colour: new THREE.Color(0.7, 0.8, 1), power: 0, reach: 0.002 };
   private readonly renderer: THREE.WebGLRenderer;
   private readonly light: THREE.DirectionalLight;
+  private readonly spot: THREE.SpotLight | null;
   private readonly picture: THREE.WebGLRenderTarget;
   private readonly fog: THREE.WebGLRenderTarget;
   private readonly fogScale: number;
@@ -47,9 +50,10 @@ export class Atmosphere {
   private readonly size = new THREE.Vector2();
   private streamed = 0;
 
-  constructor(renderer: THREE.WebGLRenderer, light: THREE.DirectionalLight, quality: keyof typeof QUALITY, options: { far: number; rain: boolean; grain: number }) {
+  constructor(renderer: THREE.WebGLRenderer, light: THREE.DirectionalLight, quality: keyof typeof QUALITY, options: { far: number; rain: boolean; grain: number; spot?: THREE.SpotLight }) {
     this.renderer = renderer;
     this.light = light;
+    this.spot = options.spot ?? null;
     const Q = QUALITY[quality], rainLayers = options.rain ? Q.rain : 0;
     this.fogScale = Q.fog;
     this.picture = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q.samples, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
@@ -57,8 +61,8 @@ export class Atmosphere {
     this.noise = driftNoise();
     const v4 = () => ({ value: new THREE.Vector4() }), shared = { depthMap: { value: this.picture.depthTexture }, invViewProjection: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() }, sunDir: v4(), sunColour: v4(), skyColour: v4(), flash: v4(), flashColour: v4() };
     this.march = new THREE.ShaderMaterial({
-      vertexShader, fragmentShader: marchFragment({ steps: Q.steps, shadow: "compare", far: options.far, grain: options.grain }), depthTest: false, depthWrite: false, toneMapped: false,
-      uniforms: { ...shared, noiseMap: { value: this.noise }, shadowMap: { value: null }, lightMatrix: { value: new THREE.Matrix4() }, air: v4(), bank: v4(), drift: v4(), shadowInfo: { value: new THREE.Vector4(1, 2, 0.0015, 1) }, lampAt: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, lampColour: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) } },
+      vertexShader, fragmentShader: marchFragment({ steps: Q.steps, shadow: "compare", far: options.far, grain: options.grain, spot: !!options.spot }), depthTest: false, depthWrite: false, toneMapped: false,
+      uniforms: { ...shared, noiseMap: { value: this.noise }, shadowMap: { value: null }, lightMatrix: { value: new THREE.Matrix4() }, air: v4(), bank: v4(), drift: v4(), shadowInfo: { value: new THREE.Vector4(1, 2, 0.0015, 1) }, lampAt: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, lampColour: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, ...(options.spot ? { spotMap: { value: null }, spotMatrix: { value: new THREE.Matrix4() }, spotAt: v4(), spotWay: v4(), spotColour: v4() } : {}) },
     });
     this.composite = new THREE.ShaderMaterial({
       vertexShader, depthTest: false, depthWrite: false,
@@ -111,6 +115,14 @@ export class Atmosphere {
     const eye = light.shadow.camera;
     M.lightMatrix.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
     M.shadowMap.value = light.shadow.map?.depthTexture ?? null;
+    if (this.spot) {
+      const lamp = this.spot, lens = lamp.shadow.camera, at = this.tmp.setFromMatrixPosition(lamp.matrixWorld), way = new THREE.Vector3().setFromMatrixPosition(lamp.target.matrixWorld).sub(at).normalize(), map = lamp.shadow.map?.depthTexture ?? null;
+      M.spotAt.value.set(at.x, at.y, at.z, map ? this.spotPower : 0);
+      M.spotWay.value.set(way.x, way.y, way.z, Math.cos(lamp.angle));
+      M.spotColour.value.set(lamp.color.r, lamp.color.g, lamp.color.b, Math.cos(lamp.angle * (1 - lamp.penumbra)));
+      M.spotMatrix.value.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse);
+      M.spotMap.value = map ?? M.shadowMap.value;
+    }
     for (let i = 0; i < LAMPS; i++) {
       const lamp = this.lamps[i];
       M.lampAt.value[i].set(lamp?.x ?? 0, lamp?.y ?? 0, lamp?.z ?? 0, lamp?.strength ?? 0);

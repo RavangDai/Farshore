@@ -43,9 +43,9 @@ export function trackersFor(s: GameState): Track[] {
     return [{ icon: <Target size={13} />, label: "Escapes", value: String(s.successes) }, lives(s.hits)];
   }
   if (s.id === "circe") return [
-    { icon: <Sparkles size={13} />, label: "Chain reactions", value: String(s.chains) },
-    { icon: <Flame size={13} />, label: "Curses banked", value: String(s.bank), warn: s.bank > 2 },
-    { icon: <BrainCircuit size={13} />, label: "Vessaline's brew", value: s.rivalScore.toLocaleString() },
+    { icon: <Sparkles size={13} />, label: "Crew free", value: `${s.freed} / ${s.crew.length}`, pips: [s.freed, s.crew.length] },
+    { icon: <Flame size={13} />, label: "Her lamp", value: s.her.mode === "hunt" ? "Red" : s.her.mode === "rounds" ? "Violet" : "Amber", warn: s.her.mode === "hunt" },
+    { icon: <Heart size={13} />, label: "Lives", value: s.practice ? "Practice" : String(Math.max(0, s.lives)), warn: s.lives <= 1 },
   ];
   if (s.id === "sirens") return [
     { icon: <Music size={13} />, label: "Verse", value: s.section ? `${s.section} / ${s.sections}` : "Practice", pips: [Math.max(0, s.section - 1), s.sections] },

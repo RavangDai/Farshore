@@ -9,7 +9,7 @@ export type TrialId = LegacyTrialId | "lotus" | "aeolus" | "calypso";
 export type Difficulty = "easy" | "normal" | "hard";
 export type OpponentSource = "standard" | "ai";
 export type Focus = "left" | "center" | "right" | "balanced" | "early" | "late";
-export type PlanId = "alternating" | "focused" | "sweep" | "steady" | "swell" | "echo" | "patient" | "surge" | "feint" | "brew" | "chain" | "hoard" | "patrol" | "pincer" | "undertow";
+export type PlanId = "alternating" | "focused" | "sweep" | "steady" | "swell" | "echo" | "patient" | "surge" | "feint" | "rounds" | "guard" | "stalk" | "patrol" | "pincer" | "undertow";
 export type OpponentPlan = { planId: PlanId; focus: Focus; source: OpponentSource };
 // The eight trials, in voyage order. Ids are internal and stable (saves, tests
 // and asset names use them); every name a player sees comes from here or from
@@ -54,16 +54,16 @@ export const trials = [
     plans: PATROL, focuses: TIMING,
   },
   {
-    id: "circe" as TrialId, title: "The Glass Conservatory", location: "Isle of Vitrine", character: "Vessaline", portrait: 7, tile: 2, kind: "Potion puzzle duel",
-    objective: "Outlast Vessaline in a duel of falling potions.",
-    controls: "Left / Right to choose a column, Up to rotate your three potions, Space to drop. Match three in a row or column. Wakeroot matches free glass husks and send curses.",
-    story: "Your crew has been turned to glass husks. Brew with wakeroot to counter Vessaline's potions, and send her curses back across her own board.",
-    quote: "Let us see whose craft fills the room first.",
+    id: "circe" as TrialId, title: "The Glass Conservatory", location: "Isle of Vitrine", character: "Vessaline", portrait: 7, tile: 2, kind: "Stealth horror",
+    objective: "Steal wakeroot, free three crewmates from the glass, and get out the door.",
+    controls: "W A S D or the arrows to creep, hold Shift to run, Space to take, free or hide. Drag to look around. She hears running and sees by her lamp; low beds hide you while you creep, and ferns hide you completely.",
+    story: "Vessaline has turned three of your crew to glass and stood them among her plants. Steal the wakeroot that breaks the spell, free them, and get out before she adds you to the collection.",
+    quote: "Such a fine figure. I know just where I would stand you.",
     success: "The glass cracks and falls away. Your crew stands beside you again.",
     lore: "Vessaline was a Veilkeeper scholar once. She says it plainly: the world was not broken. It was locked.",
-    standard: "Vessaline places potions for immediate matches and sends curses as she earns them.",
-    adaptive: "Vessaline previews chain reactions or banks curses for a burst when your board is crowded.",
-    plans: ["brew", "chain", "hoard"] as PlanId[], focuses: TIMING,
+    standard: "Vessaline walks the same rounds with her lamp, and comes to look at anything she hears.",
+    adaptive: "Vessaline keeps coming back to whatever you have not stolen yet, or is drawn to the part of the glasshouse you are in.",
+    plans: ["rounds", "guard", "stalk"] as PlanId[], focuses: TIMING,
   },
   {
     id: "sirens" as TrialId, title: "The Choir Narrows", location: "The Choir Narrows", character: "The Hollow Choir", portrait: 11, tile: 4, kind: "Rhythm",
@@ -114,7 +114,7 @@ export const trials = [
     plans: ["patient", "surge", "feint"] as PlanId[], focuses: TIMING,
   },
 ];
-export const planNames: Record<PlanId, string> = { alternating: "Blind search", focused: "Noise heatmap", sweep: "Exit ambush", steady: "Repeating melody", swell: "Weak-lane refrain", echo: "Trick-note echo", patient: "Patient marksman", surge: "Wind reader", feint: "Block-shot gambit", brew: "Simple brew", chain: "Chain alchemist", hoard: "Banked curses", patrol: "Six-head patrol", pincer: "Shield pincer", undertow: "Synchronized undertow" };
+export const planNames: Record<PlanId, string> = { alternating: "Blind search", focused: "Noise heatmap", sweep: "Exit ambush", steady: "Repeating melody", swell: "Weak-lane refrain", echo: "Trick-note echo", patient: "Patient marksman", surge: "Wind reader", feint: "Block-shot gambit", rounds: "Nightly rounds", guard: "Keeper of the beds", stalk: "Drawn to you", patrol: "Six-head patrol", pincer: "Shield pincer", undertow: "Synchronized undertow" };
 export function planLabel(id: TrialId, plan: OpponentPlan) {
   const names: Partial<Record<TrialId, Partial<Record<PlanId, string>>>> = {
     lotus: { patrol: "Garden patrol", pincer: "Pincer pursuit", undertow: "Junction interception" },

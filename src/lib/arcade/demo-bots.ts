@@ -8,17 +8,18 @@
 // do is recorded.
 
 import { AVOIDANCE, HIT_DEPTH, JUMP_MS, SLIDE_MS, type CaveState } from "../encounters/cave-runner.ts";
-import { bestAim, potionChoice, rotatePiece, type BowState, type PotionState } from "../encounters/mythic.ts";
+import { bestAim, type BowState } from "../encounters/mythic.ts";
 import { distanceGrid, gridAt, lotusGuardStepMs, lotusMoveInPlace, lotusTickInPlace, nextWindGate, walkable, type RaftState, type WindState, type LotusState } from "../encounters/odyssey-games.ts";
 import type { SongState, StraitState } from "../encounters/mythic.ts";
+import { newSneakMemory, sneak, type SneakMemory } from "./glasshouse-demo.ts";
 import { gameAction, isAdventure, isBow, isCave, isSong, isStrait, tickGame, type GameAction, type GameState } from "./arcade-runtime.ts";
 
 /** What a demonstration remembers between steps. */
 export type DemoMemory = {
   /** ms until the player may act again: a human does not press every frame. */
   wait: number;
-  /** Circe: the rotations and column chosen for the potion in hand. */
-  plan?: { turns: number; column: number; piece: string };
+  /** The glasshouse: where the sneak is going, and why. */
+  sneak?: SneakMemory;
   /** The bow: the sight the player is easing toward, and how long they have held a full draw. */
   aimAt?: { aim: number; elevation: number };
   held?: number;
@@ -52,7 +53,16 @@ export function demoStep(s: GameState, mem: DemoMemory, dt: number): { state: Ga
   else if (isAdventure(next) && next.id === "lotus") lotusDemo(next as LotusState, mem, apply);
   else if (isAdventure(next) && next.id === "aeolus") windDemo(next, mem, apply);
   else if (isAdventure(next) && next.id === "calypso") raftDemo(next, mem, apply);
-  else if (next.id === "circe") circeDemo(next as PotionState, mem, apply);
+  else if (next.id === "circe") {
+    const held = next.stick;
+    for (const action of sneak(next, (mem.sneak ??= newSneakMemory()), dt, asked(mem, "run"))) {
+      const moving = action.type === "walk" && Math.hypot(action.x, action.z) > 0.2;
+      // A key is shown going down when he sets off, breaks into a run or uses his hands; holding it is not a press.
+      if (action.type === "use") apply(action, "use", 0, "Space");
+      else if (moving && (Math.hypot(held.x, held.z) < 0.2 || action.run !== held.run)) apply(action, action.run ? "run" : "move", 0, action.run ? "Shift" : null);
+      else next = gameAction(next, action);
+    }
+  }
   else if (isSong(next)) songDemo(next, mem, apply);
   else if (isStrait(next)) straitDemo(next, mem, apply);
   else if (isBow(next)) bowDemo(next, mem, apply, dt);
@@ -312,21 +322,6 @@ function raftDemo(s: RaftState, mem: DemoMemory, apply: Apply) {
     if (side !== undefined) apply({ type: "move", dx: side, dy: 0 }, "side", 260, side < 0 ? "A" : "D");
     else if (depth(s, s.x, s.row - 1, 250) > 0.55) apply({ type: "move", dx: 0, dy: 1 }, "back", 260, "S");
   }
-}
-
-/** Circe: choose the best place for the potion in hand, then turn it, slide it there and drop it, one press at a time. */
-function circeDemo(s: PotionState, mem: DemoMemory, apply: Apply) {
-  if (mem.wait > 0 || s.done) return;
-  const key = s.piece.join(",");
-  if (!mem.plan || mem.plan.piece !== key) {
-    const best = potionChoice(s.board, s.piece, s.next, false);
-    mem.plan = { turns: best.rotation, column: best.column, piece: key };
-  }
-  const plan = mem.plan;
-  if (plan.turns > 0) { plan.turns--; plan.piece = rotatePiece(s.piece).join(","); apply({ type: "rotate" }, "rotate", 260, "W"); return; }
-  if (s.column !== plan.column) { apply({ type: "column", direction: Math.sign(plan.column - s.column) }, "column", 220, plan.column < s.column ? "A" : "D"); return; }
-  apply({ type: "drop" }, "drop", 650, "Space");
-  mem.plan = undefined;
 }
 
 /** The Sirens: strike each note's string as it reaches the golden line. */

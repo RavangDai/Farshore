@@ -11,7 +11,7 @@ import { NOTE_NAMES } from "../ai/sirens.ts";
 import { AVOIDANCE, caveProgress, occupiesLane, type CaveState, type ObstacleKind } from "../encounters/cave-runner.ts";
 import type { HuntResult } from "../encounters/lotus-hunt.ts";
 import type { RaceResult } from "../encounters/lotus-race.ts";
-import { columnHeight, type BowState, type GridState, type PotionState, type SongState, type StraitState } from "../encounters/mythic.ts";
+import type { BowState, GlasshouseState, GridState, SongState, StraitState } from "../encounters/mythic.ts";
 import { mazePath, type LotusState, type Point, type RaftState, type WindState } from "../encounters/odyssey-games.ts";
 import { MEMORY_LIMITS, type AttemptOutcome, type Setback, type TrialAttempt, type TrialEvent, type TrialMode } from "./types.ts";
 
@@ -214,21 +214,30 @@ class RaftProbe implements Probe<RaftState> {
 
 // -------------------------------------------------------------------- Circe
 
-class PotionProbe implements Probe<PotionState> {
-  private drops = [0, 0, 0];
-  private cursesTaken = 0;
-  private tallest = 0;
-  seen(prev: PotionState, next: PotionState, _dt: number, note: (cause: string, where?: string) => void) {
-    if (next.turn > prev.turn) this.drops[Math.min(2, Math.floor(prev.column / 2))]++;
-    const curses = (b: number[]) => b.filter(t => t === 5).length;
-    const gained = curses(next.board) - curses(prev.board);
-    if (gained > 0 && next.turn === prev.turn) { this.cursesTaken += gained; note("Vessaline's curses", `${gained} block${gained === 1 ? "" : "s"}`); }
-    this.tallest = Math.max(this.tallest, ...[0, 1, 2, 3, 4, 5].map(x => columnHeight(next.board, x)));
+class GlasshouseProbe implements Probe<GlasshouseState> {
+  private ms = 0;
+  private runMs = 0;
+  private hiddenMs = 0;
+  private huntMs = 0;
+  private hides = 0;
+  private flashes = 0;
+  private areas = [0, 0, 0];
+  private area = (z: number) => (z > 6 ? "near the door" : z > -8 ? "in the middle beds" : "at her workbench end");
+  seen(prev: GlasshouseState, next: GlasshouseState, dt: number, note: (cause: string, where?: string) => void) {
+    this.ms += dt;
+    if (next.hero.running) this.runMs += dt;
+    if (next.hidden >= 0) this.hiddenMs += dt;
+    if (next.her.mode === "hunt") this.huntMs += dt;
+    if (next.hidden >= 0 && prev.hidden < 0) this.hides++;
+    this.areas[next.hero.z > 6 ? 0 : next.hero.z > -8 ? 1 : 2] += dt;
+    if (next.storm.phase === "flash" && next.her.seeing && prev.storm.phase !== "flash") this.flashes++;
+    if (next.hits > prev.hits) note("Vessaline's hands", this.area(prev.hero.z));
+    else if (next.misses > prev.misses) note(next.storm.phase === "flash" ? "a flash of lightning" : next.hero.running ? "being seen on the run" : "her lamp", this.area(next.hero.z));
   }
-  read(s: PotionState): Reading {
-    const d = shares(["left", "middle", "right"], this.drops);
-    const metrics: Metrics = { brew: s.score, rivalBrew: s.rivalScore, margin: s.score - s.rivalScore, bestChain: s.chains, potionsMatched: s.successes, drops: this.drops.reduce((a, b) => a + b, 0), cursesTaken: this.cursesTaken, tallestColumn: this.tallest, columnTop: d.topShare };
-    return { metrics, labels: d.topName ? { favouriteColumns: d.topName } : {}, rival: `Vessaline brewed ${s.rivalScore}` };
+  read(s: GlasshouseState): Reading {
+    const metrics: Metrics = { crewFreed: s.freed, timesCaught: s.hits, timesHunted: s.misses, huntedSeconds: Math.round(this.huntMs / 1000), running: share(this.runMs, this.ms), hiding: share(this.hiddenMs, this.ms), hides: this.hides, lightningSightings: this.flashes };
+    const a = shares(["near the door", "in the middle beds", "at her workbench end"], this.areas);
+    return { metrics, labels: a.topName ? { favouriteArea: a.topName } : {}, rival: `Vessaline hunted you ${s.misses} time${s.misses === 1 ? "" : "s"}` };
   }
 }
 
@@ -296,7 +305,7 @@ class BowProbe implements Probe<BowState> {
 function probeFor(s: GameState): Probe<GameState> {
   const p: unknown = isCave(s) ? new CaveProbe() : isBow(s) ? new BowProbe() : isSong(s) ? new SongProbe()
     : isAdventure(s) ? (s.id === "lotus" ? new LotusProbe() : s.id === "aeolus" ? new WindProbe() : s.id === "calypso" ? new RaftProbe() : null)
-      : s.id === "cyclops" ? new GridProbe() : s.id === "circe" ? new PotionProbe() : s.id === "scylla" ? new StraitProbe() : null;
+      : s.id === "cyclops" ? new GridProbe() : s.id === "circe" ? new GlasshouseProbe() : s.id === "scylla" ? new StraitProbe() : null;
   return (p ?? { seen() {}, read: () => ({ metrics: {}, labels: {}, rival: "" }) }) as Probe<GameState>;
 }
 
@@ -312,7 +321,7 @@ const EVENT_OF: Partial<Record<RoundEvent["kind"], TrialEvent["kind"]>> = { hit:
 function lossCause(s: GameState, last: Setback | undefined): string {
   if (isCave(s)) return s.hits < 3 ? "the giant closing the gap" : last?.cause ?? "three hits";
   if (isAdventure(s)) return s.hits >= 3 ? last?.cause ?? "three hits" : "the storm closing in as time ran out";
-  if (s.id === "circe") return /time is over/i.test(s.feedback) ? "Vessaline's larger brew when time ran out" : "a board filled to the ceiling";
+  if (s.id === "circe") return "Vessaline catching you once too often";
   if (s.id === "sirens") return "the song's temptation";
   if (s.id === "scylla") return s.escape <= 0 ? "the whirlpool" : "five strikes on the hull";
   if (s.id === "bow") return "Corvane's higher count of rings";

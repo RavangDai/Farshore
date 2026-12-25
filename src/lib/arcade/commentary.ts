@@ -79,7 +79,8 @@ export function detectMoment(prev: GameState, next: GameState): Moment | null {
     }
     if (his > num(prev, "rivalShots")) return moment("rival", `${next.rivalLine} ${score}`);
   }
-  if (next.id === "circe" && next.rivalScore - prev.rivalScore >= 30) return moment("rival", `${next.rivalLine} ${FIGURES.alchemist} ${next.rivalScore}, ${K} ${next.score}.`);
+  if (next.id === "circe" && num(next, "freed") > num(prev, "freed")) return moment("progress", `The glass breaks: ${num(next, "freed")} of 3 crewmates free.`);
+  if (next.misses > prev.misses && next.id === "circe") return moment("danger", `${FIGURES.alchemist} sees ${K}. Her lamp burns red.`);
   if (next.misses > prev.misses) return moment("miss", said || `A miss: ${plural(next.misses, "miss")} so far.`);
   if ("cyclops" in next && "cyclops" in prev) {
     const gap = (s: GameState) => (s as unknown as { cyclops: { gap: number } }).cyclops.gap;
@@ -97,7 +98,7 @@ export function detectMoment(prev: GameState, next: GameState): Moment | null {
   if (next.id === "calypso" && num(next, "progress") > num(prev, "progress")) return moment("progress", `${said || "A safe shore."} ${plural(num(next, "progress"), "shore")} reached.`);
   if (next.id === "calypso" && num(next, "wood") > num(prev, "wood")) return moment("score", said || "Driftwood secured.");
   if (next.id === "sirens" && next.successes > prev.successes) return moment("score", `A verse struck without a miss. ${ITEMS.lure} ${Math.round(num(next, "temptation"))}%.`);
-  if (next.id === "circe" && num(next, "chains") > num(prev, "chains") && num(next, "chains") > 1) return moment("score", `${K} brews a ${num(next, "chains")}-chain reaction. ${K} ${next.score}, ${FIGURES.alchemist} ${next.rivalScore}.`);
+  if (next.id === "circe" && field(next, "carrying") === true && field(prev, "carrying") !== true) return moment("score", `${K} steals a sprig of ${ITEMS.ward}.`);
   if (next.id === "scylla" && next.successes > prev.successes && /perfect/i.test(said)) return moment("score", said);
 
   if (next.combo > prev.combo && next.combo >= 3 && next.combo % 3 === 0) return moment("streak", `${plural(next.combo, "success")} in a row.`);

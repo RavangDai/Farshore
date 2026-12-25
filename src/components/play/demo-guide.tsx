@@ -19,9 +19,9 @@ const HINTS: Record<TrialId, readonly Hint[]> = {
     { control: "sail", prompt: "Hold for full sail", touch: "Hold Sail to speed up" },
   ],
   circe: [
-    { control: "column", prompt: "Move the falling potions", touch: "Use the arrows to move the potions" },
-    { control: "rotate", prompt: "Rotate their colours", touch: "Tap Rotate to turn the colours" },
-    { control: "drop", prompt: "Drop to line up three colours", touch: "Tap Pour to line up three colours" },
+    { control: "move", prompt: "Creep to the glowing wakeroot", touch: "Push the stick to creep to the glowing wakeroot" },
+    { control: "use", prompt: "Take it", touch: "Tap Take when you reach it" },
+    { control: "run", prompt: "Run if her lamp turns red", touch: "Hold Run if her lamp turns red" },
   ],
   sirens: [],
   scylla: [
@@ -43,7 +43,7 @@ const OBJECTIVES: Record<TrialId, string> = {
   lotus: "Find a sailor and bring them back to the ship",
   cyclops: "Read the next obstacle and dodge it",
   aeolus: "Sail between the golden buoys",
-  circe: "Match three potions of the same colour",
+  circe: "Steal the wakeroot and carry it to a crewmate",
   sirens: "Play each note as it reaches the golden line",
   scylla: "Row between strikes and guard as they land",
   calypso: "Hop away when a timber starts to glow",
@@ -61,6 +61,7 @@ export function demoControl(id: TrialId, action: GameAction): string | undefined
     case "steer": return action.dir ? "steer" : undefined;
     case "row":
     case "sail": return action.held ? action.type : undefined;
+    case "walk": return Math.hypot(action.x, action.z) < 0.2 ? undefined : action.run ? "run" : "move";
     case "guard-step": return "guard";
     case "sight": return "aim";
     case "draw": return action.held ? "draw" : "loose";

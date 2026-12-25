@@ -188,7 +188,7 @@ export const CHAPTERS: readonly ChapterDef[] = [
   {
     id: "chapter-4", order: 4, numeral: "Chapter IV", title: "The Glass Conservatory",
     line: "A greenhouse under a red sun, and an alchemist who listens to the Sleeper.",
-    region: null, status: "planned", focus: ["puzzle", "intrigue"], trial: "circe", stages: [], next: "chapter-5",
+    region: null, status: "planned", focus: ["stealth", "horror"], trial: "circe", stages: [], next: "chapter-5",
   },
   {
     id: "chapter-5", order: 5, numeral: "Chapter V", title: "The Choir Narrows",

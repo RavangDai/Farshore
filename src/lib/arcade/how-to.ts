@@ -36,14 +36,14 @@ export const HOW_TO: Record<TrialId, HowTo> = {
     watch: "Golden gusts speed you on and score; Saevra's purple crosswinds shove you toward the rocks, so let go of Space and steer against them. Touching rock costs a hull point; three ends the voyage.",
   },
   circe: {
-    goal: "Drop potions to match three of a colour and clear them before your board fills.",
+    goal: "Steal glowing wakeroot, carry it to three crewmates turned to glass, and get out the door.",
     controls: [
-      { id: "column", keys: ["A", "D"], does: "Move the falling potion left or right" },
-      { id: "rotate", keys: ["W"], does: "Turn its colours" },
-      { id: "drop", keys: ["Space"], does: "Drop it now (it drops by itself in time)" },
+      { id: "move", keys: ["W", "A", "S", "D"], does: "Creep: silent, and low beds hide you (or the arrow keys)" },
+      { id: "run", keys: ["Shift"], does: "Hold to run: fast, but she hears it" },
+      { id: "use", keys: ["Space"], does: "Take wakeroot, free a crewmate, or hide in a fern" },
     ],
-    win: "Outscore Vessaline before the clock runs out, or fill her board.",
-    watch: "Matches with wakeroot curse Vessaline's board. If your board reaches the top, she wins.",
+    win: "Free all three and reach the door.",
+    watch: "Her lamp tells you what she knows. Violet: nothing. Amber: she is coming to look. Red: run, get out of sight and hide in a fern. When lightning is coming, get something tall between you. This trial has flashes and sudden scares; Reduced motion in Settings softens them.",
   },
   sirens: {
     goal: "Play the Choir's song back on the Wayharp to resist it.",

@@ -1,6 +1,7 @@
 import { type TrialId, type LegacyTrialId, type Difficulty, type OpponentPlan, type AttemptSummary } from "./arcade.ts";
 import { BOW, newMythic, mythicAction, tickMythic, mythicSummary, type BowState, type MythicState, type SongState, type Action, type StraitState } from "../encounters/mythic.ts";
-import { stageOfCount, stageOfShare, type Stage } from "../encounters/progression.ts";
+import { glasshouseStage } from "../encounters/glasshouse.ts";
+import { stageOfCount, type Stage } from "../encounters/progression.ts";
 import { newAdventure, adventureAction, tickAdventure, adventureSummary, adventureStage, mazePath, type AdventureState, type AdventureAction, type AdventureId } from "../encounters/odyssey-games.ts";
 import {
   newCave,
@@ -90,7 +91,7 @@ export function roundStage(s: GameState): Stage {
   if (isStrait(s)) return Math.min(3, Math.max(1, s.phase)) as Stage;
   if (isSong(s)) return s.section >= 1 ? stageOfCount(s.section, s.sections) : 1;
   if (isBow(s)) return stageOfCount(s.turn, BOW.turns);
-  if (s.id === "circe") return stageOfShare(s.elapsed / 120000);
+  if (s.id === "circe") return glasshouseStage(s);
   return 1;
 }
 export const aiRuntimeOf = (s: GameState): AIRuntime | null => (isCave(s) || isBow(s) || isSong(s) || isStrait(s) ? s.ai : null);

@@ -53,7 +53,7 @@ export const crossingLines: Record<TrialId, string> = {
   lotus: "Ahead lies Somnar and its Hushbloom Garden, where one breath of dreambloom makes a sailor forget his way home.",
   cyclops: "Ahead, a cave mouth on the Isle of Grael. Something in the dark is chained, and listening.",
   aeolus: "Ahead, the Gale Reaches, where a line of old beacons marks the only safe channel.",
-  circe: "Ahead lies Vitrine, where Vessaline is already brewing behind the glass.",
+  circe: "Ahead lies Vitrine, where Vessaline walks her glasshouse with a lamp, and the figures in it look like our own.",
   sirens: "Ahead, a sweet song drifts across the water. Answer it, and keep the oars moving.",
   scylla: "Ahead, the strait narrows. Vhorrak waits in the rock, and the Gullet turns below.",
   calypso: "Ahead, a graveyard of drifting hulls, and the Veilstorm gathering behind it.",

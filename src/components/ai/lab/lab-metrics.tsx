@@ -109,7 +109,7 @@ export function LabMetrics({ trial, onTrial, store, memory }: { trial: TrialId; 
         <div><dt>{FIGURES.giant}</dt><dd>{(["rotation", "hunt", "cutoff", "press"] as const).map(d => `${DOCTRINE_LABELS[d]} (${DOCTRINE_ALGORITHMS[d]})`).join("; ")}</dd></div>
         <div><dt>{TRIAL_LORE.sirens.threat}</dt><dd>Score the patterns they could sing next against your measured misses per lane, novelty and complexity, and write the song one verse ahead.</dd></div>
         <div><dt>{RIVAL.name}, at the rings</dt><dd>Flies each option 40 times with the hall’s own physics and plays the best-scored one.</dd></div>
-        <div><dt>{FIGURES.alchemist}</dt><dd>{PLAN_EFFECTS.circe?.chain}</dd></div>
+        <div><dt>{FIGURES.alchemist}</dt><dd>{PLAN_EFFECTS.circe?.guard}</dd></div>
         <div><dt>{FIGURES.leviathan}</dt><dd>{PLAN_EFFECTS.scylla?.pincer} {PLAN_EFFECTS.scylla?.undertow}</dd></div>
         <div><dt>Winds and storm</dt><dd>{PLAN_EFFECTS.aeolus?.undertow} {PLAN_EFFECTS.calypso?.undertow}</dd></div>
         <div><dt>{TRIAL_LORE.lotus.threat}</dt><dd>{PLAN_EFFECTS.lotus?.undertow}</dd></div>

@@ -1,6 +1,7 @@
 import { isAdventure, isCave, type GameState } from "../arcade/arcade-runtime.ts";
 import { AVOIDANCE, caveProgress } from "../encounters/cave-runner.ts";
 import { BOW, arrowTime, draughtAllowance, strikeZ } from "../encounters/mythic.ts";
+import { errandOf } from "../encounters/glasshouse.ts";
 import type { TrialId } from "../arcade/arcade.ts";
 import { FIGURES, RIVAL } from "../lore/names.ts";
 
@@ -8,7 +9,7 @@ export const fieldNotes: Record<TrialId, { region: string; bonus: string; lesson
   lotus: { region: "THE ISLE OF SOMNAR", bonus: "Find three Warden seals · +125 each", lesson: "Lead one sailor at a time. Wakeroot protects you for 14 seconds. Easy mode marks the way back to the ship.", keys: ["WASD", "ARROWS"] },
   cyclops: { region: "BENEATH THE ISLE OF GRAEL", bonus: "Timed jumps and slides · +200 each", lesson: "Read the prompt above each hazard: JUMP, SLIDE, or DODGE. A red lane means a boulder is already locked there — leave it. Sheep restore a life.", keys: ["A / D", "W / SPACE", "S"] },
   aeolus: { region: "THE GALE REACHES", bonus: "Ride the golden gust through a gate without touching rock", lesson: "Steer for the golden gust before each gate and sail between the buoys. Hold Space for full sail in open water; let go under a purple crosswind. Every fourth gate's gust mends the hull.", keys: ["↑ / ↓ STEER", "SPACE SAIL"] },
-  circe: { region: "THE ISLE OF VITRINE", bonus: "Build chain reactions to send curses", lesson: "Match three. Wakeroot frees adjacent glass husks. The faint piece shows exactly where your stack will land.", keys: ["A / D", "W", "SPACE"] },
+  circe: { region: "THE ISLE OF VITRINE", bonus: "Get out without being caught · +500", lesson: "Creep past the low beds and she neither sees nor hears you. Run only when her lamp turns red, then hide in a fern. Hard rain covers your noise; lightning gives you away.", keys: ["WASD", "SHIFT RUN", "SPACE"] },
   sirens: { region: "THE CHOIR NARROWS", bonus: "Finish the song without a missed note", lesson: "Strike each string as its note reaches the golden line. Unbroken hits raise your multiplier; a miss raises temptation.", keys: ["A", "S", "D", "F"] },
   scylla: { region: "THE GULLET STRAIT", bonus: "Perfect parry · +250 and a surge of escape", lesson: "A glowing mouth and a purple lane mark each strike. Move the shield to that lane and release Space before it lands; raise it at the last moment for a perfect parry. Row between strikes, or the Gullet drags you back.", keys: ["↑ / ↓", "SPACE"] },
   calypso: { region: "THE STORM BEYOND THE STILL ISLE", bonus: "Three driftwood pieces repair one life at shore", lesson: "Hop toward the bright driftwood bundles. Each current offers one bundle per crossing. Red marks warn of a locked lightning strike.", keys: ["WASD", "SPACE"] },
@@ -69,7 +70,16 @@ export function encounterCue(s: GameState): { title: string; detail: string; val
   }
     return { title: s.lightning ? "LIGHTNING · LEAVE THE RED TIMBER" : s.row === 0 ? "CHOOSE YOUR NEXT LANDING" : "RIDE THE CURRENT", detail: s.lightning ? "The strike is locked. Hop to an unmarked timber." : "Bright driftwood bundles reward a careful detour. Three pieces repair a life at shore.", value: `${s.wood} driftwood / 3`, fill: Math.min(1, s.wood / 3), danger: !!s.lightning };
   }
-  if (s.id === "circe") return { title: s.bank > 0 ? "CURSES READY TO SEND" : `BREAK ${FIGURES.alchemist.toUpperCase()}'S SPELL`, detail: "Match three, free glass husks with wakeroot, and chain clears to pressure Vessaline.", value: `${s.chains} chains · ${s.bank} curses`, fill: Math.min(1, s.bank / 4) };
+  if (s.id === "circe") {
+    const errand = errandOf(s).kind, hunted = s.her.mode === "hunt", left = s.crew.length - s.freed;
+    return {
+      title: s.phase === "caught" ? "SHE HAS YOU" : hunted ? "RUN AND HIDE" : s.hidden >= 0 ? "STAY STILL" : s.storm.phase === "warning" ? "LIGHTNING IS COMING" : errand === "door" ? "GET TO THE DOOR" : errand === "crew" ? "FREE A CREWMATE" : "STEAL THE WAKEROOT",
+      detail: hunted ? "Break her line of sight, then climb into a fern." : s.feedback,
+      value: `${s.freed} of ${s.crew.length} free`,
+      fill: s.freed / s.crew.length,
+      danger: hunted || s.phase === "caught" || (left > 0 && s.storm.phase === "warning"),
+    };
+  }
   if (s.id === "sirens") return { title: s.phase === "tutorial" ? "PRACTICE · FOUR NOTES" : `SECTION ${s.section} OF ${s.sections}`, detail: "Press the matching key when a note reaches the golden line.", value: `Combo ${s.combo}`, fill: Math.min(1, s.temptation / 100), danger: s.temptation >= 70 };
   if (s.id === "scylla") {
     const warned = s.attacks.filter(a => !a.result && s.clock >= a.warnAt).sort((a, b) => a.hitAt - b.hitAt)[0];

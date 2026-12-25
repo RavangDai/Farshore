@@ -75,7 +75,7 @@ export const TRIAL_LORE: Record<TrialId, TrialLore> = {
   lotus: { title: "The Hushbloom Garden", short: "Hushbloom", island: "Isle of Somnar", threat: "The Thornwardens", foe: "the Thornwardens", kind: "Maze rescue" },
   cyclops: { title: "The Deepshepherd's Hollow", short: "Deepshepherd's Hollow", island: "Isle of Grael", threat: "Gorrath the Deepshepherd", foe: "Gorrath", kind: "Three-lane runner" },
   aeolus: { title: "The Gale Reaches", short: "Gale Reaches", island: "The Gale Reaches", threat: "Saevra the Sky-Ray", foe: "Saevra", kind: "Wind sailing" },
-  circe: { title: "The Glass Conservatory", short: "Glass Conservatory", island: "Isle of Vitrine", threat: "Vessaline, the Glass Alchemist", foe: "Vessaline", kind: "Potion duel" },
+  circe: { title: "The Glass Conservatory", short: "Glass Conservatory", island: "Isle of Vitrine", threat: "Vessaline, the Glass Alchemist", foe: "Vessaline", kind: "Stealth horror" },
   sirens: { title: "The Choir Narrows", short: "Choir Narrows", island: "The Choir Narrows", threat: "The Hollow Choir", foe: "the Hollow Choir", kind: "Rhythm" },
   scylla: { title: "The Gullet Strait", short: "Gullet Strait", island: "The Gullet Strait", threat: "Vhorrak and the Gullet", foe: "Vhorrak", kind: "Naval boss" },
   calypso: { title: "The Driftwreck Crossing", short: "Driftwreck Crossing", island: "The Still Isle", threat: "The Veilstorm", foe: "the Veilstorm", kind: "Raft hopping" },

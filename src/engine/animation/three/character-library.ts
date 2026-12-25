@@ -13,7 +13,7 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import type { ClipInfo, ClipTable } from "../types.ts";
 import { MOTION_URL, characterUrl } from "../assets.ts";
 
-export { MOTION_URL, characterUrl, type CharacterId, type CharacterDetail } from "../assets.ts";
+export { MOTION_URL, VESSALINE_URL, characterUrl, type CharacterId, type CharacterDetail } from "../assets.ts";
 
 const cache = new Map<string, Promise<GLTF>>();
 let loader: GLTFLoader | null = null;
@@ -49,7 +49,16 @@ export function loadGltf(url: string): Promise<GLTF> {
 export type MotionLibrary = {
   clips: Map<string, THREE.AnimationClip>;
   table: ClipTable;
+  /** The clips' own mannequin: where its hips rest, and how high its thighs hang. */
+  hips?: { rest: THREE.Vector3; height: number };
 };
+
+/** How high a skeleton's thighs hang over its root, in its own bind pose and units. */
+export function hipHeight(model: THREE.Object3D) {
+  const root = model.getObjectByName("root"), pelvis = model.getObjectByName("pelvis"), thigh = model.getObjectByName("thigh_l");
+  if (!root || !pelvis || !thigh) return 1;
+  return thigh.position.clone().applyQuaternion(pelvis.quaternion).add(pelvis.position).applyQuaternion(root.quaternion).y;
+}
 
 let library: Promise<MotionLibrary> | null = null;
 
@@ -81,7 +90,8 @@ export function loadMotionLibrary(): Promise<MotionLibrary> {
         if (info.loop && info.metresPerCycle > 0) Object.assign(info, measurePlants(sample, clip));
         table[clip.name] = info;
       }
-      return { clips, table };
+      const pelvis = motion.scene.getObjectByName("pelvis");
+      return { clips, table, ...(pelvis ? { hips: { rest: pelvis.position.clone(), height: hipHeight(motion.scene) } } : {}) };
     });
     library.catch(() => {
       library = null;

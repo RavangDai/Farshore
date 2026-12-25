@@ -2,7 +2,7 @@ import type { TrialId } from "../../lib/arcade/arcade.ts";
 
 export type ProfileId = TrialId | "blind-cave" | "lotus-race" | "lotus-hunt" | "open-world" | "odyssey";
 export type PadControl = `b${number}` | "up" | "down" | "left" | "right";
-export type Action = "up" | "down" | "left" | "right" | "jump" | "slide" | "sail" | "rotate" | "drop" | "row" | "draw" | "steady" | "hide" | "note1" | "note2" | "note3" | "note4" | "timingEarlier" | "timingLater" | "swap" | "third" | "hunter1" | "hunter2" | "hunter3" | "pause" | "fullscreen" | "toggleControls" | "inspector"
+export type Action = "up" | "down" | "left" | "right" | "jump" | "slide" | "sail" | "row" | "draw" | "steady" | "hide" | "note1" | "note2" | "note3" | "note4" | "timingEarlier" | "timingLater" | "swap" | "third" | "hunter1" | "hunter2" | "hunter3" | "pause" | "fullscreen" | "toggleControls" | "inspector"
   | "sprint" | "crouch" | "interact" | "torch" | "camera" | "map" | "inventory" | "attack" | "block" | "dodge";
 
 export interface Control {
@@ -42,9 +42,9 @@ export const profiles: Record<ProfileId, ControlProfile> = {
     control("slide", "Slide", ["KeyS", "ArrowDown"], "b1", true)], { tone: "bronze", side: "left" }),
   lotus: profile("Hushbloom Garden", move(), { tone: "lotus", side: "right" }),
   aeolus: profile("Gale Reaches", [left("Steer left", ["KeyW", "ArrowUp"]), right("Steer right", ["KeyS", "ArrowDown"]), control("sail", "Hold for full sail", ["Space"], "b0", true)], { side: "left" }),
-  circe: profile("Glass Conservatory", [left("Column left"), right("Column right"),
-    control("rotate", "Rotate potions", ["KeyW", "ArrowUp"], "b1", true),
-    control("drop", "Drop potions", ["Space"], "b0", true)], { pointer: { label: "Select a column", kind: "click" }, side: "left" }),
+  circe: profile("Glass Conservatory", [up("Creep forward"), left("Creep left"), down("Creep back"), right("Creep right"),
+    control("sprint", "Hold to run", ["ShiftLeft", "ShiftRight"], "b5", true),
+    control("interact", "Take · free · hide", ["Space", "KeyE"], "b0", true)], { pointer: { label: "Drag to look around", kind: "click" }, side: "left" }),
   sirens: profile("Choir Narrows", [
     control("note1", "Red string", ["KeyA", "Digit1", "Numpad1"], "b2", true),
     control("note2", "Blue string", ["KeyS", "Digit2", "Numpad2"], "b0", true),

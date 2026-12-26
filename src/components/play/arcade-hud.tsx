@@ -6,6 +6,7 @@ import { PROGRESSION } from "../../lib/encounters/progression";
 import { passageProgress } from "../../lib/encounters/sirens-rhythm";
 import { caveProgress, START_GAP } from "../../lib/encounters/cave-runner";
 import { BOW, bowScoreShown, type SongState, type StraitState } from "../../lib/encounters/mythic";
+import { livesFor } from "../../lib/encounters/glasshouse";
 import { windEtaMs } from "../../lib/encounters/odyssey-games";
 import { encounterCue } from "../../lib/story/field-notes";
 import { ART } from "../../lib/art";
@@ -68,7 +69,8 @@ export function ArcadeHUD({
   const song = isSong(state) ? state : null;
   if (song) return <SongHUD state={song} practice={practice} difficulty={difficulty} mode={mode} onMode={onMode} onPause={onPause} pauseKey={pauseKey} />;
   if (isStrait(state)) return <StraitHUD state={state} practice={practice} mode={mode} onMode={onMode} onPause={onPause} pauseKey={pauseKey} />;
-  const lives = cave ? 3 - state.hits : lotus ? 3 - lotus.hits : null;
+  const glass = state.id === "circe" ? state : null;
+  const lives = cave ? 3 - state.hits : lotus ? 3 - lotus.hits : glass && !glass.practice ? glass.lives : null, most = glass ? livesFor(glass.difficulty) : 3;
   const progress = cave ? caveProgress(state) : isBow(state) ? (state.shots.length + state.rivalShots.length) / ((state.practice ? 1 : BOW.turns) * 2) : 0;
   const timed = "duration" in state ? state.duration : null;
   // Aeolus counts down to the harbour at the voyage's own pace: full sail and golden gusts bring it closer.
@@ -95,7 +97,12 @@ export function ArcadeHUD({
                 Crew <b>{lotus.rescued}/{lotus.practice ? 1 : 3}</b>
               </span>
             )}
-            {lives !== null && <Hearts lives={lives} max={3} />}
+            {glass && (
+              <span className="hud2-crew" aria-label={`${glass.freed} of ${glass.crew.length} crew freed`}>
+                Crew free <b>{glass.freed}/{glass.crew.length}</b>
+              </span>
+            )}
+            {lives !== null && <Hearts lives={lives} max={most} />}
             {cave && (
               <span className="hud2-sub">
                 <Sparkles size={10} /> Sheep {state.sheepSaved}

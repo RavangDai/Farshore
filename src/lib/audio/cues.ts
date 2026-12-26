@@ -1,6 +1,7 @@
 import type { TrialId } from "../arcade/arcade.ts";
 import { isAdventure, isCave, type GameState } from "../arcade/arcade-runtime.ts";
 import { START_GAP, type CaveState } from "../encounters/cave-runner.ts";
+import { dreadOf, type GlasshouseState } from "../encounters/glasshouse.ts";
 import { BOW, arrowTime, axeZ, strikeZ, type MythicState, type Shot } from "../encounters/mythic.ts";
 import { BEATS_PER_SECTION, LANE_SEMITONES, songEnd } from "../encounters/sirens-rhythm.ts";
 import type { AdventureState } from "../encounters/odyssey-games.ts";
@@ -15,7 +16,7 @@ import type { SoundName } from "./sounds.ts";
 export type Cue = { sound: SoundName; pan?: number; gain?: number; rate?: number; delay?: number; distance?: number };
 /**
  * `lead` is set only where a rival really keeps score against the player (the
- * brew duel, the rings contest, the rival in the garden race). `peril` (0..1) is how
+ * rings contest, the rival in the garden race). `peril` (0..1) is how
  * close the round is to being lost, from the rules that would lose it.
  */
 export type AudioFrame = {
@@ -44,19 +45,19 @@ export const encounterSounds: Record<TrialId, SoundName[]> = {
   cyclops: [...round, "jump", "land", "slide", "swish", "coin", "rescue", "precise", "hit", "pass-by", "windup", "throw", "roar", "crash", "giant-step", "step-stone", "step-sand", "wool", "cave-air", "torch", "drip", "rumble", "wind", "sea"],
   lotus: [...round, "step-grass", "step-stone", "step-wood", "ui-confirm", "rescue", "blessing", "relic", "hit", "costly", "garden-air", "bird"],
   aeolus: [...round, "flap", "blessing", "precise", "hull-crack", "costly", "wind", "sea", "creak"],
-  circe: [...round, "glass-tick", "clink", "plop", "fizz", "coin", "curse", "hall-air", "torch"],
+  circe: [...round, "her-step", "step-stone", "rustle", "glass-crack", "shatter", "glass-scrape", "sting", "shriek", "whisper", "rescue", "relic", "thunder", "distant-thunder", "heartbeat", "rain-glass", "cave-air", "drip", "creak", "hit"],
   sirens: [...round, "siren-note", "lyre", "song-won", "song-lost", "sea", "creak", "beat-drum", "beat-tick", "beat-pad", "perfect-chime", "note-miss"],
   scylla: [...round, "hiss", "strike", "clang", "ting", "hull-crack", "splash", "oar", "sea", "whirlpool", "creak", "thunder"],
   calypso: [...round, "hop", "driftwood", "rescue", "charge", "thunder", "hit", "splash-big", "rain", "wind", "distant-thunder"],
   bow: [...round, "bow-draw", "bow-release", "arrow", "thunk", "ting", "gust", "hall-air", "torch"],
 };
 
-export function audioFrame(prev: GameState | null, next: GameState, options: { stepsDriven?: boolean } = {}): AudioFrame {
+export function audioFrame(prev: GameState | null, next: GameState, options: { stepsDriven?: boolean; /** The way the camera faces (a heading), where it is not the way he does. */ facing?: number } = {}): AudioFrame {
   const frame: AudioFrame = { cues: [], loops: {}, scene: "sea" };
   if (options.stepsDriven) frame.stepsDriven = true;
   if (isCave(next)) cave(prev && isCave(prev) ? prev : null, next, frame);
   else if (isAdventure(next)) adventure(prev && isAdventure(prev) && prev.id === next.id ? prev : null, next, frame);
-  else mythic(prev && !isCave(prev) && !isAdventure(prev) && prev.id === next.id ? prev : null, next, frame);
+  else mythic(prev && !isCave(prev) && !isAdventure(prev) && prev.id === next.id ? prev : null, next, frame, options.facing);
   if (prev && next.done && !prev.done) frame.cues.push({ sound: next.won ? "victory" : "defeat" });
   const { tension, peril } = danger(next, frame);
   frame.tension = tension;
@@ -91,13 +92,13 @@ export function danger(s: GameState, frame: AudioFrame): { tension: number; peri
     const warned = s.attacks.some(a => !a.result && s.clock >= a.warnAt);
     return { tension: clamp01(Math.max((frame.loops.whirlpool ?? 0) * 0.8, warned ? 0.75 : 0.35, s.phase / 3.5)), peril: Math.max(hitPeril(s.hits, 5), clamp01((16 - s.escape) / 12)) };
   }
-  // Circe's brew and Antinous at the bow: a rival ahead tightens the music, and more so as the end nears.
-  const behind = s.rivalScore > s.score;
+  // The glasshouse: she is the score. Nothing but rain while she is far off, and a heart going when she is not.
   if (s.id === "circe") {
-    const end = late(s.elapsed, s.practice ? 25000 : 120000);
-    return { tension: clamp01((behind ? 0.55 : 0.3) + 0.4 * end), peril: behind ? end : 0 };
+    const dread = s.phase === "caught" ? 0 : dreadOf(s);
+    return { tension: clamp01(0.12 + dread * 0.95), peril: clamp01((dread - 0.42) * 1.8) };
   }
-  const left = BOW.turns - s.turn;
+  // At the bow: a rival ahead tightens the music, and more so as the end nears.
+  const behind = s.rivalScore > s.score, left = BOW.turns - s.turn;
   return { tension: clamp01((behind ? 0.55 : 0.3) + (left <= 1 ? 0.35 : 0)), peril: behind ? (left <= 0 ? 0.9 : left <= 1 ? 0.4 : 0) : 0 };
 }
 
@@ -126,9 +127,40 @@ function cave(prev: CaveState | null, s: CaveState, frame: AudioFrame) {
   for (const b of s.boulders) if (b.resolved && !landed.has(b.id)) cues.push({ sound: "crash", pan: pan(b.lane) });
 }
 
-function mythic(prev: MythicState | null, s: MythicState, frame: AudioFrame) {
+/** How loud and from where: `p` as heard by Kael, looking along `facing`. */
+function heard(s: GlasshouseState, p: { x: number; z: number }, facing = s.hero.face) {
+  const dx = p.x - s.hero.x, dz = p.z - s.hero.z, d = Math.hypot(dx, dz);
+  return { pan: d < 0.6 ? 0 : Math.max(-0.9, Math.min(0.9, (-dx * Math.cos(facing) + dz * Math.sin(facing)) / d)), distance: clamp01(d / 22) };
+}
+
+/** Everything he would hear in the glasshouse, most of all her. */
+function glasshouse(prev: GlasshouseState, s: GlasshouseState, frame: AudioFrame, facing?: number) {
+  const { cues } = frame, her = heard(s, s.her, facing), here = { pan: 0 };
+  // Her heels, further off under hard rain: the player's best warning.
+  if (s.her.steps !== prev.her.steps && her.distance < 0.95) cues.push({ sound: "her-step", ...her, gain: (s.her.mode === "hunt" ? 1.25 : 0.9) * (1 - 0.45 * clamp01((s.storm.rain - 0.5) * 2)), rate: s.her.mode === "hunt" ? 1.08 : 1 });
+  if (s.noise.n > prev.noise.n && s.hero.running && !frame.stepsDriven) cues.push({ sound: "step-stone", ...here, gain: 0.8 });
+  if ((s.hidden >= 0) !== (prev.hidden >= 0) && s.phase === "play") cues.push({ sound: "rustle", ...here });
+  // Freeing somebody: it goes a crack at a time.
+  if (s.work?.kind === "free" && prev.work && Math.floor(s.work.done * 5) > Math.floor(prev.work.done * 5)) cues.push({ sound: "glass-crack", ...here, gain: 0.6 + 0.5 * s.work.done, rate: 0.9 + 0.3 * s.work.done });
+  if (s.work?.kind === "take" && !prev.work) cues.push({ sound: "rustle", ...here, gain: 0.6, rate: 1.2 });
+  if (s.carrying && !prev.carrying) cues.push({ sound: "relic", ...here });
+  if (s.freed > prev.freed) cues.push({ sound: "shatter", ...here }, { sound: "rescue", delay: 0.5 });
+  if (s.her.mode === "hunt" && prev.her.mode !== "hunt") cues.push({ sound: "sting", gain: 0.85, rate: 1.06 });
+  if (s.storm.phase === "warning" && prev.storm.phase !== "warning") cues.push({ sound: "distant-thunder", gain: 0.9 });
+  if (s.storm.phase === "flash" && prev.storm.phase !== "flash") cues.push({ sound: "thunder", delay: 0.12, gain: 0.9 });
+  if (s.scare && s.scare.n !== prev.scare?.n) {
+    const at = heard(s, s.scare, facing);
+    if (s.scare.kind === "turn") cues.push({ sound: "glass-scrape", ...at }, { sound: "sting", gain: 0.55, delay: 0.16 });
+    else if (s.scare.kind === "window") cues.push({ sound: "sting", ...at, gain: 1 }, { sound: "glass-scrape", ...at, gain: 0.8, delay: 0.08 });
+    else if (s.scare.kind === "pane") cues.push({ sound: "shatter", ...at, gain: 1.1, delay: 0.25 }, { sound: "sting", gain: 0.4, delay: 0.3 });
+    else if (s.scare.kind === "lean") cues.push({ sound: "whisper", pan: 0.2, gain: 1.3 }, { sound: "sting", gain: 0.35, rate: 0.7 });
+    else cues.push({ sound: "shriek" }, { sound: "sting", gain: 1 }, { sound: "hit", delay: 0.1 }, { sound: "glass-crack", delay: 0.8 }, { sound: "glass-crack", delay: 1.15, rate: 0.85 }, { sound: "glass-crack", delay: 1.5, rate: 0.72, gain: 1.2 });
+  }
+}
+
+function mythic(prev: MythicState | null, s: MythicState, frame: AudioFrame, facing?: number) {
   const { cues, loops } = frame;
-  if (s.id === "circe" || s.id === "bow") frame.lead = s.score > s.rivalScore ? "player" : s.rivalScore > s.score ? "rival" : "even";
+  if (s.id === "bow") frame.lead = s.score > s.rivalScore ? "player" : s.rivalScore > s.score ? "rival" : "even";
   if (s.id === "cyclops") {
     frame.scene = "cave";
     if (!prev || prev.id !== "cyclops") return;
@@ -139,16 +171,9 @@ function mythic(prev: MythicState | null, s: MythicState, frame: AudioFrame) {
     if (s.phase === "warning" && prev.phase !== "warning") cues.push({ sound: "windup", gain: 0.8 });
     if (s.phase === "player" && prev.phase === "warning") cues.push({ sound: "crash", gain: 0.8 }, ...(s.hits > prev.hits ? [{ sound: "hit" as const }] : []));
   } else if (s.id === "circe") {
-    frame.scene = "hall";
-    if (!prev || prev.id !== "circe") return;
-    const curses = (board: number[]) => board.filter(tile => tile === 5).length;
-    if (s.column !== prev.column) cues.push({ sound: "glass-tick", pan: (s.column - 2.5) / 3 });
-    else if (s.turn === prev.turn && s.piece.join() !== prev.piece.join()) cues.push({ sound: "clink" });
-    if (s.turn > prev.turn) cues.push({ sound: "plop", pan: (prev.column - 2.5) / 3 });
-    if (s.score > prev.score) cues.push({ sound: "fizz" }, { sound: "coin", rate: semitones(Math.min(7, s.combo + 2)), gain: 0.7, delay: 0.08 });
-    if (s.rivalScore > prev.rivalScore) cues.push({ sound: "fizz", pan: 0.7, gain: 0.5 });
-    if (s.bank > prev.bank) cues.push({ sound: "curse", pan: 0.6, gain: 0.6 });
-    if (curses(s.board) > curses(prev.board)) cues.push({ sound: "curse" });
+    frame.scene = "glasshouse";
+    loops.downpour = s.done ? 0.3 : s.storm.rain;
+    if (prev?.id === "circe") glasshouse(prev, s, frame, facing);
   } else if (s.id === "sirens") {
     frame.scene = "calm";
     if (!prev || prev.id !== "sirens") return;

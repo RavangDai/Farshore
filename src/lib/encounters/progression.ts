@@ -129,7 +129,7 @@ export const GLASSHOUSE = {
   /** How long she needs to be sure of what she sees at middling distance, ms. */
   sureMs: [[1900, 1750, 1600], [1250, 1100, 1000], [850, 760, 680]] as ByTier,
   /** How far your running carries, m (hard rain drowns most of it). */
-  hearing: [[6, 6.5, 7], [8, 9, 10], [10, 11.5, 13]] as ByTier,
+  hearing: [[7.5, 8, 8.5], [10, 11, 12], [12.5, 14, 15.5]] as ByTier,
   /** How far breaking glass carries, m. */
   crackReach: [[10, 11, 12], [15, 17, 19], [20, 24, 28]] as ByTier,
   /** How long it takes to break a crewmate out, ms. */

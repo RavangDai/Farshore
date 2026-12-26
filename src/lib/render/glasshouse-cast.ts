@@ -92,8 +92,8 @@ export class GlasshouseCast {
   private sprig: THREE.Object3D | null = null;
   private figures: Figure[] = [];
   private freed: (Freed | null)[] = [];
-  private library: MotionLibrary | null = null;
-  private sailor: GLTF | null = null;
+  /** The three as they will be when the glass breaks, made ready beforehand so nothing stutters when it does. */
+  private mates: CharacterRig[] = [];
   private faces: { mesh: THREE.Mesh; mouth: number; blink: number; squint: number }[] = [];
   private eyes: THREE.MeshStandardMaterial | null = null;
   private owned: { dispose(): void }[] = [];
@@ -103,16 +103,12 @@ export class GlasshouseCast {
   private hunts = 0;
   private wasHunting = false;
   private disposed = false;
-  private readonly quality: CastFrame["quality"];
 
   constructor(quality: CastFrame["quality"]) {
-    this.quality = quality;
     Promise.all([loadGltf(characterUrl("odysseus", "lod1")), loadGltf(characterUrl("sailor", "lod1")), loadGltf(VESSALINE_URL), loadMotionLibrary(), loadWardrobe()])
       .then(([kael, sailor, vessaline, library, wardrobe]) => {
         if (this.disposed) return;
         dressCast(vessaline, wardrobe);
-        this.library = library;
-        this.sailor = sailor;
         const shadows = quality !== "lite";
         this.kael = new CharacterRig(kael, library, GLASSHOUSE_HERO, { height: 1.8, castShadow: shadows, tintable: true, simulateCoat: shadows, rim: 0.5 });
         this.vessaline = new CharacterRig(vessaline, library, VESSALINE, { height: 1.92, castShadow: shadows, fitLegs: true });
@@ -124,10 +120,23 @@ export class GlasshouseCast {
           if (d && mesh.morphTargetInfluences) this.faces.push({ mesh, mouth: d.MouthOpen ?? -1, blink: d.Blink ?? -1, squint: d.Squint ?? -1 });
           const m = mesh.material as THREE.MeshStandardMaterial | undefined;
           if (m?.name === "MI_Eyes") this.eyes = m;
+          // She stands behind her own lamp: it throws no shadow of her.
+          if (mesh.isMesh) {
+            const g = mesh.geometry, { start, count } = g.drawRange;
+            mesh.onBeforeShadow = (_r, _s, _c, lens) => { if ((lens as THREE.PerspectiveCamera).isPerspectiveCamera) g.setDrawRange(0, 0); };
+            mesh.onAfterShadow = () => g.setDrawRange(start, count);
+          }
         });
         this.buildLantern();
         this.buildSprig();
         this.buildFigures(sailor, library);
+        for (let i = 0; i < 3; i++) {
+          const mate = new CharacterRig(sailor, library, LOTUS_CREW, { height: 1.76, castShadow: shadows, tintable: true });
+          mate.input.idleClip = "dazed";
+          mate.root.visible = false;
+          this.group.add(mate.root);
+          this.mates.push(mate);
+        }
         this.ready = true;
       })
       .catch(error => {
@@ -151,16 +160,10 @@ export class GlasshouseCast {
     this.group.add(this.lantern);
   }
 
-  /** The sprig he carries: three leaves of light in his left hand. */
+  /** The sprig he carries, in his left hand. */
   private buildSprig() {
-    const g = this.keep(new THREE.SphereGeometry(0.05, 8, 6)), m = this.keep(new THREE.MeshBasicMaterial({ color: MINT.clone().multiplyScalar(2.2) })), sprig = new THREE.Group();
-    for (let i = 0; i < 5; i++) {
-      const leaf = new THREE.Mesh(g, m), a = (i / 5) * Math.PI * 2;
-      leaf.scale.set(0.42, 1.7, 0.2);
-      leaf.position.set(Math.sin(a) * 0.045, 0.08 + (i % 2) * 0.03, Math.cos(a) * 0.045);
-      leaf.rotation.set(Math.cos(a) * 0.5, a, -Math.sin(a) * 0.5);
-      sprig.add(leaf);
-    }
+    const sprig = new THREE.Mesh(this.keep(wakeroot()), this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    sprig.scale.setScalar(0.7);
     this.sprig = sprig;
     this.group.add(sprig);
   }
@@ -218,7 +221,7 @@ export class GlasshouseCast {
     rig.root.visible = s.hidden < 0 && s.phase !== "caught";
     rig.update();
     this.footfall = rig.footfalls ? rig.footfallIntensity * (s.hero.running ? 1 : 0.3) : 0;
-    rig.setNeutralFill(_fill.setRGB(0.42 + f.flash, 0.47 + f.flash, 0.6 + f.flash), 0.42, 0.7);
+    rig.setNeutralFill(_fill.setRGB(0.4 + f.flash, 0.45 + f.flash, 0.52 + f.flash), 0.3, 0.7);
     if (this.sprig) {
       this.sprig.visible = s.carrying && rig.root.visible;
       rig.bones.handL.getWorldPosition(this.sprig.position);
@@ -247,7 +250,7 @@ export class GlasshouseCast {
     if (s.phase === "caught") {
       // Hers is the only face in the picture.
       const way = Math.atan2(g.x - this.hero.x, g.z - this.hero.z), k = ease(clamp01(s.timer / 170));
-      const d = f.still ? 0.95 : 1.5 - 0.92 * k + 0.05 * Math.sin(s.timer / 90);
+      const d = 1.6 - 0.7 * k;
       x = this.hero.x + Math.sin(way) * d;
       z = this.hero.z + Math.cos(way) * d;
       face = way + Math.PI;
@@ -269,8 +272,18 @@ export class GlasshouseCast {
     rig.hold("R", _c.copy(fwd).multiplyScalar(0.62).addScaledVector(_up, -0.62).addScaledVector(right, 0.32).normalize().clone(), fwd.clone().addScaledVector(_up, 0.34 + lean).normalize(), s.phase === "caught" ? 0.5 : 0.95);
     if (reach > 0.02) rig.hold("L", fwd.clone().addScaledVector(_up, -0.12).addScaledVector(right, -0.2).normalize(), fwd.clone().addScaledVector(_up, 0.2).normalize(), reach * 0.95);
     if (pitch) rig.look(0, pitch);
-    rig.model.updateMatrixWorld(true);
+    rig.root.updateMatrixWorld(true);
     rig.bones.head.getWorldPosition(this.herHead);
+    if (s.phase === "caught" || inFern) {
+      // Whatever the pose has done with it, her face comes to rest at arm's length or less from his.
+      const k = s.phase === "caught" ? ease(clamp01(s.timer / 170)) : ease(clamp01((RULES.leanMs - h.wait) / 700)) * ease(clamp01(h.wait / 500));
+      const hx = s.phase === "caught" ? this.hero.x : FERNS[s.hidden].x, hz = s.phase === "caught" ? this.hero.z : FERNS[s.hidden].z, near = s.phase === "caught" ? (f.still ? 0.85 : 0.52 + 0.025 * Math.sin(s.timer / 90)) : 0.62;
+      rig.root.position.x += (hx - fwd.x * near - this.herHead.x) * k;
+      rig.root.position.z += (hz - fwd.z * near - this.herHead.z) * k;
+      rig.root.position.y += ((s.phase === "caught" ? 1.6 : 1.42) - this.herHead.y) * k;
+      rig.root.updateMatrixWorld(true);
+      rig.bones.head.getWorldPosition(this.herHead);
+    }
     this.herHead.y += 0.08;
     const blink = f.still ? 0 : Math.max(0, 1 - Math.abs(((f.t * 0.23) % 1) - 0.5) * 60);
     for (const face of this.faces) {
@@ -306,7 +319,7 @@ export class GlasshouseCast {
     // Lightning, and she is at the glass beside him with both hands on it. Her lamp never left where it was.
     const at = s.scare?.kind === "window" && s.phase === "play" ? s.elapsed - s.scare.at : 9999;
     if (at < (f.still ? 500 : 780)) {
-      const wx = s.scare!.x - Math.sign(s.scare!.x) * 0.42, wz = s.scare!.z, way = Math.atan2(this.hero.x - wx, this.hero.z - wz);
+      const wx = s.scare!.x, wz = s.scare!.z, way = Math.atan2(this.hero.x - wx, this.hero.z - wz);
       rig.root.position.set(wx, 0, wz);
       rig.root.rotation.set(0, way, 0);
       rig.root.updateMatrixWorld(true);
@@ -339,13 +352,10 @@ export class GlasshouseCast {
   private moveFreed(s: GlasshouseState, f: CastFrame) {
     s.crew.forEach((c, i) => {
       let mate = this.freed[i];
-      if (!c.free) { if (mate) { mate.rig.dispose(); this.freed[i] = null; } return; }
+      if (!c.free) { if (mate) { mate.rig.root.visible = false; this.freed[i] = null; } return; }
       const p = CREW_SPOTS[c.spot];
       if (!mate) {
-        const rig = new CharacterRig(this.sailor!, this.library!, LOTUS_CREW, { height: 1.76, castShadow: this.quality !== "lite", tintable: true });
-        rig.input.idleClip = "dazed";
-        rig.root.rotation.y = this.figures[c.spot].face;
-        this.group.add(rig.root);
+        const rig = this.mates[i];
         mate = this.freed[i] = { rig, path: route(p, { x: DOOR.x + (i - 1) * 0.7, z: DOOR.z }), x: p.x, z: p.z, face: this.figures[c.spot].face, gone: false };
       }
       const since = (s.elapsed - c.freedAt) / 1000;
@@ -385,7 +395,7 @@ export class GlasshouseCast {
     this.disposed = true;
     this.kael?.dispose();
     this.vessaline?.dispose();
-    this.freed.forEach(m => m?.rig.dispose());
+    this.mates.forEach(m => m.dispose());
     this.owned.forEach(o => o.dispose());
     this.group.removeFromParent();
   }

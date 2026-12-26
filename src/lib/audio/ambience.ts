@@ -5,9 +5,9 @@ import type { SoundName } from "./sounds.ts";
 // one-shots (a drip, a bird, distant thunder), and the reverb everything in
 // the scene is heard through.
 
-export type SceneName = "sea" | "calm" | "cave" | "collapse" | "daylight" | "garden" | "gale" | "hall" | "strait" | "storm";
+export type SceneName = "sea" | "calm" | "cave" | "collapse" | "daylight" | "garden" | "gale" | "hall" | "strait" | "storm" | "glasshouse";
 /** Continuous sounds whose level the game sets every frame. */
-export type LoopName = "giant" | "run" | "row" | "whirlpool" | "gust";
+export type LoopName = "giant" | "run" | "row" | "whirlpool" | "gust" | "downpour";
 type Range = [number, number];
 export type Shot = { sound: SoundName; every: Range; gain: Range; pan: Range; rate: Range; distance?: Range };
 export type Scene = {
@@ -51,6 +51,16 @@ export const scenes: Record<SceneName, Scene> = {
   },
   gale: { space: "sea", beds: [{ sound: "wind", gain: 0.7, drive: "gust" }, { sound: "sea", gain: 0.6 }], shots: [{ ...creaks, every: [4, 9] }] },
   hall: { space: "hall", beds: [{ sound: "hall-air", gain: 0.7 }, { sound: "torch", gain: 0.5 }], shots: [] },
+  // Under the glass: rain on the roof, water finding its way in, iron easing in the wind, and somebody who may be speaking.
+  glasshouse: {
+    space: "hall", beds: [{ sound: "rain-glass", gain: 0.95, drive: "downpour" }, { sound: "cave-air", gain: 0.45 }],
+    shots: [
+      { sound: "drip", every: [1, 3.4], gain: [0.15, 0.45], pan: [-0.9, 0.9], rate: [0.85, 1.3], distance: [0.05, 0.55] },
+      { sound: "creak", every: [9, 19], gain: [0.2, 0.4], pan: [-0.8, 0.8], rate: [1.25, 1.7], distance: [0.3, 0.7] },
+      { sound: "glass-crack", every: [17, 34], gain: [0.12, 0.28], pan: [-0.9, 0.9], rate: [0.8, 1.1], distance: [0.45, 0.85] },
+      { sound: "whisper", every: [21, 40], gain: [0.22, 0.4], pan: [-0.95, 0.95], rate: [0.86, 0.98], distance: [0.45, 0.75] },
+    ],
+  },
   strait: { space: "sea", beds: [{ sound: "sea", gain: 0.8 }, { sound: "whirlpool", gain: 0.7, drive: "whirlpool" }], shots: [{ ...creaks, every: [5, 10] }] },
   storm: {
     space: "storm",

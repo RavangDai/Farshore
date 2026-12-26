@@ -1,0 +1,121 @@
+/* The Glass Conservatory: what lies over the picture. Almost nothing, and all of
+   it in the lamp's own colours: violet, amber, red, and the mint of whatever is
+   worth reaching. Loaded after farshore-scenes.css. */
+
+.gh { --gh-lamp: #b89aff; --gh-mint: #a4ffe0; background: #05070b; touch-action: none; }
+.gh[data-mood="wary"] { --gh-lamp: #ffc05a; }
+.gh[data-mood="hunt"] { --gh-lamp: #ff6a4a; }
+.gh-stage { position: absolute; inset: 0; cursor: grab; }
+.gh-stage:active { cursor: grabbing; }
+.gh-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.7s; }
+.gh-stage[data-shown] canvas { opacity: 1; }
+
+/* The dark closes in as she comes. */
+.gh-dread { position: absolute; inset: 0; pointer-events: none; opacity: calc(0.35 + 0.65 * var(--dread)); background: radial-gradient(ellipse 78% 82% at 50% 52%, transparent calc(62% - 30% * var(--dread)), rgba(2, 3, 6, 0.9) 108%); transition: opacity 0.25s; }
+.gh[data-mood="hunt"] .gh-dread { background: radial-gradient(ellipse 80% 84% at 50% 52%, transparent calc(66% - 26% * var(--dread)), rgba(58, 4, 2, 0.7) 116%); }
+.gh[data-mood="hunt"]:not([data-still]) .gh-dread { animation: gh-beat 0.72s ease-in-out infinite; }
+@keyframes gh-beat { 0%, 100% { filter: brightness(1); transform: scale(1); } 18% { filter: brightness(1.35); transform: scale(0.985); } }
+/* Fronds against the eye. */
+.gh-leaves { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 66% 62% at 50% 50%, transparent 55%, rgba(3, 9, 5, 0.72) 100%); }
+
+/* What she knows. */
+.gh-lamp {
+  position: absolute;
+  left: 50%;
+  top: 13.6cqh;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px 7px 10px;
+  color: var(--gh-lamp);
+  font: 600 max(12px, 2cqh)/1.2 var(--fs-font-ui, "Inter Variable", sans-serif);
+  text-shadow: 0 1px 6px #000, 0 0 2px #000;
+  white-space: nowrap;
+  transition: color 0.25s;
+  pointer-events: none;
+}
+.gh-lamp::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 99px; background: rgba(6, 7, 12, 0.62); }
+.gh-lamp > i { position: absolute; left: 14px; right: 14px; bottom: 2px; height: 2px; border-radius: 2px; background: currentColor; transform-origin: 0 50%; }
+.gh-lamp svg { flex: none; filter: drop-shadow(0 0 7px var(--gh-lamp)); }
+
+.gh-storm, .gh-rain {
+  position: absolute;
+  left: 50%;
+  top: 20.4cqh;
+  transform: translateX(-50%);
+  font: 600 max(12px, 2.1cqh)/1.25 var(--fs-font-ui, sans-serif);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px #000, 0 0 12px #000;
+  pointer-events: none;
+}
+.gh-storm { color: #e4eeff; }
+.gh-storm > i { display: block; height: 3px; margin-top: 5px; border-radius: 3px; background: linear-gradient(90deg, #8fb4ff, #fff); }
+.gh-rain { color: #a9c8dc; font-weight: 500; }
+
+/* Where to go, and where she is when she is out of the picture. */
+.gh-marker, .gh-her { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: opacity 0.3s; }
+.gh-marker > i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 2px solid var(--gh-mint); background: rgba(8, 40, 32, 0.6); transform: rotate(45deg); box-shadow: 0 0 12px var(--gh-mint); }
+.gh-marker[data-edge] > i { width: 0; height: 0; left: -8px; top: -9px; border: 9px solid transparent; border-left: 14px solid var(--gh-mint); border-right: 0; background: none; box-shadow: none; transform: rotate(var(--turn)); filter: drop-shadow(0 0 5px #000); }
+.gh-marker > span { position: absolute; top: 13px; transform: translateX(-50%); color: #e6fff6; font: 600 max(11px, 1.8cqh)/1.2 var(--fs-font-ui, sans-serif); white-space: nowrap; text-shadow: 0 1px 5px #000, 0 0 2px #000; }
+.gh-marker small { font: inherit; font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.gh-her > i { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle, #fff 8%, var(--gh-lamp) 34%, transparent 70%); }
+.gh[data-mood="hunt"]:not([data-still]) .gh-her > i { animation: gh-near 0.4s ease-in-out infinite alternate; }
+@keyframes gh-near { to { transform: scale(1.7); } }
+
+/* What the button will do. */
+.gh-foot { position: absolute; left: 50%; bottom: 6cqh; transform: translateX(-50%); display: grid; justify-items: center; gap: 1.5cqh; width: min(92cqw, 640px); pointer-events: none; }
+.gh-said { margin: 0; max-width: 60ch; text-align: center; color: #f3ead6; font: 500 max(13px, 2.3cqh)/1.35 var(--fs-font-ui, sans-serif); text-shadow: 0 1px 6px #000, 0 0 3px #000; text-wrap: balance; opacity: 0; transition: opacity 0.5s; }
+.gh-said[data-on] { opacity: 1; }
+.gh-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 46px;
+  padding: 7px 20px 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--gh-mint) 65%, transparent);
+  border-radius: 10px;
+  background: rgba(5, 20, 18, 0.82);
+  color: #effff9;
+  font: 600 max(14px, 2.5cqh)/1.1 var(--fs-font-ui, sans-serif);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.gh-prompt kbd { min-width: 30px; padding: 6px 9px; border-radius: 6px; background: var(--gh-mint); color: #04231b; font: 700 max(12px, 1.9cqh)/1 var(--fs-font-ui, sans-serif); text-align: center; }
+.gh-prompt[data-kind="hide"], .gh-prompt[data-kind="out"] { --gh-mint: #c0f08a; }
+.gh-prompt:hover { background: rgba(12, 46, 40, 0.92); }
+.gh-prompt:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.gh-work { display: grid; gap: 8px; justify-items: center; min-height: 46px; align-content: center; color: #effff9; font: 600 max(14px, 2.4cqh)/1.1 var(--fs-font-ui, sans-serif); text-shadow: 0 1px 6px #000; }
+.gh-work > i { width: min(56cqw, 260px); height: 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.65); overflow: hidden; }
+.gh-work b { display: block; height: 100%; background: var(--gh-mint); transform-origin: 0 50%; }
+
+/* Caught. */
+.gh[data-caught] :is(.gh-lamp, .gh-marker, .gh-her, .gh-foot, .gh-stick, .gh-run) { opacity: 0 !important; }
+.gh-caught { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; }
+.gh-caught::after { content: ""; position: absolute; inset: 0; background: #020406; opacity: clamp(0, (var(--caught) - 0.72) * 4.6, 1); }
+.gh-caught canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gh-caught p { position: relative; z-index: 1; align-self: end; margin: 0 0 15cqh; color: #effffb; font: 600 max(22px, 6cqh)/1.1 "Cinzel Variable", "Cinzel", serif; text-shadow: 0 2px 18px #000, 0 0 4px #000; opacity: clamp(0, (var(--caught) - 0.5) * 6, 1); }
+
+/* Thumbs. */
+.gh-stick, .gh-run { display: none; }
+@media (pointer: coarse) {
+  .gh-stick { position: absolute; left: 4cqw; bottom: 5cqh; display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; border: 1px solid #cfeee455; background: rgba(6, 14, 16, 0.42); touch-action: none; }
+  .gh-stick > i { width: 56px; height: 56px; border-radius: 50%; background: rgba(207, 238, 228, 0.42); border: 1px solid #cfeee4aa; }
+  .gh-run { position: absolute; right: 5cqw; bottom: 7cqh; display: block; width: 84px; height: 84px; border-radius: 50%; border: 1px solid #cfeee499; background: rgba(6, 14, 16, 0.6); color: #effff9; font: 600 16px/1 var(--fs-font-ui, sans-serif); touch-action: none; }
+  .gh-run[data-on] { background: rgba(40, 120, 98, 0.8); }
+  .gh-foot { bottom: 9cqh; width: min(50cqw, 520px); }
+  .gh-prompt { min-height: 54px; }
+  .gh-prompt kbd { display: none; }
+  .gh-prompt { padding: 8px 20px; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .gh-foot { bottom: 158px; width: 92cqw; }
+  .gh-stick { bottom: 14px; }
+  .gh-run { bottom: 38px; }
+  .gh-lamp { top: 1.6cqh; }
+  .gh-storm, .gh-rain { top: 8.6cqh; white-space: normal; width: 88cqw; }
+}
+
+/* The "How to play" film: the picture and what it is about, no thumbs. */
+[data-film] .gh-stick, [data-film] .gh-run, [data-film] .gh-said { display: none; }

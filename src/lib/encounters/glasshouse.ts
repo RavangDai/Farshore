@@ -93,7 +93,8 @@ export type GlasshouseState = Base & {
   crew: { spot: number; free: boolean; freedAt: number }[];
   freed: number;
   /** Taking or freeing: how far along, 0-1, or null. */
-  work: { kind: "take" | "free"; index: number; done: number; need: number } | null;
+  /** `way`: the direction he was still walking in when he began. Holding it does not spoil the work; a fresh push does. */
+  work: { kind: "take" | "free"; index: number; done: number; need: number; way: { x: number; z: number } | null } | null;
   her: Spot & {
     face: number;
     mode: HerMode;
@@ -179,7 +180,7 @@ export const PLAN = [
   ".==...===...===...==.",
   ".==...===...===...==.",
   ".....................",
-  "..f......o.o......f..",
+  "..f....o.....o....f..",
   ".....................",
 ] as const;
 export const COLS = PLAN[0].length;
@@ -479,7 +480,11 @@ export function glasshouseAction(state: GlasshouseState, action: GlasshouseActio
     s.rested = Math.hypot(s.stick.x, s.stick.z) < 0.3;
     s.hero = { x: p.x, z: p.z, face: s.hero.face, speed: 0, running: false };
     s.feedback = s.exposed ? "She saw you climb in! Get out." : "Hidden. She can't see you here. Move to climb out.";
-  } else s.work = { kind: p.kind, index: p.index, done: 0, need: p.kind === "take" ? RULES.takeMs : of(s, "freeMs") };
+  } else {
+    const push = Math.hypot(s.stick.x, s.stick.z), prop = p.kind === "take" ? BEDS[s.sprigs[p.index].bed] : CREW_SPOTS[s.crew[p.index].spot];
+    s.work = { kind: p.kind, index: p.index, done: 0, need: p.kind === "take" ? RULES.takeMs : of(s, "freeMs"), way: push > 0.12 ? { x: s.stick.x / push, z: s.stick.z / push } : null };
+    s.hero.face = Math.atan2(prop.x - s.hero.x, prop.z - s.hero.z);
+  }
   return s;
 }
 
@@ -509,6 +514,12 @@ function sound(s: GlasshouseState, p: Spot, reach: number, sure = false) {
   const heard = reach * (sure ? 1 : 1 - 0.62 * Math.max(0, (s.storm.rain - 0.5) * 2));
   s.noise = { n: s.noise.n + 1, x: p.x, z: p.z, reach: heard, at: s.elapsed };
   if (s.her.calm > 0 || s.her.mode === "hunt" || away(s.her, p) > heard) return false;
+  // One step she comes to look at. Feet that go on running while she is listening tell her all she needs.
+  if (!sure && s.her.mode !== "rounds" && (s.her.notice = Math.min(1, s.her.notice + 340 / of(s, "sureMs"))) >= 1) {
+    giveChase(s);
+    s.feedback = "She heard you running! Lose her, then hide.";
+    return false;
+  }
   goLook(s, p);
   return true;
 }
@@ -589,7 +600,7 @@ function weather(s: GlasshouseState, dt: number) {
   w.timer += dt;
   if (w.phase === "calm") {
     w.next -= dt;
-    if (w.next <= 0) { w.phase = "warning"; w.timer = 0; if (s.her.mode !== "hunt") s.feedback = "Lightning is coming. Get something between you."; }
+    if (w.next <= 0) { w.phase = "warning"; w.timer = 0; if (s.her.mode !== "hunt") s.feedback = s.hidden >= 0 ? "Lightning is coming. Stay where you are." : "Lightning is coming. Get something between you."; }
   } else if (w.phase === "warning" && w.timer >= RULES.warnMs) {
     w.phase = "flash";
     w.timer = 0;
@@ -599,17 +610,30 @@ function weather(s: GlasshouseState, dt: number) {
       // Caught in the open: on Hard she is after you at once, otherwise she comes to see what that was.
       if (s.difficulty === "hard" || h.mode === "search" || h.mode === "listen" && away(h, s.hero) < 7) giveChase(s);
       else if (h.mode !== "hunt") { goLook(s, s.hero); h.notice = Math.max(h.notice, 0.55); s.feedback = "The lightning showed you to her. Move!"; s.rivalLine = "What was that shape?"; }
-    } else if (!s.spent.window && !s.practice && w.flashes >= 2 && s.dread <= 0 && s.hidden < 0 && h.mode === "rounds" && away(h, s.hero) > 9) {
-      // Her face at the glass, in the wall nearest him: a trick of the light, and it costs him nothing.
-      s.spent.window = true;
-      const side = s.hero.x < 0 ? -1 : 1;
-      startle(s, "window", { x: side * (WIDTH / 2), z: Math.max(-LENGTH / 2 + 2, Math.min(LENGTH / 2 - 2, s.hero.z + Math.cos(s.hero.face) * 3.2)) });
+    } else if (!s.spent.window && !s.practice && w.flashes >= 1 && s.dread <= 0 && s.hidden < 0 && h.mode === "rounds" && away(h, s.hero) > 9) {
+      // Her shape at the glass ahead of him: a trick of the light, and it costs him nothing. Where nothing hides it, or not this time.
+      const p = atTheGlass(s.hero);
+      if (p) { s.spent.window = true; startle(s, "window", p); }
     }
   } else if (w.phase === "flash" && w.timer >= RULES.flashMs) {
     w.phase = "calm";
     w.timer = 0;
     w.next = of(s, "lightningMs") * (0.8 + roll(s) * 0.4);
   }
+}
+
+/** The nearest place along the walls that he is facing, a few steps off with nothing in the way. */
+function atTheGlass(h: GlasshouseState["hero"]): Spot | null {
+  let best: Spot | null = null, score = Infinity;
+  const inX = WIDTH / 2 - 0.45, inZ = LENGTH / 2 - 0.45;
+  for (let i = 0; i < 96; i++) {
+    const k = (i % 24) / 23 * 2 - 1, side = i < 24 ? 0 : i < 48 ? 1 : i < 72 ? 2 : 3;
+    const p = side < 2 ? { x: side ? inX : -inX, z: k * (inZ - 1) } : { x: k * (inX - 1), z: side === 2 ? inZ : -inZ };
+    const d = away(h, p), off = Math.abs(angle(Math.atan2(p.x - h.x, p.z - h.z) - h.face));
+    if (d < 2.4 || d > 7 || off > 0.62 || !sightline(h, p, false) || away(p, DOOR) < 2.5) continue;
+    if (d + off * 4 < score) { score = d + off * 4; best = p; }
+  }
+  return best;
 }
 
 function walk(s: GlasshouseState, dt: number) {
@@ -620,7 +644,9 @@ function walk(s: GlasshouseState, dt: number) {
     else return;
   }
   const h = s.hero;
-  if (push < 0.12) { h.speed = 0; h.running = false; s.stride = 0; return; }
+  if (push < 0.12) { h.speed = 0; h.running = false; s.stride = 0; if (s.work) s.work.way = null; return; }
+  // Pressing the button on the move is one motion: the key he came with is still down, and he stops for the work all the same.
+  if (s.work?.way && (s.stick.x * s.work.way.x + s.stick.z * s.work.way.z) / push > 0.5) { h.speed = 0; h.running = false; s.stride = 0; return; }
   if (s.work) { s.work = null; s.feedback = "Stand still until it's done."; }
   // A carried sprig is no weight; only running makes a noise.
   h.running = s.stick.run && push > 0.6;

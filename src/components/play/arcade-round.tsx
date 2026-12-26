@@ -20,8 +20,9 @@ import { GulletScene } from "./scenes/gullet-scene";
 import { CrossingScene } from "./scenes/crossing-scene";
 import { GaleScene } from "./scenes/gale-scene";
 import { LotusScene } from "./scenes/lotus-scene";
-import { CirceScene } from "./scenes/circe-scene";
-import type { PotionState, StraitState } from "../../lib/encounters/mythic";
+import { GlasshouseScene, type GlassView } from "./scenes/glasshouse-scene";
+import { errandOf, type GlasshouseState } from "../../lib/encounters/glasshouse";
+import type { StraitState } from "../../lib/encounters/mythic";
 import type { SceneQuality } from "../../lib/render/scene-kit";
 import { CaveGame } from "./cave-game";
 import { HallGame } from "./hall-game";
@@ -126,6 +127,8 @@ export function ArcadeRound({
   /** Set by the first footfall: from then on the characters' feet, not a clock, sound the steps. */
   const stepsDriven = useRef(false);
   const lastHelm = useRef<-1 | 1>(-1);
+  /** The glasshouse: which way its camera faces, so "forward" is into the picture, and the touch stick. */
+  const glassView = useRef<GlassView>({ yaw: Math.PI, touch: null });
   // Development only: browser checks read the live round (the wardens' catches, the Cyclops' lock).
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
@@ -192,10 +195,11 @@ export function ArcadeRound({
       if (edge !== "pressed") return;
       const dir = directions[action];
       if (id === "sirens") songInput.current?.(action);
-      else if (action === "jump" || action === "slide" || action === "hide" || action === "rotate" || action === "drop") act({ type: action });
+      else if (action === "jump" || action === "slide" || action === "hide") act({ type: action });
+      else if (action === "interact") act({ type: "use" });
       else if (dir && id === "scylla") act({ type: "guard-step", dir: dir[1] === -1 ? -1 : 1 });
-      else if (dir && id === "circe") act({ type: "column", direction: dir[0] });
-      else if (dir && id !== "bow") act({ type: "move", dx: dir[0], dy: dir[1] });
+      // The glasshouse and the bow read held directions every step instead.
+      else if (dir && id !== "bow" && id !== "circe") act({ type: "move", dx: dir[0], dy: dir[1] });
     },
   });
   const pauseKey = useControlLabels(input.profile)("pause");
@@ -245,6 +249,8 @@ export function ArcadeRound({
     if (wanted.current) demoWant(mem, wanted.current);
     // The cave's first hazard is five seconds down the tunnel: start the demonstration closer to it.
     for (let t = 0; t < (id === "cyclops" ? 3200 : 0); t += 32) state = demoStep(state, mem, 32).state;
+    // The glasshouse's first sprig is some way in: start the demonstration a few steps from it.
+    if (state.id === "circe") for (let t = 0; t < 15000; t += 32) { const e = errandOf(state); if (e.kind !== "sprig" || Math.hypot(e.x - state.hero.x, e.z - state.hero.z) < 4.5) break; state = demoStep(state, mem, 32).state as GlasshouseState; }
     demoRun.current = { state, mem, since: 0, hold: 0 };
     setDemoView(state);
   }
@@ -265,7 +271,7 @@ export function ArcadeRound({
   const ready = assets.ready && sceneReady;
   const readyRef = useRef(ready);
   readyRef.current = ready;
-  const heldSince = useRef(0), holdFor = id === "aeolus" || id === "calypso" || id === "scylla" || id === "sirens" ? 30000 : 12000;
+  const heldSince = useRef(0), holdFor = id === "aeolus" || id === "calypso" || id === "scylla" || id === "sirens" || id === "circe" ? 30000 : 12000;
   const markReady = useRef(() => setSceneReady(true)).current;
   function skipFilm() {
     if (readyRef.current && countdown.current > 900) countdown.current = 900;
@@ -326,7 +332,7 @@ export function ArcadeRound({
     labFrame.current?.(next);
     // Sound and commentary are both derived from what just changed in the
     // engine. The final word on a round belongs to the results screen.
-    const sound = audioFrame(old, next, { stepsDriven: stepsDriven.current });
+    const sound = audioFrame(old, next, { stepsDriven: stepsDriven.current, facing: glassView.current.yaw });
     if (footfalls.current.length) {
       sound.cues.push(...footfalls.current);
       footfalls.current.length = 0;
@@ -351,6 +357,8 @@ export function ArcadeRound({
       // A won Lotus garden or Aeolus voyage plays its arrival (the ship away, the ship into harbour) before the results.
       if ((next.id === "lotus" || next.id === "aeolus") && next.won) finishTimer.current = window.setTimeout(() => callbacks.current.onFinish?.(next, report.current), still ? 500 : 2400);
       // The cave holds on Odysseus' last moment, his fall or his arms raised in the daylight, before the results.
+      // The glasshouse lets the door, or the glass, close before them.
+      else if (next.id === "circe") finishTimer.current = window.setTimeout(() => callbacks.current.onFinish?.(next, report.current), still ? 400 : 1300);
       else if (isCave(next)) finishTimer.current = window.setTimeout(() => callbacks.current.onFinish?.(next, report.current), still ? 600 : 1800);
       else callbacks.current.onFinish?.(next, report.current);
     }
@@ -390,6 +398,7 @@ export function ArcadeRound({
       commit(gameAction(current.current, { type: "sail", held: false }));
     }
     if (current.current.id === "scylla") commit(gameAction(current.current, { type: "row", held: false }));
+    if (current.current.id === "circe") commit(gameAction(current.current, { type: "walk", x: 0, z: 0, run: false }));
     // Pausing mid-draw lets the string down rather than loosing an arrow nobody aimed.
     if (current.current.id === "bow") commit(gameAction(current.current, { type: "letdown" }));
   }
@@ -482,7 +491,7 @@ export function ArcadeRound({
           d.since += pending;
           if (step.control) setDemoPress({ id: step.control, key: step.key, at: now });
           // Heard as a round is heard, but its ending is not a victory or a defeat.
-          const sound = audioFrame(before, d.state);
+          const sound = audioFrame(before, d.state, { facing: glassView.current.yaw });
           sound.cues = sound.cues.filter(c => c.sound !== "victory" && c.sound !== "defeat");
           callbacks.current.onAudio?.(sound);
           // A finished (or, in the garden, two sailors home) or long demonstration rests a moment, then begins again.
@@ -537,6 +546,11 @@ export function ArcadeRound({
               else if (ready) diagonalX.current = !diagonalX.current;
             } else if (dx || dy) next = playerAction(next, { type: "move", dx, dy });
           }
+          if (next.id === "circe") {
+            // The keys and the stick are the camera's own directions; the rules want the glasshouse's.
+            const { yaw, touch } = glassView.current, x = touch?.x ?? input.axis("left", "right"), y = touch?.y ?? input.axis("up", "down");
+            next = playerAction(next, { type: "walk", x: -Math.cos(yaw) * x - Math.sin(yaw) * y, z: Math.sin(yaw) * x - Math.cos(yaw) * y, run: input.isHeld("sprint") });
+          }
           if (isBow(next) && next.phase === "player") {
             // Held arrows or WASD steer the sight about 90 stage pixels a second; Shift slows it to 22 for fine adjustment.
             const dx = input.axis("left", "right");
@@ -580,7 +594,7 @@ export function ArcadeRound({
     !demo && phase !== "active" && phase !== "howto" ? (
       <div
         ref={overlay}
-        className={`fs-stage-veil${phase === "countdown" && opening ? ` fs-title-veil${id === "lotus" ? " fs-title-veil-clear" : ""}` : ""}`}
+        className={`fs-stage-veil${phase === "countdown" && opening ? ` fs-title-veil${id === "lotus" || id === "circe" ? " fs-title-veil-clear" : ""}` : ""}`}
         role={phase === "paused" ? "dialog" : "status"}
         aria-modal={phase === "paused" ? true : undefined}
         data-input-pause={phase === "paused" ? "" : undefined}
@@ -610,7 +624,7 @@ export function ArcadeRound({
             controls={trial.controls}
             count={count}
             onSkip={skipFilm}
-            seeThrough={id === "lotus"}
+            seeThrough={id === "lotus" || id === "circe"}
           />
         ) : (
           <div className="fs-veil-panel" data-lg="frosted">
@@ -798,7 +812,7 @@ export function ArcadeRound({
         ) : isAdventure(view) && view.id === "calypso" ? (
           <CrossingScene state={view} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
         ) : view.id === "circe" ? (
-          <CirceScene state={view as PotionState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} onReady={markReady} />
+          <GlasshouseScene state={view as GlasshouseState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} input={input} view={glassView} onReady={markReady} onFootstep={footstep} introClock={() => (phaseRef.current === "countdown" && openingRef.current ? 3000 - countdown.current : 3000)} />
         ) : view.id === "scylla" ? (
           <GulletScene state={view as StraitState} active={playing} paused={paused} still={still} effects={effects} quality={quality} shake={shake} act={act} input={input} onReady={markReady} />
         ) : (

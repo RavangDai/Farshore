@@ -66,7 +66,7 @@ export function Credits({ corner, headingRef, onMenu }: { corner: ReactNode; hea
         <div><dt>Type</dt><dd>Cinzel, Cormorant Garamond and Inter (SIL OFL) · Lucide icons (ISC)</dd></div>
         <div><dt>Built with</dt><dd>React, TypeScript, Next.js</dd></div>
       </dl>
-      <p className="cn-note">Thornwardens, potion duels, beacon channels and repeated contests are game devices.</p>
+      <p className="cn-note">Thornwardens, a glasshouse of living statues, beacon channels and repeated contests are game devices.</p>
       <div className="cn-actions cn-center"><Cta onClick={onMenu}>Main menu</Cta></div>
     </section>
   </main>;

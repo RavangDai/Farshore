@@ -59,20 +59,9 @@
 .fh-dock[data-mode="compact"] .fh-heading { margin-block-end: .21em; }
 .fh-dock[data-mode="compact"] .fh-caption { font-size: .81em; }
 .fh-dock[data-auto][data-profile="sirens"] { max-width: min(34%, 410px); }
+.fh-dock[data-auto][data-profile="circe"] { max-width: min(34%, 460px); }
+.fh-dock[data-auto][data-profile="circe"]:not([data-mode="compact"]) { --fh-key-size: calc(27px * var(--fh-scale)); }
 .fh-dock[data-auto][data-profile="calypso"] { --fh-anchor-top: 7%; --fh-anchor-bottom: auto; }
-@media (min-width: 761px), (orientation: landscape) {
-  .fh-dock[data-auto][data-profile="circe"] {
-    --fh-anchor-left: 50%;
-    --fh-anchor-right: auto;
-    --fh-bottom: 2%;
-    --fh-key-size: calc(clamp(23px, 2.52cqw, 36px) * var(--fh-scale));
-    max-width: 32%;
-    translate: -50% 0;
-    align-items: center;
-  }
-  .fh-dock[data-auto][data-profile="circe"][data-mode="compact"] { --fh-key-size: calc(25px * var(--fh-scale)); }
-}
-
 /* The shared Farshore frosted surface supplies the sampled backdrop, lit rim and tint. */
 .fh-material[data-lg] {
   --lg-fallback: blur(var(--fh-frost)) saturate(calc(.97 + .19 * var(--glass-transparency))) brightness(calc(.78 + .25 * var(--glass-transparency)));
@@ -406,7 +395,7 @@
   .fh-dock .fh-action[data-action="pause"] { display: none; }
   .fh-dock .fh-pointer { flex: 1 0 100%; padding-block-start: .37em; }
   .fh-dock[data-profile="cyclops"] { --fh-bottom: 81px; }
-  .fh-dock[data-profile="circe"] { --fh-bottom: 76px; }
+  .fh-dock[data-profile="circe"] { --fh-bottom: 156px; }
   .fh-dock[data-profile="scylla"] { --fh-bottom: 85px; }
   .fh-dock[data-profile="calypso"] { --fh-bottom: 96px; }
   .fs-stage-frame:has(.ins-drawer[data-open]) .fh-dock[data-auto] { --fh-anchor-top: 10px; --fh-anchor-bottom: auto; }

@@ -22,7 +22,7 @@ const defaultLayout = () => emptyLayout;
 const emptyLayout = new Map<string, string>();
 const noPad = () => "";
 // Keep the puzzle boards, the right-hand cliff and the archery controls clear.
-const leftSafeArea = new Set<ProfileId>(["sirens", "scylla", "blind-cave"]);
+const leftSafeArea = new Set<ProfileId>(["sirens", "scylla", "blind-cave", "circe"]);
 const touchFold = new Set<ProfileId>(["cyclops", "circe", "sirens", "scylla", "calypso", "bow"]);
 const touchPortrait = "(max-width: 760px) and (orientation: portrait) and (pointer: coarse)";
 const narrowTouch = () => window.matchMedia(touchPortrait).matches;

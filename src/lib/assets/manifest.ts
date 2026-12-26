@@ -153,7 +153,8 @@ export const TRIAL_ASSETS: Record<TrialId, { sprites: SpriteId[]; environment: b
   cyclops: { sprites: ["cyclops", "boulder", "brazier", "odysseus-run", "odysseus-leap"], environment: true },
   // The compass is the opening film's; everything in play is the trial's own art.
   aeolus: { sprites: ["wind-compass"], environment: true, extra: (Object.keys(AEOLUS_ART) as AeolusArt[]).map(aeolusUrl) },
-  circe: { sprites: ["cauldron", "potion", "lotus"], environment: true },
+  // All of it is modelled (render/glasshouse-world.ts).
+  circe: { sprites: [], environment: true },
   sirens: { sprites: ["lyre", "siren", "ship"], environment: true },
   scylla: { sprites: ["odysseus-stand", "ship-hull", "ship-sail", "ship-pennant", "scylla-0", "scylla-1", "scylla-2", "scylla-3", "scylla-4", "scylla-5", "strait-rocks", "whirlpool"], environment: true },
   calypso: { sprites: ["raft", "driftwood", "odysseus-leap", "odysseus-stand", "lightning"], environment: true },

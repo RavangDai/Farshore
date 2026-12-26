@@ -614,6 +614,83 @@ export const sounds = {
       return out;
     },
   },
+  // --- The Glass Conservatory --------------------------------------------------
+  /** A sheet of glass coming down: the crack, the burst, and the pieces ringing out over stone for a second after. */
+  shatter: {
+    seconds: 1.9, variants: 3, gain: 0.62,
+    render: (sr, r) => {
+      const n = length(1.9, sr), out = new Float32Array(n);
+      mix(out, burst(sr, r, 0.12, { type: "highpass", freq: 1800, q: 0.7, attack: 0.0004, decay: 0.045 }), 1);
+      mix(out, thud(sr, r, 0.16, 700, 0.05, 0.4), 0.6);
+      mix(out, crunch(sr, r, 1.2, 2600, 0.16, [2600, 11000], 0.8, [0.0008, 0.004]), 0.9);
+      // Each piece is a small bell of its own, and each lands once.
+      for (let i = 0; i < 46; i++) {
+        const at = 0.015 + r() ** 2.2 * 1.35, f = 1900 + r() ** 1.4 * 6200, m = length(0.32, sr);
+        mix(out, modal(m, sr, [{ freq: f, decay: 0.05 + r() * 0.1, gain: 1 }, { freq: f * 1.51, decay: 0.045, gain: 0.55 }, { freq: f * 2.27, decay: 0.03, gain: 0.3 }], r), (0.34 * (1 - at / 1.9)) * (0.4 + 0.6 * r()), Math.round(at * sr));
+      }
+      return softClip(out, 1.3);
+    },
+  },
+  /** Glass giving way under the hand: a few dry ticks and the note each leaves. */
+  "glass-crack": {
+    seconds: 0.5, variants: 4, gain: 0.34,
+    render: (sr, r) => {
+      const out = new Float32Array(length(0.5, sr));
+      for (let i = 0, at = 0.004; i < 5; i++, at += 0.02 + r() * 0.08) {
+        const f = 2300 + r() * 3600;
+        mix(out, burst(sr, r, 0.02, { type: "highpass", freq: 3000, q: 0.8, attack: 0.0002, decay: 0.006 }), 0.8 / (1 + i * 0.3), Math.round(at * sr));
+        mix(out, modal(length(0.2, sr), sr, [{ freq: f, decay: 0.05, gain: 0.5 }, { freq: f * 1.73, decay: 0.03, gain: 0.3 }], r), 0.6, Math.round(at * sr));
+      }
+      return out;
+    },
+  },
+  /** Glass turning on glass, where nothing should turn: a dry squeal in jerks, going up. */
+  "glass-scrape": {
+    seconds: 1.05, variants: 3, gain: 0.4,
+    render: (sr, r) => {
+      const n = length(1.05, sr), rub = creaking(sr, r, 1.05, t => 150 + 260 * t + 60 * Math.sin(t * 31), 2100 + r() * 500);
+      return layer(sr, 1.05, [mul(rub, env(n, sr, 0.03, 0.35, 0.5)), 1], [mul(filtered(rub, "bandpass", t => 3300 + 1500 * t, 7, sr), env(n, sr, 0.03, 0.3, 0.55)), 1.6], [burst(sr, r, 1.05, { type: "bandpass", freq: 5200, q: 2, attack: 0.05, hold: 0.4, decay: 0.3 }), 0.1]);
+    },
+  },
+  /** The scare itself: a crowd of high strings, none of them agreeing, struck all at once over a low blow. */
+  sting: {
+    seconds: 2.2, variants: 2, gain: 0.66,
+    render: (sr, r) => {
+      const n = length(2.2, sr), out = new Float32Array(n);
+      for (let i = 0; i < 11; i++) {
+        const f = hz(77 + i * 1.03 + r() * 0.7), shake = 13 + r() * 5, phase = r() * 6.28;
+        const bow = tone(n, sr, t => f * (1 + 0.012 * Math.sin(2 * Math.PI * shake * t + phase) + 0.035 * Math.min(1, t / 1.2)), "saw", r());
+        mix(out, filtered(bow, "bandpass", 2300 + r() * 1500, 0.8, sr), 0.17);
+      }
+      mix(out, burst(sr, r, 2.2, { type: "bandpass", freq: 4200, q: 0.8, attack: 0.004, decay: 0.3 }), 0.3);
+      const shaped = mul(out, env(n, sr, 0.006, 0.75, 0.22));
+      mix(shaped, thud(sr, r, 0.9, 210, 0.34, 0.9), 1.25);
+      return softClip(mix(shaped, modal(n, sr, [{ freq: 61, decay: 1.5, gain: 0.8 }, { freq: 97, decay: 0.9, gain: 0.4 }, { freq: 139, decay: 0.6, gain: 0.3 }], r), 0.6), 1.6);
+    },
+  },
+  /** Vessaline when she has you: breath drawn, and a scream that breaks. */
+  shriek: {
+    seconds: 1.6, variants: 2, gain: 0.62,
+    render: (sr, r) => {
+      const n = length(1.6, sr), pitch = (t: number) => (t < 0.18 ? 480 + 2900 * t : 1000 + 130 * Math.sin(t * 27) - 330 * Math.max(0, t - 0.85));
+      const voice = mouth(sr, glottal(sr, r, 1.6, pitch, { jitter: 0.045, shimmer: 0.45, doubling: 0.38, breath: 0.7 }), t => 900 + 350 * Math.min(1, t * 4), t => 1750 + 500 * Math.min(1, t * 3), 3600);
+      const out = mul(voice, env(n, sr, 0.05, 0.5, 0.75));
+      mix(out, mul(filtered(white(n, r), "bandpass", 3400, 1.2, sr), env(n, sr, 0.09, 0.45, 0.6)), 0.16);
+      return softClip(out, 2.2);
+    },
+  },
+  /** Leaves: into a fern, or a hand among the stems. */
+  rustle: { seconds: 0.62, variants: 4, gain: 0.34, render: (sr, r) => layer(sr, 0.62, [crunch(sr, r, 0.62, 3400, 0.2, [2200, 9000], 0.6, [0.001, 0.006]), 1], [burst(sr, r, 0.5, { type: "bandpass", freq: t => 3200 + 1500 * Math.sin(t * 21), q: 0.8, attack: 0.05, decay: 0.2, color: "pink" }), 0.6], [crunch(sr, r, 0.4, 1200, 0.12, [1200, 5000], 0.5, [0.002, 0.008]), 0.5, 0.17]) },
+  /** Her tread: a hard heel, a sole, and the lamp swinging on its ring. */
+  "her-step": { seconds: 0.5, variants: 5, gain: 0.44, render: (sr, r) => layer(sr, 0.5, [thud(sr, r, 0.14, 620, 0.028, 0.5), 1], [modal(length(0.12, sr), sr, [{ freq: 1150 + r() * 200, decay: 0.014, gain: 0.8 }, { freq: 2300 + r() * 300, decay: 0.009, gain: 0.4 }], r), 0.7], [thud(sr, r, 0.1, 380, 0.022, 0.2), 0.45, 0.085 + r() * 0.02], [mul(creaking(sr, r, 0.26, t => 210 + 240 * t, 1900 + r() * 400), env(length(0.26, sr), sr, 0.06, 0.07, 0.05)), 0.16, 0.16]) },
+  /** Rain on a glass roof, heard from inside: a close patter ringing the panes, over the wash of it. */
+  "rain-glass": {
+    seconds: 9, variants: 1, gain: 0.44, loop: true,
+    render: (sr, r) => loop(sr, r, 9, (n, rr) => {
+      const patter = grains(n, sr, rr, { rate: 520, size: [0.0008, 0.003], band: [1400, 6500], gain: 0.6 });
+      return layer(sr, 9.5, [patter, 0.9], [filtered(patter, "bandpass", 2750, 9, sr), 0.7], [filtered(patter, "bandpass", 1480, 8, sr), 0.6], [filtered(pink(n, rr), "bandpass", 1100, 0.5, sr), 0.2], [mul(filtered(brown(n, rr), "lowpass", 260, 0.7, sr), wander(n, sr, rr, 0.3).map(v => 0.5 + 0.5 * v)), 0.4]);
+    }),
+  },
   /** A heartbeat: lub, then dub. */
   heartbeat: {
     seconds: 0.7, variants: 2, gain: 0.7, rate: 24000,

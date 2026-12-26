@@ -29,6 +29,7 @@ import "./styles/cinema.css";
 import "./styles/cinema-skin.css";
 import "./styles/farshore-scenes.css";
 import "./styles/aeolus-scene.css";
+import "./styles/glasshouse.css";
 import "./styles/stage-banner.css";
 import "./styles/tutorial-film.css";
 import { VoyageCrossing } from "./components/menu/voyage-crossing";

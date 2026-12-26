@@ -387,3 +387,50 @@ export function planting(full: number) {
   }
   return L;
 }
+
+/**
+ * Wakeroot: arched leaves, dark at the edge with the light running up the vein,
+ * and three buds that hold most of it. Its colours are light, not paint: draw it unlit.
+ */
+export function wakeroot(): THREE.BufferGeometry {
+  const at: number[] = [], colour: number[] = [], index: number[] = [];
+  const put = (x: number, y: number, z: number, r: number, g: number, b: number) => { at.push(x, y, z); colour.push(r, g, b); return at.length / 3 - 1; };
+  const STEPS = 8;
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.4, long = 0.34 + 0.1 * ((i * 7) % 5) / 4, lean = 0.5 + 0.55 * ((i * 3) % 4) / 3, sx = Math.sin(a), sz = Math.cos(a);
+    let out = 0.02, up = 0, row: number[] = [];
+    for (let k = 0; k <= STEPS; k++) {
+      const t = k / STEPS, bend = 0.25 + lean * t * 1.5;
+      if (k) { out += Math.sin(bend) * long / STEPS; up += Math.cos(bend) * long / STEPS; }
+      const wide = 0.052 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)), 0.8) + 0.002, lit = 0.25 + 0.75 * t * t, fold = wide * 0.45;
+      const next = [
+        put(sx * out + sz * wide, up + fold, sz * out - sx * wide, 0.015, 0.16 + 0.2 * t, 0.13 + 0.16 * t),
+        put(sx * out, up, sz * out, 0.16 * lit, 1.05 * lit, 0.78 * lit),
+        put(sx * out - sz * wide, up + fold, sz * out + sx * wide, 0.02, 0.22 + 0.24 * t, 0.18 + 0.2 * t),
+      ];
+      if (k) for (const j of [0, 1]) index.push(row[j], row[j + 1], next[j], next[j], row[j + 1], next[j + 1]);
+      row = next;
+    }
+  }
+  // Three buds on thin stems, five petals wrapped shut.
+  for (let i = 0; i < 3; i++) {
+    const a = 0.6 + i * 2.1, tall = 0.33 + i * 0.07, px = Math.sin(a) * 0.075, pz = Math.cos(a) * 0.075, around = 10, rings = 7;
+    let row: number[] = [];
+    for (let k = 0; k <= rings; k++) {
+      const t = k / rings, stem = k < 2, y = stem ? tall * k : tall + (t - 2 / rings) / (1 - 2 / rings) * 0.13, u = stem ? 0 : (y - tall) / 0.13;
+      const wide = stem ? 0.005 : 0.034 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + u * 0.9)), 0.75) + 0.001, next: number[] = [];
+      for (let j = 0; j <= around; j++) {
+        const b = j / around * Math.PI * 2 + u * 0.9, petal = 0.5 + 0.5 * Math.cos(b * 5 - u * 4.5), r = wide * (1 + 0.16 * petal), glow = stem ? 0.35 : 0.45 + 1.25 * u * (0.45 + 0.55 * petal);
+        const drift = stem ? k : 1;
+        next.push(put(px * drift + Math.sin(b) * r, y, pz * drift + Math.cos(b) * r, 0.42 * glow, 1.12 * glow, 0.92 * glow));
+      }
+      if (k) for (let j = 0; j < around; j++) index.push(row[j], row[j + 1], next[j], next[j], row[j + 1], next[j + 1]);
+      row = next;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3));
+  g.setIndex(index);
+  return g;
+}

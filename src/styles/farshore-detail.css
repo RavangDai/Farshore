@@ -78,19 +78,6 @@
 .fs-field-notes>p { font-size:var(--fs-text-xs); line-height:1.7; color:#b1c7d8; margin:0 0 var(--fs-space-3); max-width:690px; }
 .fs-field-notes>div { display:flex; gap:6px; flex-wrap:wrap; }
 .fs-app .fs-round .m-rival-speech { margin-top:18px; border-color:#a9844944; }
-.fs-item-icon { display:block; width:100%; height:100%; background-image:url('/art/farshore/trial-items-v2.png'); background-size:400% 400%; background-repeat:no-repeat; }
-.fs-item-12 { background-position:0% 100%; }
-.fs-item-13 { background-position:33.333333% 100%; }
-.fs-item-14 { background-position:66.666667% 100%; }
-.fs-item-15 { background-position:100% 100%; }
-.fs-app .m-potion-cell { box-shadow:inset 1px 1px 0 #d4ad6544,inset -1px -1px 0 #0005; background:linear-gradient(140deg,#193d50,#102437); }
-.fs-app .m-potion-cell .fs-item-icon { width:92%; height:92%; filter:drop-shadow(0 2px 2px #0008); }
-.fs-app .m-falling .fs-item-icon { width:100%; height:100%; }
-.fs-app .m-potion-legend .fs-item-icon { width:23px; height:23px; flex-shrink:0; }
-.fs-app .m-potion-board { border:3px double #c59b57; box-shadow:0 0 0 3px #041322,0 0 0 4px #8a663e,0 10px 22px #0007; }
-.fs-app .m-potion-next { padding:9px; background:#0b2336; border:1px solid #bc945240; }
-.fs-app .m-potion-next>span:not(:first-child) { width:28px; height:28px; }
-.fs-app .m-column-choices { margin-top:10px; }
 .fs-app .m-song-game { background:radial-gradient(ellipse at 50% 0,#43305e44,transparent 65%); padding-top:var(--fs-space-3); }
 .fs-app .m-sound-pads { padding:14px; gap:var(--fs-space-3); border:1px solid #a98b514d; background:linear-gradient(#082038,#030f20); perspective:600px; }
 .fs-app .m-sound-pad {
@@ -151,8 +138,6 @@
   .fs-app .m-sound-pads { gap:7px; padding:9px; }
   .fs-app .m-sound-pad { min-height:175px; }
   .fs-app .m-sound-pad:before { inset-inline:15%; }
-  .fs-app .m-potion-next { padding:7px; }
-  .fs-app .m-potion-next>span:not(:first-child) { width:21px; height:21px; }
   .fs-app .fs-rich-result { padding-top:0; }
   .fs-result-frieze { height:180px; margin-inline:-24px; }
   .fs-result-frieze>div>span { font-size:13px; }

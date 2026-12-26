@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { Atmosphere } from "./storm-three.ts";
 import type { SceneQuality } from "./scene-kit.ts";
 import { GlasshouseCast, LAMP, MINT } from "./glasshouse-cast.ts";
-import { Blocks, HALL, HIGH, dice, glazing, ironwork, paintLeaves, patches, planting, roofAt } from "./glasshouse-parts.ts";
+import { Blocks, HALL, HIGH, dice, glazing, ironwork, paintLeaves, patches, planting, roofAt, wakeroot } from "./glasshouse-parts.ts";
 import { BEDS, COLUMNS, CREW_SPOTS, DOOR, FERNS, LENGTH, RULES, WIDTH, dreadOf, errandOf, kindAt, promptOf, type GlasshouseState, type Spot } from "../encounters/glasshouse.ts";
 
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
@@ -23,10 +23,10 @@ const toward = (now: number, want: number, rate: number, dt: number) => now + (w
 
 /** The evening going: how it looks with none of the crew free, one, two, and all of them. `sun` points at it. */
 const EVENING = [
-  { sun: [-0.74, 0.4, -0.54], light: 0xffb27a, power: 4.2, zenith: 0x33406a, horizon: 0xe08a58, sky: 0.36, air: 1 },
-  { sun: [-0.78, 0.31, -0.54], light: 0xff8550, power: 3.2, zenith: 0x272f58, horizon: 0xb85a4a, sky: 0.29, air: 0.9 },
-  { sun: [-0.8, 0.24, -0.55], light: 0xc4607a, power: 1.5, zenith: 0x161c3a, horizon: 0x5c3d5c, sky: 0.22, air: 0.65 },
-  { sun: [-0.7, 0.42, -0.57], light: 0x7c90d8, power: 0.75, zenith: 0x0c1126, horizon: 0x26304e, sky: 0.17, air: 0.55 },
+  { sun: [-0.74, 0.4, -0.54], light: 0xff9a5c, power: 3.8, zenith: 0x24375c, horizon: 0x94584a, sky: 0.34, air: 1 },
+  { sun: [-0.78, 0.31, -0.54], light: 0xff6c3c, power: 2.6, zenith: 0x182446, horizon: 0x7c3c38, sky: 0.25, air: 0.95 },
+  { sun: [-0.8, 0.24, -0.55], light: 0xb4506c, power: 1.7, zenith: 0x1a2450, horizon: 0x5c4062, sky: 0.62, air: 0.9 },
+  { sun: [-0.7, 0.42, -0.57], light: 0x86a0ee, power: 2.3, zenith: 0x1c2a5c, horizon: 0x3a4c78, sky: 0.68, air: 1 },
 ] as const;
 
 export type GlasshouseFrame = {
@@ -133,8 +133,10 @@ export class GlasshouseWorld {
   private readonly owned: { dispose(): void }[] = [];
   private readonly glass: THREE.ShaderMaterial;
   private readonly floor = { uWet: { value: 0.5 }, uTime: { value: 0 } };
+  /** What stands between the camera and him melts away; in a fern, the leaves part round the middle of the picture. */
+  private readonly part = { uHeroAt: { value: new THREE.Vector3() }, uPeep: { value: 0 }, uScreen: { value: new THREE.Vector2(1, 1) } };
   private readonly breeze = { uTime: { value: 0 }, uStir: { value: 0.3 }, uSunAt: { value: new THREE.Vector3(0, 1, 0) }, uGlow: { value: new THREE.Color() } };
-  private readonly sprigs: { group: THREE.Group; bed: number }[] = [];
+  private readonly sprigs: { plant: THREE.Mesh; bed: number }[] = [];
   private readonly shards: Shards;
   private readonly drips: { mesh: THREE.InstancedMesh; at: Spot[]; phase: number[] };
   private readonly motes: THREE.Points;
@@ -151,7 +153,7 @@ export class GlasshouseWorld {
   private bolt = -99;
   private boltWay = new THREE.Vector3(0.4, 0.3, -0.8).normalize();
   private pitch = 0;
-  private arm = 3.1;
+  private arm = 3.4;
   private rise = 1.75;
   private lift = 0;
   private side = 1;
@@ -166,6 +168,7 @@ export class GlasshouseWorld {
   private jolt = 0;
   private wind = new THREE.Vector3();
   private loaded = false;
+  private ticks = 1;
   private disposed = false;
 
   constructor(host: HTMLElement, quality: SceneQuality) {
@@ -222,9 +225,15 @@ export class GlasshouseWorld {
     const iron = this.keep(new THREE.MeshStandardMaterial({ map: picture("iron_albedo"), normalMap: picture("iron_normal", false), color: 0x8fa39a, metalness: 0.55, roughness: 0.5 }));
     const frame = ironwork(iron);
     frame.castShadow = shadows;
+    // Only the sun is above the ironwork: her lamp has no use for three thousand bars.
+    const bars = frame.count;
+    frame.onBeforeShadow = (_r, _s, _c, lens) => { if ((lens as THREE.PerspectiveCamera).isPerspectiveCamera) frame.count = 0; };
+    frame.onAfterShadow = () => { frame.count = bars; };
     this.owned.push(frame.geometry, frame);
     this.scene.add(frame);
-    const columns = new THREE.InstancedMesh(this.keep(new THREE.CylinderGeometry(0.11, 0.15, 1, 12)), iron, COLUMNS.length * 3), m = new THREE.Matrix4();
+    const pillar = this.keep(iron.clone());
+    pillar.onBeforeCompile = shader => parting(shader, this.part);
+    const columns = new THREE.InstancedMesh(this.keep(new THREE.CylinderGeometry(0.11, 0.15, 1, 12)), pillar, COLUMNS.length * 3), m = new THREE.Matrix4();
     COLUMNS.forEach((p, i) => {
       const top = roofAt(p.x);
       columns.setMatrixAt(i * 3, m.makeScale(1, top, 1).setPosition(p.x, top / 2, p.z));
@@ -279,7 +288,7 @@ export class GlasshouseWorld {
     // Everything green.
     const sheet = this.keep(paintLeaves(quality === "lite" ? 512 : 1024));
     const leaf = this.keep(new THREE.MeshStandardMaterial({ map: sheet, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.52, envMapIntensity: 0.7 }));
-    leaf.onBeforeCompile = shader => liveLeaf(shader, this.breeze);
+    leaf.onBeforeCompile = shader => { liveLeaf(shader, this.breeze); parting(shader, this.part); };
     for (const g of planting(full).build()) {
       const mesh = new THREE.Mesh(this.keep(g), leaf);
       mesh.castShadow = mesh.receiveShadow = shadows;
@@ -287,21 +296,14 @@ export class GlasshouseWorld {
     }
 
     // What there is to steal.
-    const petal = this.keep(new THREE.SphereGeometry(1, 8, 6)), light = this.keep(new THREE.MeshBasicMaterial({ color: MINT.clone().multiplyScalar(1.7) })), heart = this.keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 3, 2.8) }));
+    const root = this.keep(wakeroot()), alight = this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     BEDS.forEach((p, bed) => {
-      const group = new THREE.Group();
-      for (let i = 0; i < 9; i++) {
-        const a = i * 2.4, up = 0.2 + 0.05 * (i % 4), leafy = new THREE.Mesh(petal, light);
-        leafy.scale.set(0.055, 0.17, 0.022);
-        leafy.position.set(Math.sin(a) * 0.12, up, Math.cos(a) * 0.12);
-        leafy.rotation.set(Math.cos(a) * 0.65, a, -Math.sin(a) * 0.65);
-        group.add(leafy);
-      }
-      for (let i = 0; i < 4; i++) { const bud = new THREE.Mesh(petal, heart), a = i * 1.7; bud.scale.setScalar(0.035); bud.position.set(Math.sin(a) * 0.07, 0.42 + i * 0.045, Math.cos(a) * 0.07); group.add(bud); }
-      group.position.set(p.x, HIGH.kerb - 0.04, p.z);
-      group.scale.setScalar(1.35);
-      this.scene.add(group);
-      this.sprigs.push({ group, bed });
+      const plant = new THREE.Mesh(root, alight);
+      plant.position.set(p.x, HIGH.kerb - 0.04, p.z);
+      plant.rotation.y = bed * 1.3;
+      plant.scale.setScalar(1.5);
+      this.scene.add(plant);
+      this.sprigs.push({ plant, bed });
     });
 
     // Rain through the broken panes, dust in the sun, and the ring under what he can reach.
@@ -394,8 +396,13 @@ export class GlasshouseWorld {
     this.cast.update(s, { dt, still: f.still, t: f.t, eye: this.camera.position, quality: this.quality, flash: this.flash });
     if (f.onFootstep && this.cast.footfall > 0) f.onFootstep("stone", this.cast.footfall, 0);
     this.look(s, f);
+    this.part.uHeroAt.value.set(this.cast.hero.x, 1, this.cast.hero.z);
+    this.part.uPeep.value = this.inFern;
     this.light(s, f);
     this.things(s, f);
+    // The low sun's shadows are long and slow: every other frame is enough for them.
+    this.sun.shadow.autoUpdate = false;
+    if ((this.ticks = (this.ticks + 1) % (this.quality === "cinematic" ? 2 : 3)) === 0) this.sun.shadow.needsUpdate = true;
     if (this.air) this.air.render(this.scene, this.camera);
     else this.renderer.render(this.scene, this.camera);
   }
@@ -411,6 +418,7 @@ export class GlasshouseWorld {
     this.renderer.setPixelRatio(this.size.ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    this.renderer.getDrawingBufferSize(this.part.uScreen.value);
     // A tall phone keeps the same width of aisle in view.
     this.camera.userData.fov = this.camera.aspect < 1.2 ? 72 : 58;
     (this.motes.material as THREE.ShaderMaterial).uniforms.uSize.value = h * this.size.ratio;
@@ -442,7 +450,7 @@ export class GlasshouseWorld {
     this.sun.intensity = mix("power") * dim;
     this.breeze.uGlow.value.copy(this.sun.color).multiplyScalar(mix("power") * dim * 0.1);
     this.sky.intensity = mix("sky") * 1.5 * dim + this.flash * 3.4;
-    this.sky.color.set(0x8a98d0);
+    this.sky.color.set(0x86a4d8);
     G.uTime.value = f.still ? 0 : f.t;
     G.uSunColour.value.copy(this.sun.color).multiplyScalar(mix("power") * 0.42);
     G.uZenith.value.set(A.zenith).lerp(_c.set(B.zenith), k);
@@ -461,7 +469,7 @@ export class GlasshouseWorld {
     this.lamp.position.copy(L.at);
     this.lamp.target.position.copy(L.at).addScaledVector(L.way, 5);
     this.lamp.color.copy(L.colour);
-    this.lamp.intensity = 95 * L.power * (caught ? 0.35 : 1);
+    this.lamp.intensity = 52 * L.power * (caught ? 0.35 : 1);
     this.lampGlow.position.copy(L.at);
     this.lampGlow.color.copy(L.colour);
     this.lampGlow.intensity = 3.2 * L.power;
@@ -478,24 +486,24 @@ export class GlasshouseWorld {
     if (!this.air) { (this.scene.fog as THREE.FogExp2).color.copy(G.uHorizon.value).multiplyScalar(0.12 + this.flash * 0.4); return; }
     const air = this.air, look = air.look;
     // Warm wet air: a mist knee-deep on the floor, and enough above it to stand a beam up in.
-    look.density = 0.095;
+    look.density = 0.068;
     look.thin = 0.62;
     look.ground = 0;
     look.drift = f.still ? 0.3 : 0.85;
-    look.lobe = 0.5;
+    look.lobe = 0.62;
     look.far = 0.05;
-    look.sun.copy(this.sun.color).multiplyScalar(mix("power") * mix("air") * dim * 0.38);
-    look.sky.copy(G.uZenith.value).lerp(G.uHorizon.value, 0.3).multiplyScalar(0.34);
+    look.sun.copy(this.sun.color).multiplyScalar(mix("power") * mix("air") * dim * 0.05);
+    look.sky.copy(G.uZenith.value).lerp(G.uHorizon.value, 0.12).multiplyScalar(0.42);
     look.rain = look.sheets = 0;
     air.flash.at.copy(this.camera.position).addScaledVector(this.boltWay, 20).setY(9);
     air.flash.power = this.flash * 1.1;
     air.flash.reach = 0.004;
-    air.spotPower = 7.5 * L.power * (caught ? 0.15 : 1);
+    air.spotPower = 3.4 * L.power * (caught ? 0.15 : 1);
     air.lamps.length = 0;
     const glow = (p: THREE.Vector3 | { x: number; y: number; z: number }, strength: number, colour: THREE.Color) => air.lamps.length < 8 && air.lamps.push({ x: p.x, y: p.y, z: p.z, strength, colour });
-    if (this.cast.ready) glow(L.at, 0.055 * L.power, L.colour);
-    s.sprigs.forEach(p => !p.taken && glow({ x: BEDS[p.bed].x, y: HIGH.kerb + 0.42, z: BEDS[p.bed].z }, 0.022, MINT));
-    s.crew.forEach(c => !c.free && glow({ x: CREW_SPOTS[c.spot].x, y: 1.25, z: CREW_SPOTS[c.spot].z }, 0.018, MINT));
+    if (this.cast.ready) glow(L.at, 0.018 * L.power, L.colour);
+    s.sprigs.forEach(p => !p.taken && glow({ x: BEDS[p.bed].x, y: HIGH.kerb + 0.42, z: BEDS[p.bed].z }, 0.012, MINT));
+    s.crew.forEach(c => !c.free && glow({ x: CREW_SPOTS[c.spot].x, y: 1.25, z: CREW_SPOTS[c.spot].z }, 0.01, MINT));
     glow(this.still.mesh.position, 0.016, LAMP.calm);
     this.wind.set(0.28, 0, 0.16);
     air.update(f.still ? 0 : f.dt, this.wind, this.camera, 9);
@@ -520,9 +528,11 @@ export class GlasshouseWorld {
     this.breeze.uStir.value = 0.3 + 0.7 * s.storm.rain;
     for (const g of this.sprigs) {
       const there = s.sprigs.some(p => p.bed === g.bed && !p.taken);
-      g.group.visible = there;
-      g.group.rotation.y = t * 0.3;
-      g.group.position.y = HIGH.kerb - 0.04 + 0.03 * Math.sin(t * 1.5 + g.bed);
+      g.plant.visible = there;
+      // It breathes, a little out of step with the leaves around it.
+      const breath = Math.sin(t * 1.5 + g.bed);
+      g.plant.scale.set(1.5, 1.5 + 0.06 * breath, 1.5);
+      g.plant.rotation.z = 0.04 * Math.sin(t * 0.9 + g.bed * 2);
     }
     // Three small lights for whatever nearby is worth reaching.
     const lit = [...s.sprigs.filter(p => !p.taken).map(p => ({ ...BEDS[p.bed], y: HIGH.kerb + 0.6, power: 2.6 })), ...s.crew.filter(c => !c.free).map(c => ({ ...CREW_SPOTS[c.spot], y: 1.3, power: 1.5 }))]
@@ -556,7 +566,9 @@ export class GlasshouseWorld {
     D.at.forEach((q, i) => {
       const top = Math.min(roofAt(q.x), 10), slow = D.phase[i] > 1, period = slow ? 2.4 + (D.phase[i] % 3) : 0.62, k = ((t + D.phase[i] * 7.13) % period) / 0.75;
       const y = top * (1 - k * k), show = k < 1 && (slow || (i * 0.618) % 1 < 0.25 + 0.75 * s.storm.rain);
-      m.makeScale(1, show ? 0.12 + 0.5 * k : 0, 1).setPosition(q.x, Math.max(0.05, y), q.z);
+      // One falling past the lens would be a bar across the picture.
+      const close = Math.abs(q.x - this.camera.position.x) + Math.abs(q.z - this.camera.position.z) < 2.2;
+      m.makeScale(1, show && !close ? 0.12 + 0.5 * k : 0, 1).setPosition(q.x, Math.max(0.05, y), q.z);
       D.mesh.setMatrixAt(i, m);
     });
     D.mesh.instanceMatrix.needsUpdate = true;
@@ -604,7 +616,7 @@ export class GlasshouseWorld {
       const way = _way.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), right = _right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
       // Behind his right shoulder, or the left one where a hedge has the right; nearer where the aisle is tight.
       const height = s.hero.running ? 1.72 : 1.5, clear = (to: number, off: number) => { let d = 0.3; while (d < to && !tall(hero.x - way.x * d + right.x * off, hero.z - way.z * d + right.z * off)) d += 0.12; return d >= to ? to : Math.max(0.55, d - 0.3); };
-      const onRight = clear(3.1, 0.5), onLeft = clear(3.1, -0.5);
+      const onRight = clear(3.4, 0.5), onLeft = clear(3.4, -0.5);
       if (this.side > 0 ? onRight < 1.7 && onLeft > onRight + 0.8 : onLeft < 1.7 && onRight > onLeft + 0.8) this.side = -this.side;
       const room = this.side > 0 ? onRight : onLeft;
       this.arm = this.snap ? room : room < this.arm ? toward(this.arm, room, 14, dt) : toward(this.arm, room, 2.6, dt);
@@ -617,7 +629,7 @@ export class GlasshouseWorld {
       eye.y = clamp(eye.y, 0.4, 3.8);
       eye.x = clamp(eye.x, -WIDTH / 2 + 0.2, WIDTH / 2 - 0.2);
       eye.z = clamp(eye.z, -LENGTH / 2 + 0.2, LENGTH / 2 - 0.2);
-      const aim = _b.set(hero.x, this.rise - 0.18 - Math.sin(p) * 1.6, hero.z).addScaledVector(way, 3.2).addScaledVector(right, off * 0.7);
+      const aim = _b.set(hero.x, this.rise - 0.55 - Math.sin(p) * 1.6, hero.z).addScaledVector(way, 3.2).addScaledVector(right, off * 0.7);
       if (this.inFern > 0) {
         const k = ease(this.inFern), fern = hidden ? FERNS[s.hidden] : hero;
         eye.lerp(_d.set(fern.x, 1.28, fern.z).addScaledVector(way, -0.12), k);
@@ -720,7 +732,7 @@ vec3 outside(vec3 d) {
   float a = atan(d.x, d.z), tree = 0.0;
   for (int i = 0; i < 2; i++) { float k = 9.0 + float(i) * 6.0, id = floor(a * k), x = fract(a * k) - 0.5, tallness = h2(vec2(id, float(i))) * 0.34 - 0.04; tree = max(tree, tallness * (1.0 - pow(abs(x) * 2.6, 1.6))); }
   float ridge = max(0.05 + 0.05 * n2(vec2(a * 3.0, 2.0)), tree);
-  return mix(uHorizon * 0.03 + vec3(0.004, 0.006, 0.008), c, smoothstep(ridge - 0.008, ridge + 0.012, d.y));
+  return mix(uHorizon * 0.03 + vec3(0.004, 0.006, 0.008), c, smoothstep(ridge - 0.05, ridge + 0.09, d.y));
 }
 void main() {
   vec3 toward = normalize(vAt - cameraPosition), face = normalize(vFace);
@@ -732,7 +744,7 @@ void main() {
   float lane = vPane.x * 7.0, wander = n2(vec2(floor(lane) * 3.1, down * 1.7)) * 0.6;
   float rill = smoothstep(0.32, 0.0, abs(fract(lane + wander) - 0.5)) * smoothstep(0.55 - 0.35 * uRain, 0.95, n2(vec2(floor(lane + wander) * 7.7, down * 0.8 + uTime * (0.9 + id))));
   float beads = smoothstep(0.62, 0.8, n2(vec2(vPane.x * 26.0, down * 24.0 + uTime * 0.05))) * (0.4 + 0.6 * uRain);
-  vec2 bend = vec2(dFdx(rill), dFdy(rill)) * 0.0 + (vec2(n2(vPane * vec2(9.0, 3.0) + uTime * 0.2), n2(vPane.yx * vec2(8.0, 4.0))) - 0.5) * 0.1 + vec2(rill - 0.3, beads) * 0.22 * fade;
+  vec2 bend = (vec2(n2(vPane * vec2(9.0, 3.0) + uTime * 0.2), n2(vPane.yx * vec2(8.0, 4.0))) - 0.5) * 0.07 + vec2(rill - 0.3, beads) * 0.1 * fade;
   vec3 d = normalize(toward + vec3(bend.x, bend.y * 0.8, bend.x * 0.7) + (id - 0.5) * 0.05);
   vec3 c = outside(d) * (0.72 + 0.28 * id);
   // Breath on the inside of the glass, thick low down and at each pane's foot; it holds the light instead of the view.
@@ -784,6 +796,21 @@ function liveLeaf(shader: THREE.WebGLProgramParametersWithUniforms, uniforms: Gl
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", "#include <common>\nuniform vec3 uSunAt, uGlow; varying vec3 vAt;")
     .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uGlow * (0.12 + 0.88 * pow(max(0.0, dot(normalize(vAt - cameraPosition), uSunAt)), 3.0)) * smoothstep(0.2, 3.2, vAt.y);");
+}
+
+/** Dissolves, in a fine grain, whatever is close in front of the camera on the line to him. */
+function parting(shader: THREE.WebGLProgramParametersWithUniforms, uniforms: GlasshouseWorld["part"]) {
+  Object.assign(shader.uniforms, uniforms);
+  shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPlace;").replace("#include <project_vertex>", "#include <project_vertex>\nvec4 placed = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n placed = instanceMatrix * placed;\n#endif\nvPlace = (modelMatrix * placed).xyz;");
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform vec3 uHeroAt; uniform float uPeep; uniform vec2 uScreen; varying vec3 vPlace;")
+    .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+  vec3 line = uHeroAt - cameraPosition, off = vPlace - cameraPosition;
+  float along = clamp(dot(off, line) / max(0.01, dot(line, line)), 0.0, 1.0), gone = (1.0 - smoothstep(0.35, 0.62, length(off - line * along))) * step(along, 0.86) * (1.0 - uPeep);
+  gone = max(gone, 1.0 - smoothstep(0.25, 0.75, length(off)));
+  vec2 seen = (gl_FragCoord.xy / uScreen - 0.5) * vec2(uScreen.x / uScreen.y, 1.0);
+  gone = max(gone, uPeep * step(length(off), 1.75) * (1.0 - smoothstep(0.2, 0.36, length(seen * vec2(0.62, 1.0)) + 0.07 * sin(vPlace.y * 23.0 + vPlace.x * 17.0))));
+  if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;`);
 }
 
 /** The way out: grey rain, and the last of the light once it is time to go. */

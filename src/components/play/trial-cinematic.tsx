@@ -292,34 +292,11 @@ const BEATS: Record<TrialId, Beat> = {
     c.globalAlpha = 1;
   },
 
-  // Ingredients orbit the cauldron; violet smoke rises and opens on the chamber.
+  // The glasshouse plays its own opening behind the film; this is what stands in for it without WebGL.
   circe(f, k) {
-    const { c, w, h } = f;
-    const cx = w / 2, cy = h * 0.6;
-    plate(f, "circe", seg(k, 0.62, 0.95), lerp(1.2, 1.02, seg(k, 0.6, 1)));
-    const stay = 1 - seg(k, 0.7, 0.92);
-    glowDot(c, cx, cy - h * 0.1, h * 0.5, "#9b4dff", 0.35 * stay);
-    const orbit = ["potion", "lotus", "potion", "lotus"] as const;
-    orbit.forEach((id, i) => {
-      const a = k * 7 + (i / orbit.length) * Math.PI * 2;
-      const r = h * 0.3 * (1 - seg(k, 0.5, 0.7) * 0.6);
-      const x = cx + Math.cos(a) * r * 1.4, y = cy - h * 0.16 + Math.sin(a) * r * 0.45;
-      spriteAt(f, id, x, y, h * 0.14, { alpha: seg(k, 0, 0.2) * stay, rot: Math.sin(a) * 0.3 });
-    });
-    spriteAt(f, "cauldron", cx, cy + h * 0.12, h * 0.42, { alpha: seg(k, 0, 0.15) * stay, ay: 1 });
-    // Smoke columns.
-    for (let i = 0; i < 26; i++) {
-      const u = (k * 1.3 + hash(i)) % 1;
-      const x = cx + Math.sin(u * 6 + i) * h * 0.12 * u + (hash(i * 2) - 0.5) * 40;
-      const y = cy - h * 0.12 - u * h * 0.7;
-      const r = 40 + u * 160;
-      const g = c.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(150,70,220,${0.35 * (1 - u) * (1 - seg(k, 0.85, 1))})`);
-      g.addColorStop(1, "rgba(150,70,220,0)");
-      c.fillStyle = g;
-      c.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    vignette(f, 0.7);
+    plate(f, "circe", seg(k, 0.1, 0.7), lerp(1.2, 1.02, k));
+    glowDot(f.c, f.w * lerp(0.3, 0.62, k), f.h * 0.52, f.h * 0.3, "#a070ff", 0.5 * (1 - seg(k, 0.8, 1)));
+    vignette(f, 0.85);
   },
 
   // Musical threads rise from the sea; a golden lyre forms; its strings wake one by one.

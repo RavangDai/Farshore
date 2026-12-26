@@ -245,3 +245,32 @@ test("a background tab suspends the audio clock and refuses new sound", async t 
   assert.equal(ctx.state, "running");
   assert.equal(audio.live, true);
 });
+
+test("sounds are rendered ahead by the worker, a long one is never rendered in the middle of play, and losing the worker loses nothing", async t => {
+  const workers = [], original = globalThis.Worker;
+  globalThis.Worker = class { jobs = []; constructor() { workers.push(this); } postMessage(job) { this.jobs.push(job); } terminate() { this.gone = true; } };
+  t.after(() => { globalThis.Worker = original; });
+  const { audio, ctx } = await engine(t), sourcesOf = seconds => ctx.sources.filter(s => s.started && s.buffer && near(s.buffer.duration, seconds)).length;
+  let done = false;
+  const ahead = audio.prepare(["beat-pad"]).then(() => { done = true; });
+  const [worker] = workers, job = worker.jobs.find(j => j.name === "beat-pad");
+  assert.equal(workers.length, 1);
+  assert.ok(job && job.sampleRate === ctx.sampleRate);
+  // Asked for too soon: left out, not rendered here.
+  const before = ctx.sources.length;
+  audio.play([{ sound: "beat-pad" }]);
+  assert.equal(ctx.sources.length, before);
+  // Rendered: heard.
+  worker.onmessage({ data: { name: "beat-pad", variant: 0, channels: [new Float32Array(8000 * 7)], rate: 8000 } });
+  await ahead;
+  assert.equal(done, true);
+  audio.play([{ sound: "beat-pad" }]);
+  assert.equal(sourcesOf(7), 1);
+  // The worker dies with work owing: those waiting are released, and the page renders for itself.
+  const owed = audio.prepare(["clink"]);
+  worker.onerror({});
+  await owed;
+  const then = ctx.sources.length;
+  audio.play([{ sound: "clink" }]);
+  assert.equal(ctx.sources.length, then + 1);
+});

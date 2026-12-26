@@ -1,5 +1,6 @@
-import { fade, impulseResponse, normalize, rng, type Space } from "./dsp.ts";
-import { sounds, type Recipe, type SoundName } from "./sounds.ts";
+import { impulseResponse, type Space } from "./dsp.ts";
+import { sounds, type SoundName } from "./sounds.ts";
+import { bakeSound, type Baked } from "./bake.ts";
 import { scenes, type LoopName, type SceneName } from "./ambience.ts";
 import type { AudioFrame, Cue } from "./cues.ts";
 import { LINES, SAMPLES, ambienceUrl, lineUrl, pickFormat, sampleUrl, tutorialUrl, type AudioFormat, type AudioPlace, type LineId, type LineKind, type SampleName } from "./library.ts";
@@ -74,7 +75,6 @@ const perSound: Partial<Record<SoundName, number>> = { ting: 12, "step-stone": 3
 const minGap: Partial<Record<SoundName, number>> = { "bow-draw": 0.12, "glass-tick": 0.04, swish: 0.05 };
 /** How much of each space's reverb the effects hear. */
 const reverbSend: Record<Space, number> = { cave: 0.38, hall: 0.22, sea: 0.1, ethereal: 0.3, storm: 0.25 };
-const hash = (text: string) => [...text].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
 /** What actually started, for browser checks: a page that sets `window.__farshoreAudioLog = []` gets a record. */
 function trace(kind: string, name: string) {
   const log = (globalThis as { __farshoreAudioLog?: unknown }).__farshoreAudioLog;
@@ -145,6 +145,10 @@ export class VoyageAudio {
   private timer: ReturnType<typeof setInterval> | null = null;
   private sources = new Set<AudioScheduledSourceNode>();
   private buffers = new Map<string, AudioBuffer>();
+  /** Renders ahead off the main thread; false once it has failed, and the page renders for itself. */
+  private baker: Worker | false | null = null;
+  /** What the worker still owes, each with those waiting for it. */
+  private baking = new Map<string, (() => void)[]>();
   private voices: Voice[] = [];
   private lastStart = new Map<SoundName, number>();
   private lastUi = new Map<UiSound, number>();
@@ -153,6 +157,8 @@ export class VoyageAudio {
   private settings: AudioSettings = { enabled: false, music: .35, effects: .55, quiet: false, mood: "title" };
   private wantedScene: SceneName = "sea";
   private scene: SceneName | null = null;
+  /** The scene whose beds are being rendered. */
+  private settingScene: SceneName | null = null;
   private beds: Bed[] = [];
   private shotsDue: number[] = [];
   private loops: Partial<Record<LoopName, number>> = {};
@@ -318,6 +324,8 @@ export class VoyageAudio {
    */
   prepare(names: SoundName[]): Promise<void> {
     const queue = names.flatMap(name => Array.from({ length: sounds[name].variants }, (_, v) => [name, v] as const));
+    const worker = this.context ? this.openBaker() : null;
+    if (worker) return Promise.all(queue.map(([name, variant]) => this.bakeAhead(worker, name, variant))).then(() => undefined);
     return new Promise(resolve => {
       const step = () => {
         if (this.disposed || !this.context) { resolve(); return; }
@@ -331,6 +339,43 @@ export class VoyageAudio {
       };
       setTimeout(step, 0);
     });
+  }
+
+  private openBaker(): Worker | null {
+    if (this.baker !== null) return this.baker || null;
+    if (typeof Worker === "undefined") { this.baker = false; return null; }
+    try {
+      const worker = new Worker(new URL("./bake-worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (e: MessageEvent<{ name: SoundName; variant: number; channels: Float32Array<ArrayBuffer>[] | null; rate: number }>) => {
+        const { name, variant, channels, rate } = e.data, key = `${name}:${variant}`;
+        if (channels && this.context && !this.buffers.has(key)) this.keep(key, { channels, rate });
+        this.settle(key);
+      };
+      // Nothing is lost: whatever it owed is rendered by the page when it is first needed.
+      worker.onerror = () => { worker.terminate(); this.baker = false; for (const key of [...this.baking.keys()]) this.settle(key); };
+      this.baker = worker;
+      return worker;
+    } catch {
+      this.baker = false;
+      return null;
+    }
+  }
+
+  private bakeAhead(worker: Worker, name: SoundName, variant: number): Promise<void> {
+    const key = `${name}:${variant}`;
+    if (this.buffers.has(key)) return Promise.resolve();
+    return new Promise(resolve => {
+      const waiting = this.baking.get(key);
+      if (waiting) { waiting.push(resolve); return; }
+      this.baking.set(key, [resolve]);
+      worker.postMessage({ name, variant, sampleRate: this.context!.sampleRate });
+    });
+  }
+
+  private settle(key: string) {
+    const waiting = this.baking.get(key);
+    this.baking.delete(key);
+    waiting?.forEach(done => done());
   }
 
   // ---------------------------------------------------------------- the score
@@ -685,6 +730,9 @@ export class VoyageAudio {
     this.sources.clear();
     if (this.context && this.context.state !== "closed") void this.context.close().catch(() => {});
     this.context = null;
+    if (this.baker) this.baker.terminate();
+    this.baker = false;
+    for (const key of [...this.baking.keys()]) this.settle(key);
     this.samples.clear();
     this.loading.clear();
   }
@@ -848,16 +896,22 @@ export class VoyageAudio {
   private buffer(name: SoundName, variant: number) {
     const key = `${name}:${variant}`, cached = this.buffers.get(key);
     if (cached) return cached;
-    const ctx = this.context!, recipe: Recipe = sounds[name];
-    const rate = Math.min(ctx.sampleRate, recipe.rate ?? ctx.sampleRate);
-    const rendered = recipe.render(rate, rng(hash(name) * 13 + variant));
-    const channels = Array.isArray(rendered) ? rendered : [rendered];
-    normalize(channels, 0.9);
-    if (!recipe.loop) for (const channel of channels) fade(channel, rate);
-    const buffer = ctx.createBuffer(channels.length, channels[0].length, rate);
+    return this.keep(key, bakeSound(name, variant, this.context!.sampleRate));
+  }
+
+  private keep(key: string, { channels, rate }: Baked) {
+    const buffer = this.context!.createBuffer(channels.length, channels[0].length, rate);
     channels.forEach((channel, i) => buffer.getChannelData(i).set(channel));
     this.buffers.set(key, buffer);
     return buffer;
+  }
+
+  /** A variant to play now: one that is ready if there is one. A long sound the worker still owes is left out rather than waited for, because rendering it here would stop the game. */
+  private ready(name: SoundName): AudioBuffer | null {
+    const { variants, seconds } = sounds[name], first = Math.floor(Math.random() * variants);
+    for (let i = 0; i < variants; i++) { const made = this.buffers.get(`${name}:${(first + i) % variants}`); if (made) return made; }
+    if (seconds >= 1.5 && this.baking.has(`${name}:${first}`)) return null;
+    return this.buffer(name, first);
   }
 
   /**
@@ -900,6 +954,8 @@ export class VoyageAudio {
   /** Starts one sound: a random variant, a little pitch and level variation, panned, at a distance, with reverb. */
   private start(name: SoundName, bus: AudioNode, { pan = 0, gain = 1, rate, delay = 0, distance = 0, reverb = true }: Omit<Cue, "sound"> & { reverb?: boolean | number } = {}) {
     const ctx = this.context!, at = ctx.currentTime + Math.max(0, delay), recipe = sounds[name];
+    const buffer = this.ready(name);
+    if (!buffer) return;
     const gap = minGap[name];
     if (gap !== undefined && at - (this.lastStart.get(name) ?? -Infinity) < gap) return;
     this.lastStart.set(name, at);
@@ -907,7 +963,6 @@ export class VoyageAudio {
     const same = this.voices.filter(v => v.name === name);
     if (same.length >= (perSound[name] ?? PER_SOUND)) this.cut(same[0]);
     if (this.voices.length >= VOICES) this.cut(this.voices[0]);
-    const buffer = this.buffer(name, Math.floor(Math.random() * recipe.variants));
     const played = this.voice(buffer, bus, {
       gain: recipe.gain * gain * (rate === undefined ? 10 ** (((Math.random() * 2 - 1) * 1.5) / 20) : 1),
       rate: rate ?? 1 + (Math.random() * 2 - 1) * 0.03, pan, delay, distance, reverb,
@@ -924,6 +979,17 @@ export class VoyageAudio {
   /** Crossfades to a scene's beds and reverb, and schedules its occasional sounds. */
   private startScene() {
     const ctx = this.context!, now = ctx.currentTime, scene = scenes[this.wantedScene];
+    // Beds are long: the last scene's play on until the worker has these ready.
+    const missing = scene.beds.map(bed => bed.sound).filter(sound => !this.buffers.has(`${sound}:0`));
+    if (missing.length && this.openBaker()) {
+      if (this.settingScene === this.wantedScene) return;
+      const wanted = this.settingScene = this.wantedScene;
+      void this.prepare(missing).then(() => {
+        if (this.settingScene === wanted) this.settingScene = null;
+        if (this.running() && this.scene !== this.wantedScene) this.startScene();
+      });
+      return;
+    }
     this.scene = this.wantedScene;
     for (const bed of this.beds) {
       bed.gain.gain.setTargetAtTime(0, now, 0.5);

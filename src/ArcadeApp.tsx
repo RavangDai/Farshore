@@ -304,7 +304,7 @@ export default function ArcadeApp({ online, account, arcadeOnly = false }: { onl
     preloadVoyageAssets(selected, voyageTier(quality, stored));
   }, [screen, selected, quality]);
   // Each place's music and ambience are directed by useAudioDirector; the encounter's own effects render while its briefing is read.
-  useEffect(() => { if (screen === "brief") audio.current?.prepare(encounterSounds[selected]); }, [screen, selected]);
+  useEffect(() => { if (screen === "brief" || screen === "play") void audio.current?.prepare(encounterSounds[selected]); }, [screen, selected]);
   // The next crossing's sounds render while the result is read, so the voyage film neither waits for them nor stalls on them.
   useEffect(() => {
     if (screen === "result" && nextId && quality !== "lite") void audio.current?.prepare(voyageSounds(nextId));

@@ -200,7 +200,7 @@ try {
   const trials = [
     ["lotus", "ArrowUp", "s.player.y", (a,b) => b < a],
     ["aeolus", "w", "s.steer", (_,b) => b === -1],
-    ["circe", "ArrowLeft", "s.column", (a,b) => b < a],
+    ["circe", "w", "s.hero.z", (a,b) => b < a],
     ["sirens", "a", "!!s.judge", (_,b) => b === true],
     ["scylla", "ArrowUp", "s.guard", (a,b) => b < a],
     ["calypso", " ", "s.row", (a,b) => b !== a],
@@ -215,13 +215,6 @@ try {
     await ekey(key, "keyDown");
     await wait(async () => changed(before, await read(expr)), id + " action");
     await ekey(key, "keyUp");
-    if (id === "circe") {
-      const column = await read("s.column");
-      await ekey("d", "keyDown");
-      await ekey("d", "keyDown", true);
-      await ekey("d", "keyUp");
-      assert.equal(await read("s.column"), column + 1, "repeat does not select an extra column");
-    }
     await leave(id, true);
     console.log(id + " gameplay input passed");
   }
@@ -232,7 +225,7 @@ try {
       await enter(id);
       assert.ok(await inFrame(), id + " controls stay inside the phone viewport");
       await capture("after-" + id + "-mobile", ".fh-panel > .glass-backdrop");
-      const touch = { cyclops: ".fs-touch-pad button", aeolus: ".aeo-touch button", circe: ".sc-circe-pad button", scylla: ".st2-controls button", calypso: ".sc-dpad button", bow: ".fs-hall-draw" }[id];
+      const touch = { cyclops: ".fs-touch-pad button", aeolus: ".aeo-touch button", circe: ".gh-run", scylla: ".st2-controls button", calypso: ".sc-dpad button", bow: ".fs-hall-draw" }[id];
       if (touch) assert.ok(await clearOf(touch), id + " native buttons are clear of the HUD");
       if (id === "bow") assert.ok(await evaluate("document.querySelector('.fh-panel').getBoundingClientRect().bottom <= document.querySelector('.fs-hall-canvas').getBoundingClientRect().bottom + 1"), "Ithaca's controls sit over the rendered hall");
       if (["cyclops", "circe", "sirens", "scylla", "calypso", "bow"].includes(id)) await mode("contextual");

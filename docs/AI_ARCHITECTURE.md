@@ -15,7 +15,7 @@ In every campaign round the rival's tactic comes from `gamePlan` (`src/lib/arcad
 | Hushbloom Garden | Thornwardens patrol waypoints and, from Medium up, chase with A* once they detect you. The tactic shapes the second warden (*pincer* cuts you off, *undertow* takes the junction ahead or the path home). |
 | Deepshepherd's Hollow | Gorrath tracks your lane on Easy and forecasts it with a Markov model on Medium and Hard (`src/lib/ai/cyclops.ts`). Every throw is telegraphed and leaves an escape lane (`patternIsFair`, `escapeLanes`). |
 | Gale Reaches | Saevra sends telegraphed crosswinds: toward the nearer shore on Easy and Medium, off the next beacon from your predicted course on Hard. |
-| Glass Conservatory | Vessaline runs a two-move potion search; the tactic spends curses at once (*chain*) or banks them until your board is crowded (*hoard*). |
+| Glass Conservatory | Vessaline walks her rounds by lamplight and acts only on what she sees and hears (`src/lib/encounters/glasshouse.ts`): she comes to look at a noise, gives chase once she is sure of you, and searches the ferns after losing you. She is never faster than Kael at a run, and is never told where he is hiding. |
 | Choir Narrows | The composition controller (`src/lib/ai/sirens.ts`) learns from each verse and plays its top fair pattern for the next. |
 | Gullet Strait | The phase planner (`src/lib/ai/scylla.ts`) plays its top-scored attack plan at each phase's start. |
 | Driftwreck Crossing | Telegraphed lightning, thrown only when a safe hop is verified; the tactic chooses where it strikes. |

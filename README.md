@@ -15,7 +15,7 @@ FARSHORE is a browser game built with Next.js, React and TypeScript.
   | The Hushbloom Garden | Isle of Somnar | Maze rescue past the Thornwardens |
   | The Deepshepherd's Hollow | Isle of Grael | Three-lane runner, chased by Gorrath |
   | The Gale Reaches | The Gale Reaches | Wind sailing between beacons, against Saevra's crosswinds |
-  | The Glass Conservatory | Isle of Vitrine | Falling-potion duel against Vessaline |
+  | The Glass Conservatory | Isle of Vitrine | Stealth horror: steal wakeroot, free three crewmates and get out past Vessaline |
   | The Choir Narrows | The Choir Narrows | Four-lane rhythm against the Hollow Choir |
   | The Gullet Strait | The Gullet Strait | Naval boss: Vhorrak and the Gullet |
   | The Driftwreck Crossing | The Still Isle | Raft hopping through the Veilstorm |

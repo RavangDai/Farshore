@@ -65,7 +65,7 @@ Stingers: victory (powerful resolution), defeat (haunting English horn), unlock 
 
 **Adaptive states** (`scoreMix` in `score.ts`): the main menu plays the menu cue; the map plays the voyage cue with its drive half open; a briefing plays the trial's bed with a hint of its pulse; in play the pulse is always there and the drive opens with real tension (a chase at full tension is the drive at full); near defeat the pulse and drive thin, the score muffles towards 700 Hz and a heartbeat rises; a win plays the victory stinger over the voyage cue; a loss plays the defeat stinger over the trial's bed, muffled.
 
-Tension and peril come from the rules that decide each round (`danger()` in `cues.ts`): the Cyclops' gap and hits, the Lotus guardians' pursuit, Aeolus' gusts, Calypso's lightning, the Sirens' temptation, Scylla's hull and whirlpool, and a rival ahead as time runs out in Circe's brew and at the bow.
+Tension and peril come from the rules that decide each round (`danger()` in `cues.ts`): the Cyclops' gap and hits, the Lotus guardians' pursuit, Aeolus' gusts, Calypso's lightning, the Sirens' temptation, Scylla's hull and whirlpool, how close Vessaline is and how sure of you, and a rival ahead as time runs out at the bow.
 
 Loops are rendered three times and the middle pass kept, a whole number of the synthesiser's 128-sample blocks long, with the first quarter second blended in from what really follows the end; the reverb is convolved circularly. Every stem wraps with no step larger than its neighbouring samples, after Vorbis encoding.
 
@@ -96,7 +96,7 @@ On the menus each island plays its own one-shots over its ambience; in play only
 * **The Deepshepherd's Hollow** (`cyclops-cave`): heavy footfalls closing with the pursuit, his breathing in the dark (nearer as he nears), stones loosening from the roof, cave reverb, the chase drums of the cue's drive.
 * **The Hushbloom Garden** (`lotus-eaters`): the hypnotic harp ostinato, real whispered phrases far off ("Stay. Forget the sea."), wind in the leaves, a brook, birds.
 * **The Gale Reaches** (`aeolus`): sails flapping, gusts, distant thunder, the swirling string runs.
-* **The Glass Conservatory** (`circes-palace`): potions and magic, the temple-block clock in the drive.
+* **The Glass Conservatory** (`circes-palace`): rain on the glass and potions somewhere at work; her steps and the hum of her lamp come nearer as she does. Each scare has its own sound, set off by the rules that stage it, so sound and picture agree.
 * **The Choir Narrows** (`sirens-passage`): the Hollow Choir's far song, a harp, the song sung by the cue's voices.
 * **The Gullet Strait** (`scylla-charybdis`): a deep roar and surging water far off, thunder, the whirlpool bed driven by its pull.
 * **The Driftwreck Crossing** (`calypsos-raft`): the raft creaking, spray, rain and thunder.

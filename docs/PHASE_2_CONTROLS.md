@@ -11,7 +11,7 @@ Phase 1 checkpoint `b5d02ab165fa8c2533b68ffb2bbde4154a820e02`. The gameplay entr
 | Cyclops’ Cave | A/D or ←/→ change lanes. Space, W or ↑ jumps. S or ↓ slides. | Stick/D-pad left and right, A/Cross leaps, B/Circle slides. | Swipe sideways, up or down, or tap the existing action buttons. |
 | Lotus-Eaters | WASD or arrows move. Walk onto a sailor’s tile and return to the ship. | Stick/D-pad moves. | Directional compass. |
 | Island of Aeolus | W/S or ↑/↓ steer. Hold Space for full sail. | Stick/D-pad up and down, A/Cross holds full sail. | Touch helm and sail button. |
-| Circe’s Palace | A/D or ←/→ select columns. W or ↑ rotates. Space drops. | Stick/D-pad left and right, B/Circle rotates, A/Cross drops. | Select a column, rotate or pour. |
+| Glass Conservatory (replaced the potion duel 2026-12-25) | WASD or arrows creep. Hold Shift to run. Space takes, frees or hides. | See the bindings in Settings. | Drag to look around. On touch: a stick, a Run button and an action button. |
 | Sirens’ Passage | A/S/D/F or 1–4 strike red, blue, green and gold. [ and ] adjust timing by 10 ms. | X/Square, A/Cross, Y/Triangle, B/Circle strike the four strings. Left/right bumpers adjust timing. | Tap a string as the note reaches the line. |
 | Scylla & Charybdis | W/S or ↑/↓ move the shield. Hold Space to row and release to raise the shield. | Stick/D-pad up and down, hold A/Cross to row. | Tap a shield lane or hold Row. |
 | Calypso’s Raft Escape | WASD or arrows hop. Space also hops forward. | Stick/D-pad hops. | Directional buttons. |
@@ -49,7 +49,7 @@ Run the browser checks against the development server with `node --experimental-
 
 ### Visual correction
 
-The controls are positioned within the existing gameplay canvas. Automatic placement leaves the potion boards, the Sirens’ hit line and native touch controls clear. Desktop keycaps measure 36 px at the default scale. The same frosted surface used in settings samples the live scene, with 25.52 px of blur at the default frost setting. The surrounding scene supplies the warm cave, cool sea and garden reflections.
+The controls are positioned within the existing gameplay canvas. Automatic placement leaves the Sirens’ hit line and native touch controls clear. Desktop keycaps measure 36 px at the default scale. The same frosted surface used in settings samples the live scene, with 25.52 px of blur at the default frost setting. The surrounding scene supplies the warm cave, cool sea and garden reflections.
 
 The Chrome pass exercised all eight trials at 1440 × 900 and inspected the controls at 390 × 844 with touch emulation. It checked sampled blur, physical press depth, native touch-button clearance, fullscreen containment, and that switching control modes preserves the gameplay frame size. The settings check verified that opacity, transparency, frost, brightness, and scale each affect the rendered material. All 683 repository tests passed.
 

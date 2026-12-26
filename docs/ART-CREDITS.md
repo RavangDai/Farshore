@@ -53,7 +53,7 @@ Every file keeps its C2PA manifest (OpenAI, `gpt-image`), byte for byte. The atl
 - it takes the Wayharp's painted strings off the sprite, because the game draws them;
 - it cuts the HUD medallion `public/art/farshore/portrait-kael.webp` from the portrait.
 
-The potion colours are a code recolour of the flask's blue liquid (`src/lib/render/potion-tint.ts`).
+Vessaline's crucible and the potion flask were drawn for the potion duel, which the stealth trial replaced on 2026-12-25. The files are kept.
 
 Kael's 3D model and the Gullet Strait's repaint both use these sheets and `kael-stand.png`, `kael-run.png` and `farshore-side.png` as references (see the sections below).
 

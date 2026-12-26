@@ -14,6 +14,9 @@ skeleton, so the shared motion library drives them.
 | `lookout.glb` | lookout | the bow |
 | `cook.glb` | ship's cook | lashing the tarp over the aft cargo |
 
+`vessaline.glb` is built the same way, for the Glass Conservatory trial. Kael
+and the glass crew there are the game's own `odysseus.glb` and `sailor.glb`.
+
 The files are in `public/assets/characters/cast/`, with `cast-manifest.json`
 (size, SHA-256, licence) and one shared set of costume and hair textures.
 The other crossings and the rest of the game keep their characters

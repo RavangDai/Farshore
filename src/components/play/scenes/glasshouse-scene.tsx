@@ -165,8 +165,8 @@ export function GlasshouseScene(props: Props) {
       {s.hidden >= 0 && mode === "3d" && <i className="gh-leaves" aria-hidden="true" />}
       {caught && <Cracks still={still} last={last} />}
 
-      <div ref={marker} className="gh-marker" data-kind={errand} aria-hidden="true"><i /><span>{ERRAND[errand]} <small /></span></div>
-      <div ref={herMark} className="gh-her" aria-hidden="true"><i /></div>
+      {mode === "3d" && <div ref={marker} className="gh-marker" data-kind={errand} aria-hidden="true"><i /><span>{ERRAND[errand]} <small /></span></div>}
+      {mode === "3d" && <div ref={herMark} className="gh-her" aria-hidden="true"><i /></div>}
 
       <div className="gh-lamp" role="status">
         <LampIcon />

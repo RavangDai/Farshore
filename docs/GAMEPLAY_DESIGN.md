@@ -11,7 +11,7 @@ Every round of a trial opens on a short narrated film, and any key that skips it
 - **Film texture:** animated grain over the whole frame, a vignette that tightens while a move is shown, gold hairlines along the bars' inner edges, and a run of light along the subtitle bar at each new line. The subtitle's words rise into place out of a blur, one after another.
 - **"Your turn":** after the last line, the words "Your turn" are stamped into the middle of the frame across a streak of light. They hold for 1.5 s, then the bars leave by the frame's edges and the trial's own title film and countdown begin.
 
-- **The demonstration** is the real engine at the chosen difficulty, played by a steady demonstration player (`src/lib/arcade/demo-bots.ts`). It restarts when it ends or after 26 s, and the cave's starts 3 s in, so a hazard comes soon. It is heard (jumps, potions, lyre notes) but never recorded, scored or commented on, and its ending is not a victory or a defeat.
+- **The demonstration** is the real engine at the chosen difficulty, played by a steady demonstration player (`src/lib/arcade/demo-bots.ts`). It restarts when it ends or after 26 s, and the cave's starts 3 s in, so a hazard comes soon. It is heard (jumps, footsteps, lyre notes) but never recorded, scored or commented on, and its ending is not a victory or a defeat.
 - **The lines** (`src/lib/arcade/tutorial.ts`): one sets the scene, one per control says which key does what, and the last ends "Your turn." They are pre-rendered in the bard's own Kokoro voice (`scripts/audio/render-tutorial.mjs`, then `scripts/audio/master_tutorial.py`, which uses the same compressor and −18 LUFS target as the pack's voice lines). The files are in `public/audio/farshore/tutorial`: 36 lines, 2.1 MB as OGG and MP3. Letter keys are respelled for the voice ("Eigh" for A, which the British voice otherwise reads as "I"). Every line was transcribed back with Whisper to check what the voice really says.
 - **Keys on screen:** a line that teaches a control shows its keys as keycaps in the lower bar, with a short word under them ("Jump", "Change lane"). The key goes down in gold the moment the demonstration presses it, and it is the exact key (A for a lane to the left, D to the right). The Sirens' four keys carry their strings' colours. A key the player presses goes down too, in sea-glass, so trying the controls during the film gets an answer.
 - **Showing, not just saying:** as each line begins, the film tells the demonstration which control it describes (`demoWant`). The player waits 1.8 s for a natural chance to use it. Then it makes the move anyway where that is safe: a slide with nothing to trip over, a step along a broad stretch of timber. A line waits until the move has been shown (at most 6 s more). The first time it is shown, the game drops to a third of its speed for 0.65 s while the camera pushes in, so the move itself can be seen. Over the whole film the camera drifts slowly closer.
@@ -64,7 +64,7 @@ When a stage begins, the round says so: a banner names it with one line ("The ga
 | Lotus-Eaters | sailors brought home | wardens step faster (Hard 315 → 250 ms since 2026-12-01) and chase from further off and for longer; Medium gains a third warden for the last sailor |
 | Cyclops' Cave | its three sections | Polyphemus' pause between attacks (Hard 2.3 → 1.75 s) and the spacing of hazard waves (35 → 28 m); his warnings are unchanged |
 | Aeolus | distance sailed | gates narrow (Hard 155 → 130 px), the ship sails faster, gates come closer together and swing wider; the steady wind strengthens and Aeolus's crosswinds come more often and shove harder |
-| Circe | thirds of the clock | your time to place a potion (Hard 4.6 → 3.6 s) and Circe's pace |
+| Glass Conservatory | crewmates freed (0, 1, 2) | Vessaline walks and hunts faster (hunting, Hard 4.05 → 4.4 m/s against Kael's 4.7), sees and hears further, needs less time to be sure of you, and lightning comes more often |
 | Sirens' Passage | verses of the song | later verses add pickups, eighth-note runs and chords, and a miss costs more temptation; the tempo never changes mid-song |
 | Scylla & Charybdis | its three phases (unchanged) | shorter warnings and rests, a stronger pull |
 | Calypso | crossings (1-2, 3-4, the last) | faster currents (Hard 0.44 → 0.56 tiles/s), more frequent and slightly shorter-warned lightning |
@@ -180,17 +180,34 @@ Odysseus steps every 170 ms, so he always stays quicker; Hard is won by route ch
 
 ---
 
-## 4 · Circe's Palace — falling-potion duel
+## 4 · The Glass Conservatory: sneak and steal
 
-**Genre**: competitive match-3 (a two-board falling-block duel, not literal Bomberman — see note below). **File**: `src/lib/encounters/mythic.ts` (`PotionState`).
+**Genre**: third-person stealth horror (it replaced the falling-potion duel on 2026-12-25). **Files**: `src/lib/encounters/glasshouse.ts` (the rules, no drawing), `src/lib/render/glasshouse-world.ts`, `glasshouse-parts.ts` and `glasshouse-cast.ts` (the three.js glasshouse), `src/components/play/scenes/glasshouse-scene.tsx` (the scene, its prompts and touch controls).
 
-**Note on genre**: the original design brief called for a Bomberman-style arena. This codebase's established, tested implementation is a competitive falling-potion duel against Circe, matching three potions to clear lines, with moly purifying swine and sending curse blocks to her board. This session preserved that existing, working design rather than replacing it with an unbuilt genre, per the standing instruction to keep an established design unless clearly inadequate — the duel is a complete, winnable game with real stakes (a full board ends the attempt) and a genuine opponent.
+**Objective**: Vessaline has turned three of the crew to glass. Steal glowing wakeroot from her beds, carry it to a crewmate, break the glass, and with all three free get out by the door. There is no clock.
 
-**Controls**: A/D or arrows to choose a column, W to rotate, Space to drop.
+**Controls**: WASD or arrows to creep, hold Shift to run, Space to take, free or hide. Drag to look around.
 
-**AI**: Circe places each potion by searching her moves: she scores every column and rotation by lines cleared, curses earned and the height of her stacks, and looks one piece further ahead. The briefing tactic decides her curses: *chain* sends them at once; *hoard* banks them until she holds four or your board is crowded.
+**The three rules the player learns**:
+1. Creeping is silent, and a low bed beside you hides you. Running is fast, but she hears it; hard rain covers most of the noise.
+2. Tall hedges block her sight. A fern hides you completely, unless she watched you climb in.
+3. Lightning is announced 2.4 s ahead. If she has a clear line to you when it strikes, she sees you, whichever way she faces.
 
-**Win/lose**: outscore Circe before the clock runs out, or empty her board; losing means your own board fills to the top.
+**Her lamp** says what she knows: violet, nothing; amber, she is coming to look; red, she is hunting you. She is always slower than Kael at a run, so a clear run gets away.
+
+| | Easy | Medium | Hard |
+|---|---|---|---|
+| Lives | 4 | 3 | 2 |
+| Her lamp's reach, stage 1→3 | 7.5 → 8.5 m | 9.5 → 11.5 m | 11.5 → 14 m |
+| Running is heard from | 7.5 → 8.5 m | 10 → 12 m | 12.5 → 15.5 m |
+| Time to free a crewmate | 1.7 → 1.9 s | 2.3 → 2.7 s | 2.9 → 3.5 s |
+| Between lightning strikes, about | 32 → 24 s | 23 → 17 s | 17 → 12 s |
+
+**The scares**: a glass figure turns its head as you pass; her shape stands at the window in a flash; a roof pane comes down beside you; her face leans in at the leaves while you hide; and the catch itself. The rules stage them, so sound and picture agree. At least 13 s passes between the staged ones, and practice leaves out the figure, the window and the pane. In-game Reduced motion softens the flashes and the camera.
+
+**Win/lose**: win by freeing all three and reaching the door. A catch costs a life and puts you back at the door; losing the last one ends the attempt.
+
+**Checks**: `tests/glasshouse.test.mjs` plays whole rounds with a steady player and careless ones on every difficulty, and covers sight, noise, ferns, catches and the spacing of scares.
 
 ---
 

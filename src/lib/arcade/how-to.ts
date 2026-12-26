@@ -4,7 +4,7 @@
 // before every round of a trial.
 
 import type { TrialId } from "./arcade.ts";
-import { RIVAL } from "../lore/names.ts";
+import { ITEMS, RIVAL } from "../lore/names.ts";
 
 export type HowToControl = { id: string; keys: string[]; does: string };
 export type HowTo = { goal: string; controls: HowToControl[]; win: string; watch: string };
@@ -36,11 +36,11 @@ export const HOW_TO: Record<TrialId, HowTo> = {
     watch: "Golden gusts speed you on and score; Saevra's purple crosswinds shove you toward the rocks, so let go of Space and steer against them. Touching rock costs a hull point; three ends the voyage.",
   },
   circe: {
-    goal: "Steal glowing wakeroot, carry it to three crewmates turned to glass, and get out the door.",
+    goal: `Steal glowing ${ITEMS.ward}, carry it to three crewmates turned to glass, and get out the door.`,
     controls: [
       { id: "move", keys: ["W", "A", "S", "D"], does: "Creep: silent, and low beds hide you (or the arrow keys)" },
       { id: "run", keys: ["Shift"], does: "Hold to run: fast, but she hears it" },
-      { id: "use", keys: ["Space"], does: "Take wakeroot, free a crewmate, or hide in a fern" },
+      { id: "use", keys: ["Space"], does: `Take ${ITEMS.ward}, free a crewmate, or hide in a fern` },
     ],
     win: "Free all three and reach the door.",
     watch: "Her lamp tells you what she knows. Violet: nothing. Amber: she is coming to look. Red: run, get out of sight and hide in a fern. When lightning is coming, get something tall between you. This trial has flashes and sudden scares; Reduced motion in Settings softens them.",

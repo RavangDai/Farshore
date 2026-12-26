@@ -67,12 +67,13 @@ test("the chase drives the giant's footfalls and the runner's own steps", () => 
   assert.equal(audioFrame(null, { ...s, zone: "collapse" }).scene, "collapse");
 });
 
-test("potion moves, rotations, drops and matches each have a sound", () => {
-  const s = game("circe");
-  assert.deepEqual(heard(s, gameAction(s, { type: "column", direction: 1 })), ["glass-tick"]);
-  assert.deepEqual(heard(s, gameAction(s, { type: "rotate" })).filter(n => n !== "glass-tick"), s.piece.join() === [...s.piece.slice(1), s.piece[0]].join() ? [] : ["clink"]);
-  assert.ok(heard(s, gameAction(s, { type: "drop" })).includes("plop"));
-  assert.ok(heard(s, { ...s, score: s.score + 30, combo: 1 }).includes("fizz"));
+test("the glasshouse is heard: his running and her steps, the work, the glass, and each scare", () => {
+  const s = game("circe"), work = done => ({ kind: "free", index: 0, done, need: 1000, way: null });
+  assert.ok(heard(s, { ...s, hero: { ...s.hero, running: true, speed: 4.7 }, noise: { ...s.noise, n: s.noise.n + 1, x: s.hero.x, z: s.hero.z } }).includes("step-stone"), "a running step");
+  assert.ok(heard(s, { ...s, her: { ...s.her, x: s.hero.x + 2, z: s.hero.z, steps: s.her.steps + 1 } }).includes("her-step"), "hers, close by");
+  assert.ok(heard({ ...s, work: work(0.19) }, { ...s, work: work(0.21) }).some(n => n.startsWith("glass-")), "the glass giving way");
+  assert.ok(heard(s, { ...s, freed: 1, crew: s.crew.map((c, i) => ({ ...c, free: i === 0, freedAt: i ? -1 : s.elapsed })) }).includes("shatter"), "and going");
+  for (const kind of ["turn", "window", "pane", "lean", "caught"]) assert.ok(heard(s, { ...s, scare: { n: 1, kind, at: s.elapsed, x: s.hero.x + 1, z: s.hero.z, spot: 0 } }).length > 0, kind);
 });
 
 test("the passage keeps its beat on the audio clock, each beat once and ahead of time, and the lyre answers every strike at its lane's pitch", () => {
@@ -168,7 +169,7 @@ test("a round ends with a victory or a defeat, once", () => {
 });
 
 test("every sound an encounter makes is rendered while its briefing is read", () => {
-  const presses = { lotus: [{ type: "move", dx: 1, dy: 0 }, { type: "move", dx: 0, dy: -1 }], aeolus: [{ type: "sail", held: true }, { type: "steer", dir: -1 }, { type: "sail", held: false }, { type: "steer", dir: 1 }], calypso: [{ type: "move", dx: 0, dy: -1 }], cyclops: [{ type: "jump" }, { type: "move", dx: 1 }, { type: "slide" }], circe: [{ type: "column", direction: 1 }, { type: "rotate" }, { type: "drop" }], scylla: [{ type: "row", held: true }], bow: [{ type: "draw", held: true }, { type: "draw", held: false }], sirens: [{ type: "note", lane: 1 }] };
+  const presses = { lotus: [{ type: "move", dx: 1, dy: 0 }, { type: "move", dx: 0, dy: -1 }], aeolus: [{ type: "sail", held: true }, { type: "steer", dir: -1 }, { type: "sail", held: false }, { type: "steer", dir: 1 }], calypso: [{ type: "move", dx: 0, dy: -1 }], cyclops: [{ type: "jump" }, { type: "move", dx: 1 }, { type: "slide" }], circe: [{ type: "walk", x: 0, z: -1, run: true }, { type: "use" }, { type: "walk", x: 1, z: 0, run: true }], scylla: [{ type: "row", held: true }], bow: [{ type: "draw", held: true }, { type: "draw", held: false }], sirens: [{ type: "note", lane: 1 }] };
   for (const id of Object.keys(encounterSounds)) {
     let step = 0;
     const { cues } = play(game(id), 30000, s => (++step % 9 === 0 ? gameAction(s, presses[id][step % presses[id].length]) : s));

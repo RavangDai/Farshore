@@ -56,14 +56,18 @@ test("every manifest file exists, unchanged, under an allowed licence", () => {
 });
 
 test("every file a trial loads is in the manifest, and the downloads fit the budget", () => {
-  const byUrl = new Map(manifest.assets.map(a => [a.url, a]));
+  // Vessaline and the textures her costume shares are the crossing cast's (scripts/cast), with a manifest of their own.
+  const cast = JSON.parse(readFileSync(join(root, "public/assets/characters/cast/cast-manifest.json"), "utf8")).assets;
+  const byUrl = new Map([...manifest.assets, ...cast].map(a => [a.url, a]));
   for (const [trial, urls] of Object.entries(MOTION_ASSETS)) {
     let bytes = 0;
     for (const url of urls) {
       assert.ok(byUrl.has(url), `${trial} loads ${url}, which the manifest records`);
       bytes += byUrl.get(url).bytes;
     }
-    assert.ok(bytes <= 2.5 * MiB, `${trial} downloads ${(bytes / MiB).toFixed(2)} MiB of characters and motion (budget 2.5)`);
+    // The glasshouse has the one villain seen at arm's length.
+    const budget = trial === "circe" ? 3.4 : 2.5;
+    assert.ok(bytes <= budget * MiB, `${trial} downloads ${(bytes / MiB).toFixed(2)} MiB of characters and motion (budget ${budget})`);
   }
   // The arcade's own characters keep their budget; the Harbor of Ithaca's townspeople
   // (loaded only by the open world, on the way into Ithaca) and The Odyssey's Prologue cast

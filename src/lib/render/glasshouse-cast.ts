@@ -11,7 +11,7 @@ import { VESSALINE_URL, characterUrl, loadGltf, loadMotionLibrary, type MotionLi
 import { CharacterRig } from "../../engine/animation/three/character-rig.ts";
 import { dressCast, loadWardrobe } from "../../engine/animation/three/cast-dress.ts";
 import { CREW_SPOTS, DOOR, FERNS, FIGURES_OF_GLASS, RULES, route, type GlasshouseState, type Spot } from "../encounters/glasshouse.ts";
-import { dice } from "./glasshouse-parts.ts";
+import { dice, wakeroot } from "./glasshouse-parts.ts";
 
 /** The colour of everything worth reaching: wakeroot, and the life still inside the crew's glass. */
 export const MINT = new THREE.Color(0x7dffd2);
@@ -316,7 +316,7 @@ export class GlasshouseCast {
     this.lamp.at.set(0, -0.22, 0).applyMatrix4(this.lantern.matrixWorld);
     this.lamp.way.copy(fwd.set(Math.sin(face), 0, Math.cos(face))).addScaledVector(_up, -0.13).normalize();
 
-    // Lightning, and she is at the glass beside him with both hands on it. Her lamp never left where it was.
+    // Lightning, and she is standing at the glass ahead of him. Her lamp never left where it was.
     const at = s.scare?.kind === "window" && s.phase === "play" ? s.elapsed - s.scare.at : 9999;
     if (at < (f.still ? 500 : 780)) {
       const wx = s.scare!.x, wz = s.scare!.z, way = Math.atan2(this.hero.x - wx, this.hero.z - wz);
@@ -325,8 +325,9 @@ export class GlasshouseCast {
       rig.root.updateMatrixWorld(true);
       fwd.set(Math.sin(way), 0, Math.cos(way));
       right.set(-Math.cos(way), 0, Math.sin(way));
-      rig.hold("R", fwd.clone().multiplyScalar(0.5).addScaledVector(right, 0.6).addScaledVector(_up, 0.25).normalize(), fwd.clone().multiplyScalar(0.25).addScaledVector(_up, 1).normalize(), 1);
-      rig.hold("L", fwd.clone().multiplyScalar(0.5).addScaledVector(right, -0.6).addScaledVector(_up, 0.25).normalize(), fwd.clone().multiplyScalar(0.25).addScaledVector(_up, 1).normalize(), 1);
+      // Quite still, arms at her sides, her head a little over.
+      for (const [side, out] of [["R", 0.12], ["L", -0.12]] as const) { const down = right.clone().multiplyScalar(out).addScaledVector(_up, -1).normalize(); rig.hold(side, down, down, 1); }
+      rig.look(0.16, -0.1);
       for (const face of this.faces) if (face.mouth >= 0) face.mesh.morphTargetInfluences![face.mouth] = 0.55;
     }
   }

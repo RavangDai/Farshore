@@ -302,18 +302,9 @@ export const sounds = {
   },
   wool: { seconds: 0.7, variants: 2, gain: 0.28, render: (sr, r) => { const n = length(0.7, sr), shape = env(n, sr, 0.15, 0.4); return layer(sr, 0.7, [mul(filtered(pink(n, r), "bandpass", 2500, 0.6, sr), shape), 0.6], [mul(grains(n, sr, r, { rate: 900, size: [0.001, 0.003], band: [2000, 6000], gain: 0.3 }), shape), 0.5]); } },
 
-  // --- Circe's potions -----------------------------------------------------
+  // --- Small glass and brass, for the films ---------------------------------
   "glass-tick": { seconds: 0.15, variants: 3, gain: 0.26, render: (sr, r) => modal(length(0.15, sr), sr, [{ freq: 2900 + r() * 300, decay: 0.07, gain: 1 }, { freq: 6100, decay: 0.05, gain: 0.5 }, { freq: 8800, decay: 0.03, gain: 0.3 }], r) },
   clink: { seconds: 0.3, variants: 3, gain: 0.3, render: (sr, r) => layer(sr, 0.3, [bell(sr, r, 0.2, 2400, 0.12, [1, 2.4, 4.6], [1, 0.4, 0.2]), 1], [bell(sr, r, 0.2, 3100, 0.1, [1, 2.4, 4.6], [1, 0.4, 0.2]), 0.8, 0.04]) },
-  plop: { seconds: 0.3, variants: 3, gain: 0.4, render: (sr, r) => layer(sr, 0.3, [bubbles(sr, r, 0.12, 1, [300, 320], 0.001, 1), 1], [burst(sr, r, 0.05, { type: "bandpass", freq: 2000, q: 1, attack: 0.001, decay: 0.03 }), 0.3], [bubbles(sr, r, 0.12, 1, [600, 700], 0.001, 0.6), 1, 0.06]) },
-  fizz: { seconds: 0.8, variants: 3, gain: 0.36, render: (sr, r) => { const n = length(0.8, sr); return layer(sr, 0.8, [bubbles(sr, r, 0.8, 60, [1500, 5000], 0.7, 0.4), 1], [mul(grains(n, sr, r, { rate: 3500, size: [0.0003, 0.001], band: [4000, 11000], gain: 0.4 }), env(n, sr, 0.01, 0.55)), 0.7]); } },
-  curse: {
-    seconds: 1.1, variants: 2, gain: 0.397,
-    render: (sr, r) => {
-      const n = length(1.1, sr), low = filtered(mix(tone(n, sr, 73.4, "saw"), tone(n, sr, 77.8, "saw")), "lowpass", 420, 1, sr);
-      return softClip(mul(layer(sr, 1.1, [filtered(pink(n, r), "bandpass", sweep(200, 700, 1), 3, sr), 1], [low, 0.4]), env(n, sr, 0.4, 0.4)), 1.4);
-    },
-  },
 
   // --- The Sirens ----------------------------------------------------------
   "siren-note": {

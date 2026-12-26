@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PROGRESSION, AEOLUS, CALYPSO, CAVE, CIRCE, LOTUS, LOTUS_TRAINED, SIRENS, BOW_RAMP, BEYOND_HARD, adapted, climb, stageOfCount, stageOfShare, tuned } from "../src/lib/encounters/progression.ts";
+import { PROGRESSION, AEOLUS, CALYPSO, CAVE, GLASSHOUSE, LOTUS, LOTUS_TRAINED, SIRENS, BOW_RAMP, BEYOND_HARD, adapted, climb, stageOfCount, stageOfShare, tuned } from "../src/lib/encounters/progression.ts";
 import { createGame, tickGame, gameAction } from "../src/lib/arcade/arcade-runtime.ts";
 import { adaptivePlan, standardPlan } from "../src/lib/arcade/arcade.ts";
 import { adventureStage, newAdventure } from "../src/lib/encounters/odyssey-games.ts";
+import { glasshouseStage, herSpeeds } from "../src/lib/encounters/glasshouse.ts";
 import { caveStage } from "../src/lib/encounters/cave-runner.ts";
 import { chartSection } from "../src/lib/encounters/sirens-rhythm.ts";
 import { mythicAction, newMythic, tickMythic } from "../src/lib/encounters/mythic.ts";
@@ -50,8 +51,8 @@ test("stage 1 is where each difficulty always started", () => {
   assert.deepEqual(first(AEOLUS.gapPx), [200, 175, 155]);
   assert.deepEqual(first(AEOLUS.speed), [135, 150, 165]);
   assert.deepEqual(first(AEOLUS.gateEveryMs), [2900, 2900, 2900]);
-  assert.deepEqual(first(CIRCE.yourDropMs), [8000, 6200, 4600]);
-  assert.deepEqual(first(CIRCE.herDropMs), [6500, 5400, 4400]);
+  assert.deepEqual(first(GLASSHOUSE.walk), [1.35, 1.6, 1.85]);
+  assert.deepEqual(first(GLASSHOUSE.hunt), [3, 3.6, 4.05]);
   assert.deepEqual(first(CALYPSO.current), [0.2, 0.32, 0.44]);
   assert.deepEqual(first(CALYPSO.stormEveryMs), [10000, 8000, 6500]);
   assert.deepEqual(first(BOW_RAMP.windRange), [40, 80, 110]);
@@ -162,15 +163,12 @@ test("the cave throws more often in each later section", () => {
   }
 });
 
-test("Circe brews faster in the final curse", () => {
+test("Vessaline grows harder to pass with each crewmate freed, and practice keeps the first one's pace", () => {
   for (const d of TIERS) {
-    let s = newMythic("circe", d, standardPlan("circe"), false, 3);
-    s = { ...s, elapsed: 100000, rivalTimer: 0 };
-    let ms = 0;
-    const turnBefore = s.rivalScore + s.rivalBoard.filter(Boolean).length;
-    while (s.rivalTimer + 50 >= ms && !s.done && ms < 9000) { s = tickMythic(s, 50); ms += 50; if (s.rivalTimer < ms - 60) break; }
-    assert.ok(Math.abs(ms - tuned(CIRCE.herDropMs, d, 3)) <= 60, `${d}: Circe dropped after ${ms} ms`);
-    void turnBefore;
+    const s = createGame("circe", d, standardPlan("circe"), false, 3), at = freed => herSpeeds({ ...s, freed });
+    assert.deepEqual([0, 1, 2, 3].map(freed => glasshouseStage({ ...s, freed })), [1, 2, 3, 3]);
+    assert.equal(glasshouseStage({ ...s, freed: 2, practice: true }), 1);
+    assert.ok(at(2).walk > at(1).walk && at(1).walk > at(0).walk && at(2).hunt > at(0).hunt, d);
   }
 });
 

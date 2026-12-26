@@ -168,7 +168,7 @@ export class GlasshouseWorld {
   private jolt = 0;
   private wind = new THREE.Vector3();
   private loaded = false;
-  private ticks = 1;
+  private ticks = -1;
   private disposed = false;
 
   constructor(host: HTMLElement, quality: SceneQuality) {
@@ -449,7 +449,8 @@ export class GlasshouseWorld {
     this.sun.color.set(A.light).lerp(_c.set(B.light), k);
     this.sun.intensity = mix("power") * dim;
     this.breeze.uGlow.value.copy(this.sun.color).multiplyScalar(mix("power") * dim * 0.1);
-    this.sky.intensity = mix("sky") * 1.5 * dim + this.flash * 3.4;
+    // With no lit air (Lite) the shade would be black: the sky fills it instead.
+    this.sky.intensity = mix("sky") * (this.air ? 1.5 : 2.4) * dim + this.flash * 3.4;
     this.sky.color.set(0x86a4d8);
     G.uTime.value = f.still ? 0 : f.t;
     G.uSunColour.value.copy(this.sun.color).multiplyScalar(mix("power") * 0.42);

@@ -30,7 +30,7 @@ import { Loose, clamp, ease, mix } from "./loose.ts";
 import { SeaStage, lin, type Helm } from "./sea-stage.ts";
 
 const WEATHER: VoyageWeather = {
-  ...VOYAGE_WEATHER.sirens, label: "The Choir Narrows, moonlight and mist", sky: ["#070c1c", "#2b3b57"], clouds: 0.42, cloudColour: "#1c2438",
+  ...VOYAGE_WEATHER.sirens, label: "The spires, moonlight and mist", sky: ["#070c1c", "#2b3b57"], clouds: 0.42, cloudColour: "#1c2438",
   haze: "#33435c", fog: 0, sun: { elevation: 17, azimuth: 9, colour: "#dbe4f7", intensity: 2.7 }, ambient: { sky: "#7f92b4", ground: "#2a3140", intensity: 0.62 },
   sea: "#0b1a2a", shallow: "#2c6072", storm: 0.14, wind: 0.35, rain: 0.4, mist: 0.6, exposure: 1.4, grade: { tint: "#dfe6f6", saturation: 0.86, contrast: 1.16 },
 };

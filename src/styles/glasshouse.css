@@ -119,3 +119,10 @@
 
 /* The "How to play" film: the picture and what it is about, no thumbs. */
 [data-film] .gh-stick, [data-film] .gh-run, [data-film] .gh-said { display: none; }
+
+/* A phone on its side: the clock line of the HUD gives way to her lamp, and Run clears the full-screen button. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .fs-stage-frame:has(.gh-stage) .hud2-objective { display: none; }
+  .fs-stage-frame:has(.gh-stage) .hud2-crew { white-space: nowrap; }
+  .gh-run { right: calc(5cqw + 46px); }
+}

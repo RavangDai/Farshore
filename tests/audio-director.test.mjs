@@ -82,7 +82,7 @@ test("only rivals that really keep score report a lead", () => {
   for (const t of trials) {
     const state = createGame(t.id, "normal", standardPlan(t.id), false, 7);
     const frame = audioFrame(null, state);
-    if (t.id === "circe" || t.id === "bow") assert.equal(frame.lead, "even", t.id);
+    if (t.id === "bow") assert.equal(frame.lead, "even", t.id);
     else assert.equal(frame.lead, undefined, `${t.id} has no scoring rival`);
   }
 });

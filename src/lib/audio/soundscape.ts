@@ -98,7 +98,7 @@ export const IDENTITY: Record<AudioPlace, IdentityShot[]> = {
     // Her still on the boil, and her, walking about in there.
     shot({ sample: "potion-mix", every: [14, 26], gain: [0.1, 0.18], distance: 0.5 }),
     shot({ sound: "her-step", every: [8, 15], gain: [0.14, 0.24], pan: [-0.7, 0.7], distance: 0.65, then: { sound: "her-step", delay: 0.72, gain: 0.18 } }),
-    shot({ sound: "distant-thunder", every: [16, 30], gain: [0.3, 0.5], distance: 0.6 }),
+    shot({ sound: "distant-thunder", every: [16, 30], gain: [0.28, 0.45], distance: 0.6 }),
   ],
   "sirens-passage": [
     shot({ sample: "siren-note", every: [9, 17], gain: [0.16, 0.26], rate: [0.94, 1.06], distance: 0.6 }),

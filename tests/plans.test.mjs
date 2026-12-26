@@ -57,9 +57,8 @@ test("Cyclops: with section plans, the briefing plan picks the first section's d
 });
 
 test("Circe, Scylla, Sirens and Ithaca: each plan leans the rival's choices a different way", () => {
-  // Circe banks or spends curses.
-  const [chain, hoard] = aiPlans("circe");
-  assert.deepEqual([chain, hoard], ["chain", "hoard"]);
+  // Vessaline keeps her rounds, minds what is worth stealing, or drifts toward you.
+  assert.deepEqual([...trials.find(t => t.id === "circe").plans].sort(), ["guard", "rounds", "stalk"]);
   // Scylla's phase planner leans toward surges under the undertow, and toward twin heads and combinations under the pincer.
   const view = { at: 0, phase: 2, laneHits: [1, 1, 1], laneBlocks: [2, 2, 2], perfects: 0, hull: 5, escape: 45, warnedMs: 4000, warnedRowMs: 1000 };
   const scores = planId => Object.fromEntries(evaluateScylla(newPlayerModel(3, 1), view, "normal", true, planId, null).proposals.map(p => [p.id, p.score]));

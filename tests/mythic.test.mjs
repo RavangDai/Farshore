@@ -2,16 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { FIGURES } from "../src/lib/lore/names.ts";
 import { adaptivePlan, assistTrial, finishAttempt, newArcade, readArcade, standardPlan, trials as campaignTrials, unlocked } from "../src/lib/arcade/arcade.ts";
-import { BOW, archeryShot, bestAim, bowScoreShown, bowSway, columnHeight, draughtAllowance, dropPiece, mythicAction, mythicSummary, newMythic, potionChoice, resolveBoard, tickMythic } from "../src/lib/encounters/mythic.ts";
+import { BOW, archeryShot, bestAim, bowScoreShown, bowSway, draughtAllowance, mythicAction, mythicSummary, newMythic, tickMythic } from "../src/lib/encounters/mythic.ts";
 import { GOOD_POINTS, PERFECT_POINTS, multiplierFor, rhythmTuning, sectionStart, songEnd } from "../src/lib/encounters/sirens-rhythm.ts";
 import { straitTuning } from "../src/lib/encounters/scylla-boss.ts";
 
-const trials = campaignTrials.filter(t => ["cyclops", "circe", "sirens", "scylla", "bow"].includes(t.id));
+const trials = campaignTrials.filter(t => ["cyclops", "sirens", "scylla", "bow"].includes(t.id));
 function advance(s, ms) { for (let elapsed = 0; elapsed < ms && !s.done; elapsed += 50) s = tickMythic(s, Math.min(50, ms - elapsed)); return s; }
 const covers = (t, p) => p.x >= t.x && p.x <= t.x + 1 && p.y >= t.y && p.y <= t.y + 1;
-test("five preserved engines have distinct rules, legal strategies, deterministic starts and bounded clocks", () => {
-  assert.deepEqual(trials.map(t => t.id), ["cyclops", "circe", "sirens", "scylla", "bow"]);
-  assert.equal(new Set(trials.map(t => t.kind)).size, 5);
+test("four preserved engines have distinct rules, legal strategies, deterministic starts and bounded clocks", () => {
+  assert.deepEqual(trials.map(t => t.id), ["cyclops", "sirens", "scylla", "bow"]);
+  assert.equal(new Set(trials.map(t => t.kind)).size, 4);
   for (const t of trials) for (const difficulty of ["easy", "normal", "hard"]) for (const planId of t.plans) {
     const plan = { ...adaptivePlan(t.id), planId };
     const a = newMythic(t.id, difficulty, plan), b = newMythic(t.id, difficulty, plan);
@@ -44,23 +44,6 @@ test("grid respects rocks, sheep concealment, single evasions, lives and turn li
   let caught = { ...newMythic("cyclops", "normal", standardPlan("cyclops")), hits: 2, phase: "warning", target: { x: 0, y: 6 } };
   caught = advance(caught, 1600); assert.equal(caught.done, true); assert.equal(caught.won, false);
 });
-test("moly match purifies swine and curses, gravity creates multi-chain clears", () => {
-  const board = Array(60).fill(0); board[59] = 3; board[58] = 5;
-  const result = dropPiece(board, [2, 2, 2], 0);
-  assert.ok(result.moly >= 3); assert.ok(result.attack >= 1); assert.equal(result.board[59], 0); assert.equal(result.board[58], 0);
-  const chain = Array(60).fill(0);
-  chain[54] = chain[55] = chain[56] = 1; chain[48] = 4; chain[49] = 4; chain[44] = 4;
-  assert.equal(resolveBoard(chain).chains, 2);
-  const full = Array(60).fill(1); assert.equal(dropPiece(full, [1, 2, 3], 0), null);
-});
-test("Circe plays her own board; overflow decides the winner and curses remain bounded", () => {
-  let s = newMythic("circe", "normal", adaptivePlan("circe"));
-  const board = structuredClone(s.rivalBoard), rivalNext = [...s.rivalNext]; s = advance(s, 5500); assert.notDeepEqual(s.rivalBoard, board); assert.match(s.rivalLine, new RegExp(FIGURES.alchemist)); assert.deepEqual(s.rivalPiece, rivalNext);
-  const choice = potionChoice(s.rivalBoard, s.rivalPiece, s.rivalNext, true); assert.ok(choice.column >= 0 && choice.column <= 5);
-  const lost = mythicAction({ ...s, board: Array(60).fill(5), column: 2 }, { type: "drop" }); assert.equal(lost.won, false); assert.equal(lost.done, true);
-  const won = advance({ ...s, rivalBoard: Array(60).fill(5), rivalTimer: 5390 }, 50); assert.equal(won.won, true);
-  for (let x = 0; x < 6; x++) assert.ok(columnHeight(s.rivalBoard, x) <= 10);
-});
 /** Strike every note due by now, exactly on time, except those `skip` names. */
 function strikeDue(s, skip = () => false) {
   for (const n of [...s.chart]) if (!n.result && n.at <= s.clock + 25 && !skip(n)) s = mythicAction(s, { type: "note", lane: n.lane, at: n.at });
@@ -71,7 +54,7 @@ function playSong(s, skip, step = 25) {
   return s;
 }
 test("Sirens' Passage opens with four slow practice notes, one per string, then plays the song; a perfect player clears every tactic", () => {
-  for (const difficulty of ["easy", "normal", "hard"]) for (const planId of trials[2].plans) {
+  for (const difficulty of ["easy", "normal", "hard"]) for (const planId of trials[1].plans) {
     let s = newMythic("sirens", difficulty, { ...adaptivePlan("sirens"), planId });
     assert.equal(s.phase, "tutorial");
     const practice = s.chart.filter(n => n.section === 0);
@@ -211,7 +194,7 @@ test("the strait opens with two practice strikes: first move the shield, then ro
 });
 test("Scylla & Charybdis: a responding player clears every difficulty and tactic without a hull strike; rowing alone or guarding alone loses", () => {
   const t0 = Date.now();
-  for (const difficulty of ["easy", "normal", "hard"]) for (const planId of trials[3].plans) {
+  for (const difficulty of ["easy", "normal", "hard"]) for (const planId of trials[2].plans) {
     const { s, warned } = runStrait(newMythic("scylla", difficulty, { ...adaptivePlan("scylla"), planId }), straitBot());
     assert.equal(s.won, true, `${difficulty} ${planId}`);
     assert.equal(s.hits, 0);
@@ -348,7 +331,7 @@ test("an arrow's score is shown only once it lands, for Odysseus and for Antinou
   assert.deepEqual(bowScoreShown(s), { score: 12, rivalScore: s.rivalScore, shots: [12], rivalShots: s.rivalShots });
 });
 test("five steady, wind-compensated full draws beat every Antinous strategy on medium", () => {
-  for (const planId of trials[4].plans) {
+  for (const planId of trials[3].plans) {
     let s = newMythic("bow", "normal", { ...adaptivePlan("bow"), planId }, false, 991);
     for (let guard = 0; !s.done && guard < 400; guard++) {
       if (s.phase === "player") {

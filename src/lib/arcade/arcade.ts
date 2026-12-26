@@ -1,7 +1,7 @@
 // Authoritative arcade rules. The game picks the rival's bounded plan
 // (`gamePlan`) from the player's recent attempts; difficulty, warnings, hit
 // detection, success conditions and campaign progress are all fixed rules.
-import { HERO, WORLD } from "../lore/names.ts";
+import { HERO, ITEMS, WORLD } from "../lore/names.ts";
 export const ARCADE_SAVE = "farshore-arcade-v1";
 export const ARCADE_PREFS = "farshore-arcade-preferences-v1";
 export type LegacyTrialId = "cyclops" | "circe" | "sirens" | "scylla" | "bow";
@@ -55,9 +55,9 @@ export const trials = [
   },
   {
     id: "circe" as TrialId, title: "The Glass Conservatory", location: "Isle of Vitrine", character: "Vessaline", portrait: 7, tile: 2, kind: "Stealth horror",
-    objective: "Steal wakeroot, free three crewmates from the glass, and get out the door.",
+    objective: `Steal ${ITEMS.ward}, free three crewmates from the glass, and get out the door.`,
     controls: "W A S D or the arrows to creep, hold Shift to run, Space to take, free or hide. Drag to look around. She hears running and sees by her lamp; low beds hide you while you creep, and ferns hide you completely.",
-    story: "Vessaline has turned three of your crew to glass and stood them among her plants. Steal the wakeroot that breaks the spell, free them, and get out before she adds you to the collection.",
+    story: `Vessaline has turned three of your crew to glass and stood them among her plants. Steal the ${ITEMS.ward} that breaks the spell, free them, and get out before she adds you to the collection.`,
     quote: "Such a fine figure. I know just where I would stand you.",
     success: "The glass cracks and falls away. Your crew stands beside you again.",
     lore: "Vessaline was a Veilkeeper scholar once. She says it plainly: the world was not broken. It was locked.",

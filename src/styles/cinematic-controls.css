@@ -60,6 +60,8 @@
 .fh-dock[data-mode="compact"] .fh-caption { font-size: .81em; }
 .fh-dock[data-auto][data-profile="sirens"] { max-width: min(34%, 410px); }
 .fh-dock[data-auto][data-profile="circe"] { max-width: min(34%, 460px); }
+/* Under a thumb there is a stick, a Run button and the action itself: the key card would only cover them. */
+@media (hover: none) and (pointer: coarse) { .fh-dock[data-profile="circe"] { display: none; } }
 .fh-dock[data-auto][data-profile="circe"]:not([data-mode="compact"]) { --fh-key-size: calc(27px * var(--fh-scale)); }
 .fh-dock[data-auto][data-profile="calypso"] { --fh-anchor-top: 7%; --fh-anchor-bottom: auto; }
 /* The shared Farshore frosted surface supplies the sampled backdrop, lit rim and tint. */
@@ -246,6 +248,8 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
+/* One letter to a cap: at .37 of a small cap a W closes up into an H. */
+.fh-key-layout .fh-key { font-size: calc(var(--fh-key-size, 26px) * .46); }
 .fh-key[data-small] { --fh-key-size: calc(20px * var(--fh-scale)); --fh-travel: 2px; }
 .fh-key::before {
   content: "";

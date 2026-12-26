@@ -1,4 +1,4 @@
-// The Gale Reaches, sailed from just behind the Farshore's port quarter.
+// The sky-ray's channel, sailed from just behind the Farshore's port quarter.
 //
 // The trial's rules (lib/encounters/odyssey-games.ts, aeolus-course.ts) are the
 // ones the painted scene plays by; channel.ts lays their chart on the sea.
@@ -38,7 +38,7 @@ import { SeaStage, lin, type Helm } from "./sea-stage.ts";
 
 /** The trial's sky: a gale breaking up ahead of her, the sun low over the port bow. */
 const WEATHER: VoyageWeather = {
-  label: "The Gale Reaches, driving through", sky: ["#33485e", "#c2cdd0"], clouds: 0.72, cloudColour: "#8794a0", stars: false,
+  label: "Her channel, driving through", sky: ["#33485e", "#c2cdd0"], clouds: 0.72, cloudColour: "#8794a0", stars: false,
   haze: "#94a9b6", fog: 0, sun: { elevation: 23, azimuth: -27, colour: "#ffe6c6", intensity: 3.4 },
   ambient: { sky: "#b9cddb", ground: "#5d6267", intensity: 0.82 }, sea: "#143540", shallow: "#3c857d", storm: 0.5,
   wind: 0.96, rain: 0.4, mist: 0.3, lightning: null, exposure: 1.06,

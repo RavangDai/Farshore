@@ -210,7 +210,7 @@ test("effects stay within the polyphony limits, cutting the oldest copy", async 
   assert.equal(coins.length, 10);
   assert.equal(coins.filter(s => s.stopped).length, 6, "at most four coins ring at once");
   assert.ok(coins.slice(-4).every(s => !s.stopped), "the newest copies survive");
-  audio.play(Array.from({ length: 40 }, (_, i) => ({ sound: ["crash", "hit", "splash", "clang", "thunk", "roar", "land", "jump", "swish", "fizz"][i % 10] })));
+  audio.play(Array.from({ length: 40 }, (_, i) => ({ sound: ["crash", "hit", "splash", "clang", "thunk", "roar", "land", "jump", "swish", "clink"][i % 10] })));
   const playing = ctx.sources.filter(s => !s.stopped && !s.loop);
   assert.ok(playing.length <= 24, `${playing.length} voices at once`);
 });

@@ -149,8 +149,10 @@ test("the Docker image is FARSHORE ARCADE unless told otherwise, and keeps every
   // The arcade image drops the open world's 3D files but must keep the rigged characters of the cave and Lotus trials.
   const { MOTION_ASSETS } = await import("../src/engine/animation/assets.ts");
   const kept = [...docker.matchAll(/! -name (\S+)/g)].map(m => m[1]);
+  // The cast folder (Vessaline, and the crossing's crew) is kept whole.
+  assert.match(docker, /! -path 'characters\/cast\/\*'/);
   for (const url of new Set(Object.values(MOTION_ASSETS).flat())) {
-    assert.ok(kept.includes(path.basename(url)), `${url} stays in the arcade image`);
+    assert.ok(url.startsWith("/assets/characters/cast/") || kept.includes(path.basename(url)), `${url} stays in the arcade image`);
     assert.ok(statSync(path.join(root, "public", url)).isFile(), `${url} exists`);
   }
   const ignore = readFileSync(path.join(root, ".dockerignore"), "utf8").split(/\r?\n/);

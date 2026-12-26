@@ -572,7 +572,7 @@
 /* Phones: a compact HUD (after the HUD rules, so it wins) and controls that never overlap. */
 @media (max-width: 760px) and (orientation: portrait) {
   .fs-arcade-hud.hud2 { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-  .hud2-title { font-size: 14px; white-space: normal; line-height: 1.15; text-align: center; }
+  .a-app .hud2-title { font-size: 13px; letter-spacing: 0.04em; white-space: normal; line-height: 1.15; text-align: center; }
   .hud2-title .hud-crest, .hud2-objective, .hud2-chase { display: none; }
   .hud2-clock strong { font-size: 15px; }
   .hud2-btn { width: 34px; }

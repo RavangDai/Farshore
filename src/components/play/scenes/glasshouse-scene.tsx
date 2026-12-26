@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import { BEDS, CELL, COLS, CREW_SPOTS, DOOR, FERNS, FIGURES_OF_GLASS, PLAN, ROWS, RULES, cellX, cellZ, dreadOf, errandOf, promptOf, route, type GlasshouseAction, type GlasshouseState } from "../../../lib/encounters/glasshouse";
 import { useSceneLoop, type SceneQuality } from "../../../lib/render/scene-kit";
 import type { GlasshouseWorld } from "../../../lib/render/glasshouse-world";
+import { ITEMS } from "../../../lib/lore/names";
 import type { InputManager } from "../../../systems/input/manager";
 import { pointerBinding, useControlLabels } from "../../../systems/input/use-input";
 
@@ -39,7 +40,7 @@ type Props = {
 
 const MOOD = { rounds: "calm", listen: "wary", look: "wary", search: "wary", lean: "wary", hunt: "hunt" } as const;
 const WORDS = { rounds: "She suspects nothing", listen: "She’s coming to look", look: "She’s looking around", search: "She’s searching for you", lean: "She’s looking in the ferns", hunt: "She’s hunting you" } as const;
-const PROMPT = { take: "Take the wakeroot", free: "Break the glass", hide: "Hide in the fern", out: "Climb out" } as const;
+const PROMPT = { take: `Take the ${ITEMS.ward}`, free: "Break the glass", hide: "Hide in the fern", out: "Climb out" } as const;
 const ERRAND = { sprig: "Wakeroot", crew: "Crewmate", door: "Way out" } as const;
 
 export function GlasshouseScene(props: Props) {
@@ -92,7 +93,9 @@ export function GlasshouseScene(props: Props) {
         // Behind him, the point is thrown to the nearer side.
         let x = m.ahead ? m.x : m.x < 0.5 ? 1.2 : -0.2, y = m.ahead ? m.y : 0.62;
         const off = !m.ahead || x < inset[0] || x > 1 - inset[0] || y < inset[1] || y > 1 - inset[2];
-        x = Math.max(inset[0], Math.min(1 - inset[0], x));
+        // The label has a width of its own: on a phone it needs more of the edge.
+        const side = Math.max(inset[0], Math.min(0.3, 54 / W));
+        x = Math.max(side, Math.min(1 - side, x));
         y = Math.max(inset[1], Math.min(1 - inset[2], y));
         el.style.transform = `translate(${(x * W).toFixed(1)}px, ${(y * H).toFixed(1)}px)`;
         el.toggleAttribute("data-edge", off);
@@ -178,7 +181,7 @@ export function GlasshouseScene(props: Props) {
       <div className="gh-foot">
         <p className="gh-said" data-on={said.on && !caught || undefined}>{said.text}</p>
         {work ? (
-          <div className="gh-work"><span>{work.kind === "take" ? "Taking the wakeroot" : "Breaking the glass"}</span><i><b style={{ transform: `scaleX(${work.done})` }} /></i></div>
+          <div className="gh-work"><span>{work.kind === "take" ? `Taking the ${ITEMS.ward}` : "Breaking the glass"}</span><i><b style={{ transform: `scaleX(${work.done})` }} /></i></div>
         ) : p ? (
           <button type="button" className="gh-prompt" data-kind={p.kind} disabled={!active} onClick={() => props.act({ type: "use" })}><kbd>{key("interact") || "Space"}</kbd>{PROMPT[p.kind]}</button>
         ) : null}

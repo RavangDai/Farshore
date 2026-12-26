@@ -89,7 +89,7 @@ function preloadMotion(trial: TrialId): Promise<void> {
   const urls = MOTION_ASSETS[trial];
   if (!urls?.length || typeof window === "undefined") return Promise.resolve();
   return import("../../engine/animation/three/character-library.ts")
-    .then(lib => Promise.all([lib.loadMotionLibrary(), ...urls.filter(url => url !== MOTION_URL).map(url => lib.loadGltf(url))]))
+    .then(lib => Promise.all([lib.loadMotionLibrary(), ...urls.filter(url => url !== MOTION_URL).map(url => lib.loadGltf(url)), trial === "circe" ? import("../../engine/animation/three/cast-dress.ts").then(dress => dress.loadWardrobe()) : null]))
     .then(
       () => undefined,
       () => undefined,

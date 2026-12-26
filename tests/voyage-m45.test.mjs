@@ -15,7 +15,8 @@ import { DRIVE, WALK_LENGTH, catchesBetween, handleAt, kaelAt, kaelSteps, oarAt,
 import { GROUND_MEAN, GROUND_SETS, groundTint } from "../src/engine/voyage/islands/ground-tint.ts";
 import { PROFILES, heightAt, shoreAt, terrainHeight } from "../src/engine/voyage/islands/shapes.ts";
 import { VOYAGE_TIERS, VOYAGE_TIER_ORDER, noteFrameTimes, voyageTier } from "../src/lib/story/voyage-quality.ts";
-import { CAST_ROOT, CAST_TEXTURES, GALE_CREW, GALE_HANDS_LOW, GALE_ROWERS_FAR, GALE_DECK, GALE_KAEL, GALE_LAND, GALE_SHORE, GALE_SHORE_SIZE, ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
+import { CAST_ROOT, CAST_TEXTURES, GALE_CREW, GALE_HANDS_LOW, GALE_ROWERS_FAR, GALE_DECK, GALE_KAEL, KAEL_FAR, GALE_LAND, GALE_SHORE, GALE_SHORE_SIZE, ISLAND_GROUND, VOYAGE_CHARACTERS, VOYAGE_ROOT, voyageAssetUrls } from "../src/lib/story/voyage-assets.ts";
+import { VESSALINE_URL } from "../src/engine/animation/assets.ts";
 import { STORY_ORDER } from "../src/systems/ship/voyage-marks.ts";
 import { newArcade, nextPendingTrial, trials } from "../src/lib/arcade/arcade.ts";
 import { VOYAGE_BEATS, VOYAGE_DURATION, VOYAGE_SHIP, VOYAGE_SHOTS, crossingScript, voyageCaptions, voyageCues, voyageRoute, voyageSounds, voyageTimelineTime, voyageWarmupTimes } from "../src/lib/story/voyage.ts";
@@ -265,7 +266,7 @@ test("every file a crossing loads exists, is in the manifest with its size and h
   assert.deepEqual(gale.map(a => a.url), [GALE_LAND, GALE_DECK, GALE_SHORE]);
   // Gale's people: the cast's own manifest (scripts/cast/pack.mjs).
   const cast = JSON.parse(read(`public${CAST_ROOT}/cast-manifest.json`)).assets;
-  assert.deepEqual(cast.map(a => a.url).sort(), [GALE_KAEL, ...GALE_CREW, ...GALE_ROWERS_FAR, ...GALE_HANDS_LOW, ...CAST_TEXTURES].sort());
+  assert.deepEqual(cast.map(a => a.url).sort(), [GALE_KAEL, ...GALE_CREW, ...GALE_ROWERS_FAR, ...GALE_HANDS_LOW, ...CAST_TEXTURES, KAEL_FAR, VESSALINE_URL].sort(), "the crossing's people, Kael for the sea trials, and Vessaline for the glasshouse");
   for (const a of cast) assert.equal(a.licence, "CC0-1.0", `${a.url}: ${a.licence}`);
   for (const a of [...gale, ...cast]) {
     const bytes = readFileSync(path.join(root, "public", a.url));
@@ -340,7 +341,7 @@ test("animated meshes write straight into their GPU buffers, nothing re-dirties 
   assert.deepEqual(calls[1].slice(3), [false, false]);
   // Every per-frame vertex animation goes through it (updateVerticesData marks the materials' attributes dirty,
   // so their defines were rebuilt every frame), and its buffers are made updatable.
-  for (const [file, made] of [["src/engine/ships/sail-cloth.ts", /data\.applyToMesh\(mesh, true\)/], ["src/engine/voyage/ocean/spray.ts", /data\.applyToMesh\(this\.mesh, true\)/], ["src/engine/ships/farshore-ship.ts", /"farshore-sheets", scene, M\.rope, this\.root, false, true\)/], ["src/engine/voyage/islands/islands.ts", /"skyray", b\.env\.scene, skin, null, false, true\)/]]) {
+  for (const [file, made] of [["src/engine/ships/sail-cloth.ts", /data\.applyToMesh\(mesh, true\)/], ["src/engine/voyage/ocean/spray.ts", /data\.applyToMesh\(this\.mesh, true\)/], ["src/engine/ships/farshore-ship.ts", /"farshore-sheets", scene, M\.rope, this\.root, false, true\)/], ["src/engine/voyage/islands/sky-ray.ts", /"skyray", scene, skin, null, false, true\)/]]) {
     const src = read(file);
     assert.doesNotMatch(src, /\.updateVerticesData\(/, file);
     assert.match(src, /writeVertices\(/, file);
@@ -385,7 +386,7 @@ test("the build pre-rolls every shot and waits for the engine's shaders, then en
   // meshes (hot-swapped shaders report ready on the old program while the new one compiles).
   assert.match(body, /engine\.areAllEffectsReady\(\) && scene\.isReady\(\)/);
   assert.match(body, /if \(!this\.scene\) throw new Error\("disposed"\);/);
-  assert.match(read("src/engine/voyage/crew.ts"), /coat\.dyn\.update\(s, this\.windCloth \? t : 0\);/);
+  assert.match(read("src/engine/voyage/crew.ts"), /swingCoat\(S, this\.coat, s, this\.windCloth \? t : 0\);/);
 });
 
 test("the film's sounds are rendered before its first frame: the result screen starts on them and the film waits for the rest", () => {

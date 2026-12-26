@@ -45,7 +45,7 @@ export const TUTORIAL: Record<TrialId, TutorialBeat[]> = {
   circe: [
     { id: "circe-1", text: `${FIGURES.alchemist} has turned three of your crew to glass. Steal them back.`, control: null },
     { id: "circe-2", text: "Creep with W, A, S and D. She cannot hear you, and the low beds hide you.", spoken: "Creep with Double-you, Eigh, Ess, and Dee. She cannot hear you, and the low beds hide you.", control: "move" },
-    { id: "circe-3", text: "Press Space to steal the glowing wakeroot, then carry it to a crewmate.", control: "use" },
+    { id: "circe-3", text: "Press Space to steal the glowing wakeroot, then carry it to a crewmate.", spoken: "Press Space to steal the glowing wake root, then carry it to a crewmate.", control: "use" },
     { id: "circe-4", text: "If her lamp turns red, hold Shift to run, and hide in a fern.", control: "run" },
     { id: "circe-5", text: "And when lightning is coming, get out of her sight. Your turn.", control: null },
   ],

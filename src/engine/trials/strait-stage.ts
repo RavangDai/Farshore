@@ -37,7 +37,7 @@ import { CRAG, DENS, POOL, cragMesh, shipZ, sunk } from "./strait-crag.ts";
 import { Tendrils, type TendrilPose } from "./tendrils.ts";
 
 const WEATHER: VoyageWeather = {
-  ...VOYAGE_WEATHER.scylla, label: "The Gullet, under the storm", sky: ["#34324a", "#b3aabd"], clouds: 0.8, cloudColour: "#4a4560",
+  ...VOYAGE_WEATHER.scylla, label: "The strait, green gloom under the rock", sky: ["#34324a", "#b3aabd"], clouds: 0.8, cloudColour: "#4a4560",
   haze: "#6d6886", fog: 0, sun: { elevation: 41, azimuth: -60, colour: "#ffe6d2", intensity: 4.6 },
   ambient: { sky: "#a7a4c0", ground: "#3a3844", intensity: 1.05 }, sea: "#1a3a45", shallow: "#458e90", storm: 0.3, wind: 0.8, rain: 0.7,
   lightning: null, exposure: 1.3, grade: { tint: "#ece4ff", saturation: 0.98, contrast: 1.14 },

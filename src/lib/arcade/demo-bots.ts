@@ -292,7 +292,7 @@ function windDemo(s: WindState, mem: DemoMemory, apply: Apply) {
   const target = gate ? gate.center : 200;
   const err = target - (s.y + s.vy * 0.22);
   const dir = Math.abs(err) < 7 ? 0 : err < 0 ? -1 : 1;
-  if (dir !== s.steer) { apply({ type: "steer", dir }, "steer", 90, dir < 0 ? "↑" : dir > 0 ? "↓" : null); return; }
+  if (dir !== s.steer) { apply({ type: "steer", dir }, "steer", 90, dir < 0 ? "←" : dir > 0 ? "→" : null); return; }
   const shoved = s.winds.some(w => w.x < 155 + 140 && w.x + w.len > 155 - 60);
   const sail = !shoved || asked(mem, "sail");
   if (sail !== s.sail) apply({ type: "sail", held: sail }, "sail", 160, "Space");
